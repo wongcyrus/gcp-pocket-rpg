@@ -76,15 +76,8 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
    - **If `pytest` fails:** the wild CloudMon **counter-attacks** back (`-25 HP` up to **4 trials**), and the spacious **`📋 Log & Flow`** tab displays the live step-by-step execution flow, extracted root-cause error summary, one-click log copy, and **`✨ Ask AI Tutor Why It Failed`**.
    - **If `pytest` passes:** *now* the **CloudBall** (`poke-ball`, `great-ball`, or `ultra-ball` by difficulty) flies in an arc, shrinks the CloudMon inside, wobbles 3 times, awards full XP, and immediately unlocks that CloudMon to fight as your partner!
 
-```mermaid
-flowchart LR
-    A["1. Pick Partner"] --> B["2. Prepare GCP Lab"]
-    B --> C["3. Fix in Console"]
-    C --> D["4. Attack (pytest)"]
-    D -- "Fail (-25 HP)" --> E["Log & Flow + Gemma 4"]
-    E --> C
-    D -- "Pass" --> F["CloudBall Catch + XP"]
-```
+![4-Trial Partner Battle and Live GCP Grading Loop diagram](./images/diagram_part1_battle_loop_gcp.jpg)
+<figcaption>4-trial partner battle loop: pass to catch with a CloudBall, or diagnose failures with Log & Flow + Gemma 4 at 0% XP penalty.</figcaption>
 
 ***
 
