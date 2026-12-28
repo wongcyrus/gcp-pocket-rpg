@@ -2151,10 +2151,10 @@ terraform init && terraform apply -auto-approve`;
       replyBox.textContent = "Thinking with Gemma 4 / AI Tutor...";
       const sess = state.activeSession;
       const failureDetail =
+        (state.activeDiagnostic && state.activeDiagnostic.isError !== false && state.activeDiagnostic.detail) ||
         (sess &&
           (sess.failure_detail ||
-            (sess.last_phase === "check" && sess.last_passed === false ? sess.last_test_log : ""))) ||
-        (state.activeDiagnostic && state.activeDiagnostic.detail) ||
+            (sess.last_passed === false ? sess.last_test_log : ""))) ||
         "";
       const challengeMd = (state.activeBrief && (state.activeBrief.challenge_md || state.activeBrief.challenge)) || "";
       const isUnlockedNow = Boolean(
@@ -2571,6 +2571,8 @@ terraform init && terraform apply -auto-approve`;
     btnStart.disabled = true;
     btnThrow.disabled = true;
     state.activeDiagnostic = null;
+    state.coachReply = "";
+    state.coachLoading = false;
     updateTestLogTabDot();
     document.getElementById("battle-diagnostic").classList.add("hidden");
     if (state.activeTab === "log") renderBriefTab();
@@ -2617,6 +2619,8 @@ terraform init && terraform apply -auto-approve`;
     const buddy = getActiveBuddy();
     btnThrow.disabled = true;
     state.activeDiagnostic = null;
+    state.coachReply = "";
+    state.coachLoading = false;
     updateTestLogTabDot();
     document.getElementById("battle-diagnostic").classList.add("hidden");
     if (state.activeTab === "log") renderBriefTab();
@@ -2733,6 +2737,8 @@ terraform init && terraform apply -auto-approve`;
       stopSessionStatusPolling();
       stopBattleVfx();
       btnThrow.disabled = true;
+      state.coachReply = "";
+      state.coachLoading = false;
       document.getElementById("battle-diagnostic").classList.add("hidden");
       if (sess.last_test_log || sess.report_url) {
         state.activeDiagnostic = {

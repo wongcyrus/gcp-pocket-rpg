@@ -649,10 +649,10 @@ export function buildOfflineGcpCoachReply({
     .trim()
     .slice(0, 220);
 
-  if (isFailureQuery) {
-    if (!String(failureDetail || "").trim()) {
-      return "Throw a CloudBall first — if a check fails, I'll help decode the exact error message here.";
-    }
+    if (isFailureQuery) {
+      if (!String(failureDetail || "").trim()) {
+        return "Attack with your partner's move first — if a check fails, I'll decode the exact error log right here.";
+      }
     const hint = extractFailureHint(failureDetail);
     const guideNote =
       guideUnlocked && instructionMd
