@@ -2812,11 +2812,9 @@ terraform init && terraform apply -auto-approve`;
     updateTestLogTabDot();
 
     phaseEl.textContent = state.activeDiagnostic.phaseLabel;
-    detailEl.innerHTML = "";
-    const pre = document.createElement("pre");
-    pre.className = "diag-summary";
-    pre.textContent = summaryText;
-    detailEl.appendChild(pre);
+    // Keep the cramped left-hand diagnostic box hidden; show failures directly
+    // in the spacious right-hand "Log & Flow" tab instead.
+    box.classList.add("hidden");
     if (cleanupPassed === false) {
       cleanupEl.textContent = "⚠️ Cleanup issue";
     } else if (cleanupPassed === true) {
@@ -2824,28 +2822,13 @@ terraform init && terraform apply -auto-approve`;
     } else {
       cleanupEl.textContent = "";
     }
-
+    detailEl.innerHTML = "";
     reportWrap.innerHTML = "";
-    const expandBtn = document.createElement("button");
-    expandBtn.type = "button";
-    expandBtn.className = "btn-diag-expand";
-    expandBtn.textContent = "📋 View Full Test Log";
-    expandBtn.addEventListener("click", openTestLogTab);
-    reportWrap.appendChild(expandBtn);
+    reportWrap.classList.add("hidden");
 
-    if (isSafeHttpUrl(reportUrl)) {
-      const link = document.createElement("a");
-      link.className = "report-link";
-      link.href = reportUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Full HTML Report ↗";
-      reportWrap.appendChild(link);
-    }
-    reportWrap.classList.remove("hidden");
-    box.classList.remove("hidden");
-
-    if (state.activeTab === "log") {
+    if (isError) {
+      openTestLogTab();
+    } else if (state.activeTab === "log") {
       renderBriefTab();
     }
   }
@@ -2998,7 +2981,7 @@ terraform init && terraform apply -auto-approve`;
     triggerGemmaBattleCallout("error", "attack_fail", sess);
 
     showBattleDiagnostic({
-      phaseLabel: "Check Failed (CloudBall Deflected)",
+      phaseLabel: "Check Failed (Counter-Attacked!)",
       detail: diagDetail,
       cleanupPassed: sess ? sess.cleanup_passed : null,
       reportUrl: directReportUrl,
@@ -3013,7 +2996,7 @@ terraform init && terraform apply -auto-approve`;
           hintEl.innerHTML = `Deflected! <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener">View Full Pytest Report</a> to see what to fix.`;
         }
         showBattleDiagnostic({
-          phaseLabel: "Check Failed (CloudBall Deflected)",
+          phaseLabel: "Check Failed (Counter-Attacked!)",
           detail: diagDetail,
           cleanupPassed: sess ? sess.cleanup_passed : null,
           reportUrl: rUrl,
