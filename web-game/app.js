@@ -2880,10 +2880,14 @@ terraform init && terraform apply -auto-approve`;
     if (sess.status === "setting_up" || sess.status === "checking" || sess.status === "cleaning_up") {
       setBattleStatus(
         "error",
-        `Cannot skip while lab is ${sess.status.replace("_", " ")}. Wait for this step to finish.`
+        `Cannot give up while lab is ${sess.status.replace("_", " ")}. Wait for this step to finish.`
       );
       return;
     }
+    const confirmed = window.confirm(
+      `Give up "${taskName}" and automatically clean up temporary GCP resources?\n\nA 60s cooldown applies before starting another lab.`
+    );
+    if (!confirmed) return;
     try {
       const res = await apiFetch("/api/mission/skip", {
         method: "POST",
