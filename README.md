@@ -6,11 +6,15 @@
 
 ![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
 
-### Watch the Live Gameplay Demo (1m 12s)
+### Watch the Setup & Gameplay Demos
 
-[![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4)
+| Setup & Connect Your GCP Project (Cloud Shell + IAM) | Live Gameplay Demo (1m 12s) |
+| :---: | :---: |
+| [![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y) | [![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4) |
+| **[Setup Walkthrough → `youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)** | **[Live Gameplay Demo → `youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** |
 
-**[Watch on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** — real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners (`Caterpie`, `Pidgey`, `Venusaur`, `Charizard`, `Blastoise`).
+- **Setup video:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y)
+- **Gameplay video:** real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners.
 
 A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **on-device Gemma 4 E2B WebGPU AI Tutor** (`0% XP` penalty).
 
@@ -59,6 +63,7 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every
   - **4 Server-Side Anti-Bypass Controls**: Pokédex Fog-of-War (`???` for unseen tasks in Game Mode), Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), server-side difficulty tier gates (`beginner → intermediate → advanced`), and disabled student self-reset (`allow_student_reset = false` default) with solve-time telemetry.
 
 ### 4. 3-Step Zero-Key Cloud Shell Onboarding (Live-Verified) & Opt-In Exam Mode
+- **Setup Walkthrough Video:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y)
 - **Designed for Isolated Sandbox Projects:** Built specifically for throwaway lab projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required) or **event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**)—never production accounts.
 - **Connect GCP Project (`#modal-connect`)**:
   - Auto-opens right after sign-in when no project is bound yet.

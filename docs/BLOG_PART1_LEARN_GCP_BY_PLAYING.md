@@ -69,7 +69,7 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
 
 ## The 4-Trial Partner Battle & Capture Loop
 
-1. **One-Time Zero-Key Cloud Shell Setup (Live-Verified):** Connect your dedicated sandbox GCP project in 3 steps—paste the auto-filled `gcloud` IAM commands into **Google Cloud Shell** (`Open Cloud Shell ↗`, no JSON keys required) and click **Verify & Connect Project**. The backend live-tests Cloud Resource Manager v3 permissions (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving so typos or missing roles are caught immediately.
+1. **One-Time Zero-Key Cloud Shell Setup (Live-Verified):** Connect your dedicated sandbox GCP project in 3 steps—paste the auto-filled `gcloud` IAM commands into **Google Cloud Shell** (`Open Cloud Shell ↗`, no JSON keys required) and click **Verify & Connect Project**. The backend live-tests Cloud Resource Manager v3 permissions (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving so typos or missing roles are caught immediately ([watch setup walkthrough →](https://youtu.be/o308qUcSZ5Y)).
 2. **Pick Your Partner & Meet the Matchup:** Walk into a wild CloudMon and the **Partner Picker** opens first—choose from 8 unlocked starters (Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Treecko, Torchic, Mudkip), milestone unlocks (Charizard, Blastoise, Venusaur, Gengar, Gardevoir, Dragonite, Mewtwo, Rayquaza), **or any CloudMon you've already caught!** All 30 manifest CloudMon ship with local FireRed-style back-sprites. Once selected, your partner delivers a battle cry powered by on-device **Gemma 4** (with an instant monster-specific fallback line).
 3. **Prepare GCP Lab & Fix Real Resources:** Click `1. Prepare GCP Lab` and follow the 4-step student bar (`1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup`). Jump straight to the exact GCP Console pages via 1-click deep links, diagnose the drift, and fix it.
 4. **Attack with Canon Moves → Catch on Pass:** Click **`2. Use Thunderbolt!`** (or `Flamethrower`, `Hydro Pump`, `Vine Whip`, `Shadow Ball`, `Psychic`, `Hyper Beam` — matching your partner's type VFX!). No ball is thrown during combat:
@@ -91,11 +91,21 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 
 ***
 
-## Watch the Live Gameplay Demo (1m 12s)
+## Watch the Setup & Live Gameplay Demos
+
+### 1. Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)
+
+[![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y)
+<figcaption>Step-by-step zero-key onboarding using Google Cloud Shell and cross-project IAM verification.</figcaption>
+
+> **[Watch Setup Video on YouTube → `https://youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)**
+
+### 2. Live Gameplay Demo (1m 12s)
 
 [![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4)
+<figcaption>Real Artifact Registry encounter: Trial 1 live 404 decoded by Gemma 4, Trial 2 pass, catch animation, and Execution Flow.</figcaption>
 
-> **[Watch on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — see the branded loading screen, Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
+> **[Watch Gameplay Demo on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — see the branded loading screen, Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
 
 ***
 
