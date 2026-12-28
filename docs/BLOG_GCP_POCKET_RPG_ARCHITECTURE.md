@@ -4,8 +4,10 @@ published: false
 description: "Under the hood of GCP Pocket Monster RPG: Cloud Workflows durable grading, OIDC-verified Cloud Run workers, hardened Firebase auth, 4 server-side anti-bypass controls, and real ~$15/mo running cost for 100 students."
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: ./images/cover_gcp_pocket_rpg_arch.jpg
-tags: googlecloud, gcp, terraform, security
+tags: googlecloud, gcp, terraform, gde
 ---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
@@ -14,15 +16,21 @@ tags: googlecloud, gcp, terraform, security
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
-## TL;DR (At a Glance)
+## TL;DR
 
-![TL;DR — GCP Pocket RPG Architecture, Security & Cost](./images/tldr_part2_security_finops.jpg)
+- **Durable grading at `$0` idle wait:** **Cloud Workflows** (`grader-state-machine`) suspends executions during student Console debugging with zero running Cloud Run containers, self-heals `404` callbacks, and wraps cleanup in `try / except`.
+- **Safe for public GitHub repos:** Isolated random-suffixed Terraform projects, referrer/API-restricted Firebase keys, deny-all `firestore.rules`, fail-closed `K_SERVICE` auth guards, atomic `active_locks`, rate limits, and permanent `project_history` anti-reuse.
+- **Classroom FinOps:** `~$0.06 / mo` idle, **`~$15.15 / mo` active** for 100 students (`2,000` labs/mo) with GCP free tier, and **`$0.00` AI Tutor spend** via on-device Gemma 4 E2B WebGPU.
+
+![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](./images/tldr_part2_security_finops.jpg)
+<figcaption>Part 2 at a glance — serverless pipeline, defense-in-depth controls, and 100-student monthly cost.</figcaption>
 
 In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost—and how we hardened Firebase and Terraform so the entire repository can live publicly on GitHub without leaking secrets or leaving open attack surfaces.
 
-![GCP Pocket Monster RPG Architecture](./images/arch_gcp_pocket_rpg.jpg)
+![GCP Pocket Monster RPG full architecture diagram](./images/arch_gcp_pocket_rpg.jpg)
+<figcaption>End-to-end architecture connecting Firebase Hosting, Cloud Run, Cloud Workflows, Firestore, and isolated student sandboxes.</figcaption>
 
----
+***
 
 ## 1. Durable Grading Architecture: Cloud Workflows + Cloud Run
 
@@ -41,9 +49,10 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 ![Live Complete 11-Step Execution Flow](./images/live_06_battle_caught_flow.png)
 *Live Cloud Workflows execution timeline (`sess-d9be91f10f14`): `Prepare Lab (14.9s)` → `Readiness Check (2.5s)` → `Verify Check Trial 1 (✗ 73.3s)` → `Waiting for You (Trial 2)` → `Verify Check Trial 2 (✓ 3.1s)` → `Cleanup (✓ 11.0s)` → `Completed — Caught!`*
 
-> **Watch it live (1m 12s):** [Live GCP Pocket RPG Demo — Catching Pidgey with Gemma 4 & Cloud Workflows (`https://youtu.be/cOU2Y6K7hd4`)](https://youtu.be/cOU2Y6K7hd4) shows the real Trial 1 `404` failure, Gemma 4 log decoding, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
+> [!TIP]
+> **Watch it live (1m 12s):** [Live GCP Pocket RPG Demo — Catching Pidgey with Gemma 4 & Cloud Workflows](https://youtu.be/cOU2Y6K7hd4) shows the real Trial 1 `404` failure, Gemma 4 log decoding, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
 
----
+***
 
 ## 2. Making Firebase Safe for a Public GitHub Repo
 
@@ -71,7 +80,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
    - **Disabled Self-Reset & Solve-Time Telemetry**: `POST /api/reset` returns `403` by default (`allow_student_reset = false`), while sessions record `solve_duration_sec`, `trials_used`, `hint_used`, and anomaly flags.
    - **HTTPS REST Polling vs. WebSockets**: Stateless `2.5s` polling during active `setting_up`/`checking`/`cleaning_up` windows keeps Cloud Run scale-to-zero (`min = 0`) with zero idle WebSocket billing—and since Chrome DevTools captures both WS and REST frames anyway, real security comes from keeping `answer.tf`, `test_05_check.py`, locked guides, and grading strictly server-side.
 
----
+***
 
 ## 3. Zero-Key Cloud Shell Onboarding, Live IAM Verification & Hardened Hosting
 
@@ -81,7 +90,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 - **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
 - **Decoupled Static Task-Pack Manifest (`game_manifest.json`)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (across 6 Canon Pokémon BST Power Tiers), `power_tier`, `starter_rank`, and `realm`. At runtime, `_load_dex_catalog()` resolves `game_manifest.json` → per-task `metadata.json` → stable `FNV1a(task_id:primary_service)` fallback, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Pokémon without mutating existing entries—so instructors can grow a pack from 30 to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](./TASK_PACK_MANIFEST.md)).
 
----
+***
 
 ## 4. Real-World Running Cost for a 100-Student Classroom (~$15 / Month)
 
@@ -108,14 +117,14 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 2. **Raise `max_instance_count` for Live Exams at `$0` Idle Cost**: Default `grader_worker_max_instances = 10` works for asynchronous homework, while a 100-student synchronized exam benefits from `grader_worker_max_instances = 35` and `platform_api_max_instances = 10`. Under Cloud Run request-based billing (`min = 0`), higher max concurrency adds zero idle cost.
 3. **Use Dedicated Sandbox Projects (Education Grants / Event Credits):** This platform is built for throwaway sandbox projects funded by **Google Cloud Education Grants (Teaching Credits)**, **Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never production accounts. While `grader-worker` automatically tears down Terraform lab resources (`~$0.00–$0.10/student/month`), the #1 real cost risk is a student manually creating non-Terraform resources (Cloud SQL, GKE, Cloud NAT, or large VMs) in the Console. Pair 1-to-1 student sandbox isolation with GCP Billing Budget Alerts—and add an Artifact Registry cleanup policy keeping the latest 2 image versions to bring idle host cost to **`$0.00/month`**.
 
----
+***
 
 ## 5. Automated Verification
 
 - **54 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, `grader_service_account` auth gating, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse enforcement, atomic `active_locks` single-session locking, safe skip cleanup callbacks, persistent rate limits & cooldowns, sanitized per-session `timeline` tracking, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, trainer resets, and Firebase Hosting uploads.
 - **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow` tab, and `✨ AI Tutor (Free)`.
 
----
+***
 
 **Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
 

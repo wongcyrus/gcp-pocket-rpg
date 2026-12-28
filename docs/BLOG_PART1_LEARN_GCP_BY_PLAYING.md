@@ -4,8 +4,10 @@ published: false
 description: "Why learning Google Cloud through playable consequences beats passive tutorials: 6 FireRed regions, 36 interactive GCP service pylons, 4-trial capture battles, and an on-device Gemma 4 AI Tutor."
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: ./images/cover_gcp_pocket_rpg.jpg
-tags: googlecloud, gcp, gamedev, learning
+tags: googlecloud, gcp, gamedev, gde
 ---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
 > **Series Overview**:
 > - **Part 1 (this post)**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
@@ -14,17 +16,25 @@ tags: googlecloud, gcp, gamedev, learning
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
-## TL;DR (At a Glance)
+## TL;DR
 
-![TL;DR — Learn Google Cloud by Playing a Pocket Monster RPG](./images/tldr_part1_learn_gcp_rpg.jpg)
+- **6 FireRed-style GCP regions** (`11,400` tiles, `36` interactive service pylons) paired with **6 Canon Pokémon BST Power Tiers** (`Tier 0` starters nearby → `Tier 5` legendaries on the outer edge).
+- **Real GCP labs, real consequences:** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, fight with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
+- **Zero-penalty AI Tutor:** On-device **Gemma 4 E2B** runs locally via WebGPU (`0% XP` penalty, `$0` cloud LLM cost) and decodes real `404` / assertion errors without leaking the locked Detailed Guide.
+- **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
+
+![TL;DR Infographic showing 6 GCP regions, 6 BST power tiers, 4-trial battle loop, 3 help modes, and classroom stats](./images/tldr_part1_learn_gcp_rpg.jpg)
+<figcaption>Part 1 at a glance — gameplay loop, power tiers, help modes, and 100-student cost.</figcaption>
 
 Passive cloud tutorials tell you what button to click, and five minutes later you forget why it mattered. **GCP Pocket Monster RPG** flips that script: every wild encounter in a Pokémon FireRed-style 2.5D world is a live Google Cloud engineering problem running in your own isolated sandbox project—complete with real consequences when your configuration is wrong.
 
-> **Built for Education Grants & Event Sandboxes:** This game is specifically designed for dedicated, throwaway sandbox projects funded by **Google Cloud Education Grants** (faculty teaching credits—typically up to `$50` per student and `$100` for instructors, with no student credit card required) or **community event credits** from **GDG DevFests**, **Cloud Study Jams**, **Buildathons**, and **student hackathons**. Because the Grader Worker automates `terraform apply` / `pytest` / `terraform destroy` via cross-project IAM (`roles/editor` + `roles/resourcemanager.projectIamAdmin`), learners should always connect a dedicated sandbox project—never a production or personal-billing project.
+> [!IMPORTANT]
+> **Built for Education Grants & Event Sandboxes:** Connect only a dedicated, throwaway sandbox project funded by **Google Cloud Education Grants** (faculty teaching credits—typically up to `$50` per student and `$100` for instructors, no student credit card required) or **community event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**). Never connect a production or personal-billing project.
 
-![GCP Pocket Monster RPG Gameplay Loop](./images/gameplay_loop_gcp_rpg.jpg)
+![GCP Pocket Monster RPG Gameplay Loop showing explore, battle, fix in GCP, verify, and catch phases](./images/gameplay_loop_gcp_rpg.jpg)
+<figcaption>Core player journey from spawning in CloudStarter Town to catching wild CloudMon.</figcaption>
 
----
+***
 
 ## Explore 6 GCP Regions & 36 Interactive Service Pylons
 
@@ -38,7 +48,7 @@ Instead of a flat list of lab exercises, you walk (with `WASD`/Arrows or click-t
 
 Along every road, glowing **GCP Service Pylons** let you click or press `Space` to read quick architecture field notes, while roaming wild Pokémon carry circular **GCP Service Icon badges** so you immediately know which cloud service you're about to battle.
 
----
+***
 
 ## Canon Pokémon Power Ranking (Weaker Near Spawn, Stronger Far Away)
 
@@ -55,7 +65,7 @@ Nobody wants to walk out of the starting town and immediately hit a multi-servic
 
 Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym Badge** in CloudDex—and because task-to-monster assignments live in a static `game_manifest.json` inside the task pack repo (not hardcoded in the game), instructors can expand the curriculum from 30 to 300+ tasks without ever breaking existing students' CloudDex progress.
 
----
+***
 
 ## The 4-Trial Partner Battle & Capture Loop
 
@@ -66,7 +76,17 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
    - **If `pytest` fails:** the wild CloudMon **counter-attacks** back (`-25 HP` up to **4 trials**), and the spacious **`📋 Log & Flow`** tab displays the live step-by-step execution flow, extracted root-cause error summary, one-click log copy, and **`✨ Ask AI Tutor Why It Failed`**.
    - **If `pytest` passes:** *now* the **CloudBall** (`poke-ball`, `great-ball`, or `ultra-ball` by difficulty) flies in an arc, shrinks the CloudMon inside, wobbles 3 times, awards full XP, and immediately unlocks that CloudMon to fight as your partner!
 
----
+```mermaid
+flowchart LR
+    A["1. Pick Partner"] --> B["2. Prepare GCP Lab"]
+    B --> C["3. Fix in Console"]
+    C --> D["4. Attack (pytest)"]
+    D -- "Fail (-25 HP)" --> E["Log & Flow + Gemma 4"]
+    E --> C
+    D -- "Pass" --> F["CloudBall Catch + XP"]
+```
+
+***
 
 ## Challenge Mode vs. Detailed Guide vs. ✨ AI Tutor (Free)
 
@@ -76,7 +96,7 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
 
 And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode = true`) bypasses overworld exploration and opens CloudDex directly so students can launch graded tasks immediately—while the entire serverless grading platform runs for roughly **`~$15 / month` (`~$0.15 / student`)** across 100 active students.
 
----
+***
 
 ## Watch the Live Gameplay Demo (1m 12s)
 
@@ -84,7 +104,7 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 
 > **[Watch on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — see the branded loading screen, Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
 
----
+***
 
 ## Live Gameplay Walkthrough (Real GCP Capture)
 
@@ -100,7 +120,7 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 | --- | --- |
 | ![Gemma 4 AI Tutor](./images/live_05_ai_tutor_404.png) | ![Caterpie Unlocked](./images/live_07_caterpie_unlocked.png) |
 
----
+***
 
 **Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
 
