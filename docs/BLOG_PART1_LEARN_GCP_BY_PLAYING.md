@@ -53,12 +53,14 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
 
 ---
 
-## The 4-Trial Capture Battle Loop
+## The 4-Trial Partner Battle & Capture Loop
 
 1. **One-Time Zero-Key Cloud Shell Setup (Live-Verified):** Connect your dedicated sandbox GCP project in 3 steps—paste the auto-filled `gcloud` IAM commands into **Google Cloud Shell** (`Open Cloud Shell ↗`, no JSON keys required) and click **Verify & Connect Project**. The backend live-tests Cloud Resource Manager v3 permissions (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving so typos or missing roles are caught immediately.
-2. **Prepare GCP Lab**: Click `1. Prepare GCP Lab` and track your mission progress across the 4-step bar (`1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup`).
-3. **Fix Real Resources in Google Cloud Console**: Jump straight to the exact GCP Console pages via 1-click deep links, diagnose the drift, and fix it.
-4. **Throw CloudBall!**: If live `pytest` assertions pass, you catch the CloudMon and earn full XP. If they fail, Buddy Pikachu takes `-25 HP` (up to **4 trials**) and the Battle Arena shows the exact `pytest` failure log so you can iterate.
+2. **Pick Your Partner & Meet the Matchup:** Walk into a wild CloudMon and the **Partner Picker** opens first—choose from 8 unlocked starters (Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Treecko, Torchic, Mudkip), milestone unlocks (Charizard, Blastoise, Venusaur, Gengar, Gardevoir, Dragonite, Mewtwo, Rayquaza), **or any CloudMon you've already caught!** All 30 manifest CloudMon ship with local FireRed-style back-sprites. Once selected, your partner delivers a battle cry powered by on-device **Gemma 4** (with an instant monster-specific fallback line).
+3. **Prepare GCP Lab & Fix Real Resources:** Click `1. Prepare GCP Lab` and follow the 4-step student bar (`1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup`). Jump straight to the exact GCP Console pages via 1-click deep links, diagnose the drift, and fix it.
+4. **Attack with Canon Moves → Catch on Pass:** Click **`2. Use Thunderbolt!`** (or `Flamethrower`, `Hydro Pump`, `Vine Whip`, `Shadow Ball`, `Psychic`, `Hyper Beam` — matching your partner's type VFX!). No ball is thrown during combat:
+   - **If `pytest` fails:** the wild CloudMon **counter-attacks** back (`-25 HP` up to **4 trials**), and the spacious **`📋 Log & Flow`** tab displays the live step-by-step execution flow, extracted root-cause error summary, one-click log copy, and **`✨ Ask AI Tutor Why It Failed`**.
+   - **If `pytest` passes:** *now* the **CloudBall** (`poke-ball`, `great-ball`, or `ultra-ball` by difficulty) flies in an arc, shrinks the CloudMon inside, wobbles 3 times, awards full XP, and immediately unlocks that CloudMon to fight as your partner!
 
 ---
 
@@ -66,10 +68,12 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
 
 - **Challenge Mode (`100% XP`)**: Solve the mission from the problem brief alone.
 - **Unlock Detailed Guide (`-50% XP`)**: Reveal step-by-step instructions if you want a walkthrough.
-- **✨ AI Tutor (Free, `0% XP` Penalty)**: Powered by **on-device Gemma 4 E2B** running locally in your browser via WebGPU—click `Explain this GCP concept` or `Why did my last check fail?` for plain-English guidance without spoiling the solution, costing XP, or incurring a single cent of cloud LLM API spend (even for a **100-student classroom** asking thousands of questions).
+- **✨ AI Tutor (Free, `0% XP` Penalty)**: Powered by **on-device Gemma 4 E2B** running locally in your browser via WebGPU—click `Explain this GCP concept` or `Why did my last check fail?` for plain-English guidance grounded in the Challenge Brief (and the Detailed Guide *only* after unlock) without spoiling the solution, costing XP, or incurring a single cent of cloud LLM API spend.
 
 And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode = true`) bypasses overworld exploration and opens CloudDex directly so students can launch graded tasks immediately—while the entire serverless grading platform runs for roughly **`~$15 / month` (`~$0.15 / student`)** across 100 active students.
 
 ---
+
+**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
 
 *Next in Part 2: How do we safely grade live student GCP projects for `~$0.15 / student / month` (`~$15 / month` for 100 students, `$0` idle with cleanup) without JSON service account keys or exposing Firebase secrets on GitHub?*

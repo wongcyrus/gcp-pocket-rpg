@@ -61,11 +61,16 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 5. **Fail-Closed `K_SERVICE` Auth Guard**:
    - `platform-api` defaults `AUTH_MODE` to `"firebase"` and raises `RuntimeError` / HTTP `500` if insecure local auth is ever attempted on Cloud Run (`K_SERVICE` / `K_REVISION` set).
    - `web-game/app.js` stores tokens in `sessionStorage` (never `localStorage`), polls `GET /api/mission/status` with Bearer auth, and fails closed if `/api/auth/config` is unreachable.
-6. **4 Server-Side Anti-Bypass Controls**:
+6. **Server-Side Anti-Bypass, Anti-DoS & Safe Skip Controls**:
    - **Pokédex Fog-of-War**: Unseen tasks are redacted (`???`) in `GET /api/dex` and blocked on `GET /api/mission/brief` (`403`) in Game Mode.
    - **Secret Manager HMAC Encounter Tickets**: `GET /api/overworld/spawns` (rate-limited) mints 15-minute HMAC-SHA256 tokens signed with `pocket-rpg-encounter-secret`; `POST /api/mission/start` rejects missing or forged tickets (`403`).
    - **Server-Side Tier Progression Gates**: Students unlock `beginner → intermediate → advanced` server-side in Game Mode (bypassed automatically when `exam_mode = true`).
+   - **Atomic Single-Active-Mission Lock (`active_locks/{user_id}`)**: A `@firestore.transactional` lock guarantees at most **1 active mission per student** even under parallel `/api/mission/start` bursts (`409 Conflict`), preventing duplicate Terraform runs and `.tfstate` corruption.
+   - **Safe Skip with Automatic Cleanup**: Skipping during `setting_up`, `checking`, or `cleaning_up` is rejected (`409`). Skipping from `ready` sends `{"action": "skip"}` to the Cloud Workflows callback (`check_skip_action`) so execution jumps directly to **`phase_cleanup`**, destroys temporary lab resources, and releases the lock only after cleanup finishes.
+   - **Persistent Rate Limits & Cooldowns (`rate_limits/{user_id}`)**: Enforces `60s` skip cooldown, `30s` fail cooldown, `15s` check submit cooldown, `3` starts / 10 min, `20` starts / 24h, and `5` project verifications / 10 min (`429 Too Many Requests` with `Retry-After`).
+   - **Sanitized Per-Session Execution Flow (`timeline`)**: `grader-worker` and `platform-api` atomically append `{step, status, at, duration_s, trial}` via `firestore.ArrayUnion`, allowing players to inspect their own live workflow timeline inside **`📋 Log & Flow`** without exposing `callback_url`, `workflow_execution`, or extra IAM roles.
    - **Disabled Self-Reset & Solve-Time Telemetry**: `POST /api/reset` returns `403` by default (`allow_student_reset = false`), while sessions record `solve_duration_sec`, `trials_used`, `hint_used`, and anomaly flags.
+   - **HTTPS REST Polling vs. WebSockets**: Stateless `2.5s` polling during active `setting_up`/`checking`/`cleaning_up` windows keeps Cloud Run scale-to-zero (`min = 0`) with zero idle WebSocket billing—and since Chrome DevTools captures both WS and REST frames anyway, real security comes from keeping `answer.tf`, `test_05_check.py`, locked guides, and grading strictly server-side.
 
 ---
 
@@ -108,9 +113,11 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 ## 5. Automated Verification
 
-- **51 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, `grader_service_account` auth gating, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse enforcement, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, trainer resets, and Firebase Hosting uploads.
-- **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Test Log` tab, and `✨ AI Tutor (Free)`.
+- **54 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, `grader_service_account` auth gating, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse enforcement, atomic `active_locks` single-session locking, safe skip cleanup callbacks, persistent rate limits & cooldowns, sanitized per-session `timeline` tracking, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, trainer resets, and Firebase Hosting uploads.
+- **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow` tab, and `✨ AI Tutor (Free)`.
 
 ---
+
+**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
 
 *Next in Part 3: Where do dozens of live-verified GCP tasks come from without writing every Terraform file and pytest check by hand?*
