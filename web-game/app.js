@@ -2414,7 +2414,7 @@ terraform init && terraform apply -auto-approve`;
       empty.innerHTML = `
         <p style="font-size:28px; margin:0 0 8px;">📋</p>
         <p><strong>No grader test output yet</strong></p>
-        <p style="font-size:12px;">Click <code>1. Prepare GCP Lab</code> and then <code>2. Throw CloudBall!</code> to view the full live pytest log here.</p>`;
+        <p style="font-size:12px;">Click <code>1. Prepare GCP Lab</code> and then attack with your partner's move (e.g. <code>2. Use Thunderbolt!</code>) to view the live pytest log here.</p>`;
       pane.appendChild(empty);
       elContent.appendChild(pane);
       return;
