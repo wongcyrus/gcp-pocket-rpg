@@ -4831,6 +4831,18 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  function hideLoadingScreen() {
+    const el = document.getElementById("app-loading-screen");
+    if (!el) return;
+    el.classList.add("is-fade-out");
+    setTimeout(() => el.classList.add("hidden"), 380);
+  }
+
+  function setLoadingStatus(text) {
+    const el = document.getElementById("loading-status-text");
+    if (el) el.textContent = text;
+  }
+
   // Boot
   async function init() {
     buildOverworldMap();
@@ -4851,6 +4863,7 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-story");
       }
     });
+    setLoadingStatus("Connecting to GCP Pocket RPG...");
     await fetchAuthConfig();
     if (state.authConfigError) {
       const banner = document.getElementById("signin-status-banner");
@@ -4859,14 +4872,18 @@ terraform init && terraform apply -auto-approve`;
         banner.textContent = "Unable to load authentication config. Please reload or contact your instructor.";
       }
       openModal("modal-signin");
+      hideLoadingScreen();
       return;
     }
     if (!isLocalAuthActive() && !state.idToken) {
       openModal("modal-signin");
+      hideLoadingScreen();
       return;
     }
 
+    setLoadingStatus("Loading CloudDex & region map...");
     await bootstrapAuthenticatedSession({ showWelcome: false });
+    hideLoadingScreen();
     setTimeout(() => {
       localAi.startBackgroundLoad().catch(() => {});
     }, 1500);
