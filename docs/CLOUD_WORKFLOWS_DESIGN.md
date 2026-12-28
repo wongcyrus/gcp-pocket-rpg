@@ -4,39 +4,9 @@
 
 ---
 
-## End-to-End Flow Diagram
+## End-to-End Architecture Diagram
 
-```mermaid
-flowchart TD
-    A["POST /api/mission/start<br/>(atomic active_locks/{uid})"] --> B["create_callback + register_callback<br/>(POST /api/mission/callback)"]
-    B --> C["phase_setup<br/>(test_01_setup.py + TF apply)"]
-    C -->|"passed = false"| ERR["except: failed_phase = setup"]
-    C -->|"passed = true"| D["phase_ready<br/>(test_02_ready.py)"]
-    D -->|"passed = false"| ERR2["except: failed_phase = ready"]
-    D -->|"passed = true"| E["await_student_submit<br/>(Paused · $0 compute · timeout 7200s)"]
-
-    E -->|"action = skip<br/>(Give Up & Clean Up)"| SKIP["failed_phase = skipped<br/>jump to cleanup"]
-    E -->|"timeout (2h) or error"| ERR3["except: failed_phase = timeout_or_error"]
-    E -->|"submitted = true<br/>(Attack & Verify)"| F["phase_check<br/>(test_05_check.py · --tb=short)"]
-
-    F -->|"passed = true"| CLEAN
-    F -->|"passed = false & trial < 4"| RETRY["create_retry_callback<br/>+ register new callback_url<br/>(status = ready + failure_detail)"]
-    RETRY --> E
-    F -->|"passed = false & trial == 4"| CLEAN
-
-    ERR --> CLEAN
-    ERR2 --> CLEAN
-    ERR3 --> CLEAN
-    SKIP --> CLEAN
-
-    subgraph CLEAN["run_cleanup_safely (ALWAYS RUNS · wrapped in try/except)"]
-      G["phase_cleanup<br/>(test_06_cleanup.py + TF destroy)"] -->|"ok"| H["record_cleanup<br/>cleanup_passed = body.passed"]
-      G -->|"HTTP 500/504/network error"| I["mark_cleanup_failed<br/>cleanup_passed = false"]
-    end
-
-    H --> J["maybe_report_complete<br/>(POST /api/mission/complete<br/>releases active_locks/{uid})"]
-    I --> J
-```
+![Durable Cloud Workflows Grader State Machine](./images/workflows_state_machine_gcp.jpg)
 
 ---
 

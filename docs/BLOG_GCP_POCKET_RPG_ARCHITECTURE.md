@@ -24,22 +24,7 @@ In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. 
 
 Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](./CLOUD_WORKFLOWS_DESIGN.md)):
 
-```mermaid
-flowchart TD
-    A["POST /api/mission/start<br/>(active_locks/{uid})"] --> B["create_callback + register_callback"]
-    B --> C["phase_setup (test_01_setup.py)"]
-    C -->|"passed"| D["phase_ready (test_02_ready.py)"]
-    C -->|"failed"| CLEAN
-    D -->|"passed"| E["await_student_submit<br/>($0 wait · timeout 7200s)"]
-    D -->|"failed"| CLEAN
-    E -->|"action = skip"| CLEAN
-    E -->|"2h timeout / error"| CLEAN
-    E -->|"Attack & Verify"| F["phase_check (test_05_check.py)"]
-    F -->|"passed"| CLEAN
-    F -->|"failed & trial < 4"| R["new callback_url + status = ready"] --> E
-    F -->|"failed & trial == 4"| CLEAN
-    CLEAN["run_cleanup_safely (try/except)<br/>phase_cleanup (test_06_cleanup.py)"] --> H["POST /api/mission/complete<br/>(release active_locks/{uid})"]
-```
+![Durable Cloud Workflows Grader State Machine](./images/workflows_state_machine_gcp.jpg)
 
 Key production-hardening choices in `src/grader_worker/app.py` and `src/workflows/grader_workflow.yaml`:
 - **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) and `platform-api` using OIDC tokens.
