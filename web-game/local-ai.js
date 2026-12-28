@@ -370,6 +370,23 @@ export function createLocalAiManager({
       return { text: safeFallback, source: "fallback" };
     }
     const svcList = Array.isArray(services) && services.length ? services.join(", ") : "GCP";
+    // Extract the actionable pytest assertion/exception lines from the error log (never the pytest header!)
+    const extractErrorLog = (raw) => {
+      const text = String(raw || "").trim();
+      if (!text) return "";
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trimEnd())
+        .filter((l) => l.trim() && !/^[=_\-\s]{4,}$/.test(l));
+      const eLines = lines
+        .filter((l) => /^E\s{1,}/.test(l) || /^(FAILED|ERROR)\s+/.test(l))
+        .map((l) => l.replace(/^E\s+/, "").trim());
+      if (eLines.length > 0) {
+        return eLines.slice(-8).join("\n").slice(0, 900);
+      }
+      return lines.slice(-12).join("\n").slice(-900);
+    };
+    const safeErrorLog = extractErrorLog(failureDetail);
     // Defense-in-depth: never include Detailed Guide unless explicitly unlocked by the server.
     const safeBrief = challengeMd ? String(challengeMd).replace(/\s+/g, " ").trim().slice(0, 900) : "";
     const safeGuide =
@@ -385,7 +402,7 @@ export function createLocalAiManager({
         ].join(" ")
       : [
           "You are a non-spoiler Google Cloud Console concept & pytest error tutor inside GCP Pocket Monster RPG.",
-          "Use the Challenge Brief context to explain relevant GCP concepts in plain English and help interpret pytest failure messages.",
+          "Use the Challenge Brief and latest pytest error log context to explain relevant GCP concepts in plain English and clearly state what the error means.",
           "STRICT RULE: The Detailed Guide is LOCKED — NEVER suggest gcloud CLI commands, exact fix commands, step-by-step click spoilers, or Terraform code.",
           "Keep your answer concise (2-3 short sentences, plain text, no markdown code blocks).",
         ].join(" ");
@@ -394,13 +411,13 @@ export function createLocalAiManager({
       `GCP Services: ${svcList} | Project: ${projectId || "<unset>"} | Region: ${region || "us-central1"}`,
       safeBrief ? `Challenge Brief: ${safeBrief}` : "",
       safeGuide ? `Unlocked Detailed Guide: ${safeGuide}` : "",
-      failureDetail ? `Latest pytest failure: ${String(failureDetail).replace(/\s+/g, " ").slice(0, 260)}` : "",
+      safeErrorLog ? `Latest pytest error log:\n${safeErrorLog}` : "",
       `Student question: ${String(question || "Explain the GCP concepts in this task.").slice(0, 220)}`,
     ].filter(Boolean).join("\n");
 
     try {
       const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt, maxTokens: 180, temperature: 0.5 }),
+        engine.generate(prompt, { systemPrompt, maxTokens: 220, temperature: 0.45 }),
         15000,
       );
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);

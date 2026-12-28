@@ -611,12 +611,19 @@ function extractFailureHint(failureDetail) {
   const lines = String(failureDetail || "")
     .split(/\r?\n/)
     .map((l) => l.trim())
+    .filter((l) => l && !/^[=_\-\s]{4,}$/.test(l));
+  const eLines = lines
+    .filter((l) => /^E\s{1,}/.test(l))
+    .map((l) => l.replace(/^E\s+/, "").trim())
     .filter(Boolean);
+  if (eLines.length > 0) {
+    return eLines.slice(-2).join(" | ").slice(0, 320);
+  }
   const keyLine =
-    lines.find((l) => /^E\s+|AssertionError|Error:|FAILED|403|404|mismatch|expected/i.test(l)) ||
+    lines.find((l) => /^(FAILED|ERROR)\s+|AssertionError|NotFound|Forbidden|PermissionDenied|BadRequest|mismatch|expected/i.test(l)) ||
     lines[lines.length - 1] ||
     "";
-  return keyLine.replace(/^E\s+/, "").slice(0, 220);
+  return keyLine.replace(/^E\s+/, "").slice(0, 320);
 }
 
 export function buildOfflineGcpCoachReply({

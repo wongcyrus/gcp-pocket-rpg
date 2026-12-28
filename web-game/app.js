@@ -2109,11 +2109,16 @@ terraform init && terraform apply -auto-approve`;
         !state.activeBrief.locked &&
         (state.activeBrief.instruction_md || state.activeBrief.instruction)
     );
+    const hasErrorLog = Boolean(
+      (state.activeSession && (state.activeSession.failure_detail || (state.activeSession.last_phase === "check" && state.activeSession.last_passed === false && state.activeSession.last_test_log))) ||
+        (state.activeDiagnostic && state.activeDiagnostic.isError !== false && state.activeDiagnostic.detail)
+    );
     const intro = document.createElement("p");
     intro.className = "coach-intro-banner";
+    const errTag = hasErrorLog ? " + Latest Error Log" : "";
     intro.textContent = guideUnlocked
-      ? "Context loaded: Challenge Brief + Unlocked Detailed Guide. Ask Gemma 4 (local in browser — 0% XP penalty) to clarify any GCP concept, Console step, or failed check."
-      : "Context loaded: Challenge Brief only (Detailed Guide stays server-locked until you unlock -50% XP). Ask Gemma 4 (local in browser — 0% XP penalty) about GCP concepts or failed checks.";
+      ? `Context loaded: Challenge Brief + Unlocked Detailed Guide${errTag}. Ask Gemma 4 (local in browser — 0% XP penalty) to clarify any GCP concept, Console step, or failed check.`
+      : `Context loaded: Challenge Brief${errTag} (Detailed Guide stays server-locked until you unlock -50% XP). Ask Gemma 4 (local in browser — 0% XP penalty) about GCP concepts or failed checks.`;
     aiSec.appendChild(intro);
 
     const chipRow = document.createElement("div");
