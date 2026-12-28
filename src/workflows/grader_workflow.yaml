@@ -1,0 +1,262 @@
+# Cloud Workflows Durable Grader: setup -> ready -> await_callback ($0 wait) -> check -> cleanup
+main:
+  params: [input]
+  steps:
+    - init_vars:
+        assign:
+          - worker_url: ${sys.get_env("GRADER_WORKER_URL")}
+          - session_id: ${input.session_id}
+          - user_id: ${input.user_id}
+          - game: ${default(map.get(input, "game"), "sample")}
+          - task_id: ${input.task_id}
+          - target_project_id: ${input.target_project_id}
+          - target_region: ${default(map.get(input, "target_region"), "us-central1")}
+          - impersonate_sa: ${default(map.get(input, "impersonate_sa"), null)}
+          - session_json: ${default(map.get(input, "session_json"), null)}
+          - platform_api_url: ${default(map.get(input, "platform_api_url"), "")}
+          - wait_seconds: ${default(map.get(input, "wait_timeout_seconds"), 7200)}
+          - check_passed: false
+          - trial_count: 0
+          - max_trials: 4
+          - failed_phase: ""
+          - failure_detail: null
+          - best_report: null
+          - cleanup_passed: false
+          - workflow_error: null
+
+    - create_callback:
+        call: events.create_callback_endpoint
+        args:
+          http_callback_method: "POST"
+        result: callback_details
+
+    - maybe_register_callback:
+        switch:
+          - condition: ${platform_api_url != ""}
+            steps:
+              - register_callback:
+                  call: http.post
+                  args:
+                    url: ${platform_api_url + "/api/mission/callback"}
+                    auth:
+                      type: OIDC
+                      audience: ${platform_api_url}
+                    body:
+                      session_id: ${session_id}
+                      callback_url: ${callback_details.url}
+                  result: register_res
+
+    - run_with_cleanup:
+        try:
+          steps:
+            - phase_setup:
+                call: http.post
+                args:
+                  url: ${worker_url + "/phase"}
+                  auth:
+                    type: OIDC
+                  body:
+                    session_id: ${session_id}
+                    user_id: ${user_id}
+                    game: ${game}
+                    task_id: ${task_id}
+                    phase: "setup"
+                    target_project_id: ${target_project_id}
+                    target_region: ${target_region}
+                    impersonate_sa: ${impersonate_sa}
+                    session_json: ${session_json}
+                result: setup_res
+
+            - check_setup_ok:
+                switch:
+                  - condition: ${not setup_res.body.passed}
+                    steps:
+                      - record_setup_failure:
+                          assign:
+                            - failed_phase: "setup"
+                            - best_report: ${default(map.get(setup_res.body, "report_object"), null)}
+                            - failure_detail: ${default(map.get(setup_res.body, "stdout_tail"), default(map.get(setup_res.body, "summary"), default(map.get(setup_res.body, "error"), "Setup phase returned passed=false")))}
+                      - raise_setup_failure:
+                          raise: "setup_failed"
+
+            - phase_ready:
+                call: http.post
+                args:
+                  url: ${worker_url + "/phase"}
+                  auth:
+                    type: OIDC
+                  body:
+                    session_id: ${session_id}
+                    user_id: ${user_id}
+                    game: ${game}
+                    task_id: ${task_id}
+                    phase: "ready"
+                    target_project_id: ${target_project_id}
+                    target_region: ${target_region}
+                    impersonate_sa: ${impersonate_sa}
+                    session_json: ${session_json}
+                result: ready_res
+
+            - check_ready_ok:
+                switch:
+                  - condition: ${not ready_res.body.passed}
+                    steps:
+                      - record_ready_failure:
+                          assign:
+                            - failed_phase: "ready"
+                            - best_report: ${default(map.get(ready_res.body, "report_object"), null)}
+                            - failure_detail: ${default(map.get(ready_res.body, "stdout_tail"), default(map.get(ready_res.body, "summary"), default(map.get(ready_res.body, "error"), "Ready phase returned passed=false")))}
+                      - raise_ready_failure:
+                          raise: "ready_failed"
+
+            - await_student_submit:
+                call: events.await_callback
+                args:
+                  callback: ${callback_details}
+                  timeout: ${wait_seconds}
+                result: submit_event
+
+            - check_skip_action:
+                switch:
+                  - condition: ${map.get(submit_event, "http_request") != null and map.get(submit_event.http_request, "body") != null and default(map.get(submit_event.http_request.body, "action"), "") == "skip"}
+                    steps:
+                      - record_skip:
+                          assign:
+                            - failed_phase: "skipped"
+                            - failure_detail: "Mission skipped by player."
+                      - jump_to_cleanup:
+                          raise: "skipped_by_player"
+
+            - phase_check:
+                call: http.post
+                args:
+                  url: ${worker_url + "/phase"}
+                  auth:
+                    type: OIDC
+                  body:
+                    session_id: ${session_id}
+                    user_id: ${user_id}
+                    game: ${game}
+                    task_id: ${task_id}
+                    phase: "check"
+                    target_project_id: ${target_project_id}
+                    target_region: ${target_region}
+                    impersonate_sa: ${impersonate_sa}
+                    session_json: ${session_json}
+                result: check_res
+
+            - record_check:
+                assign:
+                  - trial_count: ${trial_count + 1}
+                  - check_passed: ${check_res.body.passed}
+                  - best_report: ${default(map.get(check_res.body, "report_object"), null)}
+
+            - check_failed_phase:
+                switch:
+                  - condition: ${not check_passed}
+                    assign:
+                      - failed_phase: "check"
+                      - failure_detail: ${default(map.get(check_res.body, "stdout_tail"), default(map.get(check_res.body, "summary"), "Check phase returned passed=false"))}
+
+            - maybe_retry_check:
+                switch:
+                  - condition: ${not check_passed and trial_count < max_trials}
+                    steps:
+                      - create_retry_callback:
+                          call: events.create_callback_endpoint
+                          args:
+                            http_callback_method: "POST"
+                          result: callback_details
+                      - register_retry_callback:
+                          switch:
+                            - condition: ${platform_api_url != ""}
+                              steps:
+                                - post_retry_callback:
+                                    call: http.post
+                                    args:
+                                      url: ${platform_api_url + "/api/mission/callback"}
+                                      auth:
+                                        type: OIDC
+                                        audience: ${platform_api_url}
+                                      body:
+                                        session_id: ${session_id}
+                                        callback_url: ${callback_details.url}
+                                        status: "ready"
+                                        failure_detail: ${failure_detail}
+                                        report_object: ${best_report}
+                                    result: register_res
+                    next: await_student_submit
+        except:
+          as: e
+          steps:
+            - record_error:
+                assign:
+                  - workflow_error: ${e}
+            - ensure_failed_phase:
+                switch:
+                  - condition: ${failed_phase == ""}
+                    assign:
+                      - failed_phase: "timeout_or_error"
+            - ensure_failure_detail:
+                switch:
+                  - condition: ${failure_detail == null}
+                    assign:
+                      - failure_detail: ${default(map.get(e, "message"), "Workflow timeout or execution error")}
+
+    - phase_cleanup:
+        call: http.post
+        args:
+          url: ${worker_url + "/phase"}
+          auth:
+            type: OIDC
+          body:
+            session_id: ${session_id}
+            user_id: ${user_id}
+            game: ${game}
+            task_id: ${task_id}
+            phase: "cleanup"
+            target_project_id: ${target_project_id}
+            target_region: ${target_region}
+            impersonate_sa: ${impersonate_sa}
+            session_json: ${session_json}
+        result: cleanup_res
+
+    - record_cleanup:
+        assign:
+          - cleanup_passed: ${cleanup_res.body.passed}
+
+    - maybe_report_complete:
+        switch:
+          - condition: ${platform_api_url != ""}
+            steps:
+              - report_complete:
+                  call: http.post
+                  args:
+                    url: ${platform_api_url + "/api/mission/complete"}
+                    auth:
+                      type: OIDC
+                      audience: ${platform_api_url}
+                    body:
+                      session_id: ${session_id}
+                      passed: ${check_passed}
+                      report_object: ${best_report}
+                      failed_phase: ${failed_phase}
+                      failure_detail: ${failure_detail}
+                      cleanup_passed: ${cleanup_passed}
+                  result: complete_res
+
+    - maybe_raise_error:
+        switch:
+          - condition: ${workflow_error != null and failed_phase != "skipped"}
+            raise: ${workflow_error}
+
+    - return_result:
+        return:
+          session_id: ${session_id}
+          task_id: ${task_id}
+          passed: ${check_passed}
+          failed_phase: ${failed_phase}
+          failure_detail: ${failure_detail}
+          cleanup_passed: ${cleanup_passed}
+          report_object: ${best_report}
+          callback_url: ${callback_details.url}

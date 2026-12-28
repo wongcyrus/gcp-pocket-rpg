@@ -1,0 +1,168 @@
+# GCP Pocket Monster RPG
+
+![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
+
+A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **on-device Gemma 4 E2B WebGPU AI Tutor** (`0% XP` penalty).
+
+![GCP Pocket Monster RPG Architecture](./docs/images/arch_gcp_pocket_rpg.jpg)
+
+---
+
+## Core Features
+
+### 1. 6-Scene Inland Pokémon FireRed Overworld
+- **6 Interconnected Regions** (`11,400` total tiles across `50×38` scenes):
+  - **CloudStarter Town** (`us-central1-a`) — CloudCenter, Prof. Cloud's Lab, Cloud Console & IAM landmarks
+  - **Compute Meadow (Route 1)** (`us-central1-b`) — Compute Engine, Pub/Sub, Cloud Functions, Eventarc, Scheduler
+  - **Storage Harbor** (`us-central1-c`) — Cloud Storage, VPC Network, Cloud NAT, Load Balancing, Cloud CDN
+  - **IAM Forest** (`us-central1-d`) — Cloud IAM, BigQuery, Firestore, Cloud SQL, Cloud KMS
+  - **GKE Ridge** (`us-central1-e`) — GKE Cluster, Cloud Run, Secret Manager, Artifact Registry, Cloud Build
+  - **Gemini Sanctuary** (`us-central1-f`) — Gemini Agent Platform, Cloud Monitoring, Cloud Logging, Cloud Trace, Cloud Armor
+- **Controls & Movement**:
+  - `WASD` / `Arrow Keys` with a stuck-key auto-release watchdog (`Map`-tracked key timestamps + `blur` / `visibilitychange` / `pointerdown` guards).
+  - **Mouse Click-to-Move & Click-to-Interact**: 4-directional BFS pathfinding (`findPath`, up to 200 steps) to any walkable tile, Gate (`G`), NPC, CloudStop, GCP Landmark, or roaming CloudMon.
+- **Canon Pokémon Power Ranking & Data-Driven Pack Manifest (`game_manifest.json`)**:
+  - 386 Gen 1–3 Pokémon sprites organized into **6 Canon Base Stat Total (BST) Power Tiers** (`Tier 0` GCP 101 starters like `Lv.3` Caterpie/Pidgey/Rattata/Togepi right beside spawn at `3–7` tiles → `Tier 1` Stage-1 starters → `Tier 2` Mid-Evolutions → `Tier 3` Gym Aces → `Tier 4` Elite Powerhouses → `Tier 5` Legendaries on the outer boss edge).
+  - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id`, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
+- **Visual GCP Elements & Retro Audio**:
+  - **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`) across the HUD, region pills, Nearby Radar, Mini-Map, roaming CloudMon service badges, CloudStops, building signboards, and interactive **GCP Service Pylons** (`gcpLandmarks`).
+  - **Web Audio 8-Bit Chiptune Engine**: First-gesture `AudioContext` unlock, `"overworld"` (~124 BPM) & `"battle"` (~152 BPM) 2-voice BGM loops, and crisp retro SFX (`encounter`, `gotcha`, `hit`, `spin`, `shake`, `talk`, `gate`, `step`).
+
+### 2. Battle Arena & On-Device Gemma 4 AI Tutor (`✨ AI Tutor (Free)`)
+- **4-Step Student Mission Progress Bar & Full Test Log Tab**: `1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup` (synced via authenticated `GET /api/mission/status` polling), plus a spacious `📋 Test Log` tab with root-cause error summary, one-click log copy, and direct `✨ Ask AI Tutor` troubleshooting.
+- **1-Click Google Cloud Console Deep Links**: Opens the exact GCP Console pages for `mon.services` scoped to the student's connected project.
+- **4-Trial Capture Loop**:
+  - `Challenge Mode (100% XP)` vs `Unlock Detailed Guide (-50% XP)`.
+  - Each failed `Throw CloudBall!` deals `-25 HP` to Buddy Pikachu (up to 4 trials) and shares the sanitized `pytest` failure log.
+- **On-Device Gemma 4 E2B LiteRT (`web-game/local-ai.js`)**:
+  - Runs 100% locally in the browser via WebGPU + OPFS cache (zero Cloud AI fallback, `$0` API cost).
+  - Powers `✨ AI Tutor (Free)` (`0% XP` penalty) with plain-English concept explanations and `pytest` error decoding, plus asynchronous battle callouts.
+
+### 3. Production Security & Hardened Firebase
+- **Isolated Random-Suffixed GCP Projects** (`terraform/main.tf`):
+  - Provisions `google_project.host` (`<host_project_prefix>-<random_hex>`) and `google_project.sandbox` (`<sandbox_project_prefix>-<random_hex>`) with `deletion_policy = "DELETE"`.
+- **Hardened Firebase Hosting & Identity Platform**:
+  - Zero-npm Python uploader (`scripts/deploy_firebase_hosting.py`) setting `Cache-Control`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+  - **Fail-Closed Auth**: `AUTH_MODE=firebase` by default with a Cloud Run `K_SERVICE` hard guard rejecting insecure local mode; `google_apikeys_key` restricted strictly to the Hosting site referrers and `identitytoolkit`/`securetoken` APIs; `disabled_user_signup = true` by default (`allow_self_signup = false` opt-in).
+  - **Deny-All `firestore.rules`**: `allow read, write: if false;` — Firestore is accessed strictly server-side via Cloud Run IAM (`roles/datastore.user`).
+  - **Frontend Security**: Tokens stored in `sessionStorage` (cleared on tab close/sign-out), zero client-side Firestore SDK, fail-closed `fetchAuthConfig()`.
+  - **4 Server-Side Anti-Bypass Controls**: Pokédex Fog-of-War (`???` for unseen tasks in Game Mode), Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), server-side difficulty tier gates (`beginner → intermediate → advanced`), and disabled student self-reset (`allow_student_reset = false` default) with solve-time telemetry.
+
+### 4. 3-Step Zero-Key Cloud Shell Onboarding (Live-Verified) & Opt-In Exam Mode
+- **Designed for Isolated Sandbox Projects:** Built specifically for throwaway lab projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required) or **event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**)—never production accounts.
+- **Connect GCP Project (`#modal-connect`)**:
+  - Auto-opens right after sign-in when no project is bound yet.
+  - Authenticated-only `GET /api/gcpaccount/status` supplies `grader_service_account` (never exposed unauthenticated on `/api/auth/config`).
+  - Displays ready-to-paste `gcloud projects add-iam-policy-binding` commands for Google Cloud Shell (`Open Cloud Shell ↗`), plus an optional self-contained Terraform alternative.
+  - **Live IAM Preflight Verification (`POST /verify-project`):** Clicking **Verify & Connect Project** calls `grader-worker` over OIDC to live-test Cloud Resource Manager v3 `GET project` + `:testIamPermissions` (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving—rejecting typos or missing roles (`422`) without locking a broken record.
+  - **Permanent Historical Project Tracking (`project_history`):** Records every project ID a student has ever bound (`first_bound_at`, `last_bound_at`, `bind_count`, `historical_project_ids`) using an atomic Firestore transaction; blocks other trainers (`409 Conflict`) from reusing any current **or historical** project ID even after a teacher-unlocked project switch or account reset.
+  - Enforces 1-to-1 project exclusivity and teacher-locked project binding (single-use unlock cleared on switch).
+- **Opt-In Exam / Test Mode (`exam_mode = false` default)**:
+  - When `exam_mode = true`, students skip the overworld/story and land directly on CloudDex with direct `Encounter` buttons.
+
+---
+
+## Running Cost Estimate (100 Active Students / Month)
+
+Designed for classroom budgets with scale-to-zero Cloud Run, `$0` durable waiting in Cloud Workflows (`events.await_callback`), and `$0` AI Tutor spend via on-device Gemma 4 E2B WebGPU.
+
+| Scenario (`us-central1` + `nam5`, 20 labs / student = 2,000 lab runs / mo) | Host Platform / mo | Per Student / mo |
+| --- | ---: | ---: |
+| **Idle (Between Semesters)** | **`$0.06`** (`$0.00` w/ Artifact Registry cleanup) | `$0.00` |
+| **100 Active Students (With GCP Free Tier)** | **`~$15.15 / mo`** | **`~$0.15`** |
+| **100 Active Students (Zero Free Tier / Pure Pay-As-You-Go)** | **`~$21.30 / mo`** | **`~$0.21`** |
+| **AI Tutor (`~6,000` prompts / mo via on-device Gemma 4 E2B)** | **`$0.00 / mo`** | **`$0.00`** |
+
+- **Primary cost driver:** `grader-worker` Cloud Run compute (`2 vCPU / 2 GiB`, `~180s` active per lab -> `~$13.86/mo` net with free tier, `~$19.08/mo` gross); Firebase Hosting, Identity Platform, Firestore (`nam5`), GCS, Secret Manager, and Cloud Logging all fit inside GCP Always Free allowances.
+- **Exam Mode burst sizing:** For 100 students launching labs simultaneously, increase `grader_worker_max_instances = 35` and `platform_api_max_instances = 10` (zero extra idle or monthly cost under request-based billing).
+- **Full breakdown, exact formulas, and student sandbox guardrails:** [docs/RUNNING_COST_100_STUDENTS.md](./docs/RUNNING_COST_100_STUDENTS.md).
+
+---
+
+## Quick Start & Deployment
+
+### Prerequisites
+- Google Cloud SDK (`gcloud`) authenticated with an active billing account (`<YOUR_BILLING_ACCOUNT_ID>`)
+- Terraform `>= 1.6`
+- Python `>= 3.11` (for `pytest` and `scripts/deploy_firebase_hosting.py`)
+- Node.js `>= 20` (for JS syntax checks and optional Playwright E2E)
+
+### 1. Deploy to Isolated Host & Sandbox GCP Projects
+
+PowerShell (Windows):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 `
+  -BillingAccount "<YOUR_BILLING_ACCOUNT_ID>" `
+  -Region "us-central1" `
+  -AuthMode "firebase" `
+  -ImageTag "v1" `
+  -PacksDir "<PATH_TO_PACKS_DIR>"
+```
+
+Bash (Linux / macOS):
+```bash
+BILLING_ACCOUNT="<YOUR_BILLING_ACCOUNT_ID>" \
+REGION="us-central1" \
+AUTH_MODE="firebase" \
+IMAGE_TAG="v1" \
+PACKS_DIR="<PATH_TO_PACKS_DIR>" \
+./scripts/deploy.sh
+```
+
+Optional deployment flags:
+- `-SkipBuild` / `SKIP_BUILD=1`: Skip Cloud Build image builds for fast Terraform/static-only updates.
+- `-AllowSelfSignup` / `ALLOW_SELF_SIGNUP=true`: Opt-in to public Identity Platform registration (disabled `false` by default).
+- `-ExamMode` / `EXAM_MODE=true`: Enable direct-launch Exam Mode in CloudDex (disabled `false` by default).
+- `-AllowStudentReset` / `ALLOW_STUDENT_RESET=true`: Allow students to call `POST /api/reset` to clear marks (disabled `false` by default).
+
+### 2. Provision & Reset Trainer Accounts
+Because public self-signup is disabled by default, instructors provision strong-password (`>= 12` chars) trainer accounts via:
+```bash
+python scripts/create_firebase_trainer.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --email "trainer@example.com" \
+  --generate-password \
+  --output-file "./tester_credentials.csv"
+```
+
+To reset a trainer's Firestore state between live demos or retakes (unlinks their GCP project and clears marks/sessions/discovered progress while keeping their login active):
+```bash
+python scripts/reset_trainer.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --email "trainer@example.com"
+```
+
+### 3. Run Tests & Verification
+```bash
+# Backend, IAM preflight, project history, manifest sync, reset helper & deployment unit tests (51 tests)
+python -m pytest tests -v
+
+# Validate static task-pack manifest (zero duplicate pokemon_id, valid tiers)
+python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/sample" --check
+
+# Terraform formatting & validation
+terraform -chdir=terraform fmt -check -recursive
+terraform -chdir=terraform validate
+
+# Frontend JS syntax check
+node --check web-game/app.js
+
+# Live Playwright E2E (against deployed Firebase Hosting URL)
+GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
+```
+
+---
+
+## Engineering Blog Series
+
+Read the full 5-part Dev.to / GDE engineering series:
+- **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Pocket Monster RPG (6 Regions, 36 GCP Icons & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
+- **Part 2 (this repository)**: [Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Grading, Hardened Firebase & Isolated Terraform](./docs/BLOG_GCP_POCKET_RPG_ARCHITECTURE.md)
+- **Parts 3–5** (in `gcp-game-rule-builder`): *Why We Built a 4-Loop GCP Learning Exercise Generator*, *Inside Google ADK (SkillToolset & Middleware)*, and *One Complete `$0.26` Cycle End-to-End*.
+
+---
+
+## License & Third-Party Notices
+
+- **Original code, Terraform, workflows, and docs:** [MIT License](./LICENSE)
+- **Third-party assets & references:** See [NOTICE.md](./NOTICE.md). Pokémon / Pocket Monsters names, sprites, and tilesets (referenced from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) and [blackscythe123/FireRed-RPG](https://github.com/blackscythe123/FireRed-RPG)) are **not** public domain and remain the intellectual property of **Nintendo, Creatures Inc., and GAME FREAK inc.** (not covered by the MIT License). Google Cloud names and icons belong to **Google LLC**. This is an independent educational fan project, not affiliated with or endorsed by either organization.

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GCP Pocket Monster RPG</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="alternate icon" type="image/png" href="./assets/items/great-ball.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="rpg-shell">
+    <!-- Top RPG HUD -->
+    <header class="hud-bar">
+      <div class="gcp-top-stripe" aria-hidden="true"></div>
+      <div class="hud-brand">
+        <img src="./assets/gcp-icons/gcp-cloud.svg" class="hud-gcp-logo" alt="Google Cloud" />
+        <div>
+          <h1 class="hud-title">GCP POCKET RPG</h1>
+          <div class="hud-subtitle" id="hud-zone-label">CloudStarter Town</div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" title="CloudMon Caught">
+          <span class="stat-label">CAUGHT</span>
+          <span class="stat-value" id="hud-caught">0 / 0</span>
+        </div>
+        <div class="stat-pill" title="Region Gym Badges (Catch 1+ CloudMon per region)">
+          <span class="stat-label">BADGES</span>
+          <span class="stat-value" id="hud-badges">0 / 6</span>
+        </div>
+        <div class="stat-pill" title="CloudBalls Inventory (Spin CloudStops for +3)">
+          <span class="stat-label">BALLS</span>
+          <span class="stat-value" id="hud-balls">10</span>
+        </div>
+        <div class="stat-pill stat-pill-xp" title="Total XP / Marks">
+          <span class="stat-label">XP</span>
+          <span class="stat-value" id="hud-xp">0</span>
+        </div>
+        <div class="stat-pill stat-pill-trainer" id="hud-trainer-pill" title="Trainer ID">
+          <span class="stat-label">TRAINER</span>
+          <span class="stat-value" id="hud-trainer">Not signed in</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <span id="hud-gemma-pill" class="hud-gemma-pill is-loading" title="On-Device Gemma 4 LiteRT">
+          <img src="./assets/gcp-icons/gemma.svg" class="hud-gemma-icon" alt="" />
+          <span class="gemma-dot"></span>
+        </span>
+        <button id="btn-story" class="btn btn-hud btn-secondary" type="button" title="Operation DriftLock Story">
+          📖 Story
+        </button>
+        <button id="btn-sound-toggle" class="btn btn-hud btn-secondary" type="button" title="Toggle Retro SFX">
+          🔊 On
+        </button>
+        <button id="btn-connect-gcp" class="btn btn-hud btn-gcp-disconnected" type="button">
+          <span class="status-dot"></span>
+          <span id="btn-connect-label">Connect GCP</span>
+        </button>
+        <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" title="CloudDex &amp; Marks">
+          CloudDex
+        </button>
+        <button id="btn-sign-out" class="btn btn-hud btn-secondary hidden" type="button">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Overworld Stage -->
+    <main class="overworld-stage">
+      <canvas id="game-canvas" width="1024" height="576" tabindex="0" aria-label="GCP Region Overworld Map"></canvas>
+
+      <!-- Floating Quest / Objective Card (Top-Left) -->
+      <aside id="quest-card" class="quest-card hidden" aria-label="Current Objective">
+        <div class="quest-header">
+          <span class="quest-badge" id="quest-step-badge">STEP 1</span>
+          <span class="quest-title">MISSION OBJECTIVE</span>
+        </div>
+        <div id="quest-gcp-badge" class="quest-gcp-badge">
+          <img src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+          <span id="quest-gcp-project">No GCP Project</span>
+        </div>
+        <div id="quest-region-icons" class="quest-region-icons" aria-label="Region GCP Services"></div>
+        <p class="quest-text" id="quest-text">
+          Link your GCP lab project to start catching CloudMon.
+        </p>
+        <div class="quest-actions">
+          <button id="btn-quest-action" class="btn btn-sm btn-primary" type="button">
+            Connect GCP
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right-Hand Overworld Stack: Nearby Radar + Corner Mini-Map -->
+      <div class="overworld-right-stack">
+        <aside id="nearby-radar" class="nearby-radar" aria-label="Nearby CloudMon Radar">
+          <div class="radar-header">📡 NEARBY RADAR</div>
+          <div id="radar-list" class="radar-list"></div>
+        </aside>
+
+        <div id="minimap-wrap" class="minimap-wrap" aria-label="Region Mini-Map">
+          <div class="minimap-header">
+            <img src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+            <span>GCP REGION MAP</span>
+          </div>
+          <canvas id="minimap-canvas" width="160" height="106"></canvas>
+        </div>
+      </div>
+
+      <!-- Floating Interact Prompt -->
+      <div id="interact-prompt" class="interact-prompt hidden" aria-live="polite"></div>
+
+      <!-- Floating Zone Quick-Travel & Legend -->
+      <aside class="overworld-overlay-top">
+        <div class="zone-pills" id="zone-quick-bar" aria-label="GCP Regions">
+          <button class="zone-chip active" data-zone="CloudStarter Town" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />CloudStarter Town
+          </button>
+          <button class="zone-chip" data-zone="Compute Meadow" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/run.svg" alt="" />Compute Meadow
+          </button>
+          <button class="zone-chip" data-zone="Storage Harbor" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/storage.svg" alt="" />Storage Harbor
+          </button>
+          <button class="zone-chip" data-zone="IAM Forest" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/iam.svg" alt="" />IAM Forest
+          </button>
+          <button class="zone-chip" data-zone="GKE Ridge" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/gke.svg" alt="" />GKE Ridge
+          </button>
+          <button class="zone-chip" data-zone="Gemini Sanctuary" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/gemma.svg" alt="" />Gemini Sanctuary
+          </button>
+        </div>
+      </aside>
+
+      <!-- FireRed x Google Cloud Region Entry Plaque -->
+      <div id="zone-entry-banner" class="zone-entry-banner hidden" aria-live="polite">
+        <img id="zone-entry-icon" class="zone-entry-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+        <div class="zone-entry-meta">
+          <div class="zone-entry-title-row">
+            <strong id="zone-entry-name">CloudStarter Town</strong>
+            <span id="zone-entry-gcp-zone" class="zone-entry-gcp-zone">us-central1-a</span>
+          </div>
+          <div id="zone-entry-services" class="zone-entry-services">Cloud Lab · IAM · Gemma 4</div>
+        </div>
+      </div>
+
+      <!-- Bottom Dialogue / Toast + Controls Hint -->
+      <div class="overworld-overlay-bottom">
+        <div class="dialogue-box" id="overworld-dialogue">
+          <div class="dialogue-header-row">
+            <div class="dialogue-speaker-wrap">
+              <img id="dialogue-speaker-icon" class="dialogue-speaker-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+              <div class="dialogue-speaker" id="dialogue-speaker">PROF. CLOUD</div>
+            </div>
+            <div class="dialogue-header-actions">
+              <button id="btn-close-npc-chat" class="btn-close-mini hidden" type="button" aria-label="End NPC Chat">&times;</button>
+            </div>
+          </div>
+          <div class="dialogue-text" id="dialogue-text">
+            Welcome to Cloudlands! Use WASD or Arrow keys to explore. Step into tall grass to encounter wild CloudMon!
+          </div>
+          <div id="webai-status" class="webai-status hidden"></div>
+          <form id="form-npc-chat" class="npc-chat-form hidden">
+            <input id="input-npc-chat" type="text" placeholder="Ask Prof. Cloud about GCP..." autocomplete="off" />
+            <button id="btn-npc-ask" class="btn btn-sm btn-primary" type="submit">Ask</button>
+          </form>
+        </div>
+
+        <!-- Touch / On-screen D-Pad -->
+        <div class="dpad-cluster" aria-label="Movement Controls">
+          <div class="dpad">
+            <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move Up">▲</button>
+            <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move Left">◀</button>
+            <button class="dpad-btn dpad-center" data-action="interact" type="button" aria-label="Interact">
+              <img class="dpad-gcp-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="Interact" />
+            </button>
+            <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move Right">▶</button>
+            <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move Down">▼</button>
+          </div>
+          <div class="controls-hint">WASD / Arrows: Walk &bull; Click Map: Walk / Interact &bull; Space: Interact &bull; M: Dex</div>
+        </div>
+      </div>
+
+      <!-- Encounter Flash Overlay -->
+      <div id="encounter-flash" class="encounter-flash hidden" aria-hidden="true"></div>
+    </main>
+  </div>
+
+  <!-- MODAL 1: Connect GCP Project -->
+  <div id="modal-connect" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+    <div class="modal-card modal-connect-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="connect-title">Connect GCP Project</h2>
+          <p class="modal-sub">
+            Link your target GCP lab project so the Grader Worker can provision &amp; verify CloudMon challenges.
+          </p>
+        </div>
+        <button class="btn-close" data-close="modal-connect" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="gcp-status-banner" class="status-banner status-idle">
+          Not connected yet. Configure your target project below.
+        </div>
+
+        <form id="form-connect-gcp" class="form-grid">
+          <div class="form-field">
+            <label for="input-project-id">Target GCP Project ID *</label>
+            <input id="input-project-id" name="project_id" type="text" required placeholder="e.g. my-gcp-lab-12345" autocomplete="off" />
+          </div>
+          <div class="form-field">
+            <label for="input-region">Default Region *</label>
+            <input id="input-region" name="region" type="text" value="us-central1" list="gcp-regions" required />
+            <datalist id="gcp-regions">
+              <option value="us-central1"></option>
+              <option value="us-east1"></option>
+              <option value="europe-west1"></option>
+              <option value="asia-east1"></option>
+              <option value="asia-southeast1"></option>
+            </datalist>
+          </div>
+          <div class="form-field form-field-full">
+            <label for="input-impersonate-sa">Optional Service Account Impersonation Email</label>
+            <input id="input-impersonate-sa" name="impersonate_sa" type="email" placeholder="grader-impersonate@your-project.iam.gserviceaccount.com" />
+          </div>
+
+          <div id="field-dev-user" class="form-field form-field-full hidden">
+            <label for="input-dev-user">Local Trainer ID (when AUTH_MODE=local)</label>
+            <input id="input-dev-user" name="dev_user" type="text" placeholder="trainer-local" />
+          </div>
+
+          <div class="form-actions form-field-full">
+            <button type="submit" class="btn btn-primary" id="btn-save-gcp">Verify &amp; Connect Project</button>
+          </div>
+        </form>
+
+        <div class="snippet-box">
+          <div class="snippet-header">
+            <strong>One-Time Setup in Google Cloud Shell</strong>
+            <div class="snippet-actions">
+              <a id="btn-open-cloudshell" class="btn btn-sm btn-secondary" href="https://shell.cloud.google.com/" target="_blank" rel="noopener noreferrer">
+                Open Cloud Shell ↗
+              </a>
+              <button id="btn-copy-tf" class="btn btn-sm btn-primary" type="button">Copy Cloud Shell Commands</button>
+            </div>
+          </div>
+          <ol class="cloudshell-steps">
+            <li>Enter your dedicated <strong>Target GCP Project ID</strong> above (each student uses their own lab project).</li>
+            <li>Click <strong>Open Cloud Shell ↗</strong> (or open <code>&gt;_</code> Cloud Shell in Google Cloud Console), paste the command below, and press <strong>Enter</strong> to grant zero-key IAM access to the Grader Service Account.</li>
+            <li>Return here and click <strong>Verify &amp; Connect Project</strong> (we live-test IAM access before saving).</li>
+          </ol>
+          <pre id="tf-snippet" class="code-block"></pre>
+          <details class="tf-alt-details">
+            <summary>Optional: Terraform alternative (for Cloud Shell)</summary>
+            <pre id="tf-alt-snippet" class="code-block"></pre>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Wild CloudMon Encounter / Battle -->
+  <div id="modal-battle" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="battle-mon-name">
+    <div class="modal-card modal-battle-card">
+      <div class="gcp-top-stripe" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div class="battle-header-meta">
+          <span class="badge badge-realm" id="battle-realm">Pub/Sub Forest</span>
+          <span class="badge badge-diff" id="battle-difficulty">BEGINNER</span>
+          <span class="badge badge-xp" id="battle-xp">20 XP (100%)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="btn-skip-mission" class="btn btn-sm btn-secondary" type="button">Skip / Flee</button>
+          <button class="btn-close" data-close="modal-battle" type="button" aria-label="Flee Encounter">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-body battle-layout">
+        <!-- Classic FireRed / Emerald Diagonal Battle Arena -->
+        <section class="battle-arena">
+          <div class="arena-sky firered-arena">
+            <!-- Top-Left: Enemy HUD Plate -->
+            <div class="mon-info-card enemy-hud-plate">
+              <div class="mon-name-row">
+                <h2 id="battle-mon-name">Wild CloudMon</h2>
+                <span class="badge badge-cp" id="battle-cp">Lv.5 · CP 120</span>
+                <span class="caught-pill hidden" id="battle-caught-pill">CAUGHT</span>
+              </div>
+              <div class="mon-services" id="battle-services"></div>
+              <div class="hp-bar-wrap">
+                <span class="hp-label" id="battle-hp-text">SHIELD 100%</span>
+                <div class="hp-track">
+                  <div class="hp-fill" id="battle-hp-fill" style="width: 100%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top-Right: Enemy Platform & Sprite -->
+            <div class="enemy-stage-slot">
+              <img id="battle-gcp-hologram" class="battle-gcp-hologram" src="./assets/gcp-icons/gcp-cloud.svg" alt="" aria-hidden="true" />
+              <div class="battle-platform battle-platform-enemy"></div>
+              <div id="battle-mon-sprite" class="mon-sprite"></div>
+              <div id="battle-cloudball-anim" class="cloudball-throw hidden">
+                <img id="battle-cloudball-img" src="./assets/items/poke-ball.png" alt="CloudBall" />
+              </div>
+            </div>
+
+            <!-- Move VFX Layer (Attack Beams / Bolts / Orbs / Counter-Attack) -->
+            <div id="battle-vfx-layer" class="battle-vfx-layer hidden" aria-hidden="true"></div>
+
+            <!-- Bottom-Left: Buddy Platform & Partner Back Sprite -->
+            <div class="buddy-stage-slot">
+              <div class="battle-platform battle-platform-buddy"></div>
+              <img id="battle-buddy-sprite" class="buddy-back-sprite" src="./assets/monsters/back-25.png" alt="Pikachu" />
+              <div id="battle-dmg-float" class="dmg-float hidden">-25 HP!</div>
+            </div>
+
+            <!-- Bottom-Right: Buddy HUD Plate -->
+            <div class="buddy-hud-plate">
+              <div class="buddy-plate-top">
+                <span class="buddy-name" id="battle-buddy-name">PIKACHU</span>
+                <button id="btn-switch-buddy" class="btn-switch-buddy" type="button" title="Choose your Partner Pokémon">Switch ▾</button>
+                <span class="badge badge-cp" id="buddy-level-badge">Lv.20</span>
+                <span class="badge badge-xp" id="battle-trial-badge">Trial 0 / 4</span>
+              </div>
+              <div class="hp-bar-wrap">
+                <span class="hp-label" id="buddy-hp-text">HP 100/100</span>
+                <div class="hp-track">
+                  <div class="hp-fill buddy-hp-fill" id="buddy-hp-fill" style="width: 100%"></div>
+                </div>
+              </div>
+              <div class="buddy-plate-foot">
+                <span class="battle-candy-wrap">
+                  <img id="battle-candy-icon" class="svc-tag-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+                  <span id="battle-candy-badge">0 Candy</span>
+                </span>
+                <button id="btn-mode-challenge" class="btn-link-mode active" type="button">100% XP Mode</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4-Step Student Mission Progress Bar -->
+          <div id="battle-gcp-pipeline" class="gcp-pipeline-bar" aria-label="Mission Progress">
+            <span class="pipe-step" data-step="1" title="Prepares your GCP sandbox environment for this mission"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />1. Prepare Lab</span>
+            <span class="pipe-sep">&rarr;</span>
+            <span class="pipe-step" data-step="2" title="Your turn: create or configure the target resources in Google Cloud Console"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />2. Solve in GCP</span>
+            <span class="pipe-sep">&rarr;</span>
+            <span class="pipe-step" data-step="3" title="Throw a CloudBall to run live verification against your GCP project">3. Verify &amp; Catch</span>
+            <span class="pipe-sep">&rarr;</span>
+            <span class="pipe-step" data-step="4" title="Automatically cleans up temporary lab resources when done">4. Cleanup</span>
+          </div>
+
+          <!-- Classic Pokémon Bottom Command Deck -->
+          <div class="battle-command-deck">
+            <div class="battle-dialogue-pane">
+              <div id="battle-status-banner" class="status-banner status-idle">
+                Complete the GCP task on the right, then throw a CloudBall to break the shield and catch it!
+              </div>
+              <div id="battle-report-hint" class="report-hint">Runs the live GCP grader against your project.</div>
+              <div id="battle-diagnostic" class="diagnostic-box hidden" aria-live="polite">
+                <div class="diag-row">
+                  <strong id="diag-phase">Phase</strong>
+                  <span id="diag-cleanup" class="diag-cleanup"></span>
+                </div>
+                <div id="diag-detail" class="diag-detail"></div>
+                <div id="diag-report-wrap" class="diag-report-wrap hidden"></div>
+              </div>
+            </div>
+
+            <div id="capture-steps" class="battle-action-grid">
+              <button id="btn-start-setup" class="btn btn-primary" type="button">
+                1. Prepare GCP Lab
+              </button>
+              <button id="btn-throw-ball" class="btn btn-accent" type="button" disabled>
+                2. Use Thunderbolt!
+              </button>
+              <button id="btn-mode-guide" class="btn btn-warning" type="button">
+                Unlock Guide (-50%)
+              </button>
+              <button id="btn-skip-mission" class="btn btn-secondary" type="button">
+                Skip / Flee
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Mission Brief & Guide Panel -->
+        <section class="battle-brief-panel">
+          <div id="battle-gcp-workbench" class="gcp-workbench-bar">
+            <div id="battle-console-links" class="gcp-console-links"></div>
+          </div>
+          <div class="brief-tabs">
+            <button class="brief-tab active" data-tab="challenge" type="button">Challenge Brief</button>
+            <button class="brief-tab" data-tab="instruction" type="button">
+              Detailed Guide <span id="guide-lock-icon">🔒</span>
+            </button>
+            <button class="brief-tab" data-tab="coach" type="button">✨ AI Tutor (Free)</button>
+            <button class="brief-tab" data-tab="log" type="button">
+              📋 Log &amp; Flow <span id="test-log-dot" class="tab-alert-dot hidden" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div id="brief-content" class="brief-markdown">
+            Loading mission brief...
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: CloudDex & Marks -->
+  <div id="modal-dex" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dex-title">
+    <div class="modal-card modal-dex-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="dex-title">CloudDex &amp; Marks</h2>
+          <p class="modal-sub">Track all CloudMon across GCP regions, inspect grader reports, or jump into an encounter.</p>
+        </div>
+        <button class="btn-close" data-close="modal-dex" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="dex-exam-banner" class="dex-exam-banner hidden">
+          📝 EXAM MODE — Direct task launch enabled (overworld exploration skipped).
+        </div>
+        <div class="dex-summary-bar">
+          <div class="dex-progress-wrap">
+            <div class="dex-progress-label">
+              <span>Caught: <strong id="dex-caught-count">0 / 26</strong></span>
+              <span>Total Score: <strong id="dex-total-marks">0 XP</strong></span>
+            </div>
+            <div class="dex-progress-track">
+              <div class="dex-progress-fill" id="dex-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="dex-filters">
+            <select id="dex-filter-realm" aria-label="Filter by Realm">
+              <option value="all">All Realms</option>
+              <option value="Pub/Sub Forest">Pub/Sub Forest</option>
+              <option value="VPC Route">VPC Route</option>
+              <option value="BigQuery Cavern">BigQuery Cavern</option>
+              <option value="Cloud Run Tower">Cloud Run Tower</option>
+              <option value="Monitoring Peak">Monitoring Peak</option>
+              <option value="Cloudlands">Cloudlands</option>
+            </select>
+            <select id="dex-filter-service" aria-label="Filter by GCP Service">
+              <option value="all">All GCP Services</option>
+            </select>
+            <select id="dex-filter-status" aria-label="Filter by Status">
+              <option value="all">All Status</option>
+              <option value="caught">Caught Only</option>
+              <option value="uncaught">Uncaught Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="dex-badges-bar" class="dex-badges-bar" aria-label="6 Region Gym Badges"></div>
+        <div id="dex-grid" class="dex-grid"></div>
+
+        <div class="dex-reset-box">
+          <div>
+            <strong>Danger Zone — Reset Progress</strong>
+            <p>Type <code>RESET</code> to clear all caught CloudMon marks for this game.</p>
+          </div>
+          <div class="reset-controls">
+            <input id="input-reset-confirm" type="text" placeholder="Type RESET" autocomplete="off" />
+            <button id="btn-reset-marks" class="btn btn-danger" type="button">Reset Marks</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Trainer Sign-In -->
+  <div id="modal-signin" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="signin-title">
+    <div class="modal-card modal-signin-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="signin-title">Trainer Sign-In</h2>
+          <p class="modal-sub">Sign in with your classroom Trainer credentials to access GCP Pocket Monster RPG.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="signin-closed-note" class="signin-closed-note">
+          Open registration is disabled. Sign in with credentials provided by your instructor.
+        </div>
+        <div id="signin-mode-tabs" class="signin-mode-tabs hidden" role="tablist" aria-label="Authentication Mode">
+          <button id="tab-auth-signin" class="signin-mode-tab active" type="button">Sign In</button>
+          <button id="tab-auth-signup" class="signin-mode-tab" type="button">Create Account</button>
+        </div>
+        <div id="signin-status-banner" class="status-banner status-idle">
+          Sign in with your classroom Trainer credentials.
+        </div>
+        <form id="form-signin" class="form-grid">
+          <div class="form-field form-field-full">
+            <label for="input-signin-email">Trainer Email *</label>
+            <input id="input-signin-email" name="email" type="email" required placeholder="trainer@example.com" autocomplete="username" />
+          </div>
+          <div class="form-field form-field-full">
+            <label for="input-signin-password">Password *</label>
+            <input id="input-signin-password" name="password" type="password" required placeholder="Enter your password" autocomplete="current-password" />
+          </div>
+          <div id="field-signin-confirm" class="form-field form-field-full hidden">
+            <label for="input-signin-confirm">Confirm Password *</label>
+            <input id="input-signin-confirm" name="confirm_password" type="password" placeholder="Re-enter your password" autocomplete="new-password" />
+            <small id="signin-password-hint" class="signin-password-hint">
+              Password requires &ge; 12 chars with uppercase, lowercase, number, and symbol.
+            </small>
+          </div>
+          <div class="form-actions form-field-full">
+            <button type="submit" class="btn btn-primary" id="btn-signin-submit">Sign In</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Operation DriftLock Story Intro -->
+  <div id="modal-story" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="story-title">
+    <div class="modal-card modal-story-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="story-title">Operation DriftLock</h2>
+          <p class="modal-sub" id="story-slide-label">Prologue — Slide 1 of 3</p>
+        </div>
+        <button class="btn-close" data-close="modal-story" type="button" aria-label="Skip Story">&times;</button>
+      </div>
+      <div class="modal-body story-body">
+        <div id="story-art" class="story-art"></div>
+        <h3 id="story-heading" class="story-heading">Team Drift Scrambled Cloudlands!</h3>
+        <p id="story-text" class="story-text"></p>
+        <div class="story-footer">
+          <button id="btn-story-skip" class="btn btn-secondary" type="button">Skip</button>
+          <button id="btn-story-next" class="btn btn-primary" type="button">Next &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Choose Partner Pokémon -->
+  <div id="modal-buddy" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="buddy-modal-title">
+    <div class="modal-card modal-buddy-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="buddy-modal-title">Choose Your Partner</h2>
+          <p class="modal-sub">Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved &amp; legendary fighters!</p>
+        </div>
+        <button class="btn-close" data-close="modal-buddy" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="buddy-grid" class="buddy-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

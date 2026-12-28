@@ -1,0 +1,1 @@
+window.POCKET_RPG_API_BASE = window.POCKET_RPG_API_BASE || "";

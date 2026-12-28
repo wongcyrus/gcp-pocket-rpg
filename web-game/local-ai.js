@@ -1,0 +1,434 @@
+export const GEMMA4_MODEL = Object.freeze({
+  id: "litert-community/gemma-4-E2B-it-litert-lm",
+  revision: "cbb97a3e73fd566bd089ca762461458c78ed4761",
+  file: "gemma-4-E2B-it-web.litertlm",
+  bytes: 2008432640,
+});
+
+export const GEMMA4_MODEL_URL =
+  `https://huggingface.co/${GEMMA4_MODEL.id}/resolve/${GEMMA4_MODEL.revision}/${GEMMA4_MODEL.file}`;
+
+export function detectWebGpuSupport(nav = globalThis.navigator) {
+  try {
+    return Boolean(nav?.gpu && typeof nav.gpu.requestAdapter === "function");
+  } catch {
+    return false;
+  }
+}
+
+function withTimeout(promise, timeoutMs) {
+  if (!timeoutMs || timeoutMs <= 0) return promise;
+  let timer = null;
+  return new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    timer.unref?.();
+    Promise.resolve(promise).then(
+      (val) => { clearTimeout(timer); resolve(val); },
+      (err) => { clearTimeout(timer); reject(err); },
+    );
+  });
+}
+
+function cleanReplyText(raw) {
+  return String(raw || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function createLocalAiManager({
+  onStatus = null,
+  loadEngine = null,
+  navigator = globalThis.navigator,
+  timeoutMs = 30000,
+} = {}) {
+  let status = "idle"; // "idle" | "checking" | "loading" | "ready" | "unavailable" | "error"
+  let progress = 0;
+  let reason = "";
+  let engine = null;
+  let loadPromise = null;
+  let disposed = false;
+
+  function emit(nextStatus, nextProgress = progress, nextReason = reason) {
+    status = nextStatus;
+    progress = Math.max(0, Math.min(1, Number(nextProgress) || 0));
+    reason = String(nextReason || "");
+    try {
+      onStatus?.(getStatus());
+    } catch {
+      // Never propagate status listener errors.
+    }
+  }
+
+  function getStatus() {
+    return { status, progress, reason };
+  }
+
+  const LITERT_CDN_BASE = "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.15.0";
+
+  async function defaultLoadEngine(reportProgress) {
+    reportProgress?.(0.05, "Loading LiteRT-LM runtime...");
+    const mod = await import(/* @vite-ignore */ `${LITERT_CDN_BASE}/+esm`);
+    const Engine = mod?.Engine;
+    const loadLiteRtLm = mod?.loadLiteRtLm;
+    const SamplerType = mod?.SamplerType;
+    if (typeof Engine?.create !== "function" || typeof loadLiteRtLm !== "function") {
+      throw new Error("LiteRT-LM CDN module missing Engine/loadLiteRtLm");
+    }
+    reportProgress?.(0.15, "Initializing WASM...");
+    await loadLiteRtLm(`${LITERT_CDN_BASE}/wasm/`);
+    const OPFS_FILE_NAME = "gemma4-3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17e4ebf8a35af35b5.litertlm";
+    const totalMb = Math.round(GEMMA4_MODEL.bytes / (1024 * 1024));
+    let modelInput = null;
+
+    // 1. Check OPFS cache first
+    let opfsHandle = null;
+    try {
+      const storage = navigator?.storage;
+      if (storage?.getDirectory) {
+        const dir = await storage.getDirectory();
+        opfsHandle = await dir.getFileHandle(OPFS_FILE_NAME, { create: true });
+        const existing = await opfsHandle.getFile();
+        if (existing.size === GEMMA4_MODEL.bytes) {
+          reportProgress?.(0.92, "Loading cached Gemma 4 E2B...");
+          modelInput = existing.stream();
+        } else {
+          const est = await storage.estimate?.();
+          if (est && Number.isFinite(est.quota) && Number.isFinite(est.usage)) {
+            if (est.quota - est.usage < GEMMA4_MODEL.bytes) {
+              throw new Error("Insufficient browser storage for Gemma 4");
+            }
+          }
+        }
+      }
+    } catch (quotaErr) {
+      if (/Insufficient browser storage/i.test(String(quotaErr?.message || ""))) throw quotaErr;
+      opfsHandle = null;
+    }
+
+    // 2. Download full file to OPFS first
+    if (!modelInput) {
+      reportProgress?.(0.35, `Downloading 0/${totalMb} MB...`);
+      const resp = await fetch(GEMMA4_MODEL_URL);
+      if (!resp.ok || !resp.body) {
+        throw new Error(`Model download failed (${resp.status})`);
+      }
+      if (opfsHandle && typeof TransformStream === "function") {
+        let received = 0;
+        let lastPct = -1;
+        const writer = await opfsHandle.createWritable();
+        try {
+          await resp.body
+            .pipeThrough(new TransformStream({
+              transform(chunk, controller) {
+                received += chunk.byteLength || 0;
+                const ratio = Math.min(1, received / GEMMA4_MODEL.bytes);
+                const pct = Math.round(ratio * 100);
+                if (pct !== lastPct) {
+                  lastPct = pct;
+                  const mb = Math.round(received / (1024 * 1024));
+                  reportProgress?.(0.35 + ratio * 0.57, `Downloading ${mb}/${totalMb} MB`);
+                }
+                controller.enqueue(chunk);
+              },
+            }))
+            .pipeTo(writer);
+          const cachedFile = await opfsHandle.getFile();
+          if (cachedFile.size !== GEMMA4_MODEL.bytes) {
+            throw new Error(`Incomplete download (${cachedFile.size}/${GEMMA4_MODEL.bytes})`);
+          }
+          await navigator?.storage?.persist?.().catch?.(() => false);
+          modelInput = cachedFile.stream();
+        } catch (pipeErr) {
+          await writer.abort?.().catch?.(() => {});
+          throw pipeErr;
+        }
+      } else {
+        throw new Error("OPFS storage unavailable for Gemma 4 cache");
+      }
+    }
+
+    // 3. Initialize LiteRT-LM WebGPU Engine
+    reportProgress?.(0.95, "Initializing WebGPU engine...");
+    const rawEngine = await Engine.create({
+      model: modelInput,
+      mainExecutorSettings: { maxNumTokens: 2048 },
+    });
+    reportProgress?.(1, "Gemma 4 WebAI Ready");
+    return {
+      async generate(prompt, opts = {}) {
+        const conv = await rawEngine.createConversation({
+          preface: {
+            messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
+            extra_context: { enable_thinking: false },
+          },
+          sessionConfig: {
+            maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 140)),
+            samplerParams: SamplerType?.GREEDY != null ? { type: SamplerType.GREEDY } : undefined,
+          },
+        });
+        let text = "";
+        try {
+          if (typeof conv.sendMessageStreaming === "function") {
+            for await (const chunk of conv.sendMessageStreaming(prompt)) {
+              const part = typeof chunk === "string"
+                ? chunk
+                : typeof chunk?.content === "string"
+                  ? chunk.content
+                  : Array.isArray(chunk?.content)
+                    ? chunk.content.filter((p) => typeof p?.text === "string").map((p) => p.text).join("")
+                    : typeof chunk?.text === "string"
+                      ? chunk.text
+                      : "";
+              if (!part) continue;
+              text += part;
+            }
+          } else if (typeof conv.sendMessage === "function") {
+            const res = await conv.sendMessage(prompt);
+            text = typeof res === "string"
+              ? res
+              : typeof res?.content === "string"
+                ? res.content
+                : Array.isArray(res?.content)
+                  ? res.content.filter((p) => typeof p?.text === "string").map((p) => p.text).join("")
+                  : (res?.text || "");
+          }
+        } finally {
+          try { await conv?.delete?.(); } catch {}
+        }
+        if (!text.trim()) throw new Error("Gemma 4 returned an empty response");
+        return text;
+      },
+      async dispose() {
+        await rawEngine.close?.();
+        await rawEngine.dispose?.();
+      },
+    };
+  }
+
+  function startBackgroundLoad() {
+    if (disposed) return Promise.resolve(false);
+    if (status === "ready") return Promise.resolve(true);
+    if (loadPromise) return loadPromise;
+
+    loadPromise = (async () => {
+      emit("checking", 0, "Checking WebGPU...");
+      if (!detectWebGpuSupport(navigator)) {
+        emit("unavailable", 0, "WebGPU not supported");
+        return false;
+      }
+      if (!loadEngine && typeof navigator?.gpu?.requestAdapter === "function") {
+        try {
+          const adapter = await navigator.gpu.requestAdapter();
+          if (!adapter) {
+            emit("unavailable", 0, "No WebGPU adapter");
+            return false;
+          }
+        } catch {
+          emit("unavailable", 0, "WebGPU adapter failed");
+          return false;
+        }
+      }
+      emit("loading", 0.02, "Loading Gemma 4 E2B...");
+      try {
+        const loader = typeof loadEngine === "function" ? loadEngine : defaultLoadEngine;
+        const loaded = await loader((p, label) => {
+          if (!disposed && status === "loading") {
+            emit("loading", p, label || "Loading Gemma 4 E2B...");
+          }
+        });
+        if (disposed) {
+          await loaded?.dispose?.();
+          return false;
+        }
+        if (!loaded || typeof loaded.generate !== "function") {
+          emit("unavailable", 0, "Engine unavailable");
+          return false;
+        }
+        engine = loaded;
+        emit("ready", 1, "Gemma 4 WebAI Ready");
+        return true;
+      } catch (err) {
+        if (!disposed) {
+          const msg = String(err?.message || err || "");
+          const missing = !loadEngine && /cannot find|failed to resolve|only urls with a scheme|unsupported.*scheme|module|litert-lm/i.test(msg);
+          emit(missing ? "unavailable" : "error", 0, msg || "Model load failed");
+        }
+        return false;
+      } finally {
+        loadPromise = null;
+      }
+    })();
+
+    return loadPromise;
+  }
+
+  async function replyAsNpc({
+    npcName = "PROF. CLOUD",
+    npcRole = "Google Cloud Mentor",
+    zone = "Cloudlands Town",
+    caughtCount = 0,
+    totalTasks = 26,
+    activeTask = null,
+    history = [],
+    message = "",
+    fallbackReply = "",
+  } = {}) {
+    const safeFallback = String(fallbackReply || "Keep exploring Google Cloud regions and catching CloudMon!");
+    if (disposed || status !== "ready" || !engine) {
+      return { text: safeFallback, source: "fallback" };
+    }
+    const systemLines = [
+      `You are ${npcName}, a ${npcRole} stationed in ${zone} inside the educational RPG "GCP Pocket Monster RPG".`,
+      "Help students understand Google Cloud concepts (Pub/Sub, VPC, BigQuery, Cloud Run, Cloud Monitoring, IAM, Terraform) without giving away exact Terraform solution code.",
+      "Stay in character. Reply in 1-2 short, vivid sentences with zero thinking tags or markdown.",
+      `Trainer progress: ${caughtCount}/${totalTasks} CloudMon caught.${activeTask ? ` Active mission: ${activeTask}.` : ""}`,
+    ];
+    const recent = Array.isArray(history) ? history.slice(-6) : [];
+    const promptLines = [];
+    if (recent.length) {
+      promptLines.push("Recent conversation:");
+      for (const turn of recent) {
+        if (!turn?.text) continue;
+        const speaker = turn.role === "npc" ? npcName : "Trainer";
+        promptLines.push(`${speaker}: ${String(turn.text).slice(0, 200)}`);
+      }
+    }
+    promptLines.push(`Trainer: ${String(message || "Give me a quick GCP tip for this region!").slice(0, 220)}`);
+    const prompt = promptLines.join("\n");
+    try {
+      const raw = await withTimeout(
+        engine.generate(prompt, { systemPrompt: systemLines.join("\n"), maxTokens: 140, temperature: 0.65 }),
+        timeoutMs,
+      );
+      const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
+      if (text) return { text, source: "gemma4" };
+    } catch (err) {
+      console.warn?.("[LocalAI] replyAsNpc failed, using fallback:", err?.message || err);
+    }
+    return { text: safeFallback, source: "fallback" };
+  }
+
+  async function narrateBattleEvent({
+    event = "encounter",
+    monName = "Wild CloudMon",
+    taskTitle = "",
+    services = [],
+    trial = 0,
+    maxTrials = 4,
+    failureDetail = "",
+    fallbackText = "",
+  } = {}) {
+    const safeFallback = String(fallbackText || `Wild ${monName} appeared! Inspect the GCP lab and throw a CloudBall.`);
+    if (disposed || status !== "ready" || !engine) {
+      return { text: safeFallback, source: "fallback" };
+    }
+    const svcList = Array.isArray(services) && services.length ? services.join(", ") : "GCP";
+    const systemPrompt = [
+      "You are the battle narrator for GCP Pocket Monster RPG (Pokémon FireRed meets Google Cloud).",
+      "Write exactly 1 crisp, exciting sentence (max 24 words) with zero markdown or thinking tags.",
+      "Never reveal exact fix commands or Terraform answers.",
+    ].join(" ");
+    const prompt = [
+      `Event: ${event}`,
+      `CloudMon: ${monName}`,
+      taskTitle ? `Mission: ${String(taskTitle).slice(0, 100)}` : "",
+      `GCP Services: ${svcList}`,
+      trial ? `Trial: ${trial}/${maxTrials}` : "",
+      failureDetail ? `Failure snippet: ${String(failureDetail).replace(/\s+/g, " ").slice(0, 160)}` : "",
+    ].filter(Boolean).join("\n");
+
+    try {
+      const raw = await withTimeout(
+        engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.6 }),
+        6000,
+      );
+      const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
+      if (text) return { text, source: "gemma4" };
+    } catch (err) {
+      console.warn?.("[LocalAI] narrateBattleEvent failed, using fallback:", err?.message || err);
+    }
+    return { text: safeFallback, source: "fallback" };
+  }
+
+  async function coachBattleTask({
+    monName = "Wild CloudMon",
+    taskTitle = "",
+    services = [],
+    challengeMd = "",
+    instructionMd = "",
+    guideUnlocked = false,
+    failureDetail = "",
+    question = "",
+    projectId = "",
+    region = "us-central1",
+    fallbackText = "",
+  } = {}) {
+    const safeFallback = String(fallbackText || "Compare your Google Cloud Console settings against the Challenge Brief.");
+    if (disposed || status !== "ready" || !engine) {
+      return { text: safeFallback, source: "fallback" };
+    }
+    const svcList = Array.isArray(services) && services.length ? services.join(", ") : "GCP";
+    // Defense-in-depth: never include Detailed Guide unless explicitly unlocked by the server.
+    const safeBrief = challengeMd ? String(challengeMd).replace(/\s+/g, " ").trim().slice(0, 900) : "";
+    const safeGuide =
+      guideUnlocked && instructionMd
+        ? String(instructionMd).replace(/\s+/g, " ").trim().slice(0, 1000)
+        : "";
+    const systemPrompt = safeGuide
+      ? [
+          "You are a Google Cloud Console tutor inside GCP Pocket Monster RPG.",
+          "The student has already unlocked the Detailed Guide for this task, so you may explain the GCP concepts, clarify any step from the Unlocked Detailed Guide, and decode pytest failure logs in plain English.",
+          "STRICT RULE: Stay focused on Google Cloud Console guidance (no gcloud CLI commands or raw Terraform code).",
+          "Keep your answer concise (2-4 short sentences, plain text, no markdown code blocks).",
+        ].join(" ")
+      : [
+          "You are a non-spoiler Google Cloud Console concept & pytest error tutor inside GCP Pocket Monster RPG.",
+          "Use the Challenge Brief context to explain relevant GCP concepts in plain English and help interpret pytest failure messages.",
+          "STRICT RULE: The Detailed Guide is LOCKED — NEVER suggest gcloud CLI commands, exact fix commands, step-by-step click spoilers, or Terraform code.",
+          "Keep your answer concise (2-3 short sentences, plain text, no markdown code blocks).",
+        ].join(" ");
+    const prompt = [
+      `CloudMon: ${monName} | Mission: ${String(taskTitle).slice(0, 120)}`,
+      `GCP Services: ${svcList} | Project: ${projectId || "<unset>"} | Region: ${region || "us-central1"}`,
+      safeBrief ? `Challenge Brief: ${safeBrief}` : "",
+      safeGuide ? `Unlocked Detailed Guide: ${safeGuide}` : "",
+      failureDetail ? `Latest pytest failure: ${String(failureDetail).replace(/\s+/g, " ").slice(0, 260)}` : "",
+      `Student question: ${String(question || "Explain the GCP concepts in this task.").slice(0, 220)}`,
+    ].filter(Boolean).join("\n");
+
+    try {
+      const raw = await withTimeout(
+        engine.generate(prompt, { systemPrompt, maxTokens: 180, temperature: 0.5 }),
+        15000,
+      );
+      const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
+      if (text) return { text, source: "gemma4" };
+    } catch (err) {
+      console.warn?.("[LocalAI] coachBattleTask failed, using fallback:", err?.message || err);
+    }
+    return { text: safeFallback, source: "fallback" };
+  }
+
+  function dispose() {
+    disposed = true;
+    const prev = engine;
+    engine = null;
+    try {
+      prev?.dispose?.();
+    } catch {
+      // Ignore dispose errors.
+    }
+    emit("idle", 0, "");
+  }
+
+  return {
+    startBackgroundLoad,
+    replyAsNpc,
+    narrateBattleEvent,
+    coachBattleTask,
+    getStatus,
+    dispose,
+  };
+}

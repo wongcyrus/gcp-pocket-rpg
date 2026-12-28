@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <!-- Outer CloudBall circle -->
+  <circle cx="32" cy="32" r="24" fill="#ffffff" stroke="#1e293b" stroke-width="3"/>
+  <!-- Top half split into Google Cloud Red + Blue -->
+  <path d="M8 32 A24 24 0 0 1 32 8 L32 32 Z" fill="#EA4335"/>
+  <path d="M32 8 A24 24 0 0 1 56 32 L32 32 Z" fill="#4285F4"/>
+  <!-- Bottom accent arc in Google Cloud Yellow + Green -->
+  <path d="M12 43 A22 22 0 0 0 32 54" fill="none" stroke="#FBBC05" stroke-width="4" stroke-linecap="round"/>
+  <path d="M32 54 A22 22 0 0 0 52 43" fill="none" stroke="#34A853" stroke-width="4" stroke-linecap="round"/>
+  <!-- Center band -->
+  <rect x="8" y="29" width="48" height="6" fill="#0f172a"/>
+  <!-- Outer ring re-stroke for crisp edge -->
+  <circle cx="32" cy="32" r="24" fill="none" stroke="#e2e8f0" stroke-width="2.2"/>
+  <!-- Center CloudBall button -->
+  <circle cx="32" cy="32" r="9" fill="#0f172a"/>
+  <circle cx="32" cy="32" r="6" fill="#ffffff"/>
+  <circle cx="32" cy="32" r="2.8" fill="#4285F4"/>
+</svg>

@@ -1,0 +1,4 @@
+student_project_id                = "your-student-project-id"
+grader_service_account_email      = "gcp-pocket-grader@your-host-project-id.iam.gserviceaccount.com"
+impersonate_service_account_email = ""
+grant_iam_admin                   = false

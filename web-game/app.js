@@ -1,0 +1,4876 @@
+import { createLocalAiManager } from "./local-ai.js";
+import {
+  getServiceInfo,
+  getServiceIconPath,
+  SCENE_GCP_META,
+  buildConsoleLinks,
+  buildFallbackBattleCallout,
+  buildOfflineGcpCoachReply,
+} from "./gcp-catalog.js";
+import { getPokemonName } from "./pokemon-names.js";
+import {
+  BUDDY_FIGHTERS,
+  getBuddyById,
+  buildBuddyFromCaughtMon,
+  getBuddyBackSprite,
+  getBuddyIntroLine,
+  getBallSpriteForDifficulty,
+} from "./buddy-catalog.js";
+import {
+  SCENE_COLS,
+  SCENE_ROWS,
+  TILE_SIZE,
+  SCENES,
+  SCENE_ORDER,
+} from "./scenes.js";
+
+(() => {
+  "use strict";
+
+  const MAP_COLS = SCENE_COLS;
+  const MAP_ROWS = SCENE_ROWS;
+  const GAME_ID = "sample";
+  const API_BASE = String(window.POCKET_RPG_API_BASE || "").trim().replace(/\/+$/, "");
+
+  // Exact FireRed/Obsidian 32x32 tileset coordinates from blackscythe123/FireRed-RPG
+  const TILE_SRC_OUT = {
+    ".": { s: "outdoor", x: 0, y: 0, w: 32, h: 32 },
+    ":": { s: "outdoor", x: 32, y: 96, w: 32, h: 32 },
+    "G": { s: "outdoor", x: 32, y: 96, w: 32, h: 32 },
+    "t": { s: "outdoor", x: 0, y: 2880, w: 32, h: 32, base: "." },
+    "T": { s: "outdoor", x: 192, y: 32, w: 32, h: 64, base: "." },
+    "W": { s: "outdoor", x: 32, y: 1056, w: 32, h: 32 },
+    "F": { s: "flowers", x: 0, y: 0, w: 32, h: 32, base: "." },
+    "f": { s: "outdoor", x: 32, y: 768, w: 32, h: 32, base: "." },
+    "s": { s: "outdoor", x: 128, y: 96, w: 32, h: 32, base: "." },
+  };
+
+  const BUILDING_BODY = {
+    house: { x: 0, y: 9, w: 80, h: 89 },
+    center: { x: 0, y: 12, w: 64, h: 87 },
+    mart: { x: 0, y: 4, w: 64, h: 79 },
+  };
+
+  // Map backend /api/dex realms onto the 6 inland scenes
+  const REALM_TO_SCENE = {
+    "Cloudlands": "cloudstarter",
+    "Pub/Sub Forest": "route1",
+    "VPC Route": "harbor",
+    "Bucket Bay": "harbor",
+    "BigQuery Cavern": "forest",
+    "Firestore Ruins": "forest",
+    "Cloud Run Tower": "ridge",
+    "Secret Vault": "ridge",
+    "Monitoring Peak": "sanctuary",
+  };
+
+  const REALM_TO_ZONE = Object.fromEntries(
+    Object.entries(REALM_TO_SCENE).map(([r, sid]) => [r, SCENES[sid].name])
+  );
+
+  function getScene() {
+    return SCENES[state.currentScene] || SCENES.cloudstarter;
+  }
+
+  // Clear any legacy localStorage auth keys on load
+  try {
+    localStorage.removeItem("gcp_rpg_id_token");
+    localStorage.removeItem("gcp_rpg_refresh_token");
+    localStorage.removeItem("gcp_rpg_trainer_email");
+    localStorage.removeItem("gcp_rpg_dev_user");
+  } catch {
+    // Ignore storage access errors
+  }
+
+  // App state
+  const state = {
+    devUser: sessionStorage.getItem("gcp_rpg_dev_user") || "",
+    authConfig: { auth_mode: "firebase", api_key: "", auth_domain: "", allow_self_signup: false, exam_mode: false, allow_student_reset: false },
+    authConfigError: false,
+    authFormMode: "signin",
+    idToken: sessionStorage.getItem("gcp_rpg_id_token") || "",
+    refreshToken: sessionStorage.getItem("gcp_rpg_refresh_token") || "",
+    trainerEmail: sessionStorage.getItem("gcp_rpg_trainer_email") || "",
+    graderServiceAccount: "",
+    accountStatusLoaded: false,
+    account: null,
+    dex: [],
+    dexProgression: null,
+    sceneSpawns: [],
+    activeEncounterToken: null,
+    activeEncounterSource: "overworld_sprite",
+    marksByTask: {},
+    totalMarks: 0,
+    cloudBalls: Number(localStorage.getItem("gcp_rpg_cloud_balls") || 10),
+    bonusXp: Number(localStorage.getItem("gcp_rpg_bonus_xp") || 0),
+    candies: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_candies") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    stopCooldowns: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_stop_cooldowns") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    mapEntities: [],
+    combat: { trials: 0, maxTrials: 4, buddyHp: 100 },
+    selectedBuddyId: Number(localStorage.getItem("gcp_rpg_buddy_id") || 25),
+    chattingNpc: null,
+    npcHistory: [],
+    soundEnabled: localStorage.getItem("gcp_rpg_sound") !== "false",
+    audioCtx: null,
+    currentScene: "cloudstarter",
+    currentZone: "CloudStarter Town",
+    activeMon: null,
+    activeBrief: null,
+    activeTab: "challenge",
+    activeDiagnostic: null,
+    pendingCoachAutoKind: "",
+    coachReply: "",
+    coachSource: "fallback",
+    coachLoading: false,
+    activeSession: null,
+    statusPollTimer: null,
+    cooldownUntil: 0,
+    cooldownTimer: null,
+    replacementTimer: null,
+    player: {
+      col: 24,
+      row: 21,
+      x: 24 * TILE_SIZE,
+      y: 21 * TILE_SIZE,
+      dir: "down",
+      moving: false,
+      targetCol: 24,
+      targetRow: 21,
+      stepFrame: 0,
+    },
+    storySlide: 0,
+    keys: new Map(),
+    clickPath: [],
+    clickTarget: null,
+    clickInteract: null,
+    encounterLocked: false,
+    tick: 0,
+  };
+
+  function clearClickMove() {
+    state.clickPath = [];
+    state.clickTarget = null;
+    state.clickInteract = null;
+  }
+
+  function clearMovementKeys() {
+    state.keys.clear();
+  }
+
+  function pressMovementKey(dir, isRepeat) {
+    if (!dir) return;
+    const now = performance.now();
+    const prev = state.keys.get(dir);
+    if (prev && isRepeat) {
+      prev.lastSeenAt = now;
+      prev.repeated = true;
+    } else {
+      state.keys.set(dir, { downAt: now, lastSeenAt: now, repeated: false });
+    }
+  }
+
+  function releaseMovementKey(dir) {
+    if (!dir) return;
+    state.keys.delete(dir);
+  }
+
+  function getActiveCloudStops() {
+    const sc = getScene();
+    return sc.cloudStop ? [sc.cloudStop] : [];
+  }
+
+  function getActiveNpcs() {
+    const sc = getScene();
+    if (!sc._npcRuntime) {
+      const n = sc.npc;
+      sc._npcRuntime = n
+        ? [
+            {
+              ...n,
+              x: n.col * TILE_SIZE,
+              y: n.row * TILE_SIZE,
+              targetCol: n.col,
+              targetRow: n.row,
+              moving: false,
+              dir: "down",
+              stepFrame: 0,
+              nextMoveAt: Date.now() + 1800,
+            },
+          ]
+        : [];
+    }
+    return sc._npcRuntime;
+  }
+
+  const SERVICE_PALETTE = {
+    pubsub: ["#22c55e", "#86efac"],
+    vpc: ["#f59e0b", "#fde68a"],
+    bigquery: ["#3b82f6", "#93c5fd"],
+    run: ["#a855f7", "#d8b4fe"],
+    monitoring: ["#f43f5e", "#fda4af"],
+    logging: ["#14b8a6", "#99f6e4"],
+    storage: ["#06b6d4", "#a5f3fc"],
+    firestore: ["#f97316", "#fed7aa"],
+    secretmanager: ["#eab308", "#fef08a"],
+    workflows: ["#6366f1", "#c7d2fe"],
+  };
+
+  // Canon Pokémon power tiers ordered strictly by Base Stat Total (BST) & evolution stage:
+  // Tier 0 (GCP 101 starters, BST 195-255) -> Tier 1 (Beginner create, BST 290-350)
+  // -> Tier 2 (Beginner modify, BST 385-425) -> Tier 3 (Beginner debug / Inter create, BST 465-525)
+  // -> Tier 4 (Inter modify/debug / Adv create, BST 525-600) -> Tier 5 (Adv bosses, Legendaries BST 580-680)
+  const SPRITE_TIERS = {
+    tier0_101: [10, 13, 129, 172, 194, 175, 41, 183, 16, 19],
+    tier1_basic: [1, 4, 7, 25, 37, 52, 54, 58, 63, 74, 81, 92, 133, 152, 155, 158, 252, 255, 258],
+    tier2_mid: [2, 5, 8, 17, 42, 64, 67, 75, 93, 148, 153, 156, 159, 180, 247, 253, 256, 259, 281, 305],
+    tier3_strong: [26, 82, 112, 123, 125, 126, 134, 135, 136, 181, 196, 197, 212, 282, 306, 330],
+    tier4_elite: [3, 6, 9, 18, 34, 65, 68, 76, 94, 130, 131, 143, 149, 154, 157, 160, 248, 254, 257, 260, 373, 376],
+    tier5_legendary: [144, 145, 146, 150, 151, 249, 250, 251, 380, 381, 382, 383, 384, 385, 386],
+  };
+  const imgCache = new Map();
+
+  function getImg(src) {
+    if (!imgCache.has(src)) {
+      const img = new Image();
+      img.src = src;
+      imgCache.set(src, img);
+    }
+    const cached = imgCache.get(src);
+    return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  }
+
+  function hashMonKey(mon) {
+    let hash = 2166136261;
+    const key = `${(mon && (mon.task_id || mon.dex_index || mon.name)) || ""}:${getMonPrimaryService(mon)}`;
+    for (let i = 0; i < key.length; i++) {
+      hash ^= key.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function getMonServiceCount(mon) {
+    if (!mon || !Array.isArray(mon.services)) return 1;
+    const real = mon.services.filter((s) => String(s || "").toLowerCase() !== "project");
+    return Math.max(1, real.length);
+  }
+
+  function getMonPowerTier(mon) {
+    if (!mon) return 1;
+    if (typeof mon.power_tier === "number" && Number.isFinite(mon.power_tier)) {
+      return Math.max(0, Math.min(5, Math.floor(mon.power_tier)));
+    }
+    if (typeof mon.starter_rank === "number" && mon.starter_rank < 10) return 0;
+    const diff = String(mon.difficulty || "beginner").toLowerCase();
+    const ttype = String(mon.task_type || "create").toLowerCase();
+    if (diff === "advanced") {
+      return ttype === "create" ? 4 : 5;
+    }
+    if (diff === "intermediate") {
+      return ttype === "create" ? 3 : 4;
+    }
+    if (ttype === "debug") return 3;
+    if (ttype === "modify") return 2;
+    return 1;
+  }
+
+  function getSpriteIdForMon(mon) {
+    if (!mon) return 25;
+    if (
+      typeof mon.pokemon_id === "number" &&
+      mon.pokemon_id >= 1 &&
+      mon.pokemon_id <= 386
+    ) {
+      return Math.floor(mon.pokemon_id);
+    }
+    const tier = getMonPowerTier(mon);
+    const tierPools = [
+      SPRITE_TIERS.tier0_101,
+      SPRITE_TIERS.tier1_basic,
+      SPRITE_TIERS.tier2_mid,
+      SPRITE_TIERS.tier3_strong,
+      SPRITE_TIERS.tier4_elite,
+      SPRITE_TIERS.tier5_legendary,
+    ];
+    const pool = tierPools[tier] || SPRITE_TIERS.tier1_basic;
+    return pool[hashMonKey(mon) % pool.length];
+  }
+
+  function getMonDisplayName(mon) {
+    return getPokemonName(getSpriteIdForMon(mon));
+  }
+
+  function getMonLevel(mon) {
+    if (!mon) return 5;
+    if (typeof mon.level === "number" && mon.level > 0) {
+      return Math.floor(mon.level);
+    }
+    const tier = getMonPowerTier(mon);
+    const svcCount = getMonServiceCount(mon);
+    if (tier === 0) {
+      const rank =
+        typeof mon.starter_rank === "number" && mon.starter_rank < 10
+          ? mon.starter_rank
+          : hashMonKey(mon) % 4;
+      return 3 + rank; // Lv.3, Lv.4, Lv.5, Lv.6
+    }
+    const ranges = {
+      1: [8, 14],
+      2: [16, 22],
+      3: [24, 34],
+      4: [40, 52],
+      5: [60, 75],
+    };
+    const [minLv, maxLv] = ranges[tier] || [8, 14];
+    const span = maxLv - minLv;
+    const svcBoost = Math.min(span, Math.max(0, svcCount - 1) * 2);
+    const jitter = hashMonKey(mon) % Math.max(1, span - svcBoost + 1);
+    return minLv + svcBoost + jitter;
+  }
+
+  function getMonPrimaryService(mon) {
+    return (mon && mon.services && mon.services[0] ? mon.services[0] : "gcp").toLowerCase();
+  }
+
+  function getMonCp(mon) {
+    if (mon && typeof mon.cp === "number" && mon.cp > 0) {
+      return Math.floor(mon.cp);
+    }
+    const tier = getMonPowerTier(mon);
+    const lv = getMonLevel(mon);
+    const tierBase = [50, 95, 145, 210, 310, 440][tier] || 100;
+    return Math.round(tierBase + lv * 4 + getMonServiceCount(mon) * 10);
+  }
+
+  function getTaskEaseScore(mon) {
+    if (!mon) return 999;
+    const tier = getMonPowerTier(mon);
+    const lv = getMonLevel(mon);
+    const svcCount = getMonServiceCount(mon);
+    const starterTie =
+      tier === 0 && typeof mon.starter_rank === "number" ? mon.starter_rank : 0;
+    return tier * 100 + lv * 2 + svcCount * 3 + starterTie * 0.5;
+  }
+
+  function getBandRangeForDifficulty(mon, idx = null) {
+    const tier = getMonPowerTier(mon);
+    if (tier === 0) return idx === 0 ? [3, 5] : [4, 7];
+    if (tier === 1) return [6, 11];
+    if (tier === 2) return [11, 17];
+    if (tier === 3) return [16, 23];
+    if (tier === 4) return [21, 28];
+    return [24, Infinity];
+  }
+
+  function pickBandSlot(slots, minDist, maxDist, placed) {
+    const hasSpacing = (s) =>
+      placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= 3);
+    const inBand = slots.filter((s) => s.dist >= minDist && s.dist <= maxDist && hasSpacing(s));
+    if (inBand.length > 0) return inBand[0];
+    const anySpaced = slots.filter((s) => hasSpacing(s));
+    if (anySpaced.length > 0) return anySpaced[0];
+    return slots.find((s) => !placed.some((p) => p.col === s.col && p.row === s.row)) || slots[0];
+  }
+
+  function spawnMapEntities() {
+    const sc = getScene();
+    const stops = getActiveCloudStops();
+    const sceneNpcs = getActiveNpcs();
+    const landmarks = sc.gcpLandmarks || [];
+    const origin = sc.spawn || { col: state.player.col, row: state.player.row };
+
+    const list = (state.sceneSpawns && state.sceneSpawns.length > 0)
+      ? state.sceneSpawns
+      : state.dex.filter(
+          (m) => !m.caught && m.task_id && (REALM_TO_SCENE[m.realm] || "route1") === sc.id
+        );
+    const anyUncaught = state.dex.filter((m) => !m.caught && m.task_id);
+    const rawPool = list.length > 0 ? list : anyUncaught;
+    if (rawPool.length === 0) {
+      state.mapEntities = [];
+      return;
+    }
+
+    const sortedPool = [...rawPool].sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
+
+    const slots = [];
+    for (let r = 2; r < SCENE_ROWS - 2; r++) {
+      for (let c = 2; c < SCENE_COLS - 2; c++) {
+        const dist = Math.hypot(c - origin.col, r - origin.row);
+        if (
+          dist >= 3 &&
+          isWalkableInScene(sc, c, r) &&
+          sc.grid[r][c] !== "G" &&
+          !stops.some((s) => s.col === c && s.row === r) &&
+          !sceneNpcs.some((n) => n.col === c && n.row === r) &&
+          !landmarks.some((lm) => lm.col === c && lm.row === r) &&
+          !(c === state.player.col && r === state.player.row)
+        ) {
+          slots.push({ col: c, row: r, dist });
+        }
+      }
+    }
+    slots.sort((a, b) => a.dist - b.dist);
+
+    const visibleList = sortedPool.slice(0, Math.min(8, slots.length));
+    const placed = [];
+    state.mapEntities = visibleList.map((mon, idx) => {
+      const [minD, maxD] = getBandRangeForDifficulty(mon, idx);
+      const pos = pickBandSlot(slots, minD, maxD, placed);
+      placed.push(pos);
+      return {
+        mon,
+        encounterToken: mon.encounter_token || null,
+        col: pos.col,
+        row: pos.row,
+        homeCol: pos.col,
+        homeRow: pos.row,
+        x: pos.col * TILE_SIZE,
+        y: pos.row * TILE_SIZE,
+        targetCol: pos.col,
+        targetRow: pos.row,
+        moving: false,
+        moveTimer: 90 + Math.floor(Math.random() * 130),
+        dir: "down",
+        stepFrame: 0,
+        isBoss: mon.task_type === "modify" || mon.task_type === "debug",
+        level: getMonLevel(mon),
+        cp: getMonCp(mon),
+        svc: getMonPrimaryService(mon),
+      };
+    });
+  }
+
+  // Retro Web Audio Engine (Unlock + 8-Bit BGM + Audible SFX)
+  let masterGain = null;
+  let bgmTimer = null;
+  let bgmMode = null;
+  let bgmStep = 0;
+  let audioUnlocked = false;
+  let stepSfxCounter = 0;
+
+  async function ensureAudioReady() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!state.audioCtx) {
+        state.audioCtx = new Ctx();
+        masterGain = state.audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.85, state.audioCtx.currentTime);
+        masterGain.connect(state.audioCtx.destination);
+      }
+      if (state.audioCtx.state === "suspended") {
+        await state.audioCtx.resume();
+      }
+      if (state.audioCtx.state === "running") {
+        audioUnlocked = true;
+      }
+      return state.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function scheduleVoice(ctxA, freq, dur, delay = 0, wave = "square", vol = 0.18) {
+    if (!ctxA || ctxA.state !== "running" || !masterGain || !freq) return;
+    const t0 = ctxA.currentTime + delay;
+    const osc = ctxA.createOscillator();
+    const gain = ctxA.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.02, dur));
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(t0);
+    osc.stop(t0 + Math.max(0.025, dur) + 0.01);
+  }
+
+  function getDesiredBgmMode() {
+    const battleModal = document.getElementById("modal-battle");
+    return battleModal && !battleModal.classList.contains("hidden") ? "battle" : "overworld";
+  }
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+    bgmMode = null;
+  }
+
+  const BGM_PATTERNS = {
+    overworld: {
+      stepMs: 242, // ~124 BPM eighth notes
+      lead: [523, 659, 784, 659, 880, 784, 659, 523, 587, 659, 698, 659, 587, 523, 494, 587],
+      bass: [262, 0, 196, 0, 220, 0, 196, 0, 175, 0, 196, 0, 247, 0, 196, 0],
+    },
+    battle: {
+      stepMs: 197, // ~152 BPM battle riff
+      lead: [659, 784, 988, 784, 880, 784, 659, 587, 659, 784, 988, 1175, 988, 880, 784, 659],
+      bass: [165, 165, 196, 165, 147, 147, 175, 147, 131, 131, 165, 131, 123, 147, 165, 196],
+    },
+  };
+
+  function startBgm(mode = "overworld") {
+    if (!state.soundEnabled || document.hidden) {
+      stopBgm();
+      return;
+    }
+    if (bgmMode === mode && bgmTimer) return;
+    stopBgm();
+    bgmMode = mode;
+    bgmStep = 0;
+    const pat = BGM_PATTERNS[mode] || BGM_PATTERNS.overworld;
+    const tickNote = () => {
+      if (!state.soundEnabled || document.hidden) {
+        stopBgm();
+        return;
+      }
+      const ctxA = state.audioCtx;
+      if (!ctxA || ctxA.state !== "running") return;
+      const idx = bgmStep % pat.lead.length;
+      const leadFreq = pat.lead[idx];
+      const bassFreq = pat.bass[idx];
+      if (leadFreq) scheduleVoice(ctxA, leadFreq, (pat.stepMs / 1000) * 0.78, 0, "square", 0.085);
+      if (bassFreq) scheduleVoice(ctxA, bassFreq, (pat.stepMs / 1000) * 0.85, 0, "triangle", 0.11);
+      bgmStep++;
+    };
+    tickNote();
+    bgmTimer = setInterval(tickNote, pat.stepMs);
+  }
+
+  function playSfx(type) {
+    if (!state.soundEnabled) return;
+    ensureAudioReady().then((ctxA) => {
+      if (!ctxA || ctxA.state !== "running") return;
+      const tone = (freq, dur, delay = 0, wave = "square", vol = 0.2) =>
+        scheduleVoice(ctxA, freq, dur, delay, wave, vol);
+
+      if (type === "encounter") {
+        tone(523, 0.09, 0, "square", 0.22);
+        tone(659, 0.09, 0.08, "square", 0.22);
+        tone(784, 0.09, 0.16, "square", 0.22);
+        tone(1046, 0.18, 0.24, "square", 0.24);
+      } else if (type === "hit") {
+        tone(220, 0.09, 0, "sawtooth", 0.22);
+        tone(130, 0.14, 0.05, "square", 0.2);
+      } else if (type === "spin") {
+        tone(587, 0.08, 0, "triangle", 0.22);
+        tone(880, 0.09, 0.07, "triangle", 0.22);
+        tone(1174, 0.15, 0.14, "triangle", 0.24);
+      } else if (type === "shake") {
+        tone(330, 0.08, 0, "sine", 0.19);
+        tone(280, 0.08, 0.12, "sine", 0.19);
+      } else if (type === "gotcha") {
+        tone(523, 0.09, 0, "square", 0.22);
+        tone(659, 0.09, 0.09, "square", 0.22);
+        tone(784, 0.09, 0.18, "square", 0.22);
+        tone(1046, 0.14, 0.27, "square", 0.24);
+        tone(1318, 0.24, 0.39, "square", 0.24);
+      } else if (type === "click") {
+        tone(740, 0.05, 0, "triangle", 0.18);
+      } else if (type === "talk") {
+        tone(660, 0.045, 0, "square", 0.18);
+        tone(880, 0.05, 0.045, "square", 0.18);
+      } else if (type === "gate") {
+        tone(440, 0.07, 0, "triangle", 0.2);
+        tone(554, 0.07, 0.06, "triangle", 0.2);
+        tone(659, 0.07, 0.12, "triangle", 0.2);
+        tone(880, 0.14, 0.18, "triangle", 0.22);
+      } else if (type === "step") {
+        tone(140, 0.035, 0, "triangle", 0.07);
+      }
+    });
+  }
+
+  function spinCloudStop(stop) {
+    const now = Date.now();
+    const cooldownMs = 5 * 60 * 1000;
+    const readyAt = state.stopCooldowns[stop.id] || 0;
+    if (now < readyAt) {
+      const secs = Math.ceil((readyAt - now) / 1000);
+      showDialogue(stop.name, `CloudStop recharging! Ready in ${Math.floor(secs / 60)}m ${secs % 60}s.`);
+      return;
+    }
+    state.stopCooldowns[stop.id] = now + cooldownMs;
+    state.cloudBalls += 3;
+    state.bonusXp += 10;
+    localStorage.setItem("gcp_rpg_stop_cooldowns", JSON.stringify(state.stopCooldowns));
+    localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+    localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+    updateHud();
+    playSfx("spin");
+    showDialogue(stop.name, `Spun ${stop.name}! Received +3 CloudBalls and +10 Bonus XP!`);
+  }
+
+  let minimapTerrainCanvas = null;
+
+  function buildOverworldMap() {
+    [
+      "./assets/firered/outdoor.png",
+      "./assets/firered/flowers.png",
+      "./assets/firered/house.png",
+      "./assets/firered/center.png",
+      "./assets/firered/mart.png",
+      "./assets/firered/characters/player.png",
+      "./assets/firered/characters/prof.png",
+      "./assets/firered/characters/leader.png",
+      "./assets/firered/characters/rival.png",
+      "./assets/firered/characters/scout.png",
+      "./assets/firered/characters/nurse.png",
+      "./assets/firered/characters/hiker.png",
+      "./assets/gcp-icons/gcp-cloud.svg",
+      "./assets/gcp-icons/gemma.svg",
+      "./assets/gcp-icons/run.svg",
+      "./assets/gcp-icons/iam.svg",
+      "./assets/gcp-icons/storage.svg",
+      "./assets/gcp-icons/vpc.svg",
+      "./assets/gcp-icons/pubsub.svg",
+      "./assets/gcp-icons/bigquery.svg",
+      "./assets/gcp-icons/firestore.svg",
+      "./assets/gcp-icons/scheduler.svg",
+      "./assets/gcp-icons/secretmanager.svg",
+      "./assets/gcp-icons/monitoring.svg",
+      "./assets/gcp-icons/logging.svg",
+      "./assets/gcp-icons/workflows.svg",
+      "./assets/gcp-icons/gke.svg",
+      "./assets/gcp-icons/compute.svg",
+      "./assets/gcp-icons/cloudshell.svg",
+      "./assets/gcp-icons/kms.svg",
+      "./assets/gcp-icons/sql.svg",
+      "./assets/gcp-icons/artifactregistry.svg",
+      "./assets/gcp-icons/cloudbuild.svg",
+      "./assets/gcp-icons/functions.svg",
+      "./assets/gcp-icons/terraform.svg",
+      "./assets/gcp-icons/loadbalancing.svg",
+      "./assets/gcp-icons/cdn.svg",
+      "./assets/gcp-icons/dns.svg",
+      "./assets/gcp-icons/nat.svg",
+      "./assets/gcp-icons/armor.svg",
+      "./assets/gcp-icons/spanner.svg",
+      "./assets/gcp-icons/dataflow.svg",
+      "./assets/gcp-icons/dataproc.svg",
+      "./assets/gcp-icons/eventarc.svg",
+      "./assets/gcp-icons/apigee.svg",
+      "./assets/gcp-icons/trace.svg",
+      "./assets/gcp-icons/composer.svg",
+    ].forEach((src) => getImg(src));
+    buildMinimapTerrainCache();
+  }
+
+  function buildMinimapTerrainCache() {
+    const sc = getScene();
+    const mm = document.createElement("canvas");
+    mm.width = 160;
+    mm.height = 106;
+    const mctx = mm.getContext("2d");
+    const sx = mm.width / SCENE_COLS;
+    const sy = mm.height / SCENE_ROWS;
+    for (let r = 0; r < SCENE_ROWS; r++) {
+      for (let c = 0; c < SCENE_COLS; c++) {
+        const ch = sc.grid[r][c];
+        if (ch === "W") mctx.fillStyle = "#0284c7";
+        else if (ch === ":" || ch === "G") mctx.fillStyle = "#d6b88d";
+        else if (ch === "T" || ch === "f") mctx.fillStyle = "#14532d";
+        else if (ch === "t") mctx.fillStyle = "#22c55e";
+        else if (ch === "F") mctx.fillStyle = "#f472b6";
+        else mctx.fillStyle = "#3b9c49";
+        mctx.fillRect(Math.floor(c * sx), Math.floor(r * sy), Math.ceil(sx), Math.ceil(sy));
+      }
+    }
+    mctx.fillStyle = "#cbd5e1";
+    for (const b of sc.buildings || []) {
+      mctx.fillRect(Math.floor(b.col * sx), Math.floor(b.row * sy), Math.ceil(b.wCols * sx), Math.ceil(b.hRows * sy));
+    }
+    minimapTerrainCanvas = mm;
+  }
+
+  function isWalkableInScene(sc, col, row) {
+    if (col < 0 || col >= SCENE_COLS || row < 0 || row >= SCENE_ROWS) return false;
+    const ch = sc.grid[row][col];
+    if (ch === "T" || ch === "W" || ch === "f" || ch === "s") return false;
+    for (const b of sc.buildings || []) {
+      if (col >= b.col && col < b.col + b.wCols && row >= b.row && row < b.row + b.hRows) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function isWalkable(col, row) {
+    const sc = getScene();
+    if (!isWalkableInScene(sc, col, row)) return false;
+    if (getActiveNpcs().some((n) => n.col === col && n.row === row)) return false;
+    return true;
+  }
+
+  function switchScene(sceneId, targetCol = null, targetRow = null) {
+    const sc = SCENES[sceneId];
+    if (!sc) return;
+    clearMovementKeys();
+    clearClickMove();
+    if (state.replacementTimer) {
+      clearTimeout(state.replacementTimer);
+      state.replacementTimer = null;
+    }
+    state.currentScene = sc.id;
+    state.currentZone = sc.name;
+    const c = targetCol !== null ? targetCol : sc.spawn.col;
+    const r = targetRow !== null ? targetRow : sc.spawn.row;
+    state.player.col = c;
+    state.player.row = r;
+    state.player.targetCol = c;
+    state.player.targetRow = r;
+    state.player.x = c * TILE_SIZE;
+    state.player.y = r * TILE_SIZE;
+    state.player.moving = false;
+    closeNpcChat();
+    spawnMapEntities();
+    fetchSceneSpawns(sc.id);
+    buildMinimapTerrainCache();
+    updateHud();
+    updateNearbyRadar();
+    playSfx("gate");
+    showZoneEntryBanner(sc.id);
+    showDialogue("GATE TRANSIT", `Arrived at ${sc.name}!`);
+  }
+
+  let zoneBannerTimer = null;
+  function showZoneEntryBanner(sceneId) {
+    const banner = document.getElementById("zone-entry-banner");
+    const sc = SCENES[sceneId];
+    const meta = SCENE_GCP_META[sceneId];
+    if (!banner || !sc || !meta) return;
+    const iconEl = document.getElementById("zone-entry-icon");
+    const nameEl = document.getElementById("zone-entry-name");
+    const gcpZoneEl = document.getElementById("zone-entry-gcp-zone");
+    const svcsEl = document.getElementById("zone-entry-services");
+    if (iconEl) iconEl.src = meta.icon;
+    if (nameEl) nameEl.textContent = sc.name;
+    if (gcpZoneEl) gcpZoneEl.textContent = meta.gcpZone;
+    if (svcsEl) svcsEl.textContent = meta.gcpServicesLabel;
+    banner.classList.remove("hidden");
+    if (zoneBannerTimer) clearTimeout(zoneBannerTimer);
+    zoneBannerTimer = setTimeout(() => {
+      banner.classList.add("hidden");
+    }, 2800);
+  }
+
+  // API Helpers
+  function isFirebaseAuthActive() {
+    return Boolean(
+      state.authConfig &&
+      state.authConfig.auth_mode === "firebase" &&
+      state.authConfig.api_key
+    );
+  }
+
+  function isLocalAuthActive() {
+    return Boolean(state.authConfig && state.authConfig.auth_mode === "local");
+  }
+
+  function isExamModeActive() {
+    return Boolean(state.authConfig && state.authConfig.exam_mode === true);
+  }
+
+  function formatTrainerHandle(raw) {
+    const str = String(raw || "").trim();
+    if (!str) return "Not signed in";
+    const local = str.includes("@") ? (str.split("@")[0] || str) : str;
+    return local.length > 16 ? `${local.slice(0, 15)}…` : local;
+  }
+
+  function updateTrainerHudLabel(raw) {
+    const full = String(raw || "").trim();
+    elHudTrainer.textContent = formatTrainerHandle(full);
+    elHudTrainer.title = full;
+    const pill = document.getElementById("hud-trainer-pill");
+    if (pill) pill.title = full ? `Trainer: ${full}` : "Trainer ID";
+  }
+
+  function updateAuthUi() {
+    const signOutBtn = document.getElementById("btn-sign-out");
+    if (isFirebaseAuthActive() && state.idToken) {
+      signOutBtn.classList.remove("hidden");
+    } else {
+      signOutBtn.classList.add("hidden");
+    }
+    const trainerRaw =
+      isFirebaseAuthActive() && state.trainerEmail
+        ? state.trainerEmail
+        : isLocalAuthActive()
+          ? state.devUser
+          : "";
+    updateTrainerHudLabel(trainerRaw);
+
+    const devUserField = document.getElementById("field-dev-user");
+    if (devUserField) {
+      devUserField.classList.toggle("hidden", !isLocalAuthActive());
+    }
+    const resetBox = document.querySelector(".dex-reset-box");
+    if (resetBox) {
+      resetBox.classList.toggle("hidden", !(state.authConfig && state.authConfig.allow_student_reset === true));
+    }
+    updateSignInModeUi();
+  }
+
+  function updateSignInModeUi() {
+    const allowSignup = Boolean(state.authConfig && state.authConfig.allow_self_signup === true);
+    if (!allowSignup) state.authFormMode = "signin";
+
+    const closedNote = document.getElementById("signin-closed-note");
+    const modeTabs = document.getElementById("signin-mode-tabs");
+    const tabSignin = document.getElementById("tab-auth-signin");
+    const tabSignup = document.getElementById("tab-auth-signup");
+    const confirmField = document.getElementById("field-signin-confirm");
+    const confirmInput = document.getElementById("input-signin-confirm");
+    const submitBtn = document.getElementById("btn-signin-submit");
+    const passInput = document.getElementById("input-signin-password");
+
+    if (closedNote) closedNote.classList.toggle("hidden", allowSignup);
+    if (modeTabs) modeTabs.classList.toggle("hidden", !allowSignup);
+
+    const isSignup = allowSignup && state.authFormMode === "signup";
+    if (tabSignin) tabSignin.classList.toggle("active", !isSignup);
+    if (tabSignup) tabSignup.classList.toggle("active", isSignup);
+    if (confirmField) confirmField.classList.toggle("hidden", !isSignup);
+    if (confirmInput) confirmInput.required = isSignup;
+    if (passInput) passInput.autocomplete = isSignup ? "new-password" : "current-password";
+    if (submitBtn) submitBtn.textContent = isSignup ? "Create Account" : "Sign In";
+  }
+
+  async function fetchAuthConfig() {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/config`);
+      if (res.ok) {
+        const data = await res.json();
+        state.authConfig = {
+          auth_mode: data.auth_mode || "firebase",
+          api_key: data.api_key || "",
+          auth_domain: data.auth_domain || "",
+          allow_self_signup: Boolean(data.allow_self_signup === true),
+          exam_mode: Boolean(data.exam_mode === true),
+          allow_student_reset: Boolean(data.allow_student_reset === true),
+        };
+        state.authConfigError = false;
+      } else {
+        state.authConfig = { auth_mode: "firebase", api_key: "", auth_domain: "", allow_self_signup: false, exam_mode: false, allow_student_reset: false };
+        state.authConfigError = true;
+      }
+    } catch (err) {
+      console.warn("Could not fetch /api/auth/config (fail-closed):", err);
+      state.authConfig = { auth_mode: "firebase", api_key: "", auth_domain: "", allow_self_signup: false, exam_mode: false, allow_student_reset: false };
+      state.authConfigError = true;
+    }
+    updateAuthUi();
+  }
+
+  function validateSignupPassword(password, confirmPassword) {
+    if (password.length < 12) {
+      throw new Error("Password must be at least 12 characters.");
+    }
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      throw new Error("Password must include uppercase, lowercase, number, and symbol.");
+    }
+    if (password !== confirmPassword) {
+      throw new Error("Passwords do not match.");
+    }
+  }
+
+  async function signUpWithPassword(email, password) {
+    const apiKey = state.authConfig.api_key;
+    const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = (data.error && data.error.message) || `Sign-up failed (${res.status})`;
+      throw new Error(msg);
+    }
+    state.idToken = data.idToken || "";
+    state.refreshToken = data.refreshToken || "";
+    state.trainerEmail = data.email || email;
+    sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
+    sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
+    sessionStorage.setItem("gcp_rpg_trainer_email", state.trainerEmail);
+    updateAuthUi();
+  }
+
+  async function signInWithPassword(email, password) {
+    const apiKey = state.authConfig.api_key;
+    const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(
+      apiKey
+    )}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = (data.error && data.error.message) || `Sign-in failed (${res.status})`;
+      throw new Error(msg);
+    }
+    state.idToken = data.idToken || "";
+    state.refreshToken = data.refreshToken || "";
+    state.trainerEmail = data.email || email;
+    sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
+    sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
+    sessionStorage.setItem("gcp_rpg_trainer_email", state.trainerEmail);
+    updateAuthUi();
+  }
+
+  async function refreshFirebaseToken() {
+    if (!isFirebaseAuthActive() || !state.refreshToken) return false;
+    const apiKey = state.authConfig.api_key;
+    const url = `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(state.refreshToken)}`,
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!data.id_token) return false;
+      state.idToken = data.id_token;
+      if (data.refresh_token) state.refreshToken = data.refresh_token;
+      sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
+      sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function signOutTrainer() {
+    state.idToken = "";
+    state.refreshToken = "";
+    state.trainerEmail = "";
+    state.accountStatusLoaded = false;
+    state.account = null;
+    state.dex = [];
+    state.marksByTask = {};
+    state.totalMarks = 0;
+    sessionStorage.removeItem("gcp_rpg_id_token");
+    sessionStorage.removeItem("gcp_rpg_refresh_token");
+    sessionStorage.removeItem("gcp_rpg_trainer_email");
+    try {
+      localStorage.removeItem("gcp_rpg_id_token");
+      localStorage.removeItem("gcp_rpg_refresh_token");
+      localStorage.removeItem("gcp_rpg_trainer_email");
+    } catch {
+      // Ignore storage access errors
+    }
+    updateAuthUi();
+    updateHud();
+    if (isFirebaseAuthActive()) {
+      const banner = document.getElementById("signin-status-banner");
+      banner.className = "status-banner status-idle";
+      banner.textContent = "Signed out. Please sign in with your Trainer credentials.";
+      openModal("modal-signin");
+    }
+  }
+
+  async function getAuthHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    if (isLocalAuthActive()) {
+      if (state.devUser) {
+        headers["X-Dev-User"] = state.devUser;
+      }
+    } else if (state.idToken) {
+      headers["Authorization"] = `Bearer ${state.idToken}`;
+    }
+    return headers;
+  }
+
+  async function apiFetch(path, options = {}, _retried = false) {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { ...headers, ...(options.headers || {}) },
+    });
+    const text = await res.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { detail: text };
+    }
+    if (res.status === 401 && isFirebaseAuthActive()) {
+      if (!_retried && (await refreshFirebaseToken())) {
+        return apiFetch(path, options, true);
+      }
+      signOutTrainer();
+      throw new Error(data.detail || "Session expired. Please sign in again.");
+    }
+    if (!res.ok) {
+      throw new Error(data.detail || `HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  // DOM Elements
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const elHudZone = document.getElementById("hud-zone-label");
+  const elHudCaught = document.getElementById("hud-caught");
+  const elHudXp = document.getElementById("hud-xp");
+  const elHudTrainer = document.getElementById("hud-trainer");
+  const btnConnectGcp = document.getElementById("btn-connect-gcp");
+  const btnConnectLabel = document.getElementById("btn-connect-label");
+  const elDialogueSpeaker = document.getElementById("dialogue-speaker");
+  const elDialogueText = document.getElementById("dialogue-text");
+  const elEncounterFlash = document.getElementById("encounter-flash");
+
+  // Modal helpers
+  function isAnyModalOpen() {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy"].some((id) => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains("hidden");
+    });
+  }
+
+  function openModal(id) {
+    clearMovementKeys();
+    clearClickMove();
+    document.getElementById(id).classList.remove("hidden");
+  }
+  function closeModal(id) {
+    clearMovementKeys();
+    const modal = document.getElementById(id);
+    if (modal) {
+      if (document.activeElement && modal.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+      modal.classList.add("hidden");
+    }
+    if (id === "modal-buddy" && state.buddyPickerForEncounter) {
+      state.buddyPickerForEncounter = false;
+      triggerPartnerBattleIntro(getActiveBuddy());
+    }
+    if (id === "modal-battle") {
+      stopSessionStatusPolling();
+      if (state.soundEnabled && audioUnlocked) startBgm("overworld");
+    }
+    if (!isAnyModalOpen() && canvas) {
+      canvas.focus({ preventScroll: true });
+    }
+  }
+
+  function showDialogue(speaker, text, iconPath = "./assets/gcp-icons/gcp-cloud.svg") {
+    elDialogueSpeaker.textContent = speaker;
+    elDialogueText.textContent = text;
+    const spIcon = document.getElementById("dialogue-speaker-icon");
+    if (spIcon && iconPath) spIcon.src = iconPath;
+  }
+
+  function isActiveMissionPending() {
+    if (!state.activeSession || !state.activeMon) return false;
+    const st = state.activeSession.status;
+    return st === "setting_up" || st === "ready" || st === "checking" || st === "cleaning_up";
+  }
+
+  function updateQuestCard() {
+    const questCard = document.getElementById("quest-card");
+    const badge = document.getElementById("quest-step-badge");
+    const text = document.getElementById("quest-text");
+    const btn = document.getElementById("btn-quest-action");
+    const projBadge = document.getElementById("quest-gcp-project");
+    if (projBadge) {
+      projBadge.textContent = state.account
+        ? `${state.account.project_id} · ${state.account.region || "us-central1"}`
+        : "No GCP Project";
+    }
+    const regionIconsEl = document.getElementById("quest-region-icons");
+    if (regionIconsEl) {
+      const sc = getScene();
+      const lms = (sc && sc.gcpLandmarks) || [];
+      regionIconsEl.innerHTML = lms
+        .slice(0, 4)
+        .map(
+          (lm) =>
+            `<span class="quest-svc-chip"><img src="${escapeHtml(getServiceIconPath(lm.svc))}" alt="" />${escapeHtml(lm.label)}</span>`
+        )
+        .join("");
+    }
+    if (!questCard || !badge || !text || !btn) return;
+
+    if (!state.accountStatusLoaded || (!isLocalAuthActive() && !state.idToken)) {
+      questCard.classList.add("hidden");
+      return;
+    }
+
+    if (!state.account) {
+      questCard.classList.remove("hidden");
+      badge.textContent = "STEP 1";
+      text.textContent = "Link your GCP lab project to start catching CloudMon.";
+      btn.textContent = "Connect GCP";
+      btn.className = "btn btn-sm btn-primary";
+    } else if (isActiveMissionPending()) {
+      questCard.classList.remove("hidden");
+      badge.textContent = "LIVE GCP SESSION";
+      text.textContent = `GCP grading session active for ${state.activeMon.name}.`;
+      btn.textContent = "Return to Battle";
+      btn.className = "btn btn-sm btn-accent";
+    } else {
+      questCard.classList.add("hidden");
+    }
+  }
+
+  function getAdjacentNpc() {
+    const p = state.player;
+    return getActiveNpcs().find(
+      (n) => Math.abs(n.col - p.col) + Math.abs(n.row - p.row) === 1
+    );
+  }
+
+  function getNearCloudStop() {
+    const p = state.player;
+    return getActiveCloudStops().find(
+      (s) => Math.abs(s.col - p.col) + Math.abs(s.row - p.row) <= 1
+    );
+  }
+
+  function getNearMapEntity() {
+    const p = state.player;
+    return state.mapEntities.find(
+      (ent) => Math.abs(ent.col - p.col) + Math.abs(ent.row - p.row) <= 1
+    );
+  }
+
+  function getNearGate() {
+    const p = state.player;
+    const sc = getScene();
+    return (sc.gates || []).find(
+      (g) => p.col >= g.col && p.col < g.col + g.w && p.row >= g.row && p.row < g.row + g.h
+    );
+  }
+
+  function updateInteractPrompt() {
+    const el = document.getElementById("interact-prompt");
+    if (!el) return;
+    if (isAnyModalOpen()) {
+      el.classList.add("hidden");
+      return;
+    }
+    const p = state.player;
+    let fc = p.col;
+    let fr = p.row;
+    if (p.dir === "up") fr -= 1;
+    if (p.dir === "down") fr += 1;
+    if (p.dir === "left") fc -= 1;
+    if (p.dir === "right") fc += 1;
+
+    const nearStop = getNearCloudStop();
+    if (nearStop) {
+      el.textContent = `[Space] Spin ${nearStop.name}`;
+      el.classList.remove("hidden");
+      return;
+    }
+    const adjNpc = getAdjacentNpc();
+    if (adjNpc) {
+      el.textContent = `[Space] Talk to ${adjNpc.name}`;
+      el.classList.remove("hidden");
+      return;
+    }
+    const nearEnt = getNearMapEntity();
+    if (nearEnt) {
+      el.textContent = `[Space] Battle ${getMonDisplayName(nearEnt.mon)} (Lv.${getMonLevel(nearEnt.mon)})`;
+      el.classList.remove("hidden");
+      return;
+    }
+    if (scGridChar(p.row, p.col) === "t") {
+      el.textContent = "[Space] Search Tall Grass";
+      el.classList.remove("hidden");
+      return;
+    }
+    el.classList.add("hidden");
+  }
+
+  function scGridChar(r, c) {
+    const sc = getScene();
+    return sc.grid[r] ? sc.grid[r][c] : ".";
+  }
+
+  // Data Refresh
+  async function refreshAccountStatus() {
+    try {
+      const res = await apiFetch("/api/gcpaccount/status");
+      state.graderServiceAccount = res.grader_service_account || "";
+      state.account = res.connected ? res.account : null;
+      state.accountStatusLoaded = true;
+      updateConnectUi();
+    } catch (err) {
+      console.warn("Account status error:", err);
+    }
+  }
+
+  async function fetchSceneSpawns(sceneId = state.currentScene) {
+    try {
+      const res = await apiFetch(
+        `/api/overworld/spawns?game=${GAME_ID}&scene=${encodeURIComponent(sceneId)}`
+      );
+      if (state.currentScene !== sceneId) return;
+      state.sceneSpawns = res.spawns || [];
+      if (res.progression) state.dexProgression = res.progression;
+      spawnMapEntities();
+      updateNearbyRadar();
+    } catch (err) {
+      console.warn("Overworld spawns error:", err);
+    }
+  }
+
+  async function refreshDexAndMarks() {
+    try {
+      const [dexRes, marksRes] = await Promise.all([
+        apiFetch(`/api/dex?game=${GAME_ID}`),
+        apiFetch("/api/marks"),
+      ]);
+      state.dex = dexRes.cloudmons || [];
+      state.dexProgression = dexRes.progression || null;
+      state.totalMarks = marksRes.total_marks || 0;
+      state.marksByTask = {};
+      for (const m of marksRes.items || []) {
+        state.marksByTask[m.task_id] = m;
+      }
+      if (!state.replacementTimer) {
+        spawnMapEntities();
+      }
+      updateHud();
+      updateNearbyRadar();
+      renderDexGrid();
+    } catch (err) {
+      showDialogue("SYSTEM", `Could not load CloudDex: ${err.message}`);
+    }
+  }
+
+  function computeRegionBadges() {
+    const caughtScenes = new Set();
+    for (const mon of state.dex) {
+      if (mon.caught) {
+        caughtScenes.add(REALM_TO_SCENE[mon.realm] || "route1");
+      }
+    }
+    return SCENE_ORDER.map((sid, idx) => {
+      const sc = SCENES[sid];
+      const meta = SCENE_GCP_META[sid];
+      return {
+        sceneId: sid,
+        zone: sc.name,
+        badgeName: sc.badgeName,
+        icon: (meta && meta.icon) || "./assets/gcp-icons/gcp-cloud.svg",
+        earned: idx === 0 ? caughtScenes.size > 0 : caughtScenes.has(sid),
+      };
+    });
+  }
+
+  function updateHud() {
+    const caughtCount = state.dex.filter((m) => m.caught).length;
+    const totalCount = state.dex.length;
+    const badges = computeRegionBadges();
+    const earnedCount = badges.filter((b) => b.earned).length;
+    elHudCaught.textContent = `${caughtCount} / ${totalCount}`;
+    const elBadges = document.getElementById("hud-badges");
+    if (elBadges) elBadges.textContent = `${earnedCount} / ${badges.length}`;
+    const elBalls = document.getElementById("hud-balls");
+    if (elBalls) elBalls.textContent = `${state.cloudBalls}`;
+    // Keep HUD XP 100% server-authoritative (matches CloudDex Total Score in Firestore)
+    elHudXp.textContent = `${state.totalMarks}`;
+    const trainerRaw =
+      isFirebaseAuthActive() && state.trainerEmail
+        ? state.trainerEmail
+        : isLocalAuthActive()
+          ? state.devUser
+          : "";
+    updateTrainerHudLabel(trainerRaw);
+    const regionTag = state.account && state.account.region ? ` · ${state.account.region}` : "";
+    elHudZone.textContent = `${state.currentZone}${regionTag}`;
+
+    document.querySelectorAll(".zone-chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.zone === state.currentZone);
+    });
+    updateQuestCard();
+  }
+
+  function updateConnectUi() {
+    const banner = document.getElementById("gcp-status-banner");
+    const tfPre = document.getElementById("tf-snippet");
+    const projInput = document.getElementById("input-project-id");
+    const regInput = document.getElementById("input-region");
+    const saInput = document.getElementById("input-impersonate-sa");
+    const devInput = document.getElementById("input-dev-user");
+
+    devInput.value = state.devUser;
+
+    if (state.account) {
+      btnConnectGcp.classList.remove("btn-gcp-disconnected");
+      btnConnectGcp.classList.add("btn-gcp-connected");
+      btnConnectLabel.textContent = state.account.project_id;
+      btnConnectGcp.title = `Connected GCP Project: ${state.account.project_id}`;
+      banner.className = "status-banner status-success";
+      const verifiedTag = state.account.verified ? "Verified & Connected" : "Connected";
+      banner.textContent = `${verifiedTag} to ${state.account.project_id} (${state.account.region}) [${state.account.auth_mode}]`;
+      projInput.value = state.account.project_id;
+      regInput.value = state.account.region || "us-central1";
+      saInput.value = state.account.impersonate_sa || "";
+    } else {
+      btnConnectGcp.classList.add("btn-gcp-disconnected");
+      btnConnectGcp.classList.remove("btn-gcp-connected");
+      btnConnectLabel.textContent = "Connect GCP";
+      btnConnectGcp.title = "Connect GCP Project";
+      banner.className = "status-banner status-idle";
+      banner.textContent = "Not connected yet. Configure your target project below.";
+      const connectModal = document.getElementById("modal-connect");
+      if (!connectModal || connectModal.classList.contains("hidden")) {
+        projInput.value = "";
+        regInput.value = "us-central1";
+        saInput.value = "";
+      }
+    }
+    updateQuestCard();
+    renderConnectSnippets();
+  }
+
+  function renderConnectSnippets() {
+    const tfPre = document.getElementById("tf-snippet");
+    const tfAltPre = document.getElementById("tf-alt-snippet");
+    const cloudShellBtn = document.getElementById("btn-open-cloudshell");
+    const projInput = document.getElementById("input-project-id");
+    const saInput = document.getElementById("input-impersonate-sa");
+    if (!tfPre || !projInput || !saInput) return;
+
+    const rawPid = projInput.value.trim();
+    const pid = rawPid || "your-student-project-id";
+    const graderSa = state.graderServiceAccount || "<grader-service-account-from-instructor>";
+    const impSa = saInput.value.trim();
+
+    if (cloudShellBtn) {
+      const isValidPid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(rawPid);
+      cloudShellBtn.href = isValidPid
+        ? `https://shell.cloud.google.com/?cloudshell_project=${encodeURIComponent(rawPid)}`
+        : "https://shell.cloud.google.com/";
+    }
+
+    const impCmd = impSa
+      ? `\n\ngcloud iam service-accounts add-iam-policy-binding "${impSa}" \\\n  --project="${pid}" \\\n  --member="serviceAccount:${graderSa}" \\\n  --role="roles/iam.serviceAccountTokenCreator"`
+      : "";
+
+    tfPre.textContent =
+`# Run in Google Cloud Shell (one-time setup for project: ${pid})
+gcloud projects add-iam-policy-binding "${pid}" \\
+  --member="serviceAccount:${graderSa}" \\
+  --role="roles/editor"
+
+gcloud projects add-iam-policy-binding "${pid}" \\
+  --member="serviceAccount:${graderSa}" \\
+  --role="roles/resourcemanager.projectIamAdmin"${impCmd}`;
+
+    if (tfAltPre) {
+      const tfImpBlock = impSa
+        ? `\nresource "google_service_account_iam_member" "grader_token_creator" {\n  service_account_id = "projects/${pid}/serviceAccounts/${impSa}"\n  role               = "roles/iam.serviceAccountTokenCreator"\n  member             = "serviceAccount:${graderSa}"\n}`
+        : "";
+      tfAltPre.textContent =
+`mkdir -p ~/pocket-rpg-onboarding && cd ~/pocket-rpg-onboarding
+cat <<'EOF' > main.tf
+terraform {
+  required_providers {
+    google = { source = "hashicorp/google", version = ">= 5.0.0" }
+  }
+}
+provider "google" {
+  project = "${pid}"
+}
+resource "google_project_iam_member" "grader_editor" {
+  project = "${pid}"
+  role    = "roles/editor"
+  member  = "serviceAccount:${graderSa}"
+}
+resource "google_project_iam_member" "grader_iam_admin" {
+  project = "${pid}"
+  role    = "roles/resourcemanager.projectIamAdmin"
+  member  = "serviceAccount:${graderSa}"
+}${tfImpBlock}
+EOF
+terraform init && terraform apply -auto-approve`;
+    }
+  }
+
+  // CloudMon Artwork / Sprite Renderer (real downloaded PNGs with SVG fallback)
+  function renderCloudMonSvg(mon) {
+    const id = getSpriteIdForMon(mon);
+    return `<img class="mon-art-img" src="./assets/artwork/${id}.png" onerror="this.onerror=null;this.src='./assets/monsters/${id}.png';" alt="${escapeHtml(mon.name)}" />`;
+  }
+
+  // Lightweight safe Markdown renderer
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function renderMarkdown(md) {
+    if (!md) return "<p>No content available.</p>";
+    const lines = escapeHtml(md).split(/\r?\n/);
+    let html = "";
+    let inCode = false;
+    let inList = false;
+
+    for (const line of lines) {
+      if (line.startsWith("```")) {
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+        html += inCode ? "</code></pre>" : "<pre><code>";
+        inCode = !inCode;
+        continue;
+      }
+      if (inCode) {
+        html += line + "\n";
+        continue;
+      }
+      if (/^###\s+/.test(line)) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h3>${inlineFormat(line.replace(/^###\s+/, ""))}</h3>`;
+      } else if (/^##\s+/.test(line)) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h2>${inlineFormat(line.replace(/^##\s+/, ""))}</h2>`;
+      } else if (/^#\s+/.test(line)) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h1>${inlineFormat(line.replace(/^#\s+/, ""))}</h1>`;
+      } else if (/^[-*]\s+/.test(line)) {
+        if (!inList) { html += "<ul>"; inList = true; }
+        html += `<li>${inlineFormat(line.replace(/^[-*]\s+/, ""))}</li>`;
+      } else if (line.trim() === "") {
+        if (inList) { html += "</ul>"; inList = false; }
+      } else {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<p>${inlineFormat(line)}</p>`;
+      }
+    }
+    if (inList) html += "</ul>";
+    if (inCode) html += "</code></pre>";
+    return html;
+  }
+
+  function inlineFormat(s) {
+    return s
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  }
+
+  function syncCombatFromSession(sess) {
+    const maxTrials = Number(sess && sess.max_trials) || 4;
+    const trials = Math.max(0, Math.min(maxTrials, Number(sess && sess.trials_used) || 0));
+    const buddyHp =
+      sess && typeof sess.buddy_hp === "number"
+        ? Math.max(0, Math.min(100, sess.buddy_hp))
+        : Math.max(0, 100 - trials * 25);
+    state.combat = { trials, maxTrials, buddyHp };
+    const hpFill = document.getElementById("buddy-hp-fill");
+    const hpText = document.getElementById("buddy-hp-text");
+    const trialBadge = document.getElementById("battle-trial-badge");
+    if (hpFill) hpFill.style.width = `${buddyHp}%`;
+    if (hpText) hpText.textContent = `HP ${buddyHp}/100`;
+    if (trialBadge) trialBadge.textContent = `Trial ${trials} / ${maxTrials}`;
+  }
+
+  function getActiveBuddy() {
+    const selId = Number(state.selectedBuddyId || 25);
+    const preset = BUDDY_FIGHTERS.find((b) => b.id === selId);
+    if (preset) return preset;
+    const caughtMon = state.dex.find((m) => m.caught && getSpriteIdForMon(m) === selId);
+    if (caughtMon) {
+      const svcInfo = getServiceInfo(getMonPrimaryService(caughtMon));
+      return buildBuddyFromCaughtMon(
+        { ...caughtMon, pokemon_id: selId, pokemon_name: getMonDisplayName(caughtMon) },
+        svcInfo
+      );
+    }
+    return getBuddyById(25);
+  }
+
+  function applySelectedBuddyUi() {
+    const buddy = getActiveBuddy();
+    const spriteEl = document.getElementById("battle-buddy-sprite");
+    if (spriteEl) {
+      spriteEl.src = getBuddyBackSprite(buddy.id);
+      spriteEl.alt = buddy.name;
+      spriteEl.onerror = () => {
+        spriteEl.onerror = null;
+        spriteEl.src = `./assets/monsters/${buddy.id}.png`;
+      };
+    }
+    const nameEl = document.getElementById("battle-buddy-name");
+    if (nameEl) nameEl.textContent = buddy.name.toUpperCase();
+    const btnThrow = document.getElementById("btn-throw-ball");
+    if (btnThrow) {
+      btnThrow.textContent = `2. Use ${buddy.moveName}!`;
+    }
+  }
+
+  function renderBuddyCard(b, { unlocked, isSelected, metaText }) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `buddy-card${isSelected ? " is-selected" : ""}`;
+    card.style.setProperty("--buddy-color", b.color);
+    card.disabled = !unlocked;
+    const img = document.createElement("img");
+    img.src = getBuddyBackSprite(b.id);
+    img.alt = b.name;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = `./assets/monsters/${b.id}.png`;
+    };
+    const nameDiv = document.createElement("div");
+    nameDiv.className = "buddy-card-name";
+    nameDiv.textContent = `${b.name}${isSelected ? " ★" : ""}`;
+    const moveDiv = document.createElement("div");
+    moveDiv.className = "buddy-card-move";
+    moveDiv.textContent = b.moveName;
+    const metaDiv = document.createElement("div");
+    metaDiv.className = "buddy-card-meta";
+    metaDiv.textContent = metaText;
+    card.appendChild(img);
+    card.appendChild(nameDiv);
+    card.appendChild(moveDiv);
+    card.appendChild(metaDiv);
+    if (unlocked) {
+      card.addEventListener("click", () => {
+        state.selectedBuddyId = b.id;
+        try {
+          localStorage.setItem("gcp_rpg_buddy_id", String(b.id));
+        } catch {
+          // Ignore storage errors
+        }
+        applySelectedBuddyUi();
+        playSfx("talk");
+        const wasForEncounter = Boolean(state.buddyPickerForEncounter);
+        state.buddyPickerForEncounter = false;
+        closeModal("modal-buddy");
+        if (wasForEncounter) {
+          triggerPartnerBattleIntro(b);
+        }
+      });
+    }
+    return card;
+  }
+
+  function triggerPartnerBattleIntro(buddy = getActiveBuddy()) {
+    const mon = state.activeMon;
+    if (!mon) return;
+    const taskId = mon.task_id;
+    const wildName = getMonDisplayName(mon);
+    const svc = getMonPrimaryService(mon);
+    const svcLabel = getServiceInfo(svc).label;
+    const fallbackLine = getBuddyIntroLine(buddy, wildName, svcLabel);
+    setBattleStatus("idle", fallbackLine, "fallback");
+
+    localAi
+      .narrateBattleEvent({
+        event: "encounter",
+        monName: `${buddy.name} (partner using ${buddy.moveName}) vs wild ${wildName}`,
+        taskTitle: mon.name || "",
+        services: mon.services || [],
+        trial: state.combat.trials,
+        maxTrials: state.combat.maxTrials,
+        failureDetail: "",
+        fallbackText: fallbackLine,
+      })
+      .then((res) => {
+        if (!state.activeMon || state.activeMon.task_id !== taskId) return;
+        const modal = document.getElementById("modal-battle");
+        if (!modal || modal.classList.contains("hidden")) return;
+        if (state.activeSession && state.activeSession.status !== "pending") return;
+        if (res && res.text) {
+          const line = res.text.startsWith(`${buddy.name}:`) ? res.text : `${buddy.name}: "${res.text.replace(/^"+|"+$/g, "")}"`;
+          setBattleStatus("idle", line, res.source);
+        }
+      })
+      .catch(() => {});
+  }
+
+  function openBuddyPicker({ forEncounter = false } = {}) {
+    const grid = document.getElementById("buddy-grid");
+    if (!grid) return;
+    const titleEl = document.getElementById("buddy-modal-title");
+    if (titleEl) {
+      titleEl.textContent =
+        forEncounter && state.activeMon
+          ? `A wild ${getMonDisplayName(state.activeMon)} appeared! Pick your partner:`
+          : "Choose Your Partner";
+    }
+    const caughtMons = state.dex.filter((m) => m.caught);
+    const caughtCount = caughtMons.length;
+    const activeId = getActiveBuddy().id;
+    state.buddyPickerForEncounter = Boolean(forEncounter);
+    grid.innerHTML = "";
+
+    const seenIds = new Set();
+    // 1. Show every caught CloudMon first so passing a task immediately unlocks that fighter!
+    for (const m of caughtMons) {
+      const pid = getSpriteIdForMon(m);
+      if (seenIds.has(pid)) continue;
+      seenIds.add(pid);
+      const svcInfo = getServiceInfo(getMonPrimaryService(m));
+      const b = buildBuddyFromCaughtMon(
+        { ...m, pokemon_id: pid, pokemon_name: getMonDisplayName(m) },
+        svcInfo
+      );
+      grid.appendChild(
+        renderBuddyCard(b, {
+          unlocked: true,
+          isSelected: activeId === b.id,
+          metaText: `Caught · ${b.type}`,
+        })
+      );
+    }
+
+    // 2. Show Starters & Milestone Fighters
+    for (const b of BUDDY_FIGHTERS) {
+      if (seenIds.has(b.id)) continue;
+      seenIds.add(b.id);
+      const unlocked = caughtCount >= (b.unlockCaught || 0);
+      grid.appendChild(
+        renderBuddyCard(b, {
+          unlocked,
+          isSelected: activeId === b.id,
+          metaText: `${b.type} · ${unlocked ? "Starter / Ready" : `🔒 ${b.unlockCaught} caught`}`,
+        })
+      );
+    }
+    openModal("modal-buddy");
+  }
+
+  function stopBattleVfx() {
+    const layer = document.getElementById("battle-vfx-layer");
+    if (!layer) return;
+    layer.classList.add("hidden");
+    layer.innerHTML = "";
+  }
+
+  function playAttackVfx(buddy = getActiveBuddy()) {
+    const layer = document.getElementById("battle-vfx-layer");
+    if (!layer) return;
+    layer.style.setProperty("--vfx-color", buddy.color);
+    layer.style.setProperty("--vfx-glow", buddy.glow);
+    layer.innerHTML = "";
+    if (buddy.vfx === "bolt") {
+      layer.innerHTML = `<svg class="vfx-bolt-svg" viewBox="0 0 250 120" fill="none">
+        <polyline points="8,98 62,62 96,76 146,38 178,52 238,16"
+          stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="8,98 62,62 96,76 146,38 178,52 238,16"
+          stroke="${escapeHtml(buddy.color)}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    } else if (buddy.vfx === "beam") {
+      const div = document.createElement("div");
+      div.className = "vfx-beam-line";
+      layer.appendChild(div);
+    } else if (buddy.vfx === "wave") {
+      for (let i = 0; i < 3; i++) {
+        const ring = document.createElement("div");
+        ring.className = "vfx-wave-ring";
+        ring.style.animationDelay = `${i * 0.22}s`;
+        layer.appendChild(ring);
+      }
+    } else if (buddy.vfx === "slash") {
+      const slash = document.createElement("div");
+      slash.className = "vfx-slash-mark";
+      layer.appendChild(slash);
+    } else if (buddy.vfx === "stars") {
+      const stars = document.createElement("div");
+      stars.className = "vfx-stars-wrap";
+      stars.textContent = "★ ✦ ★";
+      layer.appendChild(stars);
+    } else {
+      const orb = document.createElement("div");
+      orb.className = "vfx-orb-dot";
+      layer.appendChild(orb);
+    }
+    layer.classList.remove("hidden");
+    const buddyEl = document.getElementById("battle-buddy-sprite");
+    if (buddyEl) {
+      buddyEl.classList.add("buddy-lunge");
+      setTimeout(() => buddyEl.classList.remove("buddy-lunge"), 360);
+    }
+  }
+
+  function playEnemyCounterVfx() {
+    const layer = document.getElementById("battle-vfx-layer");
+    if (!layer) return;
+    layer.innerHTML = `<div class="vfx-counter-pulse"></div>`;
+    layer.classList.remove("hidden");
+    setTimeout(() => stopBattleVfx(), 480);
+  }
+
+  function getCooldownRemainingSec() {
+    return Math.max(0, Math.ceil((state.cooldownUntil - Date.now()) / 1000));
+  }
+
+  function updateStartButtonCooldownUi() {
+    const btnStart = document.getElementById("btn-start-setup");
+    if (!btnStart) return;
+    if (isActiveMissionPending()) return;
+    const rem = getCooldownRemainingSec();
+    if (rem > 0) {
+      btnStart.disabled = true;
+      btnStart.textContent = `Cooldown (${rem}s)`;
+    } else if (btnStart.textContent.startsWith("Cooldown (")) {
+      btnStart.disabled = false;
+      btnStart.textContent = "1. Prepare GCP Lab";
+    }
+  }
+
+  function setCooldownSeconds(seconds) {
+    const sec = Math.max(0, Number(seconds || 0));
+    if (sec <= 0) return;
+    const nextUntil = Date.now() + sec * 1000;
+    if (nextUntil > state.cooldownUntil) {
+      state.cooldownUntil = nextUntil;
+    }
+    if (!state.cooldownTimer) {
+      state.cooldownTimer = setInterval(() => {
+        updateStartButtonCooldownUi();
+        if (getCooldownRemainingSec() <= 0) {
+          clearInterval(state.cooldownTimer);
+          state.cooldownTimer = null;
+        }
+      }, 1000);
+    }
+    updateStartButtonCooldownUi();
+  }
+
+  // Encounter / Battle Modal (Direct 3-Step GCP Capture Flow)
+  async function startEncounter(
+    mon,
+    { encounterToken = null, encounterSource = "overworld_sprite", resumeSession = null } = {}
+  ) {
+    if (
+      !resumeSession &&
+      isActiveMissionPending() &&
+      state.activeMon &&
+      state.activeMon.task_id !== mon.task_id
+    ) {
+      playSfx("bump");
+      updateQuestCard();
+      showDialogue(
+        "ACTIVE LAB LOCKED",
+        `Finish or Skip your active lab on ${getMonDisplayName(state.activeMon)} before battling ${getMonDisplayName(mon)}!`
+      );
+      return;
+    }
+    clearMovementKeys();
+    clearClickMove();
+    playSfx("encounter");
+    if (state.soundEnabled && audioUnlocked) startBgm("battle");
+    const reusingActive =
+      resumeSession ||
+      (isActiveMissionPending() &&
+        state.activeMon &&
+        state.activeMon.task_id === mon.task_id
+        ? state.activeSession
+        : null);
+    state.activeMon = mon;
+    state.activeEncounterToken = encounterToken || mon.encounter_token || null;
+    state.activeEncounterSource = encounterSource || "overworld_sprite";
+    state.activeSession = reusingActive || null;
+    state.activeTab = "challenge";
+    state.activeDiagnostic = null;
+    state.pendingCoachAutoKind = "";
+    state.coachReply = "";
+    state.coachSource = "fallback";
+    state.coachLoading = false;
+    updateTestLogTabDot();
+    stopSessionStatusPolling();
+    syncCombatFromSession(reusingActive);
+
+    const svc = getMonPrimaryService(mon);
+    const isBoss = mon.task_type === "modify" || mon.task_type === "debug";
+
+    document.getElementById("battle-realm").textContent = mon.realm;
+    document.getElementById("battle-difficulty").textContent = isBoss
+      ? `BOSS (${(mon.difficulty || "beginner").toUpperCase()})`
+      : (mon.difficulty || "beginner").toUpperCase();
+    document.getElementById("battle-mon-name").textContent = getMonDisplayName(mon);
+    document.getElementById("battle-cp").textContent = `Lv.${getMonLevel(mon)} · CP ${getMonCp(mon)}`;
+    document.getElementById("battle-caught-pill").classList.toggle("hidden", !mon.caught);
+    document.getElementById("battle-mon-sprite").classList.remove("mon-caught-shrink");
+    document.getElementById("battle-mon-sprite").innerHTML = renderCloudMonSvg(mon);
+    document.getElementById("battle-cloudball-anim").classList.add("hidden");
+    document.getElementById("battle-cloudball-anim").classList.remove("is-catch-throw");
+    stopBattleVfx();
+    applySelectedBuddyUi();
+    const ballImg = document.getElementById("battle-cloudball-img");
+    if (ballImg) ballImg.src = getBallSpriteForDifficulty(mon.difficulty);
+    document.getElementById("battle-dmg-float").classList.add("hidden");
+    const candyCount = state.candies[svc] || 0;
+    const candyEl = document.getElementById("battle-candy-badge");
+    if (candyEl) candyEl.textContent = `${candyCount} ${svc.toUpperCase()} Candy`;
+    const candyIcon = document.getElementById("battle-candy-icon");
+    if (candyIcon) candyIcon.src = getServiceIconPath(svc);
+
+    document.getElementById("battle-hp-fill").style.width = mon.caught ? "0%" : "100%";
+    document.getElementById("battle-hp-text").textContent = mon.caught ? "SHIELD 0% — CAUGHT" : "SHIELD 100%";
+    syncCombatFromSession(reusingActive);
+    document.getElementById("battle-report-hint").textContent = "Runs the live GCP grader against your project.";
+    document.getElementById("battle-diagnostic").classList.add("hidden");
+
+    const svcWrap = document.getElementById("battle-services");
+    svcWrap.innerHTML = "";
+    for (const s of mon.services || []) {
+      const info = getServiceInfo(s);
+      const pill = document.createElement("span");
+      pill.className = "svc-tag";
+      pill.style.setProperty("--svc-color", info.color);
+      const icon = document.createElement("img");
+      icon.className = "svc-tag-icon";
+      icon.src = getServiceIconPath(s);
+      icon.alt = "";
+      const txt = document.createTextNode(`${info.label} · ${info.domain}`);
+      pill.appendChild(icon);
+      pill.appendChild(txt);
+      svcWrap.appendChild(pill);
+    }
+
+    const holoEl = document.getElementById("battle-gcp-hologram");
+    if (holoEl) {
+      holoEl.src = getServiceIconPath(svc);
+    }
+
+    renderBattleWorkbench(mon);
+    updateGcpPipelineUi(null);
+    updateBattleXpUi();
+    setBattleStatus(
+      "idle",
+      `Quest: ${mon.name} — Complete the GCP task on the right, then throw a CloudBall to catch ${getMonDisplayName(mon)}!`
+    );
+
+    const btnThrow = document.getElementById("btn-throw-ball");
+    const btnStart = document.getElementById("btn-start-setup");
+    btnThrow.disabled = true;
+    btnStart.disabled = false;
+    btnStart.textContent = "1. Prepare GCP Lab";
+
+    openModal("modal-battle");
+    if (reusingActive) {
+      btnStart.disabled = true;
+      btnStart.textContent = "1. Lab Active";
+      await loadMissionBrief(mon.task_id, reusingActive.session_id);
+      handleSessionUpdate(reusingActive, { fromResume: true });
+      if (
+        reusingActive.status === "setting_up" ||
+        reusingActive.status === "checking" ||
+        reusingActive.status === "cleaning_up"
+      ) {
+        startSessionStatusPolling(reusingActive.session_id);
+      }
+    } else {
+      await loadMissionBrief(mon.task_id);
+      openBuddyPicker({ forEncounter: true });
+    }
+  }
+
+  function updateBattleXpUi() {
+    const mon = state.activeMon;
+    if (!mon) return;
+    const hintUsed = Boolean(mon.hint_used || (state.activeBrief && !state.activeBrief.locked));
+    const xp = hintUsed ? Math.floor(mon.full_marks / 2) : mon.full_marks;
+    const pct = hintUsed ? "50%" : "100%";
+    document.getElementById("battle-xp").textContent = `${xp} XP (${pct})`;
+
+    document.getElementById("btn-mode-challenge").classList.toggle("active", !hintUsed);
+    document.getElementById("btn-mode-guide").classList.toggle("active", hintUsed);
+    document.getElementById("guide-lock-icon").textContent = hintUsed ? "🔓" : "🔒";
+  }
+
+  function setBattleStatus(kind, msg, sourceBadge = null) {
+    const el = document.getElementById("battle-status-banner");
+    el.className = `status-banner status-${kind}`;
+    el.textContent = msg;
+    if (sourceBadge) {
+      const badge = document.createElement("span");
+      badge.className = "battle-ai-badge";
+      badge.textContent = sourceBadge === "gemma4" ? "✨ Gemma 4" : "⚡ GCP";
+      el.appendChild(badge);
+    }
+  }
+
+  function renderBattleWorkbench(mon) {
+    const wrap = document.getElementById("battle-console-links");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    const pid = (state.account && state.account.project_id) || "";
+    const links = buildConsoleLinks((mon && mon.services) || [], pid);
+    for (const item of links) {
+      if (!isSafeHttpUrl(item.url)) continue;
+      const a = document.createElement("a");
+      a.className = "gcp-console-link";
+      a.href = item.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.style.setProperty("--svc-color", item.color);
+      if (item.icon) {
+        const ic = document.createElement("img");
+        ic.className = "console-link-icon";
+        ic.src = item.icon;
+        ic.alt = "";
+        a.appendChild(ic);
+      }
+      a.appendChild(document.createTextNode(item.label));
+      wrap.appendChild(a);
+    }
+  }
+
+  function updateGcpPipelineUi(sess) {
+    const bar = document.getElementById("battle-gcp-pipeline");
+    if (!bar) return;
+    const steps = bar.querySelectorAll(".pipe-step");
+    let activeStep = 0;
+    let errorStep = 0;
+    let doneUpTo = 0;
+
+    if (sess) {
+      const st = sess.status;
+      const phase = sess.failed_phase || "";
+      if (st === "pending" || st === "setting_up") {
+        activeStep = 1;
+      } else if (st === "ready") {
+        doneUpTo = 1;
+        activeStep = 2;
+        if (sess.check_failed) {
+          errorStep = 3;
+        }
+      } else if (st === "checking") {
+        doneUpTo = 2;
+        activeStep = 3;
+      } else if (st === "cleaning_up" || st === "cleaned_up") {
+        doneUpTo = 3;
+        activeStep = 4;
+      } else if (st === "caught") {
+        doneUpTo = 4;
+      } else if (st === "failed" || st === "escaped") {
+        if (phase === "check" || st === "escaped") {
+          doneUpTo = 2;
+          errorStep = 3;
+        } else {
+          errorStep = 1;
+        }
+      }
+    }
+
+    steps.forEach((el) => {
+      const n = Number(el.dataset.step);
+      el.classList.remove("is-done", "is-active", "is-error");
+      if (errorStep === n) el.classList.add("is-error");
+      else if (n <= doneUpTo) el.classList.add("is-done");
+      else if (activeStep === n) el.classList.add("is-active");
+    });
+  }
+
+  function triggerGemmaBattleCallout(kind, event, sess) {
+    const mon = state.activeMon;
+    if (!mon) return;
+    const taskId = mon.task_id;
+    const monName = getMonDisplayName(mon);
+    const services = mon.services || [];
+    const trial = state.combat.trials;
+    const maxTrials = state.combat.maxTrials;
+    const failureDetail =
+      event === "setup_ready" || event === "caught"
+        ? ""
+        : (sess && (sess.failure_detail || (sess.last_phase === "check" && sess.last_passed === false ? sess.last_test_log : ""))) || "";
+    const fallbackText = buildFallbackBattleCallout({
+      event,
+      monName,
+      services,
+      trial,
+      maxTrials,
+    });
+
+    localAi
+      .narrateBattleEvent({
+        event,
+        monName,
+        taskTitle: mon.name || "",
+        services,
+        trial,
+        maxTrials,
+        failureDetail,
+        fallbackText,
+      })
+      .then((res) => {
+        if (!state.activeMon || state.activeMon.task_id !== taskId) return;
+        const modal = document.getElementById("modal-battle");
+        if (!modal || modal.classList.contains("hidden")) return;
+        if (res && res.text) {
+          setBattleStatus(kind, res.text, res.source);
+        }
+      })
+      .catch(() => {});
+  }
+
+  async function loadMissionBrief(taskId) {
+    const elContent = document.getElementById("brief-content");
+    elContent.innerHTML = "<p>Loading mission brief...</p>";
+    try {
+      const sessParam =
+        state.activeSession && state.activeSession.session_id
+          ? `&session_id=${encodeURIComponent(state.activeSession.session_id)}`
+          : "";
+      const tokParam =
+        state.activeEncounterToken
+          ? `&encounter_token=${encodeURIComponent(state.activeEncounterToken)}`
+          : "";
+      const brief = await apiFetch(
+        `/api/mission/brief?game=${GAME_ID}&task_id=${encodeURIComponent(taskId)}${sessParam}${tokParam}`
+      );
+      state.activeBrief = brief;
+      if (state.activeMon && brief.hint_used !== undefined) {
+        state.activeMon.hint_used = Boolean(brief.hint_used);
+      }
+      updateBattleXpUi();
+      renderBriefTab();
+      if (!isExamModeActive()) {
+        apiFetch(`/api/dex?game=${GAME_ID}`)
+          .then((dexRes) => {
+            state.dex = dexRes.cloudmons || [];
+            if (dexRes.progression) state.dexProgression = dexRes.progression;
+            renderDexGrid();
+          })
+          .catch(() => {});
+      }
+    } catch (err) {
+      elContent.innerHTML = `<p>Could not load brief from API (${escapeHtml(err.message)}).</p>`;
+    }
+  }
+
+  function getCoachStatusLabel() {
+    const st = localAi.getStatus();
+    if (st.status === "ready") return "✨ Gemma 4 Ready";
+    if (st.status === "loading" || st.status === "checking") return "⏳ Loading Gemma 4...";
+    return "⚡ Offline GCP Coach";
+  }
+
+  function renderCoachTab(elContent) {
+    const mon = state.activeMon;
+    const pid = (state.account && state.account.project_id) || "";
+    const reg = (state.account && state.account.region) || "us-central1";
+    const services = (mon && mon.services) || [];
+
+    elContent.innerHTML = "";
+    const pane = document.createElement("div");
+    pane.className = "coach-pane";
+    pane.id = "coach-panel";
+
+    // Gemma 4 AI Tutor (Free, 0% XP Penalty)
+    const aiSec = document.createElement("div");
+    aiSec.className = "coach-section";
+    const aiHead = document.createElement("div");
+    aiHead.className = "coach-section-head";
+    const aiTitle = document.createElement("span");
+    aiTitle.style.display = "inline-flex";
+    aiTitle.style.alignItems = "center";
+    aiTitle.style.gap = "6px";
+    const gemmaIc = document.createElement("img");
+    gemmaIc.className = "console-link-icon";
+    gemmaIc.src = "./assets/gcp-icons/gemma.svg";
+    gemmaIc.alt = "";
+    aiTitle.appendChild(gemmaIc);
+    aiTitle.appendChild(document.createTextNode("Gemma 4 AI Tutor (0% XP Penalty)"));
+    const statusPill = document.createElement("span");
+    statusPill.className = "coach-status-pill";
+    statusPill.textContent = getCoachStatusLabel();
+    aiHead.appendChild(aiTitle);
+    aiHead.appendChild(statusPill);
+    aiSec.appendChild(aiHead);
+
+    const guideUnlocked = Boolean(
+      state.activeBrief &&
+        !state.activeBrief.locked &&
+        (state.activeBrief.instruction_md || state.activeBrief.instruction)
+    );
+    const intro = document.createElement("p");
+    intro.className = "coach-intro-banner";
+    intro.textContent = guideUnlocked
+      ? "Context loaded: Challenge Brief + Unlocked Detailed Guide. Ask Gemma 4 (local in browser — 0% XP penalty) to clarify any GCP concept, Console step, or failed check."
+      : "Context loaded: Challenge Brief only (Detailed Guide stays server-locked until you unlock -50% XP). Ask Gemma 4 (local in browser — 0% XP penalty) about GCP concepts or failed checks.";
+    aiSec.appendChild(intro);
+
+    const chipRow = document.createElement("div");
+    chipRow.className = "coach-chip-row";
+    const quickButtons = [
+      {
+        label: "Explain this GCP concept",
+        prompt: guideUnlocked
+          ? "Explain the core GCP concepts in this mission and summarize what we are configuring based on the Challenge Brief and Unlocked Detailed Guide."
+          : "Explain the core GCP concepts needed for this Challenge Brief in plain English without giving away exact step-by-step clicks.",
+        kind: "concept",
+      },
+      {
+        label: "Why did my last check fail?",
+        prompt: "Explain what my last pytest check error means in plain English and what GCP setting from this mission to double-check.",
+        kind: "failure",
+      },
+    ];
+    const replyBox = document.createElement("div");
+    replyBox.id = "coach-reply";
+    replyBox.className = "coach-reply-box";
+    replyBox.textContent =
+      state.coachReply ||
+      "Click a quick question above or ask Gemma 4 below for GCP guidance grounded in this mission (0% XP penalty).";
+
+    async function askCoach(questionText, kind = "") {
+      const q = String(questionText || "").trim();
+      if (!q || state.coachLoading || !state.activeMon) return;
+      state.coachLoading = true;
+      replyBox.textContent = "Thinking with Gemma 4 / AI Tutor...";
+      const sess = state.activeSession;
+      const failureDetail =
+        (sess &&
+          (sess.failure_detail ||
+            (sess.last_phase === "check" && sess.last_passed === false ? sess.last_test_log : ""))) ||
+        (state.activeDiagnostic && state.activeDiagnostic.detail) ||
+        "";
+      const challengeMd = (state.activeBrief && (state.activeBrief.challenge_md || state.activeBrief.challenge)) || "";
+      const isUnlockedNow = Boolean(
+        state.activeBrief &&
+          !state.activeBrief.locked &&
+          (state.activeBrief.instruction_md || state.activeBrief.instruction)
+      );
+      const instructionMd = isUnlockedNow
+        ? (state.activeBrief.instruction_md || state.activeBrief.instruction || "")
+        : "";
+      const fallbackText = buildOfflineGcpCoachReply({
+        services,
+        taskTitle: state.activeMon.name || "",
+        challengeMd,
+        instructionMd,
+        guideUnlocked: isUnlockedNow,
+        failureDetail,
+        question: q,
+        kind,
+      });
+      if (kind === "failure" && !failureDetail.trim()) {
+        state.coachReply = fallbackText;
+        state.coachSource = "fallback";
+        replyBox.textContent = `⚡ AI Tutor: ${fallbackText}`;
+        state.coachLoading = false;
+        return;
+      }
+      try {
+        const res = await localAi.coachBattleTask({
+          monName: getMonDisplayName(state.activeMon),
+          taskTitle: state.activeMon.name || "",
+          services,
+          challengeMd,
+          instructionMd,
+          guideUnlocked: isUnlockedNow,
+          failureDetail,
+          question: q,
+          projectId: pid,
+          region: reg,
+          fallbackText,
+        });
+        state.coachReply = res.text;
+        state.coachSource = res.source;
+        replyBox.textContent = `${res.source === "gemma4" ? "✨ Gemma 4: " : "⚡ AI Tutor: "}${res.text}`;
+      } catch {
+        state.coachReply = fallbackText;
+        replyBox.textContent = `⚡ AI Tutor: ${fallbackText}`;
+      } finally {
+        state.coachLoading = false;
+      }
+    }
+
+    for (const item of quickButtons) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "coach-chip";
+      chip.dataset.coachPrompt = item.prompt;
+      chip.dataset.coachKind = item.kind;
+      chip.textContent = item.label;
+      chip.addEventListener("click", () => askCoach(item.prompt, item.kind));
+      chipRow.appendChild(chip);
+    }
+    aiSec.appendChild(chipRow);
+
+    const form = document.createElement("form");
+    form.className = "coach-form";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "coach-input";
+    input.placeholder = "Ask Gemma 4 about this GCP concept (0% XP)...";
+    const sendBtn = document.createElement("button");
+    sendBtn.type = "submit";
+    sendBtn.className = "btn btn-primary";
+    sendBtn.textContent = "Ask";
+    form.appendChild(input);
+    form.appendChild(sendBtn);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = "";
+      askCoach(q);
+    });
+    aiSec.appendChild(form);
+    aiSec.appendChild(replyBox);
+    pane.appendChild(aiSec);
+
+    elContent.appendChild(pane);
+
+    if (state.pendingCoachAutoKind) {
+      const autoKind = state.pendingCoachAutoKind;
+      state.pendingCoachAutoKind = "";
+      const matched = quickButtons.find((b) => b.kind === autoKind);
+      if (matched) {
+        askCoach(matched.prompt, matched.kind);
+      }
+    }
+  }
+
+  function extractFailureSummary(rawLog) {
+    const text = String(rawLog || "").trim();
+    if (!text) {
+      return "Check your GCP Console resources or View Full Log for details.";
+    }
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trimEnd())
+      .filter((l) => l.trim() !== "");
+
+    // 1. Prefer pytest "E   ..." assertion / exception lines (most actionable for students!)
+    const eLines = lines
+      .filter((l) => /^E\s{1,}/.test(l))
+      .map((l) => l.replace(/^E\s+/, "").trim())
+      .filter(Boolean);
+    if (eLines.length > 0) {
+      return eLines.slice(-4).join("\n");
+    }
+
+    // 2. Next prefer pytest short test summary "FAILED ..." or "ERROR ..." lines
+    const failedLines = lines.filter((l) => /^(FAILED|ERROR)\s+/.test(l));
+    if (failedLines.length > 0) {
+      return failedLines.slice(-3).join("\n");
+    }
+
+    // 3. Fallback to explicit Exception / Assertion lines
+    const excLines = lines.filter((l) =>
+      /(AssertionError|NotFound|Forbidden|PermissionDenied|BadRequest|InvalidArgument|Error:)/i.test(l)
+    );
+    if (excLines.length > 0) {
+      return excLines.slice(-3).join("\n");
+    }
+
+    // 4. Otherwise show the tail (ignoring divider lines like "=====")
+    const meaningful = lines.filter((l) => !/^[=_\-\s]{4,}$/.test(l));
+    return (meaningful.length > 0 ? meaningful : lines).slice(-4).join("\n");
+  }
+
+  function updateTestLogTabDot() {
+    const dot = document.getElementById("test-log-dot");
+    if (!dot) return;
+    if (!state.activeDiagnostic) {
+      dot.classList.add("hidden");
+      dot.classList.remove("is-pass");
+      return;
+    }
+    dot.classList.remove("hidden");
+    dot.classList.toggle("is-pass", state.activeDiagnostic.isError === false);
+  }
+
+  function openTestLogTab() {
+    state.activeTab = "log";
+    renderBriefTab();
+  }
+
+  function formatTimelineStep(item) {
+    const step = String(item.step || "");
+    const status = String(item.status || "");
+    const trialTag = item.trial ? ` (Trial ${item.trial})` : "";
+    const labels = {
+      session_started: "Session Started",
+      setup: "Prepare Lab",
+      ready: "Readiness Check",
+      awaiting_player: `Waiting for You${trialTag}`,
+      check: `Verify Check${trialTag}`,
+      cleanup: "Cleanup",
+      completed:
+        status === "caught"
+          ? "Completed — Caught!"
+          : status === "escaped"
+            ? "Completed — Escaped"
+            : "Completed — Failed",
+    };
+    let icon = "•";
+    if (status === "passed" || status === "caught") icon = "✓";
+    else if (status === "failed" || status === "escaped") icon = "✗";
+    else if (status === "waiting") icon = "⏸";
+    else if (status === "running") icon = "⏳";
+    else if (status === "info") icon = "▶";
+
+    let timeText = "";
+    if (item.at) {
+      const dt = new Date(item.at);
+      if (!Number.isNaN(dt.getTime())) {
+        timeText = dt.toLocaleTimeString([], { hour12: false });
+      }
+    }
+    const durText = typeof item.duration_s === "number" ? `${item.duration_s.toFixed(1)}s` : "";
+    return {
+      icon,
+      label: labels[step] || step || "Step",
+      status,
+      durText,
+      timeText,
+    };
+  }
+
+  function renderTestLogTab(elContent) {
+    elContent.innerHTML = "";
+    const pane = document.createElement("div");
+    pane.className = "test-log-pane";
+
+    const sess = state.activeSession;
+    const timeline = sess && Array.isArray(sess.timeline) ? sess.timeline : [];
+    if (timeline.length > 0) {
+      const flowCard = document.createElement("div");
+      flowCard.className = "flow-card";
+      const flowHead = document.createElement("div");
+      flowHead.className = "flow-card-head";
+      const fhTitle = document.createElement("span");
+      fhTitle.textContent = `Execution Flow (${sess.session_id})`;
+      const fhStatus = document.createElement("span");
+      fhStatus.textContent = String(sess.status || "").toUpperCase();
+      flowHead.appendChild(fhTitle);
+      flowHead.appendChild(fhStatus);
+      flowCard.appendChild(flowHead);
+
+      const list = document.createElement("ul");
+      list.className = "flow-list";
+      for (const item of timeline) {
+        const meta = formatTimelineStep(item);
+        const li = document.createElement("li");
+        li.className = `flow-item${meta.status ? ` is-${meta.status}` : ""}`;
+        const left = document.createElement("span");
+        left.className = "flow-item-left";
+        const ic = document.createElement("span");
+        ic.className = "flow-item-icon";
+        ic.textContent = meta.icon;
+        const lbl = document.createElement("span");
+        lbl.textContent = meta.label;
+        left.appendChild(ic);
+        left.appendChild(lbl);
+
+        const right = document.createElement("span");
+        right.className = "flow-item-meta";
+        if (meta.durText) {
+          const d = document.createElement("span");
+          d.textContent = meta.durText;
+          right.appendChild(d);
+        }
+        if (meta.timeText) {
+          const t = document.createElement("span");
+          t.textContent = meta.timeText;
+          right.appendChild(t);
+        }
+        li.appendChild(left);
+        li.appendChild(right);
+        list.appendChild(li);
+      }
+      flowCard.appendChild(list);
+      pane.appendChild(flowCard);
+    }
+
+    const diag = state.activeDiagnostic;
+    if (!diag) {
+      const empty = document.createElement("div");
+      empty.className = "test-log-empty";
+      empty.innerHTML = `
+        <p style="font-size:28px; margin:0 0 8px;">📋</p>
+        <p><strong>No grader test output yet</strong></p>
+        <p style="font-size:12px;">Click <code>1. Prepare GCP Lab</code> and then <code>2. Throw CloudBall!</code> to view the full live pytest log here.</p>`;
+      pane.appendChild(empty);
+      elContent.appendChild(pane);
+      return;
+    }
+
+    const sumCard = document.createElement("div");
+    sumCard.className = `test-log-summary-card${diag.isError === false ? " is-pass" : ""}`;
+    const sumHead = document.createElement("div");
+    sumHead.className = "test-log-summary-head";
+    const headTitle = document.createElement("span");
+    headTitle.textContent = diag.phaseLabel || "Grader Result";
+    sumHead.appendChild(headTitle);
+    if (diag.cleanupPassed === false) {
+      const cSpan = document.createElement("span");
+      cSpan.textContent = "⚠️ Cleanup issue";
+      sumHead.appendChild(cSpan);
+    } else if (diag.cleanupPassed === true) {
+      const cSpan = document.createElement("span");
+      cSpan.textContent = "✓ Lab cleaned up";
+      sumHead.appendChild(cSpan);
+    }
+    const sumText = document.createElement("pre");
+    sumText.className = "test-log-summary-text";
+    sumText.textContent = diag.summary || extractFailureSummary(diag.detail);
+    sumCard.appendChild(sumHead);
+    sumCard.appendChild(sumText);
+    pane.appendChild(sumCard);
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "test-log-toolbar";
+
+    const btnCopy = document.createElement("button");
+    btnCopy.type = "button";
+    btnCopy.className = "btn btn-sm btn-secondary";
+    btnCopy.textContent = "📋 Copy Full Log";
+    btnCopy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(diag.detail || "");
+        btnCopy.textContent = "✓ Copied!";
+        setTimeout(() => {
+          btnCopy.textContent = "📋 Copy Full Log";
+        }, 1600);
+      } catch {
+        btnCopy.textContent = "Select & Copy Below";
+      }
+    });
+    toolbar.appendChild(btnCopy);
+
+    if (diag.isError !== false) {
+      const btnAskAi = document.createElement("button");
+      btnAskAi.type = "button";
+      btnAskAi.className = "btn btn-sm btn-primary";
+      btnAskAi.textContent = "✨ Ask AI Tutor Why It Failed";
+      btnAskAi.addEventListener("click", () => {
+        state.pendingCoachAutoKind = "failure";
+        state.activeTab = "coach";
+        renderBriefTab();
+      });
+      toolbar.appendChild(btnAskAi);
+    }
+
+    if (isSafeHttpUrl(diag.reportUrl)) {
+      const reportLink = document.createElement("a");
+      reportLink.className = "btn btn-sm btn-secondary";
+      reportLink.href = diag.reportUrl;
+      reportLink.target = "_blank";
+      reportLink.rel = "noopener noreferrer";
+      reportLink.textContent = "↗ Full HTML Report";
+      toolbar.appendChild(reportLink);
+    }
+
+    pane.appendChild(toolbar);
+
+    const pre = document.createElement("pre");
+    pre.className = "test-log-full";
+    pre.textContent = diag.detail || "(empty output)";
+    pane.appendChild(pre);
+
+    elContent.appendChild(pane);
+  }
+
+  function renderBriefTab() {
+    const elContent = document.getElementById("brief-content");
+    const brief = state.activeBrief;
+    document.querySelectorAll(".brief-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.tab === state.activeTab);
+    });
+
+    if (state.activeTab === "log") {
+      renderTestLogTab(elContent);
+      return;
+    }
+
+    if (state.activeTab === "coach") {
+      renderCoachTab(elContent);
+      return;
+    }
+
+    if (!brief) {
+      elContent.innerHTML = "<p>No brief loaded.</p>";
+      return;
+    }
+
+    if (state.activeTab === "challenge") {
+      const md = brief.challenge_md || brief.challenge || "No challenge.md available.";
+      elContent.innerHTML = renderMarkdown(md);
+    } else {
+      if (brief.locked) {
+        elContent.innerHTML = `
+          <div style="text-align:center; padding: 28px 14px;">
+            <p style="font-size: 28px; margin: 0 0 8px;">🔒</p>
+            <p><strong>Detailed Guide is Locked (Challenge Mode: 100% XP)</strong></p>
+            <p style="color: #94a3b8; font-size: 12px;">
+              Unlocking <code>instruction.md</code> reduces this CloudMon's reward by 50% XP.
+            </p>
+            <button id="btn-inline-unlock" class="btn btn-warning" type="button">
+              Unlock Detailed Guide (-50% XP)
+            </button>
+          </div>`;
+        const inlineBtn = document.getElementById("btn-inline-unlock");
+        if (inlineBtn) inlineBtn.addEventListener("click", unlockDetailedGuide);
+      } else {
+        const md = brief.instruction_md || brief.instruction || "Guide unlocked!";
+        elContent.innerHTML = renderMarkdown(md);
+      }
+    }
+  }
+
+  async function unlockDetailedGuide() {
+    if (!state.activeMon) return;
+    try {
+      await apiFetch("/api/mission/unlock-guide", {
+        method: "POST",
+        body: JSON.stringify({ game: GAME_ID, task_id: state.activeMon.task_id }),
+      });
+      state.activeMon.hint_used = true;
+      state.activeTab = "instruction";
+      await loadMissionBrief(state.activeMon.task_id);
+      await refreshDexAndMarks();
+      setBattleStatus("info", "Detailed Guide unlocked (-50% XP). Read the instructions and Start Setup!");
+    } catch (err) {
+      setBattleStatus("error", `Failed to unlock guide: ${err.message}`);
+    }
+  }
+
+  async function handleStartSetup() {
+    if (!state.activeMon) return;
+    if (!state.account) {
+      setBattleStatus("error", "Please connect your GCP Project first using 'Connect GCP'!");
+      return;
+    }
+    const btnStart = document.getElementById("btn-start-setup");
+    const btnThrow = document.getElementById("btn-throw-ball");
+    btnStart.disabled = true;
+    btnThrow.disabled = true;
+    state.activeDiagnostic = null;
+    updateTestLogTabDot();
+    document.getElementById("battle-diagnostic").classList.add("hidden");
+    if (state.activeTab === "log") renderBriefTab();
+    setBattleStatus("info", `⏳ Starting GCP Lab setup for ${state.activeMon.name}...`);
+
+    try {
+      const res = await apiFetch("/api/mission/start", {
+        method: "POST",
+        body: JSON.stringify({
+          game: GAME_ID,
+          task_id: state.activeMon.task_id,
+          encounter_token: state.activeEncounterToken,
+          encounter_source: state.activeEncounterSource || "overworld_sprite",
+        }),
+      });
+      state.activeSession = res.session;
+      handleSessionUpdate(res.session);
+      startSessionStatusPolling(res.session.session_id);
+      await loadMissionBrief(state.activeMon.task_id);
+    } catch (err) {
+      btnStart.disabled = false;
+      showBattleDiagnostic({
+        phaseLabel: "Setup Request Failed",
+        detail: err.message,
+      });
+      setBattleStatus("error", `Start Setup failed: ${err.message}`);
+    }
+  }
+
+  async function handleThrowCloudBall() {
+    if (!state.activeSession || state.activeSession.status !== "ready") {
+      setBattleStatus("error", "⏳ Lab setup is still in progress. Wait until status is READY before throwing!");
+      return;
+    }
+    if (state.cloudBalls <= 0) {
+      setBattleStatus("error", "Out of CloudBalls! Spin a blue CloudStop on the map to get +3 CloudBalls.");
+      return;
+    }
+    state.cloudBalls -= 1;
+    localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+    updateHud();
+
+    const btnThrow = document.getElementById("btn-throw-ball");
+    const buddy = getActiveBuddy();
+    btnThrow.disabled = true;
+    state.activeDiagnostic = null;
+    updateTestLogTabDot();
+    document.getElementById("battle-diagnostic").classList.add("hidden");
+    if (state.activeTab === "log") renderBriefTab();
+    playAttackVfx(buddy);
+    playSfx("shake");
+    setBattleStatus("info", `${buddy.name} used ${buddy.moveName}! Verifying resources in your GCP project...`);
+
+    try {
+      const res = await apiFetch("/api/mission/submit", {
+        method: "POST",
+        body: JSON.stringify({ session_id: state.activeSession.session_id }),
+      });
+      if (res.status === "checking" || res.callback_sent) {
+        if (res.session) {
+          state.activeSession = res.session;
+          syncCombatFromSession(res.session);
+          updateGcpPipelineUi(res.session);
+        } else if (state.activeSession && state.activeSession.session_id === res.session_id) {
+          state.activeSession = { ...state.activeSession, status: "checking" };
+          updateGcpPipelineUi(state.activeSession);
+        }
+        setBattleStatus(
+          "info",
+          `Session ${res.session_id}: Grader Worker is checking your GCP project...`
+        );
+        startSessionStatusPolling(res.session_id);
+      } else {
+        stopBattleVfx();
+        if (res.caught) {
+          onCloudMonCaught(res.mark);
+        } else {
+          onCloudBallDeflected("escaped");
+        }
+        await refreshDexAndMarks();
+      }
+    } catch (err) {
+      stopBattleVfx();
+      btnThrow.disabled = false;
+      showBattleDiagnostic({ phaseLabel: "Check Request Failed", detail: err.message });
+      setBattleStatus("error", `Attack failed: ${err.message}`);
+    }
+  }
+
+  function stopSessionStatusPolling() {
+    if (state.statusPollTimer) {
+      clearInterval(state.statusPollTimer);
+      state.statusPollTimer = null;
+    }
+  }
+
+  function startSessionStatusPolling(sessionId) {
+    stopSessionStatusPolling();
+    if (!sessionId) return;
+    state.statusPollTimer = setInterval(async () => {
+      if (!state.activeSession || state.activeSession.session_id !== sessionId) {
+        stopSessionStatusPolling();
+        return;
+      }
+      try {
+        const res = await apiFetch(`/api/mission/status/${encodeURIComponent(sessionId)}`);
+        if (res && res.session) {
+          handleSessionUpdate(res.session);
+        }
+      } catch {
+        // Keep polling transiently if network blips
+      }
+    }, 2500);
+  }
+
+  function handleSessionUpdate(sess, { fromResume = false } = {}) {
+    if (!sess) return;
+    const prevStatus = state.activeSession ? state.activeSession.status : null;
+    state.activeSession = sess;
+    syncCombatFromSession(sess);
+    updateGcpPipelineUi(sess);
+    updateQuestCard();
+    if (state.activeTab === "log") {
+      renderBriefTab();
+    }
+    const ballAnim = document.getElementById("battle-cloudball-anim");
+    const btnThrow = document.getElementById("btn-throw-ball");
+    const st = sess.status;
+
+    if (st === "setting_up") {
+      btnThrow.disabled = true;
+      setBattleStatus("info", `⏳ Waiting for GCP Lab setup & ready check... (Session ${sess.session_id})`);
+    } else if (st === "ready") {
+      stopSessionStatusPolling();
+      ballAnim.classList.add("hidden");
+      const isCheckDeflection =
+        Boolean(sess.check_failed) ||
+        (!fromResume && prevStatus === "checking") ||
+        Boolean(sess.failure_detail) ||
+        (sess.last_phase === "check" && sess.last_passed === false);
+      if (isCheckDeflection) {
+        onCloudBallDeflected("check", sess, { silent: fromResume });
+        btnThrow.disabled = state.combat.buddyHp <= 0;
+      } else {
+        setBattleStatus("success", `READY — Solve in GCP Console & Throw CloudBall! (Session ${sess.session_id})`);
+        if (!fromResume) triggerGemmaBattleCallout("success", "setup_ready", sess);
+        btnThrow.disabled = false;
+      }
+    } else if (st === "checking") {
+      btnThrow.disabled = true;
+      ballAnim.classList.add("hidden");
+      const buddy = getActiveBuddy();
+      playAttackVfx(buddy);
+      setBattleStatus("info", `⚡ ${buddy.name} used ${buddy.moveName}! Verifying your GCP resources... (Session ${sess.session_id})`);
+    } else if (st === "cleaning_up" || st === "cleaned_up") {
+      btnThrow.disabled = true;
+      stopBattleVfx();
+      setBattleStatus("info", `🧹 Lab resources cleaned up — finalizing your mission result...`);
+    } else if (st === "caught") {
+      stopSessionStatusPolling();
+      stopBattleVfx();
+      btnThrow.disabled = true;
+      document.getElementById("battle-diagnostic").classList.add("hidden");
+      if (sess.last_test_log || sess.report_url) {
+        state.activeDiagnostic = {
+          phaseLabel: "Check Passed (CloudMon Caught!)",
+          detail: sess.last_test_log || "All GCP verification checks passed.",
+          summary: "All GCP verification checks passed!",
+          cleanupPassed: sess.cleanup_passed != null ? sess.cleanup_passed : true,
+          reportUrl: isSafeHttpUrl(sess.report_url) ? sess.report_url : null,
+          isError: false,
+        };
+        updateTestLogTabDot();
+        if (state.activeTab === "log") renderBriefTab();
+      }
+      onCloudMonCaught(null);
+      refreshDexAndMarks();
+    } else if (st === "failed") {
+      stopSessionStatusPolling();
+      btnThrow.disabled = true;
+      ballAnim.classList.add("hidden");
+      onLabSetupFailed(sess);
+    } else if (st === "escaped") {
+      stopSessionStatusPolling();
+      btnThrow.disabled = true;
+      ballAnim.classList.add("hidden");
+      onCloudBallDeflected(st, sess, { silent: fromResume });
+    } else if (st === "skipped") {
+      stopSessionStatusPolling();
+      btnThrow.disabled = true;
+      ballAnim.classList.add("hidden");
+      const taskName = state.activeMon ? state.activeMon.name : "mission";
+      state.activeSession = null;
+      updateQuestCard();
+      closeModal("modal-battle");
+      showDialogue("MISSION SKIPPED", `Cleaned up & skipped ${taskName}. Cooldown active before starting a new lab.`);
+    }
+  }
+
+  function formatFailedPhase(phase) {
+    if (phase === "setup") return "Setup Failed";
+    if (phase === "ready") return "Readiness Failed";
+    if (phase === "timeout_or_error") return "Workflow Timeout / Error";
+    if (phase === "check") return "Check Failed";
+    return "Mission Failed";
+  }
+
+  function isSafeHttpUrl(url) {
+    if (typeof url !== "string") return false;
+    const clean = url.trim();
+    if (clean.startsWith("https://")) return true;
+    if (
+      clean.startsWith("http://localhost") ||
+      clean.startsWith("http://127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function showBattleDiagnostic({ phaseLabel, detail, cleanupPassed = null, reportUrl = null, isError = true }) {
+    const box = document.getElementById("battle-diagnostic");
+    const phaseEl = document.getElementById("diag-phase");
+    const cleanupEl = document.getElementById("diag-cleanup");
+    const detailEl = document.getElementById("diag-detail");
+    const reportWrap = document.getElementById("diag-report-wrap");
+    if (!box) return;
+
+    const rawDetail = String(detail || "Check your GCP Console resources or Grader Report for details.");
+    const summaryText = extractFailureSummary(rawDetail);
+    state.activeDiagnostic = {
+      phaseLabel: phaseLabel || "Mission Issue",
+      detail: rawDetail,
+      summary: summaryText,
+      cleanupPassed,
+      reportUrl: isSafeHttpUrl(reportUrl) ? reportUrl : null,
+      isError,
+    };
+    updateTestLogTabDot();
+
+    phaseEl.textContent = state.activeDiagnostic.phaseLabel;
+    detailEl.innerHTML = "";
+    const pre = document.createElement("pre");
+    pre.className = "diag-summary";
+    pre.textContent = summaryText;
+    detailEl.appendChild(pre);
+    if (cleanupPassed === false) {
+      cleanupEl.textContent = "⚠️ Cleanup issue";
+    } else if (cleanupPassed === true) {
+      cleanupEl.textContent = "✓ Lab cleaned up";
+    } else {
+      cleanupEl.textContent = "";
+    }
+
+    reportWrap.innerHTML = "";
+    const expandBtn = document.createElement("button");
+    expandBtn.type = "button";
+    expandBtn.className = "btn-diag-expand";
+    expandBtn.textContent = "📋 View Full Test Log";
+    expandBtn.addEventListener("click", openTestLogTab);
+    reportWrap.appendChild(expandBtn);
+
+    if (isSafeHttpUrl(reportUrl)) {
+      const link = document.createElement("a");
+      link.className = "report-link";
+      link.href = reportUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Full HTML Report ↗";
+      reportWrap.appendChild(link);
+    }
+    reportWrap.classList.remove("hidden");
+    box.classList.remove("hidden");
+
+    if (state.activeTab === "log") {
+      renderBriefTab();
+    }
+  }
+
+  function onLabSetupFailed(sess) {
+    const failedPhase = sess.failed_phase || "setup";
+    const btnStart = document.getElementById("btn-start-setup");
+    const btnThrow = document.getElementById("btn-throw-ball");
+    btnThrow.disabled = true;
+    btnStart.disabled = false;
+    btnStart.textContent = "Retry: 1. Prepare GCP Lab";
+    setBattleStatus(
+      "error",
+      `❌ Lab ${failedPhase} failed — check GCP permissions/APIs or View Report, then retry.`
+    );
+    const logDetail = sess.last_test_log || sess.failure_detail || sess.summary || `Lab ${failedPhase} returned passed=false.`;
+    showBattleDiagnostic({
+      phaseLabel: formatFailedPhase(failedPhase),
+      detail: logDetail,
+      cleanupPassed: sess.cleanup_passed,
+      reportUrl: sess.report_url || null,
+    });
+    refreshDexAndMarks().then(() => {
+      const markRec = state.activeMon ? state.marksByTask[state.activeMon.task_id] : null;
+      const rUrl = sess.report_url || (markRec && markRec.report_url) || null;
+      const hintEl = document.getElementById("battle-report-hint");
+      if (isSafeHttpUrl(rUrl)) {
+        if (hintEl) {
+          hintEl.innerHTML = `Lab ${escapeHtml(failedPhase)} failed. <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener">View Full Pytest Report</a>`;
+        }
+        showBattleDiagnostic({
+          phaseLabel: formatFailedPhase(failedPhase),
+          detail: logDetail,
+          cleanupPassed: sess.cleanup_passed,
+          reportUrl: rUrl,
+        });
+      }
+    });
+  }
+
+  async function handleSkipMission() {
+    const sess = state.activeSession;
+    const sessId = sess && sess.session_id;
+    const taskName = state.activeMon ? state.activeMon.name : "mission";
+    if (!sessId) {
+      closeModal("modal-battle");
+      return;
+    }
+    if (sess.status === "setting_up" || sess.status === "checking" || sess.status === "cleaning_up") {
+      setBattleStatus(
+        "error",
+        `Cannot skip while lab is ${sess.status.replace("_", " ")}. Wait for this step to finish.`
+      );
+      return;
+    }
+    try {
+      const res = await apiFetch("/api/mission/skip", {
+        method: "POST",
+        body: JSON.stringify({ session_id: sessId }),
+      });
+      if (res && res.cooldown_seconds) {
+        setCooldownSeconds(res.cooldown_seconds);
+      }
+      if (res && res.status === "cleaning_up") {
+        state.activeSession = { ...sess, status: "cleaning_up" };
+        updateGcpPipelineUi(state.activeSession);
+        updateQuestCard();
+        document.getElementById("btn-throw-ball").disabled = true;
+        document.getElementById("btn-start-setup").disabled = true;
+        setBattleStatus("info", "🧹 Skipping mission — cleaning up temporary GCP resources before unlocking...");
+        startSessionStatusPolling(sessId);
+        return;
+      }
+    } catch (err) {
+      setBattleStatus("error", `Skip failed: ${err.message}`);
+      return;
+    }
+    stopSessionStatusPolling();
+    state.activeSession = null;
+    updateQuestCard();
+    closeModal("modal-battle");
+    const rem = getCooldownRemainingSec();
+    const cdNote = rem > 0 ? ` Cooldown: ${rem}s before starting a new lab.` : "";
+    showDialogue("MISSION SKIPPED", `Skipped ${taskName}.${cdNote}`);
+  }
+
+  function onCloudBallDeflected(statusLabel, sess = state.activeSession, { silent = false } = {}) {
+    if (sess && typeof sess.trials_used === "number") {
+      syncCombatFromSession(sess);
+    } else {
+      state.combat.trials = Math.min(state.combat.maxTrials, state.combat.trials + 1);
+      state.combat.buddyHp = Math.max(0, 100 - state.combat.trials * 25);
+      document.getElementById("buddy-hp-fill").style.width = `${state.combat.buddyHp}%`;
+      document.getElementById("buddy-hp-text").textContent = `HP ${state.combat.buddyHp}/100`;
+      document.getElementById("battle-trial-badge").textContent =
+        `Trial ${state.combat.trials} / ${state.combat.maxTrials}`;
+    }
+
+    const arenaEl = document.querySelector(".arena-sky");
+    const buddyEl = document.getElementById("battle-buddy-sprite");
+    const dmgEl = document.getElementById("battle-dmg-float");
+    if (!silent) {
+      playSfx("hit");
+      playEnemyCounterVfx();
+      if (arenaEl) {
+        arenaEl.classList.add("arena-shake", "arena-flash");
+        setTimeout(() => arenaEl.classList.remove("arena-shake", "arena-flash"), 320);
+      }
+      if (buddyEl) {
+        buddyEl.classList.add("buddy-hit");
+        setTimeout(() => buddyEl.classList.remove("buddy-hit"), 360);
+      }
+      if (dmgEl) {
+        dmgEl.textContent = "-25 HP!";
+        dmgEl.classList.remove("hidden");
+        setTimeout(() => dmgEl.classList.add("hidden"), 600);
+      }
+    }
+
+    const btnThrow = document.getElementById("btn-throw-ball");
+    const btnStart = document.getElementById("btn-start-setup");
+    const canRetryThrow = Boolean(sess && sess.status === "ready" && state.combat.buddyHp > 0);
+    btnThrow.disabled = !canRetryThrow;
+    if (state.combat.buddyHp <= 0) {
+      btnStart.disabled = true;
+      setBattleStatus(
+        "error",
+        "CloudPup fainted after 4 failed trials! Retreating to CloudCenter — inspect the report & retry."
+      );
+    } else if (canRetryThrow) {
+      btnStart.disabled = true;
+      setBattleStatus(
+        "error",
+        `Trial #${state.combat.trials} failed! ${state.activeMon.name} hit Pikachu for -25 HP. Fix in GCP Console & click "2. Throw CloudBall!" again!`
+      );
+    } else {
+      btnStart.disabled = false;
+      btnStart.textContent = "1. Prepare Next Trial (Setup)";
+      setBattleStatus(
+        "error",
+        `Trial #${state.combat.trials} failed (${statusLabel})! ${state.activeMon.name} hit Pikachu for -25 HP. Click "1. Prepare Next Trial (Setup)" to retry!`
+      );
+    }
+
+    const diagDetail =
+      (sess && (sess.last_test_log || sess.failure_detail || sess.summary)) ||
+      `Verification failed (${statusLabel}). Inspect the Pytest Report and fix the resource in GCP Console.`;
+    const directReportUrl = (sess && sess.report_url) || null;
+
+    triggerGemmaBattleCallout("error", "attack_fail", sess);
+
+    showBattleDiagnostic({
+      phaseLabel: "Check Failed (CloudBall Deflected)",
+      detail: diagDetail,
+      cleanupPassed: sess ? sess.cleanup_passed : null,
+      reportUrl: directReportUrl,
+    });
+
+    refreshDexAndMarks().then(() => {
+      const markRec = state.activeMon ? state.marksByTask[state.activeMon.task_id] : null;
+      const rUrl = directReportUrl || (markRec && markRec.report_url) || null;
+      const hintEl = document.getElementById("battle-report-hint");
+      if (isSafeHttpUrl(rUrl)) {
+        if (hintEl) {
+          hintEl.innerHTML = `Deflected! <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener">View Full Pytest Report</a> to see what to fix.`;
+        }
+        showBattleDiagnostic({
+          phaseLabel: "Check Failed (CloudBall Deflected)",
+          detail: diagDetail,
+          cleanupPassed: sess ? sess.cleanup_passed : null,
+          reportUrl: rUrl,
+        });
+      }
+    });
+  }
+
+  function scheduleReplacementSpawn(sceneId, nearCol, nearRow) {
+    if (state.replacementTimer) clearTimeout(state.replacementTimer);
+    state.replacementTimer = setTimeout(() => {
+      state.replacementTimer = null;
+      if (state.currentScene !== sceneId) return;
+      fetchSceneSpawns(sceneId);
+    }, 4000);
+  }
+
+  function onCloudMonCaught(markRec) {
+    state.combat.trials += 1;
+    document.getElementById("battle-trial-badge").textContent =
+      `Trial ${state.combat.trials} / ${state.combat.maxTrials}`;
+    document.getElementById("battle-caught-pill").classList.remove("hidden");
+    document.getElementById("battle-hp-fill").style.width = "0%";
+    document.getElementById("battle-hp-text").textContent = "SHIELD 0% — CAUGHT!";
+    const svc = getMonPrimaryService(state.activeMon);
+    state.candies[svc] = (state.candies[svc] || 0) + 3;
+    localStorage.setItem("gcp_rpg_candies", JSON.stringify(state.candies));
+    const aceTag = state.combat.trials === 1 ? " 🏆 First-Try Ace!" : "";
+    const xpMsg = markRec ? ` (+${markRec.mark} XP)` : "";
+    const buddyEl = document.getElementById("battle-buddy-sprite");
+    const monSpriteEl = document.getElementById("battle-mon-sprite");
+    const arenaEl = document.querySelector(".arena-sky");
+    if (arenaEl) {
+      arenaEl.classList.add("arena-flash");
+      setTimeout(() => arenaEl.classList.remove("arena-flash"), 260);
+    }
+    if (buddyEl) {
+      buddyEl.classList.add("buddy-lunge");
+      setTimeout(() => buddyEl.classList.remove("buddy-lunge"), 360);
+    }
+    if (monSpriteEl) {
+      monSpriteEl.classList.add("mon-hit");
+      setTimeout(() => {
+        monSpriteEl.classList.remove("mon-hit");
+        monSpriteEl.classList.add("mon-caught-shrink");
+        const ballAnim = document.getElementById("battle-cloudball-anim");
+        const ballImg = document.getElementById("battle-cloudball-img");
+        if (ballImg && state.activeMon) ballImg.src = getBallSpriteForDifficulty(state.activeMon.difficulty);
+        if (ballAnim) {
+          ballAnim.classList.remove("hidden");
+          ballAnim.classList.add("is-catch-throw");
+        }
+      }, 280);
+    }
+    const candyEl = document.getElementById("battle-candy-badge");
+    if (candyEl) candyEl.textContent = `${state.candies[svc]} ${svc.toUpperCase()} Candy`;
+    const candyIcon = document.getElementById("battle-candy-icon");
+    if (candyIcon) candyIcon.src = getServiceIconPath(svc);
+    playSfx("gotcha");
+    triggerGemmaBattleCallout("success", "attack_pass", state.activeSession);
+
+    if (state.activeMon) {
+      state.activeMon.caught = true;
+      state.activeMon.mark =
+        markRec && markRec.mark != null
+          ? markRec.mark
+          : state.activeMon.mark || state.activeMon.full_marks;
+      const idx = state.mapEntities.findIndex((e) => e.mon.task_id === state.activeMon.task_id);
+      let nearCol = state.player.col;
+      let nearRow = state.player.row;
+      if (idx >= 0) {
+        nearCol = state.mapEntities[idx].homeCol;
+        nearRow = state.mapEntities[idx].homeRow;
+        state.mapEntities.splice(idx, 1);
+      }
+      renderDexGrid();
+      updateHud();
+      updateNearbyRadar();
+      scheduleReplacementSpawn(state.currentScene, nearCol, nearRow);
+    }
+
+    const monDisp = getMonDisplayName(state.activeMon);
+    setBattleStatus(
+      "success",
+      `COUNTER-ATTACK! Shield broken! ${monDisp} was caught!${xpMsg}${aceTag}`
+    );
+    showDialogue("CLOUD-DEX", `Purified & registered ${monDisp} (${state.activeMon.name}) in your CloudDex!${aceTag}`);
+  }
+
+  // CloudDex & Marks Grid
+  function populateDexServiceFilter() {
+    const sel = document.getElementById("dex-filter-service");
+    if (!sel) return;
+    const prev = sel.value || "all";
+    const seen = new Map();
+    for (const m of state.dex) {
+      for (const s of m.services || []) {
+        const info = getServiceInfo(s);
+        if (!seen.has(info.key)) seen.set(info.key, info.label);
+      }
+    }
+    const opts = ['<option value="all">All GCP Services</option>'];
+    for (const [key, label] of Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]))) {
+      opts.push(`<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    if (seen.has(prev)) sel.value = prev;
+  }
+
+  function renderDexGrid() {
+    populateDexServiceFilter();
+    const examActive = isExamModeActive();
+    const examBanner = document.getElementById("dex-exam-banner");
+    if (examBanner) examBanner.classList.toggle("hidden", !examActive);
+    const resetBox = document.querySelector(".dex-reset-box");
+    if (resetBox) {
+      resetBox.classList.toggle("hidden", !(state.authConfig && state.authConfig.allow_student_reset === true));
+    }
+    const grid = document.getElementById("dex-grid");
+    const realmFilter = document.getElementById("dex-filter-realm").value;
+    const serviceEl = document.getElementById("dex-filter-service");
+    const serviceFilter = serviceEl ? serviceEl.value : "all";
+    const statusFilter = document.getElementById("dex-filter-status").value;
+
+    const total = state.dex.length;
+    const caught = state.dex.filter((m) => m.caught).length;
+    document.getElementById("dex-caught-count").textContent = `${caught} / ${total}`;
+    document.getElementById("dex-total-marks").textContent = `${state.totalMarks} XP`;
+    document.getElementById("dex-progress-fill").style.width = `${total > 0 ? Math.round((caught / total) * 100) : 0}%`;
+
+    const badgesBar = document.getElementById("dex-badges-bar");
+    if (badgesBar) {
+      const badges = computeRegionBadges();
+      let progPill = "";
+      const p = state.dexProgression;
+      if (!examActive && p) {
+        if (p.intermediate_total > 0 && !p.intermediate_unlocked) {
+          const req = Math.min(p.required_per_tier || 3, p.beginner_total || 3);
+          progPill = `<div class="dex-tier-pill">🔒 Intermediate: ${p.beginner_caught}/${req} Beginner caught</div>`;
+        } else if (p.advanced_total > 0 && !p.advanced_unlocked) {
+          const req = Math.min(p.required_per_tier || 3, p.intermediate_total || 3);
+          progPill = `<div class="dex-tier-pill">🔒 Advanced: ${p.intermediate_caught}/${req} Intermediate caught</div>`;
+        }
+      }
+      badgesBar.innerHTML =
+        badges
+          .map(
+            (b) => `
+          <div class="gym-badge-pill ${b.earned ? "earned" : ""}" title="${escapeHtml(b.zone)}">
+            <span class="gym-badge-hex"><img src="${escapeHtml(b.icon)}" alt="" /></span>
+            <span>${escapeHtml(b.badgeName)}</span>
+          </div>`
+          )
+          .join("") + progPill;
+    }
+
+    const filtered = state.dex.filter((m) => {
+      if (realmFilter !== "all" && m.realm !== realmFilter) return false;
+      if (serviceFilter !== "all") {
+        const hasSvc = (m.services || []).some((s) => getServiceInfo(s).key === serviceFilter);
+        if (!hasSvc) return false;
+      }
+      if (statusFilter === "caught" && !m.caught) return false;
+      if (statusFilter === "uncaught" && m.caught) return false;
+      return true;
+    });
+    filtered.sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<p style="color:#94a3b8; grid-column:1/-1;">No CloudMon match this filter.</p>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((m) => {
+        const isMystery = !examActive && m.discovered === false;
+        const zName = REALM_TO_ZONE[m.realm] || "Compute Meadow";
+        const svcPills = (m.services || [])
+          .map((s) => {
+            const info = getServiceInfo(s);
+            return `<span class="dex-svc-pill" style="--svc-color:${escapeHtml(info.color)}"><img src="${escapeHtml(getServiceIconPath(s))}" alt="" />${escapeHtml(info.label)}</span>`;
+          })
+          .join("");
+
+        if (isMystery) {
+          const dexNum = m.dex_index != null ? `#${m.dex_index}` : "#?";
+          return `
+            <div class="dex-card">
+              <div class="dex-card-top">
+                <div class="dex-mystery-thumb" aria-hidden="true">?</div>
+                <div style="flex:1; min-width:0;">
+                  <div class="dex-card-title">${escapeHtml(dexNum)} ???</div>
+                  <div class="dex-card-meta">Undiscovered CloudMon &bull; ${escapeHtml(m.difficulty || "beginner")}</div>
+                  <div class="dex-card-meta" style="color:#94a3b8;">${escapeHtml(m.realm)}</div>
+                </div>
+                <span class="badge badge-realm">${m.full_marks} XP</span>
+              </div>
+              <div class="dex-svc-row">${svcPills}</div>
+              <div class="dex-card-actions">
+                <span class="dex-card-meta">Undiscovered</span>
+                <button class="btn btn-sm btn-secondary" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(zName)}</button>
+              </div>
+            </div>`;
+        }
+
+        const markRec = m.task_id ? state.marksByTask[m.task_id] : null;
+        const rawUrl = markRec && markRec.report_url ? markRec.report_url : null;
+        const reportUrl = isSafeHttpUrl(rawUrl) ? rawUrl : null;
+        const hintBadge = m.hint_used ? " &bull; Guide (-50%)" : "";
+        const spriteId = getSpriteIdForMon(m);
+        return `
+          <div class="dex-card ${m.caught ? "is-caught" : ""}">
+            <div class="dex-card-top">
+              <img class="dex-mon-thumb" src="./assets/monsters/${spriteId}.png" alt="${escapeHtml(m.name)}" />
+              <div style="flex:1; min-width:0;">
+                <div class="dex-card-title">${escapeHtml(getMonDisplayName(m))}</div>
+                <div class="dex-card-meta">Lv.${getMonLevel(m)} &bull; ${escapeHtml(m.realm)} &bull; ${escapeHtml(m.difficulty)}</div>
+                <div class="dex-card-meta" style="color:#cbd5e1;">Quest: ${escapeHtml(m.name)}</div>
+              </div>
+              <span class="badge ${m.caught ? "badge-xp" : "badge-realm"}">
+                ${m.caught ? `${m.mark}/${m.full_marks} XP` : `${m.full_marks} XP`}
+              </span>
+            </div>
+            <div class="dex-svc-row">
+              ${svcPills}${hintBadge ? `<span class="dex-card-meta">${hintBadge}</span>` : ""}
+            </div>
+            <div class="dex-card-actions">
+              ${
+                reportUrl
+                  ? `<a class="report-link" href="${escapeHtml(reportUrl)}" target="_blank" rel="noopener">View Report</a>`
+                  : `<span class="dex-card-meta">${m.caught ? "Caught" : "Wild"}</span>`
+              }
+              ${
+                m.caught
+                  ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="rematch" type="button">Rematch</button>`
+                  : examActive
+                    ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="exam_dex" type="button">Encounter</button>`
+                    : `<button class="btn btn-sm btn-secondary" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(zName)}</button>`
+              }
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-encounter-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mon = state.dex.find((x) => x.task_id === btn.dataset.encounterId);
+        if (mon && (mon.caught || isExamModeActive())) {
+          closeModal("modal-dex");
+          startEncounter(mon, {
+            encounterToken: null,
+            encounterSource: btn.dataset.encounterSource || (mon.caught ? "rematch" : "exam_dex"),
+          });
+        }
+      });
+    });
+
+    grid.querySelectorAll("[data-travel-zone]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const zName = btn.dataset.travelZone;
+        closeModal("modal-dex");
+        if (zName) teleportToZone(zName);
+      });
+    });
+  }
+
+  // Overworld Encounter Trigger
+  function triggerGrassEncounter(force = false) {
+    if (state.encounterLocked) return;
+    const zone = state.currentZone;
+    const spawnPool = (state.sceneSpawns || []).filter((m) => m.task_id);
+    const fallbackPool = state.dex.filter((m) => m.task_id && !m.caught);
+    const chosenPool = spawnPool.length > 0 ? spawnPool : fallbackPool;
+    if (chosenPool.length === 0) return;
+
+    const sorted = [...chosenPool].sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
+    const topPool = sorted.slice(0, Math.min(3, sorted.length));
+    const mon = topPool[Math.floor(Math.random() * topPool.length)];
+    if (!mon) return;
+
+    if (!force && Math.random() > 0.22) return;
+
+    state.encounterLocked = true;
+    elEncounterFlash.classList.remove("hidden");
+    showDialogue("WILD ENCOUNTER!", `A wild ${getMonDisplayName(mon)} appeared in ${zone}!`);
+
+    setTimeout(() => {
+      elEncounterFlash.classList.add("hidden");
+      state.encounterLocked = false;
+      startEncounter(mon, {
+        encounterToken: mon.encounter_token || null,
+        encounterSource: "tall_grass",
+      });
+    }, 450);
+  }
+
+  const localAi = createLocalAiManager({
+    onStatus: (st) => updateWebAiBadge(st),
+  });
+
+  function updateWebAiBadge(st) {
+    const hudPill = document.getElementById("hud-gemma-pill");
+    if (hudPill) {
+      hudPill.classList.remove("is-ready", "is-loading", "is-offline");
+      if (st.status === "ready") {
+        hudPill.classList.add("is-ready");
+        hudPill.title = "Gemma 4 On-Device Ready";
+      } else if (st.status === "loading" || st.status === "checking") {
+        hudPill.classList.add("is-loading");
+        hudPill.title = "Loading Gemma 4 On-Device...";
+      } else {
+        hudPill.classList.add("is-offline");
+        hudPill.title = "Gemma 4 Offline (Fallback Ready)";
+      }
+    }
+    const statusEl = document.getElementById("webai-status");
+    if (!statusEl) return;
+    if (st.status === "ready") {
+      statusEl.textContent = "🧠 Gemma 4 On-Device";
+    } else if (st.status === "loading" || st.status === "checking") {
+      statusEl.textContent = "📜 Fixed NPC Dialogue (loading Gemma 4 in background)";
+    } else {
+      statusEl.textContent = "📜 Fixed NPC Dialogue (Gemma 4 unavailable)";
+    }
+    if (state.chattingNpc) {
+      statusEl.classList.remove("hidden");
+    }
+  }
+
+  function getPreGenNpcReply(npc, userText, scene, activeMon) {
+    const q = String(userText || "").toLowerCase();
+    const who = (npc && npc.name) || "PROF. CLOUD";
+    const sceneName = (scene && scene.name) || "CloudStarter Town";
+
+    if (q.includes("gate") || q.includes("route") || q.includes("where") || q.includes("go")) {
+      const gateList = (scene && scene.gates ? scene.gates.map((g) => g.label).join(", ") : "") || "the glowing route gates";
+      return `${who}: Follow the dirt paths to ${gateList} — just walk onto any blue Gate tile to travel to the next region!`;
+    }
+    if (q.includes("setup") || q.includes("lab") || q.includes("prepare")) {
+      return `${who}: First connect your GCP Project in the top bar, then open an encounter and click "1. Prepare GCP Lab" and wait until status turns READY.`;
+    }
+    if (q.includes("cloudball") || q.includes("catch") || q.includes("throw") || q.includes("ball")) {
+      return `${who}: Spin blue CloudStops along the routes for +3 CloudBalls! Once your lab is READY and you've fixed the GCP resource, click "3. Throw CloudBall! (Check GCP)".`;
+    }
+    if (q.includes("iam") || q.includes("permission") || q.includes("role")) {
+      return `${who}: Always follow least-privilege IAM! Double-check that your target GCP project has the Grader Worker service account granted via terraform/student_onboarding.`;
+    }
+    if (q.includes("gke") || q.includes("cloud run") || q.includes("cluster") || q.includes("container")) {
+      return `${who}: In Cloud Run & GKE challenges, check the service region, environment variables, Secret Manager references, and ingress settings in Google Cloud Console.`;
+    }
+    if (q.includes("storage") || q.includes("bucket") || q.includes("gcs")) {
+      return `${who}: For Cloud Storage tasks, inspect bucket lifecycle rules, uniform bucket-level access, and object retention policies carefully.`;
+    }
+    if (q.includes("pubsub") || q.includes("pub/sub") || q.includes("topic") || q.includes("sub")) {
+      return `${who}: Check your Pub/Sub topics, subscriptions, schemas, dead-letter policies, and message filters in the GCP Console.`;
+    }
+    if (q.includes("vpc") || q.includes("firewall") || q.includes("route") || q.includes("network")) {
+      return `${who}: For VPC tasks, verify firewall rule priorities (lower number = higher priority), network tags, and custom route next-hops.`;
+    }
+    if (q.includes("bigquery") || q.includes("bq") || q.includes("dataset") || q.includes("table")) {
+      return `${who}: Inspect BigQuery partition expiration, authorized views, and external table schemas in the BigQuery Studio.`;
+    }
+    if (q.includes("hint") || q.includes("help") || q.includes("guide")) {
+      const monHint = activeMon ? ` for ${activeMon.name}` : "";
+      return `${who}: Need a walkthrough${monHint}? Click "Unlock Guide (-50% XP)" inside the Battle modal to reveal instruction.md, or stay in Challenge Mode for 100% XP!`;
+    }
+
+    const byRole = {
+      "PROF. CLOUD": `You're in ${sceneName}. Connect your GCP project, battle roaming CloudMon, and solve real GCP tasks to earn all 6 Region Badges!`,
+      "RANGER MEI": `Compute Meadow is full of Pub/Sub & Compute CloudMon. Spin the CloudStop nearby if you need extra CloudBalls!`,
+      "ENGINEER KAI": `Storage Harbor tests VPC networking and Cloud Storage. Check the Nearby Radar to track the closest uncaught CloudMon!`,
+      "MINER LEO": `IAM Forest hides BigQuery, Firestore, and IAM CloudMon. Read the Challenge Brief carefully before throwing a CloudBall!`,
+      "LEADER SORA": `At GKE Ridge, Cloud Run & Secret Manager CloudMon await. Purify one to claim the Cluster Badge!`,
+      "SUMMIT SAGE": `Welcome to Gemini Sanctuary! Cloud Monitoring & Logging challenges here will earn your final Gemini Badge.`,
+    };
+    return `${who}: ${byRole[who] || `Explore ${sceneName}, spin CloudStops for CloudBalls, and solve GCP missions to catch every CloudMon!`}`;
+  }
+
+  const NPC_SPEAKER_ICONS = {
+    "PROF. CLOUD": "./assets/gcp-icons/gcp-cloud.svg",
+    "RANGER MEI": "./assets/gcp-icons/pubsub.svg",
+    "ENGINEER KAI": "./assets/gcp-icons/storage.svg",
+    "MINER LEO": "./assets/gcp-icons/iam.svg",
+    "LEADER SORA": "./assets/gcp-icons/gke.svg",
+    "SUMMIT SAGE": "./assets/gcp-icons/gemma.svg",
+  };
+
+  function openNpcChat(npc) {
+    state.chattingNpc = npc;
+    state.npcHistory = [];
+    playSfx("talk");
+    showDialogue(npc.name, npc.dialogue, NPC_SPEAKER_ICONS[npc.name] || "./assets/gcp-icons/gcp-cloud.svg");
+    document.getElementById("form-npc-chat").classList.remove("hidden");
+    document.getElementById("btn-close-npc-chat").classList.remove("hidden");
+    updateWebAiBadge(localAi.getStatus());
+    const inp = document.getElementById("input-npc-chat");
+    inp.placeholder = `Ask ${npc.name} about GCP...`;
+  }
+
+  function closeNpcChat() {
+    state.chattingNpc = null;
+    document.getElementById("form-npc-chat").classList.add("hidden");
+    document.getElementById("btn-close-npc-chat").classList.add("hidden");
+    document.getElementById("webai-status").classList.add("hidden");
+    const inp = document.getElementById("input-npc-chat");
+    if (document.activeElement === inp) inp.blur();
+    if (!isAnyModalOpen() && canvas) canvas.focus({ preventScroll: true });
+  }
+
+  function updateMapEntities() {
+    if (isAnyModalOpen()) return;
+    const dirs = [
+      { dir: "up", dc: 0, dr: -1 },
+      { dir: "down", dc: 0, dr: 1 },
+      { dir: "left", dc: -1, dr: 0 },
+      { dir: "right", dc: 1, dr: 0 },
+    ];
+
+    for (const ent of state.mapEntities) {
+      if (ent.moving) {
+        const tx = ent.targetCol * TILE_SIZE;
+        const ty = ent.targetRow * TILE_SIZE;
+        const speed = 1.5;
+        const dx = tx - ent.x;
+        const dy = ty - ent.y;
+        if (Math.abs(dx) <= speed && Math.abs(dy) <= speed) {
+          ent.x = tx;
+          ent.y = ty;
+          ent.col = ent.targetCol;
+          ent.row = ent.targetRow;
+          ent.moving = false;
+          ent.moveTimer = 90 + Math.floor(Math.random() * 130);
+
+          if (
+            !state.encounterLocked &&
+            !isAnyModalOpen() &&
+            ent.col === state.player.col &&
+            ent.row === state.player.row
+          ) {
+            startEncounter(ent.mon, {
+              encounterToken: ent.encounterToken || ent.mon.encounter_token || null,
+              encounterSource: "overworld_sprite",
+            });
+          }
+        } else {
+          ent.x += Math.sign(dx) * speed;
+          ent.y += Math.sign(dy) * speed;
+        }
+        continue;
+      }
+
+      ent.moveTimer -= 1;
+      if (ent.moveTimer > 0) continue;
+      ent.moveTimer = 90 + Math.floor(Math.random() * 130);
+
+      const choice = dirs[Math.floor(Math.random() * dirs.length)];
+      const nc = ent.col + choice.dc;
+      const nr = ent.row + choice.dr;
+      ent.dir = choice.dir;
+
+      if (Math.abs(nc - ent.homeCol) > 3 || Math.abs(nr - ent.homeRow) > 3) continue;
+      if (!isWalkable(nc, nr)) continue;
+      if (getScene().grid[nr][nc] === "G") continue;
+      if (getActiveCloudStops().some((s) => s.col === nc && s.row === nr)) continue;
+      if (state.mapEntities.some((other) => other !== ent && other.col === nc && other.row === nr)) continue;
+
+      ent.targetCol = nc;
+      ent.targetRow = nr;
+      ent.moving = true;
+      ent.stepFrame = (ent.stepFrame + 1) % 4;
+    }
+  }
+
+  function updateNpcs() {
+    const now = Date.now();
+    const sc = getScene();
+    const stops = getActiveCloudStops();
+    for (const npc of getActiveNpcs()) {
+      if (state.chattingNpc === npc) continue;
+
+      if (npc.moving) {
+        const tx = npc.targetCol * TILE_SIZE;
+        const ty = npc.targetRow * TILE_SIZE;
+        const speed = 2.0;
+        const dx = tx - npc.x;
+        const dy = ty - npc.y;
+        if (Math.abs(dx) <= speed && Math.abs(dy) <= speed) {
+          npc.x = tx;
+          npc.y = ty;
+          npc.col = npc.targetCol;
+          npc.row = npc.targetRow;
+          npc.moving = false;
+          npc.nextMoveAt = now + 1500 + Math.floor(Math.random() * 900);
+        } else {
+          npc.x += Math.sign(dx) * speed;
+          npc.y += Math.sign(dy) * speed;
+        }
+        continue;
+      }
+
+      if (now < npc.nextMoveAt) continue;
+      const dirs = [
+        { dir: "up", dc: 0, dr: -1 },
+        { dir: "down", dc: 0, dr: 1 },
+        { dir: "left", dc: -1, dr: 0 },
+        { dir: "right", dc: 1, dr: 0 },
+      ];
+      const choice = dirs[Math.floor(Math.random() * dirs.length)];
+      const nc = npc.col + choice.dc;
+      const nr = npc.row + choice.dr;
+      npc.dir = choice.dir;
+      npc.nextMoveAt = now + 1800;
+
+      if (!isWalkable(nc, nr)) continue;
+      if (sc.grid[nr][nc] === "G") continue;
+      if (nc === state.player.col && nr === state.player.row) continue;
+      if (stops.some((s) => s.col === nc && s.row === nr)) continue;
+
+      npc.targetCol = nc;
+      npc.targetRow = nr;
+      npc.moving = true;
+      npc.stepFrame = (npc.stepFrame + 1) % 4;
+    }
+  }
+
+  // Player Movement & Interaction
+  function tryStep(dir) {
+    if (state.player.moving || state.encounterLocked || isAnyModalOpen()) return;
+
+    state.player.dir = dir;
+    let nc = state.player.col;
+    let nr = state.player.row;
+    if (dir === "up") nr -= 1;
+    if (dir === "down") nr += 1;
+    if (dir === "left") nc -= 1;
+    if (dir === "right") nc += 1;
+
+    if (!isWalkable(nc, nr)) return;
+
+    state.player.targetCol = nc;
+    state.player.targetRow = nr;
+    state.player.moving = true;
+    state.player.stepFrame = (state.player.stepFrame + 1) % 4;
+  }
+
+  function canvasEventToTile(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const canvasAspect = canvas.width / canvas.height;
+    const rectAspect = rect.width / rect.height;
+    let drawW, drawH, offsetX, offsetY;
+    if (rectAspect > canvasAspect) {
+      drawH = rect.height;
+      drawW = drawH * canvasAspect;
+      offsetX = (rect.width - drawW) / 2;
+      offsetY = 0;
+    } else {
+      drawW = rect.width;
+      drawH = drawW / canvasAspect;
+      offsetX = 0;
+      offsetY = (rect.height - drawH) / 2;
+    }
+    const localX = ((e.clientX - rect.left - offsetX) / drawW) * canvas.width;
+    const localY = ((e.clientY - rect.top - offsetY) / drawH) * canvas.height;
+    if (localX < 0 || localX >= canvas.width || localY < 0 || localY >= canvas.height) return null;
+    const worldW = MAP_COLS * TILE_SIZE;
+    const worldH = MAP_ROWS * TILE_SIZE;
+    const camX = Math.max(0, Math.min(worldW - canvas.width, state.player.x - canvas.width / 2 + TILE_SIZE / 2));
+    const camY = Math.max(0, Math.min(worldH - canvas.height, state.player.y - canvas.height / 2 + TILE_SIZE / 2));
+    const col = Math.floor((localX + camX) / TILE_SIZE);
+    const row = Math.floor((localY + camY) / TILE_SIZE);
+    if (col < 0 || col >= MAP_COLS || row < 0 || row >= MAP_ROWS) return null;
+    return { col, row };
+  }
+
+  function findPath(startCol, startRow, goalCol, goalRow) {
+    if (startCol === goalCol && startRow === goalRow) return [];
+    if (!isWalkable(goalCol, goalRow)) return null;
+
+    const dirs = [
+      { name: "up", dc: 0, dr: -1 },
+      { name: "down", dc: 0, dr: 1 },
+      { name: "left", dc: -1, dr: 0 },
+      { name: "right", dc: 1, dr: 0 },
+    ];
+    const total = MAP_COLS * MAP_ROWS;
+    const visited = new Uint8Array(total);
+    const parentIdx = new Int32Array(total).fill(-1);
+    const parentDir = new Array(total);
+    const depth = new Int16Array(total);
+
+    const startIdx = startRow * MAP_COLS + startCol;
+    const goalIdx = goalRow * MAP_COLS + goalCol;
+    visited[startIdx] = 1;
+    const queue = [startIdx];
+    let head = 0;
+
+    while (head < queue.length) {
+      const curIdx = queue[head++];
+      if (depth[curIdx] >= 200) continue;
+      const curCol = curIdx % MAP_COLS;
+      const curRow = Math.floor(curIdx / MAP_COLS);
+
+      for (const d of dirs) {
+        const nc = curCol + d.dc;
+        const nr = curRow + d.dr;
+        if (nc < 0 || nc >= MAP_COLS || nr < 0 || nr >= MAP_ROWS) continue;
+        const nIdx = nr * MAP_COLS + nc;
+        if (visited[nIdx] || !isWalkable(nc, nr)) continue;
+
+        visited[nIdx] = 1;
+        parentIdx[nIdx] = curIdx;
+        parentDir[nIdx] = d.name;
+        depth[nIdx] = depth[curIdx] + 1;
+
+        if (nIdx === goalIdx) {
+          const path = [];
+          let trace = goalIdx;
+          while (trace !== startIdx) {
+            path.push(parentDir[trace]);
+            trace = parentIdx[trace];
+          }
+          path.reverse();
+          return path;
+        }
+        queue.push(nIdx);
+      }
+    }
+    return null;
+  }
+
+  function findPathToAdjacent(targetCol, targetRow) {
+    const p = state.player;
+    const candidates = [
+      { col: targetCol, row: targetRow - 1 },
+      { col: targetCol, row: targetRow + 1 },
+      { col: targetCol - 1, row: targetRow },
+      { col: targetCol + 1, row: targetRow },
+    ];
+    let bestPath = null;
+    for (const c of candidates) {
+      if (!isWalkable(c.col, c.row)) continue;
+      const path = findPath(p.col, p.row, c.col, c.row);
+      if (path && (!bestPath || path.length < bestPath.length)) {
+        bestPath = path;
+      }
+    }
+    return bestPath;
+  }
+
+  function handleInteract() {
+    const p = state.player;
+    let fc = p.col;
+    let fr = p.row;
+    if (p.dir === "up") fr -= 1;
+    if (p.dir === "down") fr += 1;
+    if (p.dir === "left") fc -= 1;
+    if (p.dir === "right") fc += 1;
+
+    const nearStop = getNearCloudStop();
+    if (nearStop) {
+      spinCloudStop(nearStop);
+      return;
+    }
+    const sc = getScene();
+    const nearLm = (sc.gcpLandmarks || []).find(
+      (lm) => Math.abs(lm.col - p.col) + Math.abs(lm.row - p.row) <= 1
+    );
+    if (nearLm) {
+      playSfx("talk");
+      showDialogue(nearLm.label.toUpperCase(), nearLm.note, getServiceIconPath(nearLm.svc));
+      return;
+    }
+    const npc = getActiveNpcs().find((n) => n.col === fc && n.row === fr) || getAdjacentNpc();
+    if (npc) {
+      openNpcChat(npc);
+      return;
+    }
+    const nearEnt = getNearMapEntity();
+    if (nearEnt) {
+      startEncounter(nearEnt.mon, {
+        encounterToken: nearEnt.encounterToken || nearEnt.mon.encounter_token || null,
+        encounterSource: "overworld_sprite",
+      });
+      return;
+    }
+    if (sc.grid[p.row] && sc.grid[p.row][p.col] === "t") {
+      triggerGrassEncounter(true);
+    }
+  }
+
+  function teleportToZone(zoneName) {
+    const sid = SCENE_ORDER.find((id) => SCENES[id].name === zoneName);
+    if (!sid) return;
+    switchScene(sid);
+  }
+
+  function updateNearbyRadar() {
+    const listEl = document.getElementById("radar-list");
+    if (!listEl) return;
+    const uncaught = state.mapEntities.filter((e) => !e.mon.caught);
+    const pool = uncaught.length > 0 ? uncaught : state.mapEntities;
+    const sorted = pool
+      .map((ent) => {
+        const dist = Math.round(
+          Math.hypot(ent.col - state.player.col, ent.row - state.player.row) * 10
+        );
+        return { ent, dist };
+      })
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 3);
+
+    if (sorted.length === 0) {
+      listEl.innerHTML = `<div style="font-size:11px; color:#94a3b8;">Scanning region...</div>`;
+      return;
+    }
+
+    listEl.innerHTML = sorted
+      .map(({ ent, dist }) => {
+        const spriteId = getSpriteIdForMon(ent.mon);
+        const primarySvc = getMonPrimaryService(ent.mon);
+        const svcInfo = getServiceInfo(primarySvc);
+        const svcIcon = getServiceIconPath(primarySvc);
+        return `
+        <button class="radar-item" data-radar-id="${escapeHtml(ent.mon.task_id)}" title="${escapeHtml(ent.mon.name)}" type="button">
+          <span class="radar-item-left">
+            <img class="radar-mon-icon" src="./assets/monsters/${spriteId}.png" alt="" />
+            <img class="radar-svc-icon" src="${escapeHtml(svcIcon)}" alt="" />
+            <span class="radar-item-text">
+              <span>${ent.isBoss ? "👑 " : ""}${escapeHtml(getMonDisplayName(ent.mon))} Lv.${getMonLevel(ent.mon)}</span>
+              <span class="radar-item-sub">${escapeHtml(svcInfo.label)}</span>
+            </span>
+          </span>
+          <span class="radar-dist">${dist}m</span>
+        </button>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-radar-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = state.mapEntities.find((e) => e.mon.task_id === btn.dataset.radarId);
+        if (!target) return;
+        const p = state.player;
+        const dist = Math.round(Math.hypot(target.col - p.col, target.row - p.row) * 10);
+        if (Math.abs(p.col - target.col) + Math.abs(p.row - target.row) <= 1) {
+          clearClickMove();
+          startEncounter(target.mon, {
+            encounterToken: target.encounterToken || target.mon.encounter_token || null,
+            encounterSource: "overworld_sprite",
+          });
+          return;
+        }
+        const path =
+          (isWalkable(target.col, target.row) && findPath(p.col, p.row, target.col, target.row)) ||
+          findPathToAdjacent(target.col, target.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: target.col, row: target.row };
+          state.clickInteract = { type: "mon", ref: target };
+        }
+        showDialogue(
+          "RADAR TRACK",
+          `Tracking ${getMonDisplayName(target.mon)} (${dist}m) — walking closer...`,
+          getServiceIconPath(getMonPrimaryService(target.mon))
+        );
+      });
+    });
+  }
+
+  // Canvas Rendering (2.5D top-down style)
+  function updateLoop() {
+    state.tick++;
+
+    // Auto-release stuck movement keys if keyup was missed (e.g. IME, focus loss, Alt+Tab, browser shortcut)
+    if (state.keys.size > 0) {
+      const now = performance.now();
+      for (const [dir, info] of state.keys.entries()) {
+        if ((!info.repeated && now - info.downAt > 650) || (info.repeated && now - info.lastSeenAt > 250)) {
+          state.keys.delete(dir);
+        }
+      }
+    }
+
+    // Handle held movement keys
+    if (!state.player.moving && !isAnyModalOpen()) {
+      if (state.keys.has("up")) tryStep("up");
+      else if (state.keys.has("down")) tryStep("down");
+      else if (state.keys.has("left")) tryStep("left");
+      else if (state.keys.has("right")) tryStep("right");
+      else if (state.clickPath.length > 0) {
+        const nextDir = state.clickPath.shift();
+        tryStep(nextDir);
+        if (!state.player.moving) {
+          clearClickMove();
+        }
+      }
+    }
+
+    // Smooth interpolation
+    if (state.player.moving) {
+      const tx = state.player.targetCol * TILE_SIZE;
+      const ty = state.player.targetRow * TILE_SIZE;
+      const speed = 6;
+      const dx = tx - state.player.x;
+      const dy = ty - state.player.y;
+      if (Math.abs(dx) <= speed && Math.abs(dy) <= speed) {
+        state.player.x = tx;
+        state.player.y = ty;
+        state.player.col = state.player.targetCol;
+        state.player.row = state.player.targetRow;
+        state.player.moving = false;
+        stepSfxCounter++;
+        if (stepSfxCounter % 2 === 0) playSfx("step");
+        updateNearbyRadar();
+
+        const gate = getNearGate();
+        if (gate) {
+          switchScene(gate.targetScene, gate.targetCol, gate.targetRow);
+        } else {
+          const steppedEnt = state.mapEntities.find(
+            (ent) => ent.col === state.player.col && ent.row === state.player.row
+          );
+          if (steppedEnt) {
+            startEncounter(steppedEnt.mon, {
+              encounterToken: steppedEnt.encounterToken || steppedEnt.mon.encounter_token || null,
+              encounterSource: "overworld_sprite",
+            });
+          } else if (state.clickPath.length === 0 && state.clickTarget) {
+            const pending = state.clickInteract;
+            clearClickMove();
+            if (pending) {
+              if (pending.type === "npc") openNpcChat(pending.ref);
+              else if (pending.type === "stop") spinCloudStop(pending.ref);
+              else if (pending.type === "mon") {
+                startEncounter(pending.ref.mon, {
+                  encounterToken: pending.ref.encounterToken || pending.ref.mon.encounter_token || null,
+                  encounterSource: "overworld_sprite",
+                });
+              }
+              else if (pending.type === "landmark") {
+                playSfx("click");
+                showDialogue(pending.ref.label.toUpperCase(), pending.ref.note, getServiceIconPath(pending.ref.svc));
+              }
+            } else if (scGridChar(state.player.row, state.player.col) === "t") {
+              triggerGrassEncounter(false);
+            }
+          } else if (scGridChar(state.player.row, state.player.col) === "t") {
+            triggerGrassEncounter(false);
+          }
+        }
+      } else {
+        state.player.x += Math.sign(dx) * speed;
+        state.player.y += Math.sign(dy) * speed;
+      }
+    }
+
+    updateNpcs();
+    updateMapEntities();
+    drawWorld();
+    drawMinimap();
+    updateInteractPrompt();
+    requestAnimationFrame(updateLoop);
+  }
+
+  function drawFireRedTile(ch, dx, dy) {
+    const e = TILE_SRC_OUT[ch] || TILE_SRC_OUT["."];
+    if (e.base) drawFireRedTile(e.base, dx, dy);
+    const sheet = getImg(`./assets/firered/${e.s}.png`);
+    if (!sheet) {
+      ctx.fillStyle = ch === "W" ? "#0284c7" : ch === ":" || ch === "G" ? "#d6b88d" : "#2e7d32";
+      ctx.fillRect(dx, dy, TILE_SIZE, TILE_SIZE);
+      return;
+    }
+    const dh = Math.round((e.h / 32) * TILE_SIZE);
+    ctx.drawImage(sheet, e.x, e.y, e.w, e.h, dx, dy + TILE_SIZE - dh, TILE_SIZE, dh);
+  }
+
+  function drawWorld() {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const sc = getScene();
+    const worldW = MAP_COLS * TILE_SIZE;
+    const worldH = MAP_ROWS * TILE_SIZE;
+    const camX = Math.max(0, Math.min(worldW - W, state.player.x - W / 2 + TILE_SIZE / 2));
+    const camY = Math.max(0, Math.min(worldH - H, state.player.y - H / 2 + TILE_SIZE / 2));
+
+    ctx.save();
+    ctx.translate(-Math.round(camX), -Math.round(camY));
+    ctx.imageSmoothingEnabled = false;
+
+    const startCol = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
+    const endCol = Math.min(MAP_COLS - 1, Math.ceil((camX + W) / TILE_SIZE) + 1);
+    const startRow = Math.max(0, Math.floor(camY / TILE_SIZE) - 1);
+    const endRow = Math.min(MAP_ROWS - 1, Math.ceil((camY + H) / TILE_SIZE) + 2);
+
+    // 1. Base ground & non-tall tiles
+    const signpostBadgeImg = getImg("./assets/gcp-icons/gcp-cloud.svg");
+    for (let r = startRow; r <= endRow; r++) {
+      for (let c = startCol; c <= endCol; c++) {
+        const ch = sc.grid[r][c];
+        drawFireRedTile(ch === "T" ? "." : ch, c * TILE_SIZE, r * TILE_SIZE);
+        if (ch === "s" && signpostBadgeImg) {
+          ctx.drawImage(signpostBadgeImg, c * TILE_SIZE + 9, r * TILE_SIZE - 4, 14, 14);
+        }
+      }
+    }
+
+    // 2. Building stamps (house, center, mart)
+    for (const b of sc.buildings || []) {
+      const bImg = getImg(`./assets/firered/${b.img}.png`);
+      const body = BUILDING_BODY[b.img];
+      if (bImg && body) {
+        const dw = b.wCols * TILE_SIZE;
+        const dh = b.hRows * TILE_SIZE;
+        ctx.drawImage(
+          bImg,
+          body.x,
+          body.y,
+          body.w,
+          body.h,
+          b.col * TILE_SIZE,
+          b.row * TILE_SIZE,
+          dw,
+          dh
+        );
+      }
+
+      if (b.label) {
+        const bx = b.col * TILE_SIZE + (b.wCols * TILE_SIZE) / 2;
+        const by = b.row * TILE_SIZE - 12;
+        const iconName = b.gcpIcon || "gcp-cloud";
+        const bIcon = getImg(`./assets/gcp-icons/${iconName}.svg`);
+        ctx.save();
+        ctx.font = "bold 10px Inter, sans-serif";
+        const tw = ctx.measureText(b.label).width;
+        const pillW = tw + (bIcon ? 34 : 14);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = "rgba(66, 133, 244, 0.8)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(bx - pillW / 2, by - 12, pillW, 24, 12);
+        ctx.fill();
+        ctx.stroke();
+        if (bIcon) {
+          ctx.drawImage(bIcon, bx - pillW / 2 + 4, by - 11, 22, 22);
+        }
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "left";
+        ctx.fillText(b.label, bx - pillW / 2 + (bIcon ? 28 : 7), by + 3.5);
+        ctx.restore();
+      }
+    }
+
+    // 3. Gate route arches & labels (VPC Peering Gate Portals)
+    const pulse = (Math.sin(state.tick * 0.08) + 1) * 0.5;
+    for (const gate of sc.gates || []) {
+      const gx = gate.col * TILE_SIZE;
+      const gy = gate.row * TILE_SIZE;
+      const gw = gate.w * TILE_SIZE;
+      const gh = gate.h * TILE_SIZE;
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + pulse * 0.2})`;
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
+
+      // 4-color Google Cloud chevron bar across gate
+      const barColors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
+      const segW = gw / 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = barColors[i];
+        ctx.fillRect(gx + i * segW, gy, segW, 3);
+      }
+
+      const lx = gx + gw / 2;
+      const ly = gy + gh / 2;
+      const targetMeta = SCENE_GCP_META[gate.targetScene];
+      const gIcon = targetMeta ? getImg(targetMeta.icon) : null;
+      ctx.font = "bold 11px Inter, sans-serif";
+      const labelW = ctx.measureText(gate.label).width;
+      const bannerW = Math.max(144, labelW + (gIcon ? 28 : 14));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 19);
+      if (gIcon) {
+        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 14, 14);
+      }
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillText(gate.label, lx + (gIcon ? 8 : 0), ly + 3);
+    }
+
+    // 4. CloudStops & Roaming Wild CloudMon / Bosses
+    drawMapEntities();
+
+    // 5. NPCs
+    for (const npc of getActiveNpcs()) {
+      drawCharacter(
+        npc.x,
+        npc.y,
+        npc.sprite,
+        npc.dir,
+        npc.moving ? npc.stepFrame : 0,
+        npc.name
+      );
+    }
+
+    // 6. Player (4x4 FireRed RMXP sprite sheet)
+    drawCharacter(
+      state.player.x,
+      state.player.y,
+      "./assets/firered/characters/player.png",
+      state.player.dir,
+      state.player.moving ? state.player.stepFrame : 0,
+      "YOU"
+    );
+
+    // 7. Tall 2.5D Trees drawn after actors so player walks behind tree tops
+    for (let r = startRow; r <= endRow; r++) {
+      for (let c = startCol; c <= endCol; c++) {
+        if (sc.grid[r][c] === "T") {
+          drawFireRedTile("T", c * TILE_SIZE, r * TILE_SIZE);
+        }
+      }
+    }
+
+    // 8. Click-to-move target marker ring
+    if (state.clickTarget) {
+      const pulse = (Math.sin(state.tick * 0.16) + 1) / 2;
+      const tx = (state.clickTarget.col + 0.5) * TILE_SIZE;
+      const ty = (state.clickTarget.row + 0.5) * TILE_SIZE;
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 10 + pulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.15 + pulse * 0.15})`;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 6 + pulse * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMinimap() {
+    const mm = document.getElementById("minimap-canvas");
+    if (!mm) return;
+    if (!minimapTerrainCanvas) buildMinimapTerrainCache();
+    if (!minimapTerrainCanvas) return;
+    const mctx = mm.getContext("2d");
+    mctx.clearRect(0, 0, mm.width, mm.height);
+    mctx.drawImage(minimapTerrainCanvas, 0, 0);
+
+    const sx = mm.width / MAP_COLS;
+    const sy = mm.height / MAP_ROWS;
+
+    // CloudStops
+    mctx.fillStyle = "#38bdf8";
+    for (const s of getActiveCloudStops()) {
+      mctx.fillRect(Math.round(s.col * sx) - 1, Math.round(s.row * sy) - 1, 3, 3);
+    }
+
+    // GCP Landmarks
+    mctx.fillStyle = "#fbbc05";
+    for (const lm of (getScene().gcpLandmarks || [])) {
+      mctx.fillRect(Math.round(lm.col * sx) - 1, Math.round(lm.row * sy) - 1, 3, 3);
+    }
+
+    // Wild & Boss dots
+    for (const ent of state.mapEntities) {
+      mctx.fillStyle = ent.mon.caught ? "#4ade80" : ent.isBoss ? "#fbbf24" : "#f43f5e";
+      mctx.fillRect(Math.round(ent.col * sx), Math.round(ent.row * sy), 2, 2);
+    }
+
+    // Player pulsing dot
+    const px = Math.round(state.player.col * sx);
+    const py = Math.round(state.player.row * sy);
+    mctx.fillStyle = "#ffffff";
+    mctx.beginPath();
+    mctx.arc(px, py, 3.2, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.strokeStyle = "#ef4444";
+    mctx.lineWidth = 1.5;
+    mctx.stroke();
+  }
+
+  function drawMapEntities() {
+    const pulse = (Math.sin(state.tick * 0.08) + 1) * 0.5;
+    const gcpCloudImg = getImg("./assets/gcp-icons/gcp-cloud.svg");
+
+    // CloudStops -> Google Cloud Beacons
+    for (const stop of getActiveCloudStops()) {
+      const cx = stop.col * TILE_SIZE + TILE_SIZE / 2;
+      const cy = stop.row * TILE_SIZE + TILE_SIZE / 2;
+      const ready = Date.now() >= (state.stopCooldowns[stop.id] || 0);
+      const r = 19 + pulse * 4;
+
+      if (ready) {
+        const ringColors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
+        for (let i = 0; i < 4; i++) {
+          ctx.strokeStyle = ringColors[i];
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2);
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = ready ? "rgba(15, 23, 42, 0.78)" : "rgba(100, 116, 139, 0.25)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (gcpCloudImg) {
+        ctx.drawImage(gcpCloudImg, cx - 12, cy - 12, 24, 24);
+      } else {
+        ctx.fillStyle = ready ? "#4285f4" : "#64748b";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Interactive Google Cloud Service Landmarks / Pylons
+    for (const lm of (getScene().gcpLandmarks || [])) {
+      const lx = lm.col * TILE_SIZE + TILE_SIZE / 2;
+      const ly = lm.row * TILE_SIZE + TILE_SIZE / 2;
+      const svcInfo = getServiceInfo(lm.svc);
+      const lmImg = getImg(getServiceIconPath(lm.svc));
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = svcInfo.color;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      if (lmImg) {
+        ctx.drawImage(lmImg, lx - 12, ly - 12, 24, 24);
+      }
+
+      const lbl = lm.label.toUpperCase();
+      ctx.font = "bold 9px Inter, sans-serif";
+      const tw = ctx.measureText(lbl).width + 10;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.fillRect(lx - tw / 2, ly + 15, tw, 12);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.textAlign = "center";
+      ctx.fillText(lbl, lx, ly + 24);
+      ctx.restore();
+    }
+
+    // Visible Wild CloudMon & Raid Bosses (real downloaded monster sprites, walking around home area)
+    for (const ent of state.mapEntities) {
+      const cx = ent.x + TILE_SIZE / 2;
+      const cy = ent.y + TILE_SIZE / 2;
+
+      // Pulsing radar ring
+      ctx.strokeStyle = ent.isBoss
+        ? `rgba(245, 158, 11, ${0.45 + pulse * 0.5})`
+        : `rgba(56, 189, 248, ${0.3 + pulse * 0.45})`;
+      ctx.lineWidth = ent.isBoss ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 5, 18 + pulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 16, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const walkBob = ent.moving ? (ent.stepFrame % 2 === 1 ? -3 : 0) : 0;
+      const bob = Math.sin(state.tick * 0.1 + ent.homeCol) * 2.5 + walkBob;
+      const spriteId = getSpriteIdForMon(ent.mon);
+      const monImg = getImg(`./assets/monsters/${spriteId}.png`);
+
+      if (monImg) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(monImg, cx - 26, cy - 28 + bob, 52, 52);
+        ctx.restore();
+      }
+
+      // Level / BOSS pill + floating GCP Service Icon badge
+      const lv = ent.level || getMonLevel(ent.mon);
+      const tag = ent.isBoss ? `👑 Lv.${lv}` : `Lv.${lv}`;
+      ctx.font = "bold 10px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(15,23,42,0.88)";
+      ctx.fillRect(cx - 26, cy - 35, 52, 13);
+      ctx.fillStyle = ent.mon.caught ? "#4ade80" : ent.isBoss ? "#fbbf24" : "#f8fafc";
+      ctx.fillText(tag, cx, cy - 25);
+
+      const primarySvc = getMonPrimaryService(ent.mon);
+      const svcInfo = getServiceInfo(primarySvc);
+      const svcImg = getImg(getServiceIconPath(primarySvc));
+      const bx = cx + 31;
+      const by = cy - 28;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.beginPath();
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = svcInfo.color;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      if (svcImg) {
+        ctx.drawImage(svcImg, bx - 8, by - 8, 16, 16);
+      }
+    }
+  }
+
+  function drawCharacter(x, y, spritePath, dir, stepFrame, label) {
+    const cx = x + TILE_SIZE / 2;
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    ctx.beginPath();
+    ctx.ellipse(cx, y + TILE_SIZE - 5, 14, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const charImg = getImg(spritePath || "./assets/firered/characters/player.png");
+    if (charImg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const fw = charImg.width / 4;
+      const fh = charImg.height / 4;
+      const rowMap = { down: 0, left: 1, right: 2, up: 3 };
+      const row = rowMap[dir] ?? 0;
+      const col = stepFrame % 4;
+      ctx.drawImage(charImg, col * fw, row * fh, fw, fh, cx - 22, y - 8, 44, 52);
+      ctx.restore();
+    }
+
+    if (label) {
+      ctx.font = "bold 10px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(15,23,42,0.85)";
+      ctx.fillRect(cx - 30, y - 16, 60, 13);
+      ctx.fillStyle = label === "YOU" ? "#38bdf8" : "#fde047";
+      ctx.fillText(label, cx, y - 6);
+    }
+  }
+
+  function keyToDir(e) {
+    const k = (e.key || "").toLowerCase();
+    if (e.code === "ArrowUp" || e.code === "KeyW" || k === "arrowup" || k === "w") return "up";
+    if (e.code === "ArrowDown" || e.code === "KeyS" || k === "arrowdown" || k === "s") return "down";
+    if (e.code === "ArrowLeft" || e.code === "KeyA" || k === "arrowleft" || k === "a") return "left";
+    if (e.code === "ArrowRight" || e.code === "KeyD" || k === "arrowright" || k === "d") return "right";
+    return null;
+  }
+
+  // Event Wiring
+  function bindEvents() {
+    canvas.addEventListener("click", (e) => {
+      canvas.focus({ preventScroll: true });
+      if (state.encounterLocked || isAnyModalOpen()) return;
+      const tile = canvasEventToTile(e);
+      if (!tile) return;
+
+      const { col, row } = tile;
+      const p = state.player;
+
+      // 1. Wild CloudMon / Boss within 1 tile of clicked tile
+      let clickedMon = null;
+      let bestDist = Infinity;
+      for (const ent of state.mapEntities) {
+        const d = Math.max(Math.abs(ent.col - col), Math.abs(ent.row - row));
+        if (d <= 1 && d < bestDist) {
+          bestDist = d;
+          clickedMon = ent;
+        }
+      }
+      if (clickedMon) {
+        const playerDist = Math.abs(p.col - clickedMon.col) + Math.abs(p.row - clickedMon.row);
+        if (playerDist <= 1) {
+          clearClickMove();
+          startEncounter(clickedMon.mon, {
+            encounterToken: clickedMon.encounterToken || clickedMon.mon.encounter_token || null,
+            encounterSource: "overworld_sprite",
+          });
+          return;
+        }
+        const path =
+          (isWalkable(clickedMon.col, clickedMon.row) && findPath(p.col, p.row, clickedMon.col, clickedMon.row)) ||
+          findPathToAdjacent(clickedMon.col, clickedMon.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedMon.col, row: clickedMon.row };
+          state.clickInteract = { type: "mon", ref: clickedMon };
+        }
+        return;
+      }
+
+      // 2. NPC on clicked tile
+      const clickedNpc = getActiveNpcs().find((n) => n.col === col && n.row === row);
+      if (clickedNpc) {
+        if (Math.abs(p.col - clickedNpc.col) + Math.abs(p.row - clickedNpc.row) <= 1) {
+          clearClickMove();
+          openNpcChat(clickedNpc);
+          return;
+        }
+        const path = findPathToAdjacent(clickedNpc.col, clickedNpc.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedNpc.col, row: clickedNpc.row };
+          state.clickInteract = { type: "npc", ref: clickedNpc };
+        }
+        return;
+      }
+
+      // 3. CloudStop on clicked tile
+      const clickedStop = getActiveCloudStops().find((s) => s.col === col && s.row === row);
+      if (clickedStop) {
+        if (Math.abs(p.col - clickedStop.col) + Math.abs(p.row - clickedStop.row) <= 1) {
+          clearClickMove();
+          spinCloudStop(clickedStop);
+          return;
+        }
+        const path = findPathToAdjacent(clickedStop.col, clickedStop.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedStop.col, row: clickedStop.row };
+          state.clickInteract = { type: "stop", ref: clickedStop };
+        }
+        return;
+      }
+
+      // 3b. GCP Landmark on clicked tile
+      const clickedLandmark = (getScene().gcpLandmarks || []).find((lm) => lm.col === col && lm.row === row);
+      if (clickedLandmark) {
+        if (Math.abs(p.col - clickedLandmark.col) + Math.abs(p.row - clickedLandmark.row) <= 1) {
+          clearClickMove();
+          playSfx("talk");
+          showDialogue(clickedLandmark.label.toUpperCase(), clickedLandmark.note, getServiceIconPath(clickedLandmark.svc));
+          return;
+        }
+        const path = findPathToAdjacent(clickedLandmark.col, clickedLandmark.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedLandmark.col, row: clickedLandmark.row };
+          state.clickInteract = { type: "landmark", ref: clickedLandmark };
+        }
+        return;
+      }
+
+      // 4. Walkable tile or Gate
+      const path = findPath(p.col, p.row, col, row);
+      if (path && path.length > 0) {
+        state.clickPath = path;
+        state.clickTarget = { col, row };
+        state.clickInteract = null;
+      } else {
+        clearClickMove();
+      }
+    });
+
+    const unlockAudioOnGesture = () => {
+      ensureAudioReady().then((ctxA) => {
+        if (ctxA && ctxA.state === "running" && state.soundEnabled && !document.hidden && !bgmTimer) {
+          startBgm(getDesiredBgmMode());
+        }
+      });
+    };
+    window.addEventListener("pointerdown", unlockAudioOnGesture, { capture: true, passive: true });
+    window.addEventListener("keydown", unlockAudioOnGesture, { capture: true, passive: true });
+    window.addEventListener("touchstart", unlockAudioOnGesture, { capture: true, passive: true });
+
+    window.addEventListener("blur", clearMovementKeys);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearMovementKeys();
+        stopBgm();
+      } else if (state.soundEnabled && audioUnlocked) {
+        startBgm(getDesiredBgmMode());
+      }
+    });
+    window.addEventListener("contextmenu", clearMovementKeys);
+    window.addEventListener("compositionstart", clearMovementKeys);
+    window.addEventListener("pointerdown", clearMovementKeys);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Escape") {
+        clearMovementKeys();
+        clearClickMove();
+        closeNpcChat();
+        closeModal("modal-connect");
+        closeModal("modal-battle");
+        closeModal("modal-dex");
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) {
+        return;
+      }
+
+      const activeTag = document.activeElement ? document.activeElement.tagName : "";
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+        return;
+      }
+
+      if (!document.getElementById("modal-battle").classList.contains("hidden")) {
+        return;
+      }
+
+      if (isAnyModalOpen()) return;
+
+      const dir = keyToDir(e);
+      if (dir) {
+        e.preventDefault();
+        clearClickMove();
+        const isRepeat = Boolean(e.repeat);
+        pressMovementKey(dir, isRepeat);
+        if (!isRepeat) tryStep(dir);
+        return;
+      }
+
+      if (e.code === "Space" || e.code === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleInteract();
+      } else if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {
+        renderDexGrid();
+        openModal("modal-dex");
+      }
+    }, { capture: true });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "Process" || e.key === "Unidentified") {
+        clearMovementKeys();
+        return;
+      }
+      const dir = keyToDir(e);
+      if (dir) releaseMovementKey(dir);
+    }, { capture: true });
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+
+    document.querySelectorAll(".zone-chip").forEach((chip) => {
+      chip.addEventListener("click", () => teleportToZone(chip.dataset.zone));
+    });
+
+    document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
+      btn.addEventListener("click", () => tryStep(btn.dataset.dir));
+    });
+    document.querySelector(".dpad-center").addEventListener("click", handleInteract);
+
+    btnConnectGcp.addEventListener("click", () => {
+      updateConnectUi();
+      openModal("modal-connect");
+    });
+
+    document.getElementById("btn-quest-action").addEventListener("click", () => {
+      if (!state.account) {
+        updateConnectUi();
+        openModal("modal-connect");
+      } else if (isActiveMissionPending()) {
+        openModal("modal-battle");
+        if (state.activeSession && state.activeSession.session_id) {
+          startSessionStatusPolling(state.activeSession.session_id);
+        }
+      }
+    });
+
+    document.getElementById("btn-open-dex").addEventListener("click", () => {
+      refreshDexAndMarks();
+      openModal("modal-dex");
+    });
+
+    // Connect GCP Form
+    document.getElementById("form-connect-gcp").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const project_id = document.getElementById("input-project-id").value.trim();
+      const region = document.getElementById("input-region").value.trim() || "us-central1";
+      const impersonate_sa = document.getElementById("input-impersonate-sa").value.trim() || null;
+      const devUserField = document.getElementById("field-dev-user");
+      if (devUserField) devUserField.classList.toggle("hidden", !isLocalAuthActive());
+      if (isLocalAuthActive()) {
+        const devUser = document.getElementById("input-dev-user").value.trim();
+        state.devUser = devUser;
+        if (devUser) sessionStorage.setItem("gcp_rpg_dev_user", devUser);
+        else sessionStorage.removeItem("gcp_rpg_dev_user");
+      }
+
+      const saveBtn = document.getElementById("btn-save-gcp");
+      const banner = document.getElementById("gcp-status-banner");
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Verifying GCP IAM...";
+      }
+      if (banner) {
+        banner.className = "status-banner status-warn";
+        banner.textContent = `Testing live IAM access on ${project_id} with the Grader Service Account...`;
+      }
+
+      try {
+        const res = await apiFetch("/api/gcpaccount", {
+          method: "POST",
+          body: JSON.stringify({ project_id, region, impersonate_sa }),
+        });
+        state.account = res.account;
+        state.accountStatusLoaded = true;
+        updateConnectUi();
+        await refreshDexAndMarks();
+        showDialogue("GCP VERIFIED", `Verified IAM & connected to ${project_id} (${region})!`);
+        setTimeout(() => {
+          closeModal("modal-connect");
+          if (isExamModeActive()) {
+            renderDexGrid();
+            openModal("modal-dex");
+          }
+        }, 900);
+      } catch (err) {
+        if (banner) {
+          banner.className = "status-banner status-error";
+          banner.textContent = `Verification failed: ${err.message}`;
+        }
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Verify & Connect Project";
+        }
+      }
+    });
+
+    document.getElementById("input-project-id").addEventListener("input", renderConnectSnippets);
+    document.getElementById("input-impersonate-sa").addEventListener("input", renderConnectSnippets);
+
+    document.getElementById("btn-copy-tf").addEventListener("click", async () => {
+      const text = document.getElementById("tf-snippet").textContent;
+      const btn = document.getElementById("btn-copy-tf");
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied!";
+      } catch {
+        btn.textContent = "Copy failed";
+      }
+      setTimeout(() => {
+        btn.textContent = "Copy Cloud Shell Commands";
+      }, 1500);
+    });
+
+    const soundBtn = document.getElementById("btn-sound-toggle");
+    if (soundBtn) {
+      soundBtn.textContent = state.soundEnabled ? "🔊 On" : "🔇 Off";
+      soundBtn.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        localStorage.setItem("gcp_rpg_sound", String(state.soundEnabled));
+        soundBtn.textContent = state.soundEnabled ? "🔊 On" : "🔇 Off";
+        if (state.soundEnabled) {
+          ensureAudioReady().then(() => {
+            playSfx("spin");
+            startBgm(getDesiredBgmMode());
+          });
+        } else {
+          stopBgm();
+        }
+      });
+    }
+
+    document.getElementById("btn-close-npc-chat").addEventListener("click", closeNpcChat);
+    document.getElementById("form-npc-chat").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const npc = state.chattingNpc;
+      const inp = document.getElementById("input-npc-chat");
+      const btn = document.getElementById("btn-npc-ask");
+      const msg = inp.value.trim();
+      if (!npc || !msg) return;
+      btn.disabled = true;
+      showDialogue(npc.name, "Thinking...");
+      const caughtCount = state.dex.filter((m) => m.caught).length;
+      const totalTasks = state.dex.length;
+      const activeTask = state.activeMon ? state.activeMon.task_id : null;
+      state.npcHistory.push({ role: "player", text: msg });
+
+      try {
+        let replyText = "";
+        if (localAi.getStatus().status === "ready") {
+          try {
+            const localRes = await localAi.replyAsNpc({
+              npcName: npc.name,
+              npcRole: "Google Cloud Mentor",
+              zone: state.currentZone,
+              caughtCount,
+              totalTasks,
+              activeTask,
+              history: state.npcHistory,
+              message: msg,
+            });
+            if (localRes && localRes.source === "gemma4") {
+              replyText = localRes.text;
+            }
+          } catch {
+            // Fall back to fixed pre-generated NPC dialogue
+          }
+        }
+        if (!replyText) {
+          replyText = getPreGenNpcReply(npc, msg, getScene(), state.activeMon);
+        }
+        inp.value = "";
+        state.npcHistory.push({ role: "npc", text: replyText });
+        showDialogue(npc.name, replyText);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Battle Modal Controls
+    document.querySelectorAll(".brief-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        state.activeTab = tab.dataset.tab;
+        renderBriefTab();
+      });
+    });
+
+    document.getElementById("btn-mode-challenge").addEventListener("click", () => {
+      state.activeTab = "challenge";
+      renderBriefTab();
+    });
+    document.getElementById("btn-mode-guide").addEventListener("click", unlockDetailedGuide);
+    document.getElementById("btn-start-setup").addEventListener("click", handleStartSetup);
+    document.getElementById("btn-throw-ball").addEventListener("click", handleThrowCloudBall);
+    document.getElementById("btn-skip-mission").addEventListener("click", handleSkipMission);
+    const btnSwitchBuddy = document.getElementById("btn-switch-buddy");
+    if (btnSwitchBuddy) btnSwitchBuddy.addEventListener("click", openBuddyPicker);
+
+    // Sign Out & Sign In / Opt-In Sign-Up (Firebase Auth / Identity Platform)
+    document.getElementById("btn-sign-out").addEventListener("click", signOutTrainer);
+
+    const tabAuthSignin = document.getElementById("tab-auth-signin");
+    const tabAuthSignup = document.getElementById("tab-auth-signup");
+    if (tabAuthSignin) {
+      tabAuthSignin.addEventListener("click", () => {
+        state.authFormMode = "signin";
+        updateSignInModeUi();
+      });
+    }
+    if (tabAuthSignup) {
+      tabAuthSignup.addEventListener("click", () => {
+        if (state.authConfig && state.authConfig.allow_self_signup === true) {
+          state.authFormMode = "signup";
+          updateSignInModeUi();
+        }
+      });
+    }
+
+    document.getElementById("form-signin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("input-signin-email").value.trim();
+      const password = document.getElementById("input-signin-password").value;
+      const confirmEl = document.getElementById("input-signin-confirm");
+      const confirmPassword = confirmEl ? confirmEl.value : "";
+      const isSignup = Boolean(
+        state.authConfig &&
+        state.authConfig.allow_self_signup === true &&
+        state.authFormMode === "signup"
+      );
+      const banner = document.getElementById("signin-status-banner");
+      const btn = document.getElementById("btn-signin-submit");
+      btn.disabled = true;
+      banner.className = "status-banner status-info";
+      banner.textContent = isSignup ? "Creating account..." : "Signing in...";
+      try {
+        if (isSignup) {
+          validateSignupPassword(password, confirmPassword);
+          await signUpWithPassword(email, password);
+        } else {
+          await signInWithPassword(email, password);
+        }
+        document.getElementById("input-signin-password").value = "";
+        if (confirmEl) confirmEl.value = "";
+        closeModal("modal-signin");
+        await bootstrapAuthenticatedSession({ showWelcome: true });
+      } catch (err) {
+        banner.className = "status-banner status-error";
+        banner.textContent = `${isSignup ? "Sign-up" : "Sign-in"} failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Dex Filters & Reset
+    document.getElementById("dex-filter-realm").addEventListener("change", renderDexGrid);
+    const svcFilterEl = document.getElementById("dex-filter-service");
+    if (svcFilterEl) svcFilterEl.addEventListener("change", renderDexGrid);
+    document.getElementById("dex-filter-status").addEventListener("change", renderDexGrid);
+    document.getElementById("btn-reset-marks").addEventListener("click", async () => {
+      const confirmVal = document.getElementById("input-reset-confirm").value.trim();
+      if (confirmVal !== "RESET") {
+        alert("Please type RESET in the confirmation box first.");
+        return;
+      }
+      try {
+        await apiFetch("/api/reset", {
+          method: "POST",
+          body: JSON.stringify({ game: GAME_ID, confirm: "RESET" }),
+        });
+        document.getElementById("input-reset-confirm").value = "";
+        await refreshDexAndMarks();
+        showDialogue("SYSTEM", "Progress reset! All 26 CloudMon are wild again.");
+      } catch (err) {
+        alert(`Reset failed: ${err.message}`);
+      }
+    });
+  }
+
+  const STORY_SLIDES = [
+    {
+      art: "🌪️☁️",
+      heading: "Team Drift Scrambled Cloudlands!",
+      text: "Disaster has struck! Team Drift injected configuration drift across all 6 Google Cloud regions — from Pub/Sub Forest to Mt. Monitoring Summit.",
+    },
+    {
+      art: "🐾🔵",
+      heading: "Prof. Cloud Entrusts You with CloudPup!",
+      text: "Battle corrupted CloudMon using CloudPup's 4 moves to weaken them below 25% HP, and spin blue CloudStops along the routes for extra CloudBalls!",
+    },
+    {
+      art: "🏅🚀",
+      heading: "Solve Real GCP Missions & Earn 6 Badges!",
+      text: "Once weakened, prepare the GCP habitat, fix or build the real resource in Google Cloud Console, and Throw CloudBall to purify each CloudMon and claim all 6 Region Gym Badges!",
+    },
+  ];
+
+  function renderStorySlide() {
+    const slide = STORY_SLIDES[state.storySlide] || STORY_SLIDES[0];
+    document.getElementById("story-slide-label").textContent = `Prologue — Slide ${state.storySlide + 1} of ${STORY_SLIDES.length}`;
+    const artEl = document.getElementById("story-art");
+    artEl.innerHTML = "";
+    const emojiDiv = document.createElement("div");
+    emojiDiv.textContent = slide.art;
+    artEl.appendChild(emojiDiv);
+    const strip = document.createElement("div");
+    strip.className = "story-gcp-strip";
+    ["gcp-cloud", "run", "iam", "storage", "gke", "monitoring", "gemma"].forEach((ic) => {
+      const img = document.createElement("img");
+      img.src = `./assets/gcp-icons/${ic}.svg`;
+      img.alt = ic;
+      strip.appendChild(img);
+    });
+    artEl.appendChild(strip);
+    document.getElementById("story-heading").textContent = slide.heading;
+    document.getElementById("story-text").textContent = slide.text;
+    document.getElementById("btn-story-next").textContent =
+      state.storySlide >= STORY_SLIDES.length - 1 ? "Begin Adventure!" : "Next →";
+  }
+
+  function openStoryModal() {
+    state.storySlide = 0;
+    renderStorySlide();
+    openModal("modal-story");
+  }
+
+  async function restoreActiveMissionIfAny() {
+    try {
+      const res = await apiFetch("/api/mission/active");
+      if (res && res.cooldown_remaining_sec > 0) {
+        setCooldownSeconds(res.cooldown_remaining_sec);
+      }
+      if (!res || !res.active || !res.session) return false;
+      const sess = res.session;
+      const mon =
+        res.mon ||
+        state.dex.find((m) => m.task_id === sess.task_id) ||
+        state.sceneSpawns.find((m) => m.task_id === sess.task_id);
+      if (!mon) return false;
+      state.activeMon = mon;
+      state.activeSession = sess;
+      syncCombatFromSession(sess);
+      updateQuestCard();
+      await startEncounter(mon, {
+        encounterSource: sess.encounter_source || "overworld_sprite",
+        resumeSession: sess,
+      });
+      return true;
+    } catch (err) {
+      console.warn("Active mission restore skipped:", err);
+      return false;
+    }
+  }
+
+  async function bootstrapAuthenticatedSession({ showWelcome = false } = {}) {
+    await Promise.all([
+      refreshAccountStatus(),
+      refreshDexAndMarks(),
+      fetchSceneSpawns(state.currentScene),
+    ]);
+    if (showWelcome) {
+      showDialogue("TRAINER AUTH", `Signed in as ${formatTrainerHandle(state.trainerEmail)}. Good luck!`);
+    }
+    if (state.accountStatusLoaded && !state.account) {
+      renderConnectSnippets();
+      openModal("modal-connect");
+      const pidInput = document.getElementById("input-project-id");
+      if (pidInput) pidInput.focus();
+      return;
+    }
+    // Always hydrate any live in-progress GCP lab session from backend on load / F5 refresh
+    const resumed = await restoreActiveMissionIfAny();
+    if (resumed) return;
+    if (isExamModeActive()) {
+      renderDexGrid();
+      openModal("modal-dex");
+    } else if (!showWelcome && !localStorage.getItem("gcp_rpg_story_seen")) {
+      openStoryModal();
+    }
+  }
+
+  // Boot
+  async function init() {
+    buildOverworldMap();
+    bindEvents();
+    updateHud();
+    requestAnimationFrame(updateLoop);
+    document.getElementById("btn-story").addEventListener("click", openStoryModal);
+    document.getElementById("btn-story-skip").addEventListener("click", () => {
+      localStorage.setItem("gcp_rpg_story_seen", "true");
+      closeModal("modal-story");
+    });
+    document.getElementById("btn-story-next").addEventListener("click", () => {
+      if (state.storySlide < STORY_SLIDES.length - 1) {
+        state.storySlide += 1;
+        renderStorySlide();
+      } else {
+        localStorage.setItem("gcp_rpg_story_seen", "true");
+        closeModal("modal-story");
+      }
+    });
+    await fetchAuthConfig();
+    if (state.authConfigError) {
+      const banner = document.getElementById("signin-status-banner");
+      if (banner) {
+        banner.className = "status-banner status-error";
+        banner.textContent = "Unable to load authentication config. Please reload or contact your instructor.";
+      }
+      openModal("modal-signin");
+      return;
+    }
+    if (!isLocalAuthActive() && !state.idToken) {
+      openModal("modal-signin");
+      return;
+    }
+
+    await bootstrapAuthenticatedSession({ showWelcome: false });
+    setTimeout(() => {
+      localAi.startBackgroundLoad().catch(() => {});
+    }, 1500);
+  }
+
+  init();
+})();

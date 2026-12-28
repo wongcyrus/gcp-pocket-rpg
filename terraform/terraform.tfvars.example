@@ -1,0 +1,18 @@
+billing_account                    = "000000-000000-000000"
+create_host_project                = true
+host_project_prefix                = "gcp-pocket-host"
+create_sandbox_project             = true
+sandbox_project_prefix             = "gcp-pocket-lab"
+grant_sandbox_iam_admin            = true
+region                             = "us-central1"
+firestore_location                 = "nam5"
+artifact_registry_repo             = "gcp-pocket-rpg"
+image_tag                          = "latest"
+auth_mode                          = "firebase"
+# Keep public self-registration disabled by default; set true only when intentionally opening sign-up.
+allow_self_signup                  = false
+# Keep Exam/Test Mode disabled by default; set true for direct CloudDex task launch without overworld gameplay.
+exam_mode                          = false
+# Keep student self-reset disabled by default for course integrity.
+allow_student_reset                = false
+allow_unauthenticated_platform_api = true

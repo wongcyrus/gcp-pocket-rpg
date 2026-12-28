@@ -1,0 +1,1828 @@
+"""API-first tests for GCP Pocket Monster RPG Platform API."""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+from fastapi.testclient import TestClient
+import pytest
+
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from src.platform_api.app import create_app
+from src.platform_api.store import MemoryStore
+
+
+@pytest.fixture()
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    started_sessions: list[dict] = []
+    app = create_app(
+        store=MemoryStore(),
+        workflow_starter=lambda sess: started_sessions.append(sess),
+    )
+    app.state.started_sessions = started_sessions
+    return TestClient(app)
+
+
+def test_health_and_account_registration(client: TestClient) -> None:
+    assert client.get("/health").json() == {"status": "ok"}
+
+    status_before = client.get("/api/gcpaccount/status").json()
+    assert status_before["connected"] is False
+
+    bad = client.post("/api/gcpaccount", json={"project_id": "INVALID_PROJECT!"})
+    assert bad.status_code == 400
+
+    ok = client.post(
+        "/api/gcpaccount",
+        json={"project_id": "student-gcp-sandbox-01", "region": "us-central1"},
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["connected"] is True
+    assert body["account"]["auth_mode"] == "cross_project_iam"
+
+
+def test_cloudmon_dex_lists_sample_tasks(client: TestClient) -> None:
+    res = client.get("/api/dex?game=sample")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["count"] >= 3
+    task_ids = {m["task_id"] for m in data["cloudmons"]}
+    assert "164_uptime_check_create" in task_ids
+
+
+def test_mission_lifecycle_hint_penalty_and_reset(client: TestClient) -> None:
+    # Cannot start without connecting a GCP project
+    no_acct = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    assert no_acct.status_code == 400
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+
+    start_res = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    assert start_res.status_code == 200
+    session_id = start_res.json()["session"]["session_id"]
+    assert len(client.app.state.started_sessions) == 1
+
+    # Unlock detailed guide (-50% marks penalty, permanently persisted)
+    unlock = client.post(
+        "/api/mission/unlock-guide",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    assert unlock.status_code == 200
+    assert unlock.json()["multiplier"] == 0.5
+
+    submit = client.post(
+        "/api/mission/submit",
+        json={"session_id": session_id, "passed": True, "report_object": "reports/r1.html"},
+    )
+    assert submit.status_code == 200
+    assert submit.json()["caught"] is True
+    assert submit.json()["mark"]["mark"] == 10  # 20 * 50% due to hint_used
+    assert submit.json()["mark"]["hint_used"] is True
+
+    # Reset all marks requires confirm="RESET"
+    bad_reset = client.post("/api/reset", json={"game": "sample"})
+    assert bad_reset.status_code == 400
+
+    ok_reset = client.post("/api/reset", json={"game": "sample", "confirm": "RESET"})
+    assert ok_reset.status_code == 200
+    assert ok_reset.json()["deleted"] == 1
+
+    # Hint flag persists even after reset
+    dex = client.get("/api/dex?game=sample").json()
+    m164 = next(m for m in dex["cloudmons"] if m["task_id"] == "164_uptime_check_create")
+    assert m164["caught"] is False
+    assert m164["hint_used"] is True
+
+
+def test_cloud_workflow_execution_trigger_on_mission_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from google.cloud.workflows import executions_v1
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("GCP_HOST_REGION", "us-central1")
+    monkeypatch.setenv("GRADER_WORKFLOW_NAME", "grader-state-machine")
+    monkeypatch.setenv("PLATFORM_API_URL", "https://platform-api.example.run.app")
+
+    mock_client = MagicMock()
+    mock_client.workflow_path.return_value = (
+        "projects/host-rpg-proj-01/locations/us-central1/workflows/grader-state-machine"
+    )
+    mock_client.create_execution.return_value = SimpleNamespace(
+        name="projects/host-rpg-proj-01/locations/us-central1/workflows/grader-state-machine/executions/exec-123"
+    )
+    monkeypatch.setattr(executions_v1, "ExecutionsClient", lambda: mock_client)
+
+    app = create_app(store=MemoryStore())
+    client = TestClient(app)
+
+    client.post(
+        "/api/gcpaccount",
+        json={
+            "project_id": "student-gcp-sandbox-01",
+            "region": "us-east1",
+            "impersonate_sa": "grader@student-gcp-sandbox-01.iam.gserviceaccount.com",
+        },
+    )
+    res = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    assert res.status_code == 200
+    sess = res.json()["session"]
+    assert sess["workflow_execution"].endswith("/executions/exec-123")
+    assert sess["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
+
+    mock_client.workflow_path.assert_called_once_with(
+        "host-rpg-proj-01", "us-central1", "grader-state-machine"
+    )
+    call_kwargs = mock_client.create_execution.call_args.kwargs
+    arg_payload = json.loads(call_kwargs["execution"].argument)
+    assert arg_payload["session_id"] == sess["session_id"]
+    assert arg_payload["target_project_id"] == "student-gcp-sandbox-01"
+    assert arg_payload["target_region"] == "us-east1"
+    assert arg_payload["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
+    assert arg_payload["platform_api_url"] == "https://platform-api.example.run.app"
+    assert "seed" in arg_payload["session_json"]
+
+
+def test_callback_storage_send_http_callback_and_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import MagicMock
+    import google.auth
+    import google.auth.transport.requests as auth_requests
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("WORKFLOW_MODE", "disabled")
+
+    posted_callbacks: list[tuple[str, dict]] = []
+
+    class FakeAuthedSession:
+        def __init__(self, creds):
+            self.creds = creds
+
+        def post(self, url, json=None, timeout=15):
+            posted_callbacks.append((url, json))
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.text = "{}"
+            return resp
+
+    monkeypatch.setattr(google.auth, "default", lambda scopes=None: (MagicMock(), "host-proj"))
+    monkeypatch.setattr(auth_requests, "AuthorizedSession", FakeAuthedSession)
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sess = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]
+    session_id = sess["session_id"]
+
+    # Reject non-HTTP(S) callback URL
+    bad_cb = client.post(
+        "/api/mission/callback",
+        json={"session_id": session_id, "callback_url": "ftp://invalid.example/cb"},
+    )
+    assert bad_cb.status_code == 400
+
+    cb_url = "https://workflowexecutions.googleapis.com/v1/projects/p/locations/l/workflows/w/executions/e/callbacks/c1"
+    ok_cb = client.post(
+        "/api/mission/callback",
+        json={"session_id": session_id, "callback_url": cb_url},
+    )
+    assert ok_cb.status_code == 200
+    assert store.get_session(session_id)["callback_url"] == cb_url
+
+    # Cannot submit before status is 'ready' (even if callback_url is registered)
+    early_sub = client.post("/api/mission/submit", json={"session_id": session_id})
+    assert early_sub.status_code == 409
+
+    # Once ready, student submits without passed -> resumes workflow via SendHttpCallback
+    store.update_session(session_id, {"status": "ready"})
+    sub = client.post("/api/mission/submit", json={"session_id": session_id})
+    assert sub.status_code == 200
+    sub_body = sub.json()
+    assert sub_body["callback_sent"] is True
+    assert sub_body["status"] == "checking"
+    assert len(posted_callbacks) == 1
+    assert posted_callbacks[0][0] == cb_url
+    assert posted_callbacks[0][1]["session_id"] == session_id
+
+    # Workflow reports check completion
+    comp = client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": session_id,
+            "passed": True,
+            "report_object": "reports/sess-1/164_check.html",
+        },
+    )
+    assert comp.status_code == 200
+    assert comp.json()["caught"] is True
+    assert comp.json()["mark"]["mark"] == 20
+
+
+def test_marks_v4_signed_url_generation(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+    from google.cloud import storage
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GRADER_REPORTS_BUCKET", "rpg-reports-bucket")
+
+    mock_blob = MagicMock()
+    mock_blob.generate_signed_url.return_value = "https://storage.googleapis.com/rpg-reports-bucket/reports/r1.html?X-Goog-Signature=abc"
+    mock_bucket = MagicMock()
+    mock_bucket.blob.return_value = mock_blob
+    mock_storage = MagicMock()
+    mock_storage._credentials = MagicMock(spec=["sign_bytes"])
+    mock_storage.bucket.return_value = mock_bucket
+    monkeypatch.setattr(storage, "Client", lambda: mock_storage)
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+    client.post(
+        "/api/mission/submit",
+        json={"session_id": sid, "passed": True, "report_object": "reports/r1.html"},
+    )
+
+    marks = client.get("/api/marks").json()
+    assert marks["total_marks"] == 20
+    assert len(marks["items"]) == 1
+    assert marks["items"][0]["report_url"].startswith("https://storage.googleapis.com/rpg-reports-bucket/")
+    sign_kwargs = mock_blob.generate_signed_url.call_args.kwargs
+    assert sign_kwargs["version"] == "v4"
+    assert sign_kwargs["method"] == "GET"
+
+
+def test_firebase_identity_platform_jwt_verification(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "rpg-auth-proj")
+
+    def fake_verify_firebase(token, request, audience=None, clock_skew_in_seconds=0):
+        assert audience == "rpg-auth-proj"
+        if token == "valid-jwt":
+            return {"sub": "firebase-user-42", "user_id": "firebase-user-42"}
+        raise ValueError("bad token")
+
+    monkeypatch.setattr(id_token, "verify_firebase_token", fake_verify_firebase)
+
+    app = create_app(
+        store=MemoryStore(),
+        workflow_starter=lambda _s: None,
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+    )
+    client = TestClient(app)
+
+    assert client.get("/api/gcpaccount/status").status_code == 401
+    assert (
+        client.get(
+            "/api/gcpaccount/status",
+            headers={"Authorization": "Bearer invalid-jwt"},
+        ).status_code
+        == 401
+    )
+
+    ok = client.post(
+        "/api/gcpaccount",
+        headers={"Authorization": "Bearer valid-jwt"},
+        json={"project_id": "student-gcp-sandbox-01"},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["account"]["user_id"] == "firebase-user-42"
+
+
+def test_grader_workflow_yaml_contract() -> None:
+    import yaml
+
+    wf_path = _ROOT / "src" / "workflows" / "grader_workflow.yaml"
+    data = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+    steps = data["main"]["steps"]
+    step_names = [next(iter(s.keys())) for s in steps]
+    assert "init_vars" in step_names
+    assert "create_callback" in step_names
+    assert "run_with_cleanup" in step_names
+
+    try_block = next(s["run_with_cleanup"] for s in steps if "run_with_cleanup" in s)
+    try_steps = {next(iter(s.keys())): s[next(iter(s.keys()))] for s in try_block["try"]["steps"]}
+    assert "except" in try_block
+    cleanup_step = next(s["phase_cleanup"] for s in steps if "phase_cleanup" in s)
+
+    assert list(try_steps.keys()) == [
+        "phase_setup",
+        "check_setup_ok",
+        "phase_ready",
+        "check_ready_ok",
+        "await_student_submit",
+        "check_skip_action",
+        "phase_check",
+        "record_check",
+        "check_failed_phase",
+        "maybe_retry_check",
+    ]
+    assert "maybe_report_complete" in step_names
+    assert "record_cleanup" in step_names
+
+    required_fields = {
+        "session_id",
+        "user_id",
+        "game",
+        "task_id",
+        "target_project_id",
+        "target_region",
+        "impersonate_sa",
+        "session_json",
+    }
+    for phase_step in (
+        try_steps["phase_setup"],
+        try_steps["phase_ready"],
+        try_steps["phase_check"],
+        cleanup_step,
+    ):
+        body_keys = set(phase_step["args"]["body"].keys())
+        assert required_fields.issubset(body_keys)
+
+
+def test_mission_brief_and_web_game_static_mount(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    web_dir = tmp_path / "web-game"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text("<html><body>Pocket RPG</body></html>", encoding="utf-8")
+    monkeypatch.setenv("WEB_GAME_DIR", str(web_dir))
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    # Static root serves web-game/index.html while /health and /api/* remain active
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    assert "Pocket RPG" in root_res.text
+    assert client.get("/health").json() == {"status": "ok"}
+
+    # Before unlock-guide: challenge_md returned, instruction_md locked
+    brief_locked = client.get("/api/mission/brief?game=sample&task_id=164_uptime_check_create")
+    assert brief_locked.status_code == 200
+    locked_data = brief_locked.json()
+    assert locked_data["locked"] is True
+    assert locked_data["hint_used"] is False
+    assert len(locked_data["challenge_md"]) > 0
+    assert locked_data["instruction_md"] is None
+
+    # After unlock-guide: instruction_md unlocked
+    client.post(
+        "/api/mission/unlock-guide",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    brief_unlocked = client.get("/api/mission/brief?game=sample&task_id=164_uptime_check_create")
+    assert brief_unlocked.status_code == 200
+    unlocked_data = brief_unlocked.json()
+    assert unlocked_data["locked"] is False
+    assert unlocked_data["hint_used"] is True
+    assert len(unlocked_data["instruction_md"]) > 0
+
+    # Unknown task returns 404
+    assert client.get("/api/mission/brief?game=sample&task_id=does_not_exist").status_code == 404
+
+
+def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-proj-123")
+    monkeypatch.delenv("FIREBASE_WEB_API_KEY", raising=False)
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    cfg_local = client.get("/api/auth/config").json()
+    assert cfg_local == {
+        "auth_mode": "local",
+        "api_key": "",
+        "auth_domain": "host-proj-123.firebaseapp.com",
+        "allow_self_signup": False,
+        "exam_mode": False,
+        "allow_student_reset": False,
+    }
+    assert "project_id" not in cfg_local
+    me_local = client.get("/api/auth/me").json()
+    assert me_local == {"uid": "trainer-demo", "auth_mode": "local"}
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_WEB_API_KEY", "AIzaFakeKeyForTest")
+    monkeypatch.setattr(
+        id_token,
+        "verify_firebase_token",
+        lambda token, req, audience=None, clock_skew_in_seconds=0: {"sub": "student-001"},
+    )
+
+    cfg_fb = client.get("/api/auth/config").json()
+    assert cfg_fb == {
+        "auth_mode": "firebase",
+        "api_key": "AIzaFakeKeyForTest",
+        "auth_domain": "host-proj-123.firebaseapp.com",
+        "allow_self_signup": False,
+        "exam_mode": False,
+        "allow_student_reset": False,
+    }
+    assert "project_id" not in cfg_fb
+
+    # Invalid / non-"true" values remain fail-closed False
+    monkeypatch.setenv("ALLOW_SELF_SIGNUP", "yes")
+    monkeypatch.setenv("EXAM_MODE", "yes")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "yes")
+    cfg_invalid = client.get("/api/auth/config").json()
+    assert cfg_invalid["allow_self_signup"] is False
+    assert cfg_invalid["exam_mode"] is False
+    assert cfg_invalid["allow_student_reset"] is False
+
+    # Only explicit "true" enables flags
+    monkeypatch.setenv("ALLOW_SELF_SIGNUP", "true")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    cfg_enabled = client.get("/api/auth/config").json()
+    assert cfg_enabled["allow_self_signup"] is True
+    assert cfg_enabled["exam_mode"] is True
+    assert cfg_enabled["allow_student_reset"] is True
+
+    assert client.get("/api/auth/me").status_code == 401
+    me_fb = client.get(
+        "/api/auth/me", headers={"Authorization": "Bearer valid-fb-jwt"}
+    ).json()
+    assert me_fb == {"uid": "student-001", "auth_mode": "firebase"}
+
+
+def test_provision_students_script(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from scripts.provision_students import build_student_records, export_csv, provision_accounts
+
+    records = build_student_records(3, prefix="student", domain="student.invalid", start=1)
+    assert [r["email"] for r in records] == [
+        "student001@student.invalid",
+        "student002@student.invalid",
+        "student003@student.invalid",
+    ]
+    assert all(len(r["password"]) >= 16 for r in records)
+
+    posted: list[tuple[str, dict]] = []
+
+    class FakeSession:
+        def post(self, url, json=None, timeout=15):
+            posted.append((url, json))
+            return SimpleNamespace(
+                status_code=200,
+                text="{}",
+                json=lambda: {"localId": f"uid-{json['displayName']}"},
+            )
+
+    results = provision_accounts("host-proj-123", records, session=FakeSession())
+    assert len(results) == 3
+    assert all(r["status"] == "created" and r["uid"].startswith("uid-student") for r in results)
+    assert "identitytoolkit.googleapis.com/v1/projects/host-proj-123/accounts" in posted[0][0]
+
+    csv_path = tmp_path / "students.csv"
+    export_csv(results, csv_path)
+    content = csv_path.read_text(encoding="utf-8")
+    assert "student001@student.invalid" in content
+    assert "uid-student001" in content
+
+
+def test_npc_chat_endpoint_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("STORE_MODE", "memory")
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    res = client.post(
+        "/api/npc/chat",
+        json={
+            "npc_name": "Prof. Cloud",
+            "zone": "Cloudlands Town",
+            "message": "Hello?",
+        },
+    )
+    assert res.status_code == 404
+
+
+def test_mission_status_polling_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    res1 = client.get(f"/api/mission/status/{sid}")
+    assert res1.status_code == 200
+    assert res1.json()["session"]["status"] == "setting_up"
+
+    store.update_session(sid, {"status": "ready"})
+    res2 = client.get(f"/api/mission/status/{sid}")
+    assert res2.status_code == 200
+    assert res2.json()["session"]["status"] == "ready"
+
+    # Cross-user access returns 404
+    assert (
+        client.get(f"/api/mission/status/{sid}", headers={"X-Dev-User": "other-user"}).status_code
+        == 404
+    )
+    assert client.get("/api/mission/status/sess-missing").status_code == 404
+
+
+def test_mission_brief_renders_jinja_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post(
+        "/api/gcpaccount",
+        json={"project_id": "student-gcp-sandbox-01", "region": "us-central1"},
+    )
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    client.post(
+        "/api/mission/unlock-guide",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    brief = client.get(
+        f"/api/mission/brief?game=sample&task_id=164_uptime_check_create&session_id={sid}"
+    )
+    assert brief.status_code == 200
+    data = brief.json()
+    assert "student-gcp-sandbox-01" in data["challenge_md"]
+    assert "{{project_id}}" not in data["challenge_md"]
+    assert "{{uptime_check_name}}" not in data["challenge_md"]
+    assert "gcp-game-" in data["challenge_md"]
+    assert "student-gcp-sandbox-01" in data["instruction_md"]
+    assert "{{uptime_check_name}}" not in data["instruction_md"]
+
+
+def test_submit_mission_requires_ready_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    # status == "setting_up" without callback_url -> 409
+    res_setting_up = client.post("/api/mission/submit", json={"session_id": sid})
+    assert res_setting_up.status_code == 409
+
+    # status == "ready" without callback_url -> 409
+    store.update_session(sid, {"status": "ready"})
+    res_no_cb = client.post("/api/mission/submit", json={"session_id": sid})
+    assert res_no_cb.status_code == 409
+
+
+def test_mission_complete_handles_setup_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    comp = client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": sid,
+            "passed": False,
+            "failed_phase": "setup",
+            "failure_detail": "PermissionDenied: Monitoring API not enabled",
+            "cleanup_passed": True,
+            "report_object": "reports/sess-1/164_setup.html",
+        },
+    )
+    assert comp.status_code == 200
+    assert comp.json()["caught"] is False
+
+    status_res = client.get(f"/api/mission/status/{sid}")
+    assert status_res.status_code == 200
+    sess = status_res.json()["session"]
+    assert sess["status"] == "failed"
+    assert sess["failed_phase"] == "setup"
+    assert sess["failure_detail"] == "PermissionDenied: Monitoring API not enabled"
+    assert sess["cleanup_passed"] is True
+    assert sess["report_object"] == "reports/sess-1/164_setup.html"
+
+
+def test_mission_skip_marks_session_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    # Cross-user skip is 404
+    assert (
+        client.post(
+            "/api/mission/skip",
+            json={"session_id": sid},
+            headers={"X-Dev-User": "other-user"},
+        ).status_code
+        == 404
+    )
+
+    # Skipping during setting_up is rejected with 409 to prevent orphaned TF runs
+    assert client.post("/api/mission/skip", json={"session_id": sid}).status_code == 409
+
+    # Once ready (no callback URL in local unit test), skip succeeds and releases lock
+    store.update_session(sid, {"status": "ready"})
+    skip_res = client.post("/api/mission/skip", json={"session_id": sid})
+    assert skip_res.status_code == 200
+    assert skip_res.json()["session_id"] == sid
+    assert skip_res.json()["status"] == "skipped"
+    assert store.get_session(sid)["status"] == "skipped"
+    assert store.get_active_session_lock("trainer-demo") is None
+
+
+def test_failed_trial_callback_shares_log_and_signed_report_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GRADER_REPORTS_BUCKET", "rpg-reports-bucket")
+
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        signed_url_generator=lambda bucket, obj: f"https://signed.example/{bucket}/{obj}?v=4",
+    )
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    cb_res = client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid,
+            "callback_url": "https://workflowexecutions.googleapis.com/v1/projects/p/locations/l/workflows/w/executions/e/callbacks/c2",
+            "status": "ready",
+            "failure_detail": "AssertionError: Uptime check not found",
+            "report_object": "reports/sess-1/164_check.html",
+        },
+    )
+    assert cb_res.status_code == 200
+
+    status_res = client.get(f"/api/mission/status/{sid}")
+    assert status_res.status_code == 200
+    sess = status_res.json()["session"]
+    assert sess["status"] == "ready"
+    assert sess["failure_detail"] == "AssertionError: Uptime check not found"
+    assert sess["last_test_log"] == "AssertionError: Uptime check not found"
+    assert sess["report_object"] == "reports/sess-1/164_check.html"
+    assert sess["report_url"] == "https://signed.example/rpg-reports-bucket/reports/sess-1/164_check.html?v=4"
+
+
+def test_security_hardening_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    # 1. Host project rejection (403)
+    host_res = client.post(
+        "/api/gcpaccount",
+        json={"project_id": "host-rpg-proj-01", "region": "us-central1"},
+    )
+    assert host_res.status_code == 403
+
+    # 2. Invalid region rejection (400)
+    bad_region = client.post(
+        "/api/gcpaccount",
+        json={"project_id": "student-gcp-sandbox-01", "region": "us-central1; rm -rf"},
+    )
+    assert bad_region.status_code == 400
+
+    # 3. Cross-student project hijacking rejection (409)
+    ok_a = client.post(
+        "/api/gcpaccount",
+        headers={"X-Dev-User": "student-a"},
+        json={"project_id": "student-gcp-sandbox-01", "region": "us-central1"},
+    )
+    assert ok_a.status_code == 200
+    hijack_b = client.post(
+        "/api/gcpaccount",
+        headers={"X-Dev-User": "student-b"},
+        json={"project_id": "student-gcp-sandbox-01", "region": "us-central1"},
+    )
+    assert hijack_b.status_code == 409
+
+    # Non-local production guards (SSRF, direct score cheat, workflow caller OIDC)
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("WORKFLOW_CALLER_SA", "gcp-pocket-api@host-rpg-proj-01.iam.gserviceaccount.com")
+
+    monkeypatch.setattr(
+        id_token,
+        "verify_firebase_token",
+        lambda token, req, audience=None, clock_skew_in_seconds=0: {"sub": "student-a"},
+    )
+    monkeypatch.setattr(
+        id_token,
+        "verify_oauth2_token",
+        lambda token, req, audience=None: (
+            {"email": "gcp-pocket-api@host-rpg-proj-01.iam.gserviceaccount.com", "email_verified": True}
+            if token == "wf-oidc"
+            else {"email": "attacker@evil.example", "email_verified": True}
+        ),
+    )
+
+    sid = client.post(
+        "/api/mission/start",
+        headers={"Authorization": "Bearer student-jwt"},
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    ).json()["session"]["session_id"]
+
+    # 4. SSRF callback_url rejection (400) and untrusted OIDC caller rejection (401)
+    assert (
+        client.post(
+            "/api/mission/callback",
+            headers={"Authorization": "Bearer evil-oidc"},
+            json={
+                "session_id": sid,
+                "callback_url": "https://workflowexecutions.googleapis.com/v1/projects/host-rpg-proj-01/locations/us-central1/workflows/w/executions/e/callbacks/c1",
+            },
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/mission/callback",
+            headers={"Authorization": "Bearer wf-oidc"},
+            json={"session_id": sid, "callback_url": "https://evil.example/steal-token"},
+        ).status_code
+        == 400
+    )
+
+    # 5. Direct passed=True cheat rejection (403)
+    cheat_res = client.post(
+        "/api/mission/submit",
+        headers={"Authorization": "Bearer student-jwt"},
+        json={"session_id": sid, "passed": True},
+    )
+    assert cheat_res.status_code == 403
+
+
+def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from google.cloud.workflows import executions_v1
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("WORKFLOW_CALLER_SA", "gcp-pocket-api@host-rpg-proj-01.iam.gserviceaccount.com")
+    monkeypatch.setenv("GRADER_REPORTS_BUCKET", "rpg-reports-bucket")
+    monkeypatch.delenv("PLATFORM_API_URL", raising=False)
+
+    monkeypatch.setattr(
+        id_token,
+        "verify_firebase_token",
+        lambda token, req, audience=None, clock_skew_in_seconds=0: {"sub": "student-lock-1"},
+    )
+    monkeypatch.setattr(
+        id_token,
+        "verify_oauth2_token",
+        lambda token, req, audience=None: {
+            "email": "gcp-pocket-api@host-rpg-proj-01.iam.gserviceaccount.com",
+            "email_verified": True,
+            "aud": audience,
+        },
+    )
+
+    mock_client = MagicMock()
+    mock_client.workflow_path.return_value = "projects/host-rpg-proj-01/locations/us-central1/workflows/w"
+    mock_client.create_execution.return_value = SimpleNamespace(name="exec-sec-1")
+    monkeypatch.setattr(executions_v1, "ExecutionsClient", lambda: mock_client)
+
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        signed_url_generator=lambda bucket, obj: f"https://signed.example/{bucket}/{obj}",
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+    )
+    client = TestClient(app, base_url="http://platform-api-abc.a.run.app")
+
+    # 1. Security headers on /health
+    health_res = client.get("/health")
+    assert health_res.status_code == 200
+    assert health_res.headers.get("x-content-type-options") == "nosniff"
+    assert health_res.headers.get("x-frame-options") == "DENY"
+    assert health_res.headers.get("referrer-policy") == "no-referrer"
+
+    # 2. Bind project + verify 423 Locked when switching project, while same-project region update works
+    auth_hdr = {"Authorization": "Bearer student-jwt"}
+    assert (
+        client.post(
+            "/api/gcpaccount",
+            headers=auth_hdr,
+            json={"project_id": "student-sandbox-a", "region": "us-central1"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/gcpaccount",
+            headers=auth_hdr,
+            json={"project_id": "student-sandbox-a", "region": "us-east1"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/gcpaccount",
+            headers=auth_hdr,
+            json={"project_id": "student-sandbox-b", "region": "us-central1"},
+        ).status_code
+        == 423
+    )
+
+    # 3. Unknown task returns 404
+    assert (
+        client.post(
+            "/api/mission/start",
+            headers=auth_hdr,
+            json={"game": "sample", "task_id": "999_does_not_exist"},
+        ).status_code
+        == 404
+    )
+
+    # 4. .run.app derived platform_api_url forces https:// even when uvicorn sees http://
+    start_res = client.post(
+        "/api/mission/start",
+        headers=auth_hdr,
+        json={"game": "sample", "task_id": "164_uptime_check_create"},
+    )
+    assert start_res.status_code == 200
+    sid = start_res.json()["session"]["session_id"]
+    wf_arg = json.loads(mock_client.create_execution.call_args.kwargs["execution"].argument)
+    assert wf_arg["platform_api_url"] == "https://platform-api-abc.a.run.app"
+
+    # 5. tfstate/ signed-URL rejection on /api/mission/complete and status/marks
+    bad_complete = client.post(
+        "/api/mission/complete",
+        headers={"Authorization": "Bearer wf-oidc"},
+        json={"session_id": sid, "passed": False, "report_object": "tfstate/sess-1/terraform.tfstate"},
+    )
+    assert bad_complete.status_code == 400
+
+    store.update_session(sid, {"report_object": "tfstate/sess-1/terraform.tfstate"})
+    status_res = client.get(f"/api/mission/status/{sid}", headers=auth_hdr).json()
+    assert status_res["session"]["report_url"] is None
+
+
+def test_cors_pinned_allowed_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv(
+        "ALLOWED_ORIGIN",
+        "https://gcp-pocket-host-abcd1234-web.web.app,https://gcp-pocket-host-abcd1234-web.firebaseapp.com",
+    )
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    for allowed in (
+        "https://gcp-pocket-host-abcd1234-web.web.app",
+        "https://gcp-pocket-host-abcd1234-web.firebaseapp.com",
+    ):
+        preflight_ok = client.options(
+            "/api/auth/config",
+            headers={
+                "Origin": allowed,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "Authorization,Content-Type",
+            },
+        )
+        assert preflight_ok.status_code == 200
+        assert preflight_ok.headers.get("access-control-allow-origin") == allowed
+
+        get_ok = client.get(
+            "/api/auth/config",
+            headers={"Origin": allowed},
+        )
+        assert get_ok.status_code == 200
+        assert get_ok.headers.get("access-control-allow-origin") == allowed
+
+    preflight_evil = client.options(
+        "/api/auth/config",
+        headers={
+            "Origin": "https://evil.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert "access-control-allow-origin" not in preflight_evil.headers
+
+    get_evil = client.get(
+        "/api/auth/config",
+        headers={"Origin": "https://evil.example"},
+    )
+    assert get_evil.status_code == 200
+    assert "access-control-allow-origin" not in get_evil.headers
+
+
+def test_fail_closed_auth_and_cloud_run_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AUTH_MODE", raising=False)
+    monkeypatch.delenv("ALLOW_INSECURE_LOCAL_AUTH", raising=False)
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    monkeypatch.delenv("K_REVISION", raising=False)
+
+    # 1. Unset AUTH_MODE defaults to "firebase" and rejects unauthenticated requests (401)
+    app_default = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client_default = TestClient(app_default)
+    assert client_default.get("/api/auth/config").json()["auth_mode"] == "firebase"
+    assert client_default.get("/api/gcpaccount/status").status_code == 401
+
+    # 2. AUTH_MODE=local WITHOUT ALLOW_INSECURE_LOCAL_AUTH=1 fails closed
+    monkeypatch.setenv("AUTH_MODE", "local")
+    with pytest.raises(RuntimeError, match="ALLOW_INSECURE_LOCAL_AUTH=1"):
+        create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+
+    # Even if app was created under firebase, switching env to local without ALLOW_INSECURE_LOCAL_AUTH=1 fails closed (500)
+    assert client_default.get("/api/gcpaccount/status").status_code == 500
+
+    # 3. Cloud Run K_SERVICE rejects AUTH_MODE=local even with ALLOW_INSECURE_LOCAL_AUTH=1
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("K_SERVICE", "platform-api")
+    with pytest.raises(RuntimeError, match="Cloud Run"):
+        create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    assert client_default.get("/api/gcpaccount/status").status_code == 500
+
+
+def test_create_firebase_trainer_password_strength() -> None:
+    from scripts.create_firebase_trainer import (
+        generate_strong_password,
+        validate_password_strength,
+    )
+
+    for weak in ("password", "12345678", "Trainer123!", "admin123456!", "Short1!"):
+        with pytest.raises(ValueError):
+            validate_password_strength(weak, email="alice@example.com")
+
+    with pytest.raises(ValueError):
+        validate_password_strength("X9#alice_Strong!", email="alice@example.com")
+
+    strong = generate_strong_password(16)
+    assert len(strong) == 16
+    validate_password_strength(strong, email="alice@example.com")
+
+
+def test_grader_service_account_exposed_only_when_authenticated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv(
+        "GRADER_SERVICE_ACCOUNT_EMAIL",
+        "gcp-pocket-grader@host-rpg-proj-01.iam.gserviceaccount.com",
+    )
+    monkeypatch.setattr(
+        id_token,
+        "verify_firebase_token",
+        lambda token, req, audience=None, clock_skew_in_seconds=0: {"sub": "student-007"},
+    )
+
+    app = create_app(
+        store=MemoryStore(),
+        workflow_starter=lambda _s: None,
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+    )
+    client = TestClient(app)
+
+    # Unauthenticated /api/auth/config must NOT leak grader_service_account or project_id
+    auth_cfg = client.get("/api/auth/config").json()
+    assert "grader_service_account" not in auth_cfg
+    assert "project_id" not in auth_cfg
+
+    # Unauthenticated /api/gcpaccount/status returns 401
+    assert client.get("/api/gcpaccount/status").status_code == 401
+
+    # Authenticated /api/gcpaccount/status returns grader_service_account (both disconnected and connected)
+    auth_hdr = {"Authorization": "Bearer valid-fb-jwt"}
+    status_before = client.get("/api/gcpaccount/status", headers=auth_hdr).json()
+    assert status_before["connected"] is False
+    assert (
+        status_before["grader_service_account"]
+        == "gcp-pocket-grader@host-rpg-proj-01.iam.gserviceaccount.com"
+    )
+
+    client.post(
+        "/api/gcpaccount",
+        headers=auth_hdr,
+        json={"project_id": "student-gcp-sandbox-07", "region": "us-central1"},
+    )
+    status_after = client.get("/api/gcpaccount/status", headers=auth_hdr).json()
+    assert status_after["connected"] is True
+    assert (
+        status_after["grader_service_account"]
+        == "gcp-pocket-grader@host-rpg-proj-01.iam.gserviceaccount.com"
+    )
+
+
+def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.delenv("EXAM_MODE", raising=False)
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    dex_res = client.get("/api/dex?game=sample")
+    assert dex_res.status_code == 200
+    data = dex_res.json()
+    assert data["progression"]["required_per_tier"] == 3
+    assert data["progression"]["beginner_caught"] == 0
+    assert data["progression"]["intermediate_unlocked"] is False
+    assert all(m["discovered"] is False for m in data["cloudmons"])
+    assert all(m["task_id"] is None and m["name"] == "???" for m in data["cloudmons"])
+
+    # Discovering one reveals only that CloudMon
+    store.mark_discovered("trainer-demo", "sample", "164_uptime_check_create")
+    dex_after = client.get("/api/dex?game=sample").json()
+    revealed = [m for m in dex_after["cloudmons"] if m["discovered"] is True]
+    assert len(revealed) == 1
+    assert revealed[0]["task_id"] == "164_uptime_check_create"
+    assert revealed[0]["name"] != "???"
+
+    # Exam Mode reveals all CloudMon
+    monkeypatch.setenv("EXAM_MODE", "true")
+    dex_exam = client.get("/api/dex?game=sample").json()
+    assert all(m["discovered"] is True and m["task_id"] is not None for m in dex_exam["cloudmons"])
+
+
+def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.platform_api.app import _sign_encounter_token
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("ENCOUNTER_TOKEN_SECRET", "test-encounter-secret-32-chars!!")
+    monkeypatch.delenv("EXAM_MODE", raising=False)
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+
+    # Invalid scene -> 400
+    assert client.get("/api/overworld/spawns?game=sample&scene=invalid_zone").status_code == 400
+
+    spawns_res = client.get("/api/overworld/spawns?game=sample&scene=sanctuary")
+    assert spawns_res.status_code == 200
+    spawns = spawns_res.json()["spawns"]
+    assert 1 <= len(spawns) <= 8
+    target = spawns[0]
+    tid = target["task_id"]
+    token = target["encounter_token"]
+
+    # Missing, tampered, wrong-user, and expired tokens are rejected with 403
+    assert client.get(f"/api/mission/brief?game=sample&task_id={tid}").status_code == 403
+    assert (
+        client.post("/api/mission/start", json={"game": "sample", "task_id": tid}).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": tid, "encounter_token": token + "tamper"},
+        ).status_code
+        == 403
+    )
+    other_user_tok = _sign_encounter_token("other-trainer", "sample", tid, "sanctuary")
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": tid, "encounter_token": other_user_tok},
+        ).status_code
+        == 403
+    )
+    expired_tok = _sign_encounter_token(
+        "trainer-demo", "sample", tid, "sanctuary", ttl_seconds=-10
+    )
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": tid, "encounter_token": expired_tok},
+        ).status_code
+        == 403
+    )
+
+    # Valid token unlocks brief + start and marks discovered
+    brief_ok = client.get(
+        f"/api/mission/brief?game=sample&task_id={tid}&encounter_token={token}"
+    )
+    assert brief_ok.status_code == 200
+    assert tid in store.list_discovered("trainer-demo", "sample")
+
+    start_ok = client.post(
+        "/api/mission/start",
+        json={
+            "game": "sample",
+            "task_id": tid,
+            "encounter_token": token,
+            "encounter_source": "overworld_sprite",
+        },
+    )
+    assert start_ok.status_code == 200
+
+
+def test_server_side_difficulty_progression_gate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+    from src.platform_api.app import _sign_encounter_token
+
+    pack_dir = tmp_path / "sample"
+    tasks = [
+        ("001_b1", "beginner"),
+        ("002_b2", "beginner"),
+        ("003_b3", "beginner"),
+        ("004_i1", "intermediate"),
+        ("005_a1", "advanced"),
+    ]
+    for tid, diff in tasks:
+        tdir = pack_dir / tid
+        tdir.mkdir(parents=True)
+        (tdir / "metadata.json").write_text(
+            json.dumps({"title": tid, "difficulty": diff, "services": ["storage"]}),
+            encoding="utf-8",
+        )
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(tmp_path))
+    monkeypatch.delenv("EXAM_MODE", raising=False)
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+
+    # Spawns must only include beginner tasks while beginner_caught < 3
+    spawns = client.get("/api/overworld/spawns?game=sample&scene=harbor").json()["spawns"]
+    assert {s["task_id"] for s in spawns} == {"001_b1", "002_b2", "003_b3"}
+
+    # Starting intermediate/advanced directly even with a signed token is blocked (403)
+    inter_tok = _sign_encounter_token("trainer-demo", "sample", "004_i1", "harbor")
+    adv_tok = _sign_encounter_token("trainer-demo", "sample", "005_a1", "harbor")
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": "004_i1", "encounter_token": inter_tok},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": "005_a1", "encounter_token": adv_tok},
+        ).status_code
+        == 403
+    )
+
+    # Catch 3 beginner tasks -> intermediate unlocks (advanced still locked)
+    for b_tid in ("001_b1", "002_b2", "003_b3"):
+        store.save_mark("trainer-demo", "sample", b_tid, {"passed": True, "mark": 20})
+
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": "004_i1", "encounter_token": inter_tok},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": "005_a1", "encounter_token": adv_tok},
+        ).status_code
+        == 403
+    )
+
+    # Release the previous mission lock before testing EXAM_MODE bypass on a different task
+    store.release_active_session_lock("trainer-demo")
+    # EXAM_MODE=true bypasses progression gate
+    monkeypatch.setenv("EXAM_MODE", "true")
+    assert (
+        client.post(
+            "/api/mission/start",
+            json={"game": "sample", "task_id": "005_a1", "encounter_source": "exam_dex"},
+        ).status_code
+        == 200
+    )
+
+
+def test_student_reset_disabled_by_default_and_solve_telemetry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.delenv("ALLOW_STUDENT_RESET", raising=False)
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={
+            "game": "sample",
+            "task_id": "164_uptime_check_create",
+            "encounter_source": "tall_grass",
+        },
+    ).json()["session"]["session_id"]
+
+    # Callback sets ready_at
+    client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid,
+            "callback_url": "https://workflowexecutions.googleapis.com/v1/projects/p/locations/l/workflows/w/executions/e/callbacks/c1",
+            "status": "ready",
+        },
+    )
+    sub = client.post("/api/mission/submit", json={"session_id": sid, "passed": True}).json()
+    mark = sub["mark"]
+    assert mark["encounter_source"] == "tall_grass"
+    assert mark["trials_used"] == 1
+    assert mark["started_at"] is not None
+    assert mark["ready_at"] is not None
+    assert mark["completed_at"] is not None
+    assert mark["solve_duration_sec"] < 10.0
+    assert "ultra_fast_solve" in mark["anomaly_flags"]
+
+    # Reset is 403 by default
+    assert client.post("/api/reset", json={"game": "sample", "confirm": "RESET"}).status_code == 403
+
+    # Reset succeeds only when ALLOW_STUDENT_RESET=true
+    monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
+    ok_reset = client.post("/api/reset", json={"game": "sample", "confirm": "RESET"})
+    assert ok_reset.status_code == 200
+    assert ok_reset.json()["deleted"] == 1
+
+
+def test_gcpaccount_live_verification_blocks_saving_on_missing_roles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    verify_calls: list[tuple[str, str | None]] = []
+
+    def fake_verifier(project_id: str, impersonate_sa: str | None) -> dict:
+        verify_calls.append((project_id, impersonate_sa))
+        if project_id == "student-missing-iam-01":
+            return {
+                "verified": False,
+                "project_id": project_id,
+                "missing_roles": ["roles/resourcemanager.projectIamAdmin"],
+                "error": "Missing roles/resourcemanager.projectIamAdmin on student-missing-iam-01",
+            }
+        return {
+            "verified": True,
+            "project_id": project_id,
+            "granted_permissions": [
+                "resourcemanager.projects.get",
+                "serviceusage.services.enable",
+                "resourcemanager.projects.setIamPolicy",
+            ],
+        }
+
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        project_verifier=fake_verifier,
+    )
+    client = TestClient(app)
+
+    # 1. Missing IAM role -> 422 and NOT saved/locked in store
+    bad = client.post(
+        "/api/gcpaccount",
+        json={"project_id": "student-missing-iam-01", "region": "us-central1"},
+    )
+    assert bad.status_code == 422
+    assert "projectIamAdmin" in bad.json()["detail"]
+    assert store.get_account("trainer-demo") is None
+
+    # 2. Valid project with all roles -> 200 and saved with verified=True
+    ok = client.post(
+        "/api/gcpaccount",
+        json={"project_id": "student-valid-lab-01", "region": "us-central1"},
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["connected"] is True
+    assert body["verified"] is True
+    assert body["account"]["verified"] is True
+    assert body["account"]["verified_at"]
+    assert len(verify_calls) == 2
+
+
+def test_gcpaccount_verification_fails_closed_when_worker_url_missing_in_firebase_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.delenv("GRADER_WORKER_URL", raising=False)
+    from src.platform_api import app as api_mod
+
+    with pytest.raises(api_mod.HTTPException) as exc_info:
+        api_mod._verify_target_project_via_worker("student-valid-lab-01", None)
+    assert exc_info.value.status_code == 503
+
+
+def test_historical_project_ids_tracked_and_blocked_from_reuse_by_other_students(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setattr(
+        id_token,
+        "verify_firebase_token",
+        lambda token, req, audience=None, clock_skew_in_seconds=0: {"sub": token},
+    )
+
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        project_verifier=lambda pid, _sa: {
+            "verified": True,
+            "project_id": pid,
+            "granted_permissions": ["resourcemanager.projects.get"],
+        },
+    )
+    client = TestClient(app)
+
+    hdr_a = {"Authorization": "Bearer student-alice"}
+    hdr_b = {"Authorization": "Bearer student-bob"}
+
+    # 1. Alice binds proj-alpha-01
+    r1 = client.post(
+        "/api/gcpaccount",
+        headers=hdr_a,
+        json={"project_id": "proj-alpha-01", "region": "us-central1"},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["account"]["historical_project_ids"] == ["proj-alpha-01"]
+
+    # 2. Teacher unlocks Alice so she switches to proj-alpha-02
+    store.accounts["student-alice"]["unlocked_for_change"] = True
+    r2 = client.post(
+        "/api/gcpaccount",
+        headers=hdr_a,
+        json={"project_id": "proj-alpha-02", "region": "us-central1"},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["account"]["historical_project_ids"] == ["proj-alpha-01", "proj-alpha-02"]
+    assert r2.json()["account"]["unlocked_for_change"] is False
+
+    # Check status exposes full historical_project_ids
+    st_a = client.get("/api/gcpaccount/status", headers=hdr_a).json()
+    assert st_a["historical_project_ids"] == ["proj-alpha-01", "proj-alpha-02"]
+
+    # 3. Bob tries to reuse Alice's OLD historical project proj-alpha-01 -> 409 Conflict!
+    r_bob_old = client.post(
+        "/api/gcpaccount",
+        headers=hdr_b,
+        json={"project_id": "proj-alpha-01", "region": "us-central1"},
+    )
+    assert r_bob_old.status_code == 409
+    assert "previously used by another trainer" in r_bob_old.json()["detail"].lower()
+
+    # 4. Even if Alice's current account doc is deleted (reset), Bob STILL cannot reuse proj-alpha-01 or proj-alpha-02!
+    del store.accounts["student-alice"]
+    r_bob_after_reset = client.post(
+        "/api/gcpaccount",
+        headers=hdr_b,
+        json={"project_id": "proj-alpha-02", "region": "us-central1"},
+    )
+    assert r_bob_after_reset.status_code == 409
+    assert "previously used by another trainer" in r_bob_after_reset.json()["detail"].lower()
+
+    # 5. Alice herself CAN re-connect her own historical project proj-alpha-01 after reset
+    r_alice_reconnect = client.post(
+        "/api/gcpaccount",
+        headers=hdr_a,
+        json={"project_id": "proj-alpha-01", "region": "us-central1"},
+    )
+    assert r_alice_reconnect.status_code == 200
+    assert set(r_alice_reconnect.json()["account"]["historical_project_ids"]) == {
+        "proj-alpha-01",
+        "proj-alpha-02",
+    }
+
+
+def test_cloudstarter_places_101_starter_tasks_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    res = client.get("/api/overworld/spawns?game=sample&scene=cloudstarter")
+    assert res.status_code == 200
+    spawns = res.json()["spawns"]
+    top4 = [s["task_id"] for s in spawns[:4]]
+    assert top4 == [
+        "188_gcs_baseline_beginner",
+        "197_artifact_container_catalog_create",
+        "191_pubsub_pull_subscription_create",
+        "194_secret_baseline_basic",
+    ]
+    assert [s["starter_rank"] for s in spawns[:4]] == [0, 1, 2, 3]
+
+
+def test_callback_url_accepts_host_project_number_and_renders_session_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.platform_api import app as api_mod
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "gcp-pocket-host-demo1234")
+    monkeypatch.setenv("GCP_HOST_PROJECT_NUMBER", "123456789012")
+
+    valid_num_url = (
+        "https://workflowexecutions.googleapis.com/v1/projects/123456789012/"
+        "locations/us-central1/workflows/grader-state-machine/executions/e1/callbacks/c1"
+    )
+    assert api_mod._validate_callback_url(valid_num_url) == valid_num_url
+
+    # Also accepted via expected_execution even if GCP_HOST_PROJECT_NUMBER env is unset
+    monkeypatch.delenv("GCP_HOST_PROJECT_NUMBER", raising=False)
+    monkeypatch.setattr(api_mod, "_CACHED_HOST_PROJECT_NUMBER", None)
+    assert (
+        api_mod._validate_callback_url(
+            valid_num_url,
+            expected_execution="projects/123456789012/locations/us-central1/workflows/grader-state-machine/executions/e1",
+        )
+        == valid_num_url
+    )
+
+    # Foreign project number MUST be rejected
+    bad_num_url = (
+        "https://workflowexecutions.googleapis.com/v1/projects/999999999999/"
+        "locations/us-central1/workflows/grader-state-machine/executions/e1/callbacks/c1"
+    )
+    with pytest.raises(ValueError, match="project mismatch"):
+        api_mod._validate_callback_url(bad_num_url)
+
+    # Verify POST /api/mission/start renders exact session.json variables matching GET /api/mission/brief
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+    client.post("/api/gcpaccount", json={"project_id": "student-lab-101", "region": "us-central1"})
+
+    started = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+    )
+    assert started.status_code == 200
+    sess = started.json()["session"]
+    bucket_name = sess["session_json"].get("bucket_name", "")
+    assert bucket_name and "{{" not in bucket_name
+
+    brief = client.get(
+        f"/api/mission/brief?game=sample&task_id=188_gcs_baseline_beginner&session_id={sess['session_id']}"
+    )
+    assert brief.status_code == 200
+    assert bucket_name in brief.json()["challenge_md"]
+
+
+def test_active_mission_resume_idempotent_start_and_backend_combat_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    started_calls: list[str] = []
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda s: started_calls.append(s["session_id"]),
+        workflow_resumer=lambda _url, _payload: None,
+    )
+    client = TestClient(app)
+    client.post("/api/gcpaccount", json={"project_id": "student-lab-101", "region": "us-central1"})
+
+    # No active mission initially
+    assert client.get("/api/mission/active").json() == {
+        "active": False,
+        "session": None,
+        "mon": None,
+        "cooldown_remaining_sec": 0,
+        "cooldown_reason": "",
+    }
+
+    # Start mission
+    s1 = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+    ).json()
+    assert s1["resumed"] is False
+    sid = s1["session"]["session_id"]
+    assert s1["session"]["trials_used"] == 0
+    assert s1["session"]["buddy_hp"] == 100
+    assert s1["session"]["check_failed"] is False
+    assert len(started_calls) == 1
+
+    # Re-calling POST /api/mission/start for same task resumes existing session (zero duplicate workflow!)
+    s2 = client.post(
+        "/api/mission/start",
+        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+    ).json()
+    assert s2["resumed"] is True
+    assert s2["session"]["session_id"] == sid
+    assert len(started_calls) == 1
+
+    # Ready callback -> check_failed MUST stay False
+    client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid,
+            "callback_url": "http://localhost/cb/1",
+            "status": "ready",
+        },
+    )
+    active_ready = client.get("/api/mission/active").json()
+    assert active_ready["active"] is True
+    assert active_ready["session"]["status"] == "ready"
+    assert active_ready["session"]["check_failed"] is False
+    assert active_ready["session"]["buddy_hp"] == 100
+    assert active_ready["mon"]["task_id"] == "188_gcs_baseline_beginner"
+
+    # Submit check -> trials_used=1, buddy_hp=75, status=checking
+    sub = client.post("/api/mission/submit", json={"session_id": sid}).json()
+    assert sub["status"] == "checking"
+    assert sub["session"]["trials_used"] == 1
+    assert sub["session"]["buddy_hp"] == 75
+
+    # Failed check retry callback -> check_failed=True, buddy_hp=75 persisted across refresh!
+    client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid,
+            "callback_url": "http://localhost/cb/2",
+            "status": "ready",
+            "failure_detail": "AssertionError: bucket not found",
+        },
+    )
+    active_after_fail = client.get("/api/mission/active").json()
+    assert active_after_fail["session"]["status"] == "ready"
+    assert active_after_fail["session"]["check_failed"] is True
+    assert active_after_fail["session"]["trials_used"] == 1
+    assert active_after_fail["session"]["buddy_hp"] == 75
+    assert "bucket not found" in active_after_fail["session"]["failure_detail"]
+
+    # Per-session sanitized execution timeline exposed to the current player
+    timeline = active_after_fail["session"]["timeline"]
+    steps = [(e["step"], e["status"]) for e in timeline]
+    assert steps == [
+        ("session_started", "info"),
+        ("awaiting_player", "waiting"),
+        ("check", "running"),
+        ("awaiting_player", "waiting"),
+    ]
+    for ev in timeline:
+        assert "callback_url" not in ev
+        assert "workflow_execution" not in ev
+
+
+def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("ENFORCE_RATE_LIMITS", "1")
+    monkeypatch.setenv("MISSION_START_MAX_PER_10M", "3")
+    monkeypatch.setenv("MISSION_SKIP_COOLDOWN_SEC", "60")
+    monkeypatch.setenv("MISSION_SUBMIT_COOLDOWN_SEC", "15")
+    monkeypatch.setenv("ACCOUNT_VERIFY_MAX_PER_10M", "5")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    resumed_payloads: list[dict[str, Any]] = []
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        workflow_resumer=lambda _url, payload: resumed_payloads.append(payload),
+    )
+    client = TestClient(app)
+
+    assert client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"}).status_code == 200
+
+    # Start task A -> acquires atomic active_locks/{user_id}
+    s1 = client.post("/api/mission/start", json={"game": "sample", "task_id": "188_gcs_baseline_beginner"})
+    assert s1.status_code == 200
+    sid1 = s1.json()["session"]["session_id"]
+    assert store.get_active_session_lock("trainer-demo")["session_id"] == sid1
+
+    # Starting a DIFFERENT task while locked -> 409 Conflict
+    s_other = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    assert s_other.status_code == 409
+
+    # Skipping while setting_up -> 409 Conflict
+    assert client.post("/api/mission/skip", json={"session_id": sid1}).status_code == 409
+
+    # Move to ready -> register callback
+    assert (
+        client.post(
+            "/api/mission/callback",
+            json={"session_id": sid1, "callback_url": "http://localhost/cb/skip1", "status": "ready"},
+        ).status_code
+        == 200
+    )
+
+    # First submit -> ok; immediate second submit -> 429 cooldown
+    assert client.post("/api/mission/submit", json={"session_id": sid1}).status_code == 200
+    store.update_session(sid1, {"status": "ready", "callback_url": "http://localhost/cb/skip2"})
+    sub2 = client.post("/api/mission/submit", json={"session_id": sid1})
+    assert sub2.status_code == 429
+    assert "Retry-After" in sub2.headers
+
+    # Safe skip from ready -> sends action='skip' to workflow, moves to cleaning_up, keeps lock
+    skip_res = client.post("/api/mission/skip", json={"session_id": sid1})
+    assert skip_res.status_code == 200
+    assert skip_res.json()["status"] == "cleaning_up"
+    assert resumed_payloads[-1]["action"] == "skip"
+    assert store.get_active_session_lock("trainer-demo")["session_id"] == sid1
+
+    # Complete with failed_phase='skipped' -> sets status='skipped' and releases lock
+    comp = client.post(
+        "/api/mission/complete",
+        json={"session_id": sid1, "passed": False, "failed_phase": "skipped", "cleanup_passed": True},
+    )
+    assert comp.status_code == 200
+    assert store.get_session(sid1)["status"] == "skipped"
+    assert store.get_active_session_lock("trainer-demo") is None
+
+    # Starting immediately after skip -> 429 skip cooldown
+    after_skip = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    assert after_skip.status_code == 429
+    assert "Cooldown active" in after_skip.json()["detail"]
+
+    # Active mission endpoint reports remaining cooldown for UI countdown
+    act = client.get("/api/mission/active").json()
+    assert act["active"] is False
+    assert act["cooldown_remaining_sec"] > 0
+    assert act["cooldown_reason"] == "skip"
+
+    # Clear cooldown and verify 10-min start rate limit (max 3)
+    import time
+
+    store.save_rate_limit_state("trainer-demo", {"start_timestamps": [time.time(), time.time(), time.time()]})
+    over_quota = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    assert over_quota.status_code == 429
+    assert "max 3 lab starts" in over_quota.json()["detail"]
+
+    # Verify /api/gcpaccount rate limit (max 5 / 10m)
+    store.save_rate_limit_state(
+        "trainer-demo", {"verify_timestamps": [time.time() for _ in range(5)]}
+    )
+    over_verify = client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    assert over_verify.status_code == 429
+
+
+
+
+

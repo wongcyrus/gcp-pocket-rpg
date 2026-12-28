@@ -1,0 +1,667 @@
+export const GCP_SERVICE_CATALOG = Object.freeze({
+  run: {
+    label: "Cloud Run",
+    domain: "Serverless",
+    color: "#4285f4",
+    consolePath: "run",
+    inspectCmds: [
+      "gcloud run services list --project={project} --region={region}",
+      "gcloud run revisions list --project={project} --region={region}",
+    ],
+    buddyMove: "OIDC Token Strike",
+    enemyMove: "Cold Start Surge",
+  },
+  scheduler: {
+    label: "Cloud Scheduler",
+    domain: "Serverless",
+    color: "#60a5fa",
+    consolePath: "cloudscheduler",
+    inspectCmds: [
+      "gcloud scheduler jobs list --project={project} --location={region}",
+    ],
+    buddyMove: "Cron Pulse",
+    enemyMove: "Missed Trigger Drift",
+  },
+  iam: {
+    label: "IAM",
+    domain: "Security",
+    color: "#ea4335",
+    consolePath: "iam-admin/iam",
+    inspectCmds: [
+      "gcloud projects get-iam-policy {project}",
+      "gcloud iam service-accounts list --project={project}",
+    ],
+    buddyMove: "Least-Privilege Audit",
+    enemyMove: "Over-Permissive Binding",
+  },
+  storage: {
+    label: "Cloud Storage",
+    domain: "Storage",
+    color: "#34a853",
+    consolePath: "storage/browser",
+    inspectCmds: [
+      "gcloud storage buckets list --project={project}",
+      "gcloud storage ls --project={project}",
+    ],
+    buddyMove: "Uniform Bucket Lock",
+    enemyMove: "Public ACL Leak",
+  },
+  pubsub: {
+    label: "Pub/Sub",
+    domain: "Serverless",
+    color: "#a855f7",
+    consolePath: "cloudpubsub/topic/list",
+    inspectCmds: [
+      "gcloud pubsub topics list --project={project}",
+      "gcloud pubsub subscriptions list --project={project}",
+    ],
+    buddyMove: "Ack Deadline Sync",
+    enemyMove: "Dead-Letter Flood",
+  },
+  vpc: {
+    label: "VPC Network",
+    domain: "Networking",
+    color: "#06b6d4",
+    consolePath: "networking/networks/list",
+    inspectCmds: [
+      "gcloud compute networks list --project={project}",
+      "gcloud compute firewall-rules list --project={project}",
+    ],
+    buddyMove: "Firewall Rule Deny",
+    enemyMove: "Open Ingress 0.0.0.0/0",
+  },
+  compute: {
+    label: "Compute Engine",
+    domain: "Compute",
+    color: "#3b82f6",
+    consolePath: "compute/instances",
+    inspectCmds: [
+      "gcloud compute instances list --project={project}",
+      "gcloud compute zones list --filter=\"region:{region}\"",
+    ],
+    buddyMove: "Shielded VM Guard",
+    enemyMove: "Metadata Leak",
+  },
+  bigquery: {
+    label: "BigQuery",
+    domain: "Data",
+    color: "#38bdf8",
+    consolePath: "bigquery",
+    inspectCmds: [
+      "bq ls --project_id={project}",
+      "gcloud alpha bq datasets list --project={project}",
+    ],
+    buddyMove: "Partition Pruning Beam",
+    enemyMove: "Full Table Scan",
+  },
+  firestore: {
+    label: "Firestore",
+    domain: "Data",
+    color: "#f59e0b",
+    consolePath: "firestore",
+    inspectCmds: [
+      "gcloud firestore databases list --project={project}",
+      "gcloud firestore indexes composite list --project={project}",
+    ],
+    buddyMove: "Composite Index Lock",
+    enemyMove: "Unindexed Query",
+  },
+  secretmanager: {
+    label: "Secret Manager",
+    domain: "Security",
+    color: "#ef4444",
+    consolePath: "security/secret-manager",
+    inspectCmds: [
+      "gcloud secrets list --project={project}",
+    ],
+    buddyMove: "Version Pinning",
+    enemyMove: "Plaintext Env Exposure",
+  },
+  monitoring: {
+    label: "Cloud Monitoring",
+    domain: "Observability",
+    color: "#10b981",
+    consolePath: "monitoring",
+    inspectCmds: [
+      "gcloud alpha monitoring policies list --project={project}",
+      "gcloud monitoring dashboards list --project={project}",
+    ],
+    buddyMove: "SLO Alert Trigger",
+    enemyMove: "Silent Metric Drop",
+  },
+  logging: {
+    label: "Cloud Logging",
+    domain: "Observability",
+    color: "#14b8a6",
+    consolePath: "logs/query",
+    inspectCmds: [
+      "gcloud logging sinks list --project={project}",
+      "gcloud logging read \"severity>=ERROR\" --project={project} --limit=10",
+    ],
+    buddyMove: "Sink Filter Trace",
+    enemyMove: "Unlogged Exception",
+  },
+  workflows: {
+    label: "Workflows",
+    domain: "Serverless",
+    color: "#8b5cf6",
+    consolePath: "workflows",
+    inspectCmds: [
+      "gcloud workflows list --project={project} --location={region}",
+    ],
+    buddyMove: "State Step Retry",
+    enemyMove: "Orchestration Deadlock",
+  },
+  gke: {
+    label: "GKE",
+    domain: "Compute",
+    color: "#2563eb",
+    consolePath: "kubernetes/list",
+    inspectCmds: [
+      "gcloud container clusters list --project={project}",
+    ],
+    buddyMove: "Workload Identity Bind",
+    enemyMove: "Privileged Pod Escape",
+  },
+  kms: {
+    label: "Cloud KMS",
+    domain: "Security",
+    color: "#dc2626",
+    consolePath: "security/kms",
+    inspectCmds: [
+      "gcloud kms keyrings list --project={project} --location={region}",
+    ],
+    buddyMove: "CMEK Rotation",
+    enemyMove: "Key Ring Mismatch",
+  },
+  cloudbuild: {
+    label: "Cloud Build",
+    domain: "Compute",
+    color: "#f97316",
+    consolePath: "cloud-build/builds",
+    inspectCmds: [
+      "gcloud builds list --project={project} --limit=10",
+    ],
+    buddyMove: "Trigger Digest Pin",
+    enemyMove: "Broken Build Step",
+  },
+  artifactregistry: {
+    label: "Artifact Registry",
+    domain: "Storage",
+    color: "#22c55e",
+    consolePath: "artifacts",
+    inspectCmds: [
+      "gcloud artifacts repositories list --project={project} --location={region}",
+    ],
+    buddyMove: "Vulnerability Scan",
+    enemyMove: "Untagged Image Pull",
+  },
+  sql: {
+    label: "Cloud SQL",
+    domain: "Data",
+    color: "#0ea5e9",
+    consolePath: "sql/instances",
+    inspectCmds: [
+      "gcloud sql instances list --project={project}",
+    ],
+    buddyMove: "Private IP SSL",
+    enemyMove: "Authorized Network Leak",
+  },
+  spanner: {
+    label: "Cloud Spanner",
+    domain: "Data",
+    color: "#0284c7",
+    consolePath: "spanner/instances",
+    inspectCmds: [
+      "gcloud spanner instances list --project={project}",
+    ],
+    buddyMove: "TrueTime Commit",
+    enemyMove: "Hotspot Split",
+  },
+  functions: {
+    label: "Cloud Functions",
+    domain: "Serverless",
+    color: "#6366f1",
+    consolePath: "functions/list",
+    inspectCmds: [
+      "gcloud functions list --project={project} --regions={region}",
+    ],
+    buddyMove: "Event Trigger Guard",
+    enemyMove: "Timeout Overflow",
+  },
+  eventarc: {
+    label: "Eventarc",
+    domain: "Serverless",
+    color: "#ec4899",
+    consolePath: "eventarc/triggers",
+    inspectCmds: [
+      "gcloud eventarc triggers list --project={project} --location={region}",
+    ],
+    buddyMove: "CloudEvent Route",
+    enemyMove: "Unmatched Filter",
+  },
+  agentplatform: {
+    label: "Gemini Agent Platform",
+    domain: "AI/ML",
+    color: "#a855f7",
+    consolePath: "vertex-ai",
+    inspectCmds: [
+      "gcloud ai endpoints list --project={project} --region={region}",
+    ],
+    buddyMove: "Gemma Grounding",
+    enemyMove: "Drift Spike",
+  },
+  project: {
+    label: "GCP Project",
+    domain: "Security",
+    color: "#64748b",
+    consolePath: "home/dashboard",
+    inspectCmds: [
+      "gcloud services list --enabled --project={project}",
+      "gcloud projects describe {project}",
+    ],
+    buddyMove: "API Enablement",
+    enemyMove: "Disabled Service Error",
+  },
+  dns: {
+    label: "Cloud DNS",
+    domain: "Networking",
+    color: "#0891b2",
+    consolePath: "net-services/dns/zones",
+    inspectCmds: [
+      "gcloud dns managed-zones list --project={project}",
+    ],
+    buddyMove: "DNSSEC Sign",
+    enemyMove: "NXDOMAIN Drift",
+  },
+  loadbalancing: {
+    label: "Load Balancing",
+    domain: "Networking",
+    color: "#0284c7",
+    consolePath: "net-services/loadbalancing/list/loadBalancers",
+    inspectCmds: [
+      "gcloud compute url-maps list --project={project}",
+      "gcloud compute backend-services list --project={project}",
+    ],
+    buddyMove: "Health Check Probe",
+    enemyMove: "502 Backend Unhealthy",
+  },
+  cdn: {
+    label: "Cloud CDN",
+    domain: "Networking",
+    color: "#4285f4",
+    consolePath: "net-services/cdn/list",
+    inspectCmds: [
+      "gcloud compute backend-services list --project={project}",
+    ],
+    buddyMove: "Edge Cache Hit",
+    enemyMove: "Origin Stampede",
+  },
+  nat: {
+    label: "Cloud NAT",
+    domain: "Networking",
+    color: "#06b6d4",
+    consolePath: "net-services/nat/list",
+    inspectCmds: [
+      "gcloud compute routers nats list --router-region={region} --project={project}",
+    ],
+    buddyMove: "Egress Gateway",
+    enemyMove: "Dropped Outbound Packet",
+  },
+  armor: {
+    label: "Cloud Armor",
+    domain: "Security",
+    color: "#ea4335",
+    consolePath: "net-security/securitypolicies/list",
+    inspectCmds: [
+      "gcloud compute security-policies list --project={project}",
+    ],
+    buddyMove: "WAF Rule Shield",
+    enemyMove: "DDoS Flood",
+  },
+  dataflow: {
+    label: "Dataflow",
+    domain: "Data",
+    color: "#4285f4",
+    consolePath: "dataflow/jobs",
+    inspectCmds: [
+      "gcloud dataflow jobs list --project={project} --region={region}",
+    ],
+    buddyMove: "Streaming Window",
+    enemyMove: "Watermark Lag",
+  },
+  dataproc: {
+    label: "Dataproc",
+    domain: "Data",
+    color: "#fbbc04",
+    consolePath: "dataproc/clusters",
+    inspectCmds: [
+      "gcloud dataproc clusters list --project={project} --region={region}",
+    ],
+    buddyMove: "Spark Shuffle",
+    enemyMove: "Executor OOM",
+  },
+  apigee: {
+    label: "Apigee",
+    domain: "Networking",
+    color: "#ea4335",
+    consolePath: "apigee/overview",
+    inspectCmds: [
+      "gcloud apigee organizations list",
+    ],
+    buddyMove: "API Quota Guard",
+    enemyMove: "429 Spike",
+  },
+  trace: {
+    label: "Cloud Trace",
+    domain: "Observability",
+    color: "#34a853",
+    consolePath: "traces/list",
+    inspectCmds: [
+      "gcloud services list --enabled --project={project} --filter=cloudtrace",
+    ],
+    buddyMove: "Span Latency Probe",
+    enemyMove: "Tail Latency Spike",
+  },
+  composer: {
+    label: "Cloud Composer",
+    domain: "Data",
+    color: "#a855f7",
+    consolePath: "composer/environments",
+    inspectCmds: [
+      "gcloud composer environments list --project={project} --locations={region}",
+    ],
+    buddyMove: "DAG Task Trigger",
+    enemyMove: "Zombie Worker",
+  },
+});
+
+const SERVICE_ALIASES = {
+  cloudrun: "run",
+  cloudscheduler: "scheduler",
+  cloudstorage: "storage",
+  gcs: "storage",
+  cloudsql: "sql",
+  secret: "secretmanager",
+  secrets: "secretmanager",
+  cloudmonitoring: "monitoring",
+  cloudlogging: "logging",
+  network: "vpc",
+  networking: "vpc",
+  computeengine: "compute",
+  gce: "compute",
+  cloudfunctions: "functions",
+  cloudbuild: "cloudbuild",
+  artifact: "artifactregistry",
+  vertex: "agentplatform",
+  vertexai: "agentplatform",
+  gemini: "agentplatform",
+  lb: "loadbalancing",
+};
+
+const SERVICE_ICON_MAP = {
+  run: "run",
+  scheduler: "scheduler",
+  iam: "iam",
+  storage: "storage",
+  pubsub: "pubsub",
+  vpc: "vpc",
+  compute: "compute",
+  bigquery: "bigquery",
+  firestore: "firestore",
+  secretmanager: "secretmanager",
+  monitoring: "monitoring",
+  logging: "logging",
+  workflows: "workflows",
+  gke: "gke",
+  kms: "kms",
+  cloudbuild: "cloudbuild",
+  artifactregistry: "artifactregistry",
+  sql: "sql",
+  spanner: "spanner",
+  functions: "functions",
+  eventarc: "eventarc",
+  agentplatform: "gemma",
+  project: "gcp-cloud",
+  dns: "dns",
+  loadbalancing: "loadbalancing",
+  cdn: "cdn",
+  nat: "nat",
+  armor: "armor",
+  dataflow: "dataflow",
+  dataproc: "dataproc",
+  apigee: "apigee",
+  trace: "trace",
+  composer: "composer",
+  gemma: "gemma",
+  cloudshell: "cloudshell",
+  terraform: "terraform",
+};
+
+export function getServiceIconPath(svcKey) {
+  const raw = String(svcKey || "").trim();
+  const normalized = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const resolved = SERVICE_ALIASES[normalized] || normalized;
+  const iconName = SERVICE_ICON_MAP[resolved] || "gcp-cloud";
+  return `./assets/gcp-icons/${iconName}.svg`;
+}
+
+export const SCENE_GCP_META = Object.freeze({
+  cloudstarter: {
+    icon: "./assets/gcp-icons/gcp-cloud.svg",
+    gcpZone: "us-central1-a",
+    gcpServicesLabel: "Cloud Lab · IAM · Gemma 4",
+  },
+  route1: {
+    icon: "./assets/gcp-icons/run.svg",
+    gcpZone: "us-central1-b",
+    gcpServicesLabel: "Cloud Run · Compute · Scheduler",
+  },
+  harbor: {
+    icon: "./assets/gcp-icons/storage.svg",
+    gcpZone: "us-central1-c",
+    gcpServicesLabel: "Cloud Storage · VPC · Cloud NAT",
+  },
+  forest: {
+    icon: "./assets/gcp-icons/iam.svg",
+    gcpZone: "us-central1-d",
+    gcpServicesLabel: "IAM · Pub/Sub · Secret Manager",
+  },
+  ridge: {
+    icon: "./assets/gcp-icons/gke.svg",
+    gcpZone: "us-central1-e",
+    gcpServicesLabel: "GKE · BigQuery · Cloud SQL",
+  },
+  sanctuary: {
+    icon: "./assets/gcp-icons/gemma.svg",
+    gcpZone: "us-central1-f",
+    gcpServicesLabel: "Gemini Agent Platform · Monitoring · Logging",
+  },
+});
+
+export function getServiceInfo(svcKey) {
+  const raw = String(svcKey || "").trim();
+  const normalized = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const resolvedKey = SERVICE_ALIASES[normalized] || normalized;
+  if (GCP_SERVICE_CATALOG[resolvedKey]) {
+    return { key: resolvedKey, ...GCP_SERVICE_CATALOG[resolvedKey] };
+  }
+  const fallbackLabel = raw
+    ? raw.replace(/[-_]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())
+    : "GCP Service";
+  return {
+    key: resolvedKey || "gcp",
+    label: fallbackLabel,
+    domain: "Cloud",
+    color: "#38bdf8",
+    consolePath: "home/dashboard",
+    inspectCmds: [
+      `gcloud services list --enabled --project={project}`,
+    ],
+    buddyMove: "Cloud Audit Strike",
+    enemyMove: "Config Drift",
+  };
+}
+
+function isAllowedConsoleUrl(url) {
+  return (
+    typeof url === "string" &&
+    (url.startsWith("https://console.cloud.google.com/") ||
+      url.startsWith("https://shell.cloud.google.com/"))
+  );
+}
+
+export function buildConsoleLinks(services = [], projectId = "") {
+  const pid = String(projectId || "").trim();
+  const query = pid ? `?project=${encodeURIComponent(pid)}` : "";
+  const seenPaths = new Set();
+  const links = [];
+
+  const list = Array.isArray(services) && services.length ? services : ["project"];
+  for (const svc of list) {
+    const info = getServiceInfo(svc);
+    if (seenPaths.has(info.consolePath)) continue;
+    seenPaths.add(info.consolePath);
+    const url = `https://console.cloud.google.com/${info.consolePath}${query}`;
+    if (isAllowedConsoleUrl(url)) {
+      links.push({
+        label: `${info.label} ↗`,
+        url,
+        color: info.color,
+        icon: getServiceIconPath(info.key),
+      });
+    }
+    if (links.length >= 4) break;
+  }
+  return links;
+}
+
+export function buildInspectCommands(services = [], projectId = "", region = "us-central1") {
+  const pid = String(projectId || "").trim() || "<PROJECT_ID>";
+  const reg = String(region || "").trim() || "us-central1";
+  const seen = new Set();
+  const cmds = [];
+
+  const list = Array.isArray(services) && services.length ? services : ["project"];
+  for (const svc of list) {
+    const info = getServiceInfo(svc);
+    for (const tpl of info.inspectCmds || []) {
+      const cmd = tpl.replace(/\{project\}/g, pid).replace(/\{region\}/g, reg);
+      if (!seen.has(cmd)) {
+        seen.add(cmd);
+        cmds.push(cmd);
+      }
+    }
+  }
+  return cmds.slice(0, 6);
+}
+
+export function buildFallbackBattleCallout({
+  event = "encounter",
+  monName = "Wild CloudMon",
+  services = [],
+  trial = 0,
+  maxTrials = 4,
+} = {}) {
+  const primary = getServiceInfo((services && services[0]) || "gcp");
+  if (event === "setup_ready") {
+    return `Lab READY! Inspect ${primary.label} (${primary.domain}), fix the drift, and unleash ${primary.buddyMove}!`;
+  }
+  if (event === "attack_pass") {
+    return `Direct hit! Pikachu's ${primary.buddyMove} broke ${monName}'s shield and secured the ${primary.label} catch!`;
+  }
+  if (event === "attack_fail") {
+    return `${monName} countered with ${primary.enemyMove} (Trial ${trial}/${maxTrials})! Check ${primary.label} & the Pytest log.`;
+  }
+  return `A wild ${monName} (${primary.label} · ${primary.domain}) appeared! Prepare the GCP Lab to battle.`;
+}
+
+const CONCEPT_SUMMARIES = {
+  run: "Cloud Run runs stateless containers on HTTPS endpoints with configurable IAM invoker permissions, ingress rules, and environment/secret bindings.",
+  scheduler: "Cloud Scheduler manages recurring cron jobs that trigger Cloud Run or Pub/Sub targets using OIDC or OAuth service accounts.",
+  iam: "Cloud IAM controls who (principals) has what access (roles) on which resources — always prefer least-privilege resource-level bindings.",
+  storage: "Cloud Storage stores objects in buckets with uniform bucket-level access, public access prevention, IAM policies, and lifecycle rules.",
+  pubsub: "Pub/Sub decouples publishers and subscribers via topics and subscriptions with configurable ack deadlines, retries, and dead-letter topics.",
+  vpc: "VPC Networks isolate resources into regional subnets with custom IP ranges, firewall rules, and Private Google Access.",
+  compute: "Compute Engine provisions VMs with attached service accounts, metadata, shielded VM settings, and firewall tags.",
+  bigquery: "BigQuery is a serverless analytics warehouse supporting partitioned/clustered tables, datasets, and dataset/view IAM access.",
+  firestore: "Cloud Firestore is a serverless NoSQL document database using collections, documents, security rules, and composite indexes.",
+  secretmanager: "Secret Manager securely stores sensitive values in versioned secrets with IAM secretAccessor permissions.",
+  monitoring: "Cloud Monitoring tracks metrics, uptime checks, and alerting policies to detect availability or latency issues.",
+  logging: "Cloud Logging collects audit and application logs and routes matching entries via log sinks.",
+  workflows: "Cloud Workflows orchestrates multi-step GCP and HTTP API calls with retries and state.",
+  gke: "GKE manages Kubernetes clusters using Autopilot/Standard nodes and Workload Identity.",
+  kms: "Cloud KMS manages cryptographic keys in key rings for Customer-Managed Encryption Keys (CMEK) and rotation.",
+  cloudbuild: "Cloud Build runs serverless CI/CD builds and pushes images using dedicated build service accounts.",
+  artifactregistry: "Artifact Registry hosts private container and package repositories with IAM permissions.",
+  sql: "Cloud SQL runs managed PostgreSQL/MySQL with private IP networking, SSL enforcement, and IAM auth.",
+  spanner: "Cloud Spanner provides globally distributed strongly consistent relational databases.",
+  functions: "Cloud Functions runs event-driven serverless functions triggered by HTTP, Pub/Sub, or Cloud Storage.",
+  eventarc: "Eventarc routes CloudEvents from audit logs and Pub/Sub to Cloud Run targets.",
+  agentplatform: "Gemini Enterprise Agent Platform (formerly Vertex AI) builds, scales, and governs Gemini/Gemma AI agents, Model Garden, and custom ML workloads.",
+  project: "GCP Projects group APIs, IAM policies, billing, and resources in an isolated boundary.",
+  dns: "Cloud DNS manages public and private DNS zones and record sets.",
+  loadbalancing: "Cloud Load Balancing distributes traffic across backend services using URL maps and health checks.",
+  cdn: "Cloud CDN caches HTTP(S) responses at Google's global edge.",
+  nat: "Cloud NAT lets private VMs without external IPs make outbound internet requests.",
+  armor: "Cloud Armor attaches WAF and DDoS security policies to external Load Balancers.",
+};
+
+function extractFailureHint(failureDetail) {
+  const lines = String(failureDetail || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const keyLine =
+    lines.find((l) => /^E\s+|AssertionError|Error:|FAILED|403|404|mismatch|expected/i.test(l)) ||
+    lines[lines.length - 1] ||
+    "";
+  return keyLine.replace(/^E\s+/, "").slice(0, 220);
+}
+
+export function buildOfflineGcpCoachReply({
+  services = [],
+  taskTitle = "",
+  challengeMd = "",
+  instructionMd = "",
+  guideUnlocked = false,
+  failureDetail = "",
+  question = "",
+  kind = "",
+} = {}) {
+  const infos = (Array.isArray(services) && services.length ? services : ["gcp"]).map(getServiceInfo);
+  const labels = infos.map((i) => `${i.label} (${i.domain})`).join(", ");
+  const q = String(question || "").toLowerCase();
+  const isFailureQuery =
+    kind === "failure" || q.includes("fail") || q.includes("error") || q.includes("decode") || q.includes("check");
+
+  const briefSummary = String(challengeMd || "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/\*\*/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 220);
+
+  if (isFailureQuery) {
+    if (!String(failureDetail || "").trim()) {
+      return "Throw a CloudBall first — if a check fails, I'll help decode the exact error message here.";
+    }
+    const hint = extractFailureHint(failureDetail);
+    const guideNote =
+      guideUnlocked && instructionMd
+        ? " Compare your Console settings against the Unlocked Detailed Guide tab."
+        : " Compare your Console settings against the Challenge Brief target values.";
+    return `Your last check failed on ${labels}: "${hint}".${guideNote}`;
+  }
+
+  const summaries = infos
+    .map((i) => CONCEPT_SUMMARIES[i.key] || `${i.label} (${i.domain}) manages cloud resources for this mission.`)
+    .slice(0, 2)
+    .join(" ");
+  const briefCtx = briefSummary ? ` Mission focus: ${briefSummary}${briefSummary.length >= 220 ? "..." : ""}` : "";
+  const unlockedCtx =
+    guideUnlocked && instructionMd
+      ? " (Detailed Guide is unlocked — open the Detailed Guide tab or ask Gemma 4 about any specific Console step.)"
+      : "";
+  return `${taskTitle ? `${taskTitle} — ` : ""}${summaries}${briefCtx}${unlockedCtx}`;
+}

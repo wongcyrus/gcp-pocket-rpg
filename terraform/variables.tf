@@ -1,0 +1,136 @@
+variable "create_host_project" {
+  type        = bool
+  default     = true
+  description = "Create a new isolated random-suffixed GCP host project for Platform API, Grader Worker, Firestore, and Firebase Hosting."
+}
+
+variable "host_project_prefix" {
+  type        = string
+  default     = "gcp-pocket-host"
+  description = "Prefix used when create_host_project = true (random 8-hex suffix is appended)."
+}
+
+variable "existing_host_project_id" {
+  type        = string
+  default     = ""
+  description = "Existing GCP Project ID to use only when create_host_project = false."
+}
+
+variable "create_sandbox_project" {
+  type        = bool
+  default     = true
+  description = "Create a separate isolated random-suffixed GCP sandbox project for student/lab grading."
+}
+
+variable "sandbox_project_prefix" {
+  type        = string
+  default     = "gcp-pocket-lab"
+  description = "Prefix used when create_sandbox_project = true (random 8-hex suffix is appended)."
+}
+
+variable "billing_account" {
+  type        = string
+  default     = ""
+  description = "GCP Billing Account ID (000000-000000-000000) required when create_host_project or create_sandbox_project is true."
+}
+
+variable "org_id" {
+  type        = string
+  default     = ""
+  description = "Optional GCP Organization ID for newly created projects (leave empty for standalone billing accounts)."
+}
+
+variable "folder_id" {
+  type        = string
+  default     = ""
+  description = "Optional GCP Folder ID for newly created projects (mutually exclusive with org_id)."
+}
+
+variable "grant_sandbox_iam_admin" {
+  type        = bool
+  default     = true
+  description = "Grant roles/resourcemanager.projectIamAdmin to Grader Worker SA on the created sandbox project."
+}
+
+variable "region" {
+  type        = string
+  default     = "us-central1"
+  description = "Primary GCP region for Cloud Run, Artifact Registry, Cloud Storage, and Cloud Workflows."
+}
+
+variable "firestore_location" {
+  type        = string
+  default     = "nam5"
+  description = "Firestore Native location."
+}
+
+variable "artifact_registry_repo" {
+  type        = string
+  default     = "gcp-pocket-rpg"
+  description = "Artifact Registry Docker repository ID."
+}
+
+variable "image_tag" {
+  type        = string
+  default     = "latest"
+  description = "Docker image tag used when grader_worker_image or platform_api_image is not explicitly overridden."
+}
+
+variable "grader_worker_image" {
+  type        = string
+  default     = ""
+  description = "Optional full container image URI for grader-worker. Defaults to Artifact Registry repo/grader-worker:image_tag."
+}
+
+variable "platform_api_image" {
+  type        = string
+  default     = ""
+  description = "Optional full container image URI for platform-api. Defaults to Artifact Registry repo/platform-api:image_tag."
+}
+
+variable "auth_mode" {
+  type        = string
+  default     = "firebase"
+  description = "Platform API authentication mode (must be 'firebase' for Cloud Run deployments)."
+
+  validation {
+    condition     = var.auth_mode == "firebase"
+    error_message = "Cloud Run deployments must use auth_mode = \"firebase\" (insecure local auth is prohibited in production)."
+  }
+}
+
+variable "allow_unauthenticated_platform_api" {
+  type        = bool
+  default     = true
+  description = "Whether to grant allUsers roles/run.invoker on platform-api (FastAPI enforces JWT when auth_mode=firebase)."
+}
+
+variable "allow_self_signup" {
+  type        = bool
+  default     = false
+  description = "Whether to allow public self-registration in Identity Platform. Disabled (false) by default for security; set true only when intentionally opening registration."
+}
+
+variable "exam_mode" {
+  type        = bool
+  default     = false
+  description = "When true, enables Exam/Test Mode (CloudDex shows direct Encounter buttons and opens automatically after sign-in so students can focus on graded GCP tasks without overworld gameplay). Disabled (false) by default."
+}
+
+variable "allow_student_reset" {
+  type        = bool
+  default     = false
+  description = "Whether students can call POST /api/reset to clear their marks. Disabled (false) by default for course integrity."
+}
+
+variable "grader_worker_max_instances" {
+  type        = number
+  default     = 10
+  description = "Maximum Cloud Run instances for grader-worker."
+}
+
+variable "platform_api_max_instances" {
+  type        = number
+  default     = 5
+  description = "Maximum Cloud Run instances for platform-api."
+}

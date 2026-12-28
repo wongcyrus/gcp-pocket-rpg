@@ -1,0 +1,525 @@
+"""Trainer, session, CloudDex, and marks persistence (InMemory for tests, Firestore for Cloud Run)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+import os
+from typing import Any
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class ProjectAlreadyClaimedError(ValueError):
+    """Raised when a GCP project ID is already claimed in project_history by another trainer."""
+
+    def __init__(self, project_id: str, owner_user_id: str) -> None:
+        self.project_id = project_id
+        self.owner_user_id = owner_user_id
+        super().__init__(
+            f"GCP project '{project_id}' was previously bound by another trainer and cannot be reused."
+        )
+
+
+class SessionLockBusyError(ValueError):
+    """Raised when a trainer already has an active mission lock."""
+
+    def __init__(self, existing_session_id: str, existing_task_id: str) -> None:
+        self.existing_session_id = existing_session_id
+        self.existing_task_id = existing_task_id
+        super().__init__(
+            f"Finish or Skip your active mission ({existing_task_id}) before starting another."
+        )
+
+
+@dataclass
+class MemoryStore:
+    """In-memory store mirroring Firestore collections for fast local/pytest API testing."""
+
+    accounts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    project_history: dict[str, dict[str, Any]] = field(default_factory=dict)
+    sessions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    active_locks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    rate_limits: dict[str, dict[str, Any]] = field(default_factory=dict)
+    marks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    hints: set[str] = field(default_factory=set)
+    discovered: set[str] = field(default_factory=set)
+
+    def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.accounts[user_id] = payload
+        return payload
+
+    def get_account(self, user_id: str) -> dict[str, Any] | None:
+        return self.accounts.get(user_id)
+
+    def find_account_owner_by_project(self, project_id: str) -> str | None:
+        for uid, acct in self.accounts.items():
+            if acct.get("project_id") == project_id:
+                return uid
+        hist = self.project_history.get(project_id)
+        if hist and hist.get("owner_user_id"):
+            return str(hist["owner_user_id"])
+        return None
+
+    def get_project_history(self, project_id: str) -> dict[str, Any] | None:
+        rec = self.project_history.get(project_id)
+        return dict(rec) if rec is not None else None
+
+    def list_user_project_history(self, user_id: str) -> list[dict[str, Any]]:
+        rows = [
+            dict(rec)
+            for rec in self.project_history.values()
+            if rec.get("owner_user_id") == user_id
+        ]
+        rows.sort(key=lambda r: str(r.get("first_bound_at") or ""))
+        return rows
+
+    def claim_project_history(
+        self,
+        project_id: str,
+        user_id: str,
+        *,
+        region: str = "us-central1",
+        active: bool = True,
+    ) -> dict[str, Any]:
+        now = _utc_now()
+        existing = self.project_history.get(project_id)
+        if existing and existing.get("owner_user_id") and existing["owner_user_id"] != user_id:
+            raise ProjectAlreadyClaimedError(project_id, str(existing["owner_user_id"]))
+        first_bound = (existing or {}).get("first_bound_at") or now
+        bind_count = int((existing or {}).get("bind_count") or 0) + (1 if active else 0)
+        record = {
+            "project_id": project_id,
+            "owner_user_id": user_id,
+            "region": region,
+            "first_bound_at": first_bound,
+            "last_bound_at": now if active else (existing or {}).get("last_bound_at") or first_bound,
+            "bind_count": max(1, bind_count),
+            "active": active,
+            "updated_at": now,
+        }
+        self.project_history[project_id] = record
+        return dict(record)
+
+    def save_session(self, session_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "session_id": session_id, "updated_at": _utc_now()}
+        self.sessions[session_id] = payload
+        return payload
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        return self.sessions.get(session_id)
+
+    def update_session(self, session_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        existing = self.sessions.get(session_id)
+        if existing is None:
+            return None
+        payload = {**existing, **patch, "session_id": session_id, "updated_at": _utc_now()}
+        self.sessions[session_id] = payload
+        return payload
+
+    def append_session_timeline(self, session_id: str, event: dict[str, Any]) -> dict[str, Any] | None:
+        existing = self.sessions.get(session_id)
+        if existing is None:
+            return None
+        timeline = list(existing.get("timeline") or [])
+        timeline.append(dict(event))
+        payload = {**existing, "timeline": timeline, "session_id": session_id, "updated_at": _utc_now()}
+        self.sessions[session_id] = payload
+        return payload
+
+    def list_active_sessions(
+        self, user_id: str, *, max_age_seconds: int = 7200
+    ) -> list[dict[str, Any]]:
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)
+        active: list[dict[str, Any]] = []
+        for sess in self.sessions.values():
+            if sess.get("user_id") != user_id:
+                continue
+            if sess.get("status") not in {"setting_up", "ready", "checking", "cleaning_up"}:
+                continue
+            try:
+                updated = datetime.fromisoformat(str(sess.get("updated_at", "")))
+                if updated >= cutoff:
+                    active.append(sess)
+            except Exception:
+                active.append(sess)
+        active.sort(key=lambda s: str(s.get("updated_at") or ""), reverse=True)
+        return active
+
+    def count_active_sessions(
+        self, user_id: str, *, max_age_seconds: int = 7200
+    ) -> int:
+        return len(self.list_active_sessions(user_id, max_age_seconds=max_age_seconds))
+
+    def get_active_session_lock(self, user_id: str) -> dict[str, Any] | None:
+        rec = self.active_locks.get(user_id)
+        return dict(rec) if rec is not None else None
+
+    def claim_active_session_lock(
+        self,
+        user_id: str,
+        session_id: str,
+        task_id: str,
+        *,
+        max_age_seconds: int = 7200,
+    ) -> dict[str, Any]:
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        existing = self.active_locks.get(user_id)
+        if existing and existing.get("session_id") and existing["session_id"] != session_id:
+            expired = False
+            try:
+                updated = datetime.fromisoformat(
+                    str(existing.get("updated_at") or existing.get("claimed_at") or "")
+                )
+                expired = updated < (now_dt - timedelta(seconds=max_age_seconds))
+            except Exception:
+                expired = False
+            if not expired:
+                raise SessionLockBusyError(
+                    str(existing["session_id"]), str(existing.get("task_id") or "")
+                )
+        record = {
+            "user_id": user_id,
+            "session_id": session_id,
+            "task_id": task_id,
+            "claimed_at": (
+                (existing or {}).get("claimed_at")
+                if (existing and existing.get("session_id") == session_id)
+                else now
+            ),
+            "updated_at": now,
+        }
+        self.active_locks[user_id] = record
+        return dict(record)
+
+    def release_active_session_lock(self, user_id: str, session_id: str | None = None) -> bool:
+        existing = self.active_locks.get(user_id)
+        if existing is None:
+            return False
+        if session_id is not None and existing.get("session_id") != session_id:
+            return False
+        del self.active_locks[user_id]
+        return True
+
+    def get_rate_limit_state(self, user_id: str) -> dict[str, Any]:
+        return dict(self.rate_limits.get(user_id) or {})
+
+    def save_rate_limit_state(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.rate_limits[user_id] = payload
+        return dict(payload)
+
+    def mark_hint_used(self, user_id: str, game: str, task_id: str) -> None:
+        """Persist hint usage permanently so Reset/Skip never restores full 100% marks."""
+        self.hints.add(f"{user_id}#{game}#{task_id}")
+
+    def is_hint_used(self, user_id: str, game: str, task_id: str) -> bool:
+        return f"{user_id}#{game}#{task_id}" in self.hints
+
+    def mark_discovered(self, user_id: str, game: str, task_id: str) -> None:
+        self.discovered.add(f"{user_id}#{game}#{task_id}")
+
+    def list_discovered(self, user_id: str, game: str) -> set[str]:
+        prefix = f"{user_id}#{game}#"
+        return {entry[len(prefix) :] for entry in self.discovered if entry.startswith(prefix)}
+
+    def save_mark(self, user_id: str, game: str, task_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        key = f"{user_id}#{game}#{task_id}"
+        payload = {**data, "user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
+        self.marks[key] = payload
+        return payload
+
+    def list_marks(self, user_id: str) -> list[dict[str, Any]]:
+        return [v for v in self.marks.values() if v.get("user_id") == user_id]
+
+    def reset_marks(self, user_id: str, *, game: str | None = None, task_id: str | None = None) -> int:
+        to_delete = [
+            k
+            for k, v in self.marks.items()
+            if v.get("user_id") == user_id
+            and (game is None or v.get("game") == game)
+            and (task_id is None or v.get("task_id") == task_id)
+        ]
+        for k in to_delete:
+            del self.marks[k]
+        return len(to_delete)
+
+
+class FirestoreStore:
+    """Google Cloud Firestore persistence backend for Cloud Run production."""
+
+    def __init__(self, project_id: str | None = None) -> None:
+        from google.cloud import firestore
+
+        self.db = firestore.Client(project=project_id or os.getenv("GCP_HOST_PROJECT_ID") or None)
+
+    def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.db.collection("accounts").document(user_id).set(payload, merge=True)
+        return payload
+
+    def get_account(self, user_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("accounts").document(user_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def find_account_owner_by_project(self, project_id: str) -> str | None:
+        hist = self.get_project_history(project_id)
+        if hist and hist.get("owner_user_id"):
+            return str(hist["owner_user_id"])
+        docs = (
+            self.db.collection("accounts")
+            .where("project_id", "==", project_id)
+            .limit(1)
+            .stream()
+        )
+        for doc in docs:
+            return doc.id
+        return None
+
+    def get_project_history(self, project_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("project_history").document(project_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def list_user_project_history(self, user_id: str) -> list[dict[str, Any]]:
+        docs = (
+            self.db.collection("project_history")
+            .where("owner_user_id", "==", user_id)
+            .stream()
+        )
+        rows = [d.to_dict() for d in docs if d.exists]
+        rows.sort(key=lambda r: str((r or {}).get("first_bound_at") or ""))
+        return rows
+
+    def claim_project_history(
+        self,
+        project_id: str,
+        user_id: str,
+        *,
+        region: str = "us-central1",
+        active: bool = True,
+    ) -> dict[str, Any]:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("project_history").document(project_id)
+        transaction = self.db.transaction()
+
+        @firestore.transactional
+        def _txn_claim(txn: Any) -> dict[str, Any]:
+            snap = doc_ref.get(transaction=txn)
+            existing = snap.to_dict() if snap.exists else None
+            if existing and existing.get("owner_user_id") and existing["owner_user_id"] != user_id:
+                raise ProjectAlreadyClaimedError(project_id, str(existing["owner_user_id"]))
+            now = _utc_now()
+            first_bound = (existing or {}).get("first_bound_at") or now
+            bind_count = int((existing or {}).get("bind_count") or 0) + (1 if active else 0)
+            record = {
+                "project_id": project_id,
+                "owner_user_id": user_id,
+                "region": region,
+                "first_bound_at": first_bound,
+                "last_bound_at": now if active else (existing or {}).get("last_bound_at") or first_bound,
+                "bind_count": max(1, bind_count),
+                "active": active,
+                "updated_at": now,
+            }
+            txn.set(doc_ref, record, merge=True)
+            return record
+
+        return _txn_claim(transaction)
+
+    def save_session(self, session_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "session_id": session_id, "updated_at": _utc_now()}
+        self.db.collection("sessions").document(session_id).set(payload, merge=True)
+        return payload
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("sessions").document(session_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def update_session(self, session_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        snap = self.db.collection("sessions").document(session_id).get()
+        if not snap.exists:
+            return None
+        existing = snap.to_dict() or {}
+        payload = {**existing, **patch, "session_id": session_id, "updated_at": _utc_now()}
+        self.db.collection("sessions").document(session_id).set(payload, merge=True)
+        return payload
+
+    def append_session_timeline(self, session_id: str, event: dict[str, Any]) -> dict[str, Any] | None:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("sessions").document(session_id)
+        snap = doc_ref.get()
+        if not snap.exists:
+            return None
+        doc_ref.set(
+            {
+                "timeline": firestore.ArrayUnion([dict(event)]),
+                "updated_at": _utc_now(),
+            },
+            merge=True,
+        )
+        updated = doc_ref.get()
+        return updated.to_dict() if updated.exists else None
+
+    def list_active_sessions(
+        self, user_id: str, *, max_age_seconds: int = 7200
+    ) -> list[dict[str, Any]]:
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)
+        docs = self.db.collection("sessions").where("user_id", "==", user_id).stream()
+        active: list[dict[str, Any]] = []
+        for doc in docs:
+            sess = doc.to_dict() or {}
+            if sess.get("status") not in {"setting_up", "ready", "checking", "cleaning_up"}:
+                continue
+            try:
+                updated = datetime.fromisoformat(str(sess.get("updated_at", "")))
+                if updated >= cutoff:
+                    active.append(sess)
+            except Exception:
+                active.append(sess)
+        active.sort(key=lambda s: str(s.get("updated_at") or ""), reverse=True)
+        return active
+
+    def count_active_sessions(
+        self, user_id: str, *, max_age_seconds: int = 7200
+    ) -> int:
+        return len(self.list_active_sessions(user_id, max_age_seconds=max_age_seconds))
+
+    def get_active_session_lock(self, user_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("active_locks").document(user_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def claim_active_session_lock(
+        self,
+        user_id: str,
+        session_id: str,
+        task_id: str,
+        *,
+        max_age_seconds: int = 7200,
+    ) -> dict[str, Any]:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("active_locks").document(user_id)
+        transaction = self.db.transaction()
+
+        @firestore.transactional
+        def _txn_lock(txn: Any) -> dict[str, Any]:
+            snap = doc_ref.get(transaction=txn)
+            existing = snap.to_dict() if snap.exists else None
+            now_dt = datetime.now(timezone.utc)
+            now = now_dt.isoformat()
+            if existing and existing.get("session_id") and existing["session_id"] != session_id:
+                expired = False
+                try:
+                    updated = datetime.fromisoformat(
+                        str(existing.get("updated_at") or existing.get("claimed_at") or "")
+                    )
+                    expired = updated < (now_dt - timedelta(seconds=max_age_seconds))
+                except Exception:
+                    expired = False
+                if not expired:
+                    raise SessionLockBusyError(
+                        str(existing["session_id"]), str(existing.get("task_id") or "")
+                    )
+            record = {
+                "user_id": user_id,
+                "session_id": session_id,
+                "task_id": task_id,
+                "claimed_at": (
+                    (existing or {}).get("claimed_at")
+                    if (existing and existing.get("session_id") == session_id)
+                    else now
+                ),
+                "updated_at": now,
+            }
+            txn.set(doc_ref, record, merge=False)
+            return record
+
+        return _txn_lock(transaction)
+
+    def release_active_session_lock(self, user_id: str, session_id: str | None = None) -> bool:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("active_locks").document(user_id)
+        transaction = self.db.transaction()
+
+        @firestore.transactional
+        def _txn_release(txn: Any) -> bool:
+            snap = doc_ref.get(transaction=txn)
+            if not snap.exists:
+                return False
+            existing = snap.to_dict() or {}
+            if session_id is not None and existing.get("session_id") != session_id:
+                return False
+            txn.delete(doc_ref)
+            return True
+
+        return bool(_txn_release(transaction))
+
+    def get_rate_limit_state(self, user_id: str) -> dict[str, Any]:
+        snap = self.db.collection("rate_limits").document(user_id).get()
+        return snap.to_dict() if snap.exists else {}
+
+    def save_rate_limit_state(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.db.collection("rate_limits").document(user_id).set(payload, merge=True)
+        return payload
+
+    def mark_hint_used(self, user_id: str, game: str, task_id: str) -> None:
+        key = f"{user_id}__{game}__{task_id}"
+        self.db.collection("hints_used").document(key).set(
+            {"user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
+        )
+
+    def is_hint_used(self, user_id: str, game: str, task_id: str) -> bool:
+        key = f"{user_id}__{game}__{task_id}"
+        return bool(self.db.collection("hints_used").document(key).get().exists)
+
+    def mark_discovered(self, user_id: str, game: str, task_id: str) -> None:
+        key = f"{user_id}__{game}__{task_id}"
+        self.db.collection("discovered").document(key).set(
+            {"user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
+        )
+
+    def list_discovered(self, user_id: str, game: str) -> set[str]:
+        docs = self.db.collection("discovered").where("user_id", "==", user_id).stream()
+        out: set[str] = set()
+        for doc in docs:
+            data = doc.to_dict() or {}
+            if data.get("game") == game and data.get("task_id"):
+                out.add(str(data["task_id"]))
+        return out
+
+    def save_mark(self, user_id: str, game: str, task_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        key = f"{user_id}__{game}__{task_id}"
+        payload = {**data, "user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
+        self.db.collection("marks").document(key).set(payload, merge=True)
+        return payload
+
+    def list_marks(self, user_id: str) -> list[dict[str, Any]]:
+        docs = self.db.collection("marks").where("user_id", "==", user_id).stream()
+        return [d.to_dict() for d in docs]
+
+    def reset_marks(self, user_id: str, *, game: str | None = None, task_id: str | None = None) -> int:
+        docs = self.db.collection("marks").where("user_id", "==", user_id).stream()
+        count = 0
+        for doc in docs:
+            data = doc.to_dict() or {}
+            if game is not None and data.get("game") != game:
+                continue
+            if task_id is not None and data.get("task_id") != task_id:
+                continue
+            doc.reference.delete()
+            count += 1
+        return count
+
+
+def create_store() -> MemoryStore | FirestoreStore:
+    mode = os.getenv("STORE_MODE", "memory").strip().lower()
+    if mode == "firestore":
+        return FirestoreStore()
+    return MemoryStore()

@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Firestore is strictly backend-only via Cloud Run IAM (roles/datastore.user).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

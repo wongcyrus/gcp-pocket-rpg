@@ -1,0 +1,116 @@
+---
+title: "Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Grading, Hardened Firebase & Isolated Terraform"
+published: false
+description: "Under the hood of GCP Pocket Monster RPG: Cloud Workflows durable grading, OIDC-verified Cloud Run workers, hardened Firebase auth, 4 server-side anti-bypass controls, and real ~$15/mo running cost for 100 students."
+series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
+cover_image: ./images/cover_gcp_pocket_rpg_arch.jpg
+tags: googlecloud, gcp, terraform, security
+---
+
+> **Series Overview**:
+> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
+> - **Part 2 (this post)**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, isolated random-suffixed Terraform projects, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
+
+In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost—and how we hardened Firebase and Terraform so the entire repository can live publicly on GitHub without leaking secrets or leaving open attack surfaces.
+
+![GCP Pocket Monster RPG Architecture](./images/arch_gcp_pocket_rpg.jpg)
+
+---
+
+## 1. Durable Grading Architecture: Cloud Workflows + Cloud Run
+
+Long-running Terraform provisions (`30–120s`) cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine`) that orchestrates the entire lifecycle durably:
+
+```mermaid
+stateDiagram-v2
+    [*] --> setting_up: POST /api/mission/start
+    setting_up --> ready: Terraform apply + readiness check pass
+    setting_up --> failed: Setup or readiness error (cleanup runs)
+    ready --> await_callback: Wait for student Throw CloudBall
+    await_callback --> checking: POST /api/mission/submit resumes callback
+    checking --> caught: pytest passed (cleanup + award XP)
+    checking --> ready: pytest failed (trial < 4, -25 HP)
+    checking --> escaped: 4 failed trials (cleanup + retreat)
+    caught --> [*]
+    escaped --> [*]
+    failed --> [*]
+```
+
+Key design choices in `src/grader_worker/main.py` and `workflows/grader_workflow.yaml`:
+- **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) using an OIDC token minted for `gcp-pocket-grader@<HOST_PROJECT_ID>.iam.gserviceaccount.com`.
+- **Ephemeral `/tmp/<session_id>` State**: Each grading session extracts its task pack from the private `game_packs` GCS bucket, runs Terraform inside `/tmp/<session_id>`, and guarantees `terraform destroy` cleanup on pass, escape, or timeout.
+- **4-Trial Retry Loop**: When a student clicks `Throw CloudBall!`, `platform-api` resumes the suspended Cloud Workflows callback, `grader-worker` executes `pytest` against the student's target GCP project, and any failure log is stored on the session document for the Battle Arena diagnostic box.
+
+---
+
+## 2. Making Firebase Safe for a Public GitHub Repo
+
+Hosting a static web game with Firebase in a public repo requires defense-in-depth at every layer:
+
+1. **Isolated Random-Suffixed Projects (`terraform/main.tf`)**:
+   - `google_project.host` (`<host_project_prefix>-<random_hex>`) and `google_project.sandbox` (`<sandbox_project_prefix>-<random_hex>`) are created fresh with `deletion_policy = "DELETE"`, zero hardcoded personal project IDs or billing IDs.
+2. **Referrer + API-Restricted Browser Key (`google_apikeys_key`)**:
+   - Terraform provisions a restricted key locked to `https://<site-id>.web.app/*` and `https://<site-id>.firebaseapp.com/*` referrers, and restricted exclusively to `identitytoolkit.googleapis.com` and `securetoken.googleapis.com`.
+3. **Disabled Public Self-Signup (`allow_self_signup = false` default)**:
+   - `google_identity_platform_config.default` sets `disabled_user_signup = true` unless explicitly enabled. Instructors provision strong-password (`>= 12` chars) trainer accounts via `scripts/create_firebase_trainer.py`.
+4. **Deny-All `firestore.rules`**:
+   - `allow read, write: if false;` ensures zero client-side Firestore SDK access is ever possible. All reads and writes go through `platform-api` via Cloud Run IAM (`roles/datastore.user`).
+5. **Fail-Closed `K_SERVICE` Auth Guard**:
+   - `platform-api` defaults `AUTH_MODE` to `"firebase"` and raises `RuntimeError` / HTTP `500` if insecure local auth is ever attempted on Cloud Run (`K_SERVICE` / `K_REVISION` set).
+   - `web-game/app.js` stores tokens in `sessionStorage` (never `localStorage`), polls `GET /api/mission/status` with Bearer auth, and fails closed if `/api/auth/config` is unreachable.
+6. **4 Server-Side Anti-Bypass Controls**:
+   - **Pokédex Fog-of-War**: Unseen tasks are redacted (`???`) in `GET /api/dex` and blocked on `GET /api/mission/brief` (`403`) in Game Mode.
+   - **Secret Manager HMAC Encounter Tickets**: `GET /api/overworld/spawns` (rate-limited) mints 15-minute HMAC-SHA256 tokens signed with `pocket-rpg-encounter-secret`; `POST /api/mission/start` rejects missing or forged tickets (`403`).
+   - **Server-Side Tier Progression Gates**: Students unlock `beginner → intermediate → advanced` server-side in Game Mode (bypassed automatically when `exam_mode = true`).
+   - **Disabled Self-Reset & Solve-Time Telemetry**: `POST /api/reset` returns `403` by default (`allow_student_reset = false`), while sessions record `solve_duration_sec`, `trials_used`, `hint_used`, and anomaly flags.
+
+---
+
+## 3. Zero-Key Cloud Shell Onboarding, Live IAM Verification & Hardened Hosting
+
+- **Designed Exclusively for Isolated Sandbox Projects (Education Grants & Events):** Students grant `roles/editor` and `roles/resourcemanager.projectIamAdmin` to the Grader Worker service account strictly on a dedicated throwaway sandbox project—such as projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required), **GDG Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never on production or personal-billing projects.
+- **Authenticated-Only `grader_service_account`**: `GET /api/auth/config` never exposes `grader_service_account` or `project_id`. Only authenticated `GET /api/gcpaccount/status` returns `grader_service_account`, auto-filling the 3-step Google Cloud Shell `gcloud projects add-iam-policy-binding` commands. When no project is bound yet, the **Connect GCP Project** modal opens automatically right after sign-in.
+- **Live Preflight IAM Check (`POST /verify-project`) & Permanent Historical Project Ledger (`project_history`):** Clicking **Verify & Connect Project** does not blindly store a string in Firestore. `platform-api` calls `grader-worker /verify-project` over OIDC, which queries Cloud Resource Manager v3 (`GET /v3/projects/{id}` + `:testIamPermissions`) to verify the project is `ACTIVE` and that the Grader Service Account holds both `roles/editor` (`resourcemanager.projects.get`, `serviceusage.services.enable`, `storage.buckets.create`, `pubsub.topics.create`) and `roles/resourcemanager.projectIamAdmin` (`getIamPolicy`, `setIamPolicy`). Missing roles or mistyped project IDs fail closed with HTTP `422` without locking a broken record. Once verified, an atomic Firestore transaction claims `project_history/{project_id}` permanently for that trainer so no other student can ever reuse a current or historical project ID (`409 Conflict`), even after a teacher-unlocked project switch or reset.
+- **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+- **Decoupled Static Task-Pack Manifest (`game_manifest.json`)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (across 6 Canon Pokémon BST Power Tiers), `power_tier`, `starter_rank`, and `realm`. At runtime, `_load_dex_catalog()` resolves `game_manifest.json` → per-task `metadata.json` → stable `FNV1a(task_id:primary_service)` fallback, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Pokémon without mutating existing entries—so instructors can grow a pack from 30 to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](./TASK_PACK_MANIFEST.md)).
+
+---
+
+## 4. Real-World Running Cost for a 100-Student Classroom (~$15 / Month)
+
+Instructors often ask: *how much does it actually cost to run live Terraform + pytest cloud grading for a full 100-student course?*
+
+Modeling **100 active students** completing **20 labs/student/month** (**`2,000` lab runs/month**, avg `2` `Throw CloudBall!` checks, `~180s` active `grader-worker` compute per lab) on `us-central1` Tier 1 + `nam5` Firestore:
+
+| Service | 100-Student Monthly Usage (2,000 Labs) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
+| --- | --- | ---: | ---: | ---: |
+| **Cloud Run (`grader-worker`, 2 vCPU / 2 GiB)** | `720k` vCPU-s, `720k` GiB-s, `10k` reqs | `$0.00` | `$13.86`* | `$19.08` |
+| **Cloud Run (`platform-api`, 1 vCPU / 512 MiB)** | `18k` vCPU-s, `9k` GiB-s, `120k` reqs | `$0.00` | `$0.45`* | `$0.50` |
+| **Cloud Workflows (`grader-state-machine`)** | `~48k` internal + `~16k` HTTP steps (`$0` callback wait) | `$0.00` | `$0.78` | `$0.88` |
+| **Firestore Native (`nam5`)** | `~4k` reads/day avg (`~12k` peak), `~800` writes/day | `$0.00` | `$0.00` | `$0.12` |
+| **Firebase Hosting** | `51.25 MB` (`851` files), `~3.5 GB` cached transfer | `$0.00` | `$0.00` | `$0.53` |
+| **Identity Platform, GCS, Secret Mgr, Build & Logs** | `100` MAUs, `~0.1 GB` reports (30d TTL), `1` secret | `$0.00` | `$0.00` | `$0.08` |
+| **Artifact Registry (`1.09 GB` across `10` tags)** | `0.59 GB` over `0.5 GB` free (`$0.00` w/ 2-tag cleanup) | `$0.06` | `$0.06` | `$0.11` |
+| **AI Tutor (On-Device Gemma 4 E2B WebGPU)** | `~6,000` student tutor prompts/mo (`0` Cloud AI calls) | `$0.00` | `$0.00` | `$0.00` |
+| **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.30`** |
+
+*\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
+
+Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](./RUNNING_COST_100_STUDENTS.md)):
+1. **On-Device Gemma 4 Eliminates LLM Token Risk**: Running Gemma 4 E2B locally in the browser keeps `~6,000` monthly tutor prompts at **`$0.00`** instead of `$15–$60+/month` in cloud LLM API calls—with zero risk of a student script draining an instructor's Vertex AI quota.
+2. **Raise `max_instance_count` for Live Exams at `$0` Idle Cost**: Default `grader_worker_max_instances = 10` works for asynchronous homework, while a 100-student synchronized exam benefits from `grader_worker_max_instances = 35` and `platform_api_max_instances = 10`. Under Cloud Run request-based billing (`min = 0`), higher max concurrency adds zero idle cost.
+3. **Use Dedicated Sandbox Projects (Education Grants / Event Credits):** This platform is built for throwaway sandbox projects funded by **Google Cloud Education Grants (Teaching Credits)**, **Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never production accounts. While `grader-worker` automatically tears down Terraform lab resources (`~$0.00–$0.10/student/month`), the #1 real cost risk is a student manually creating non-Terraform resources (Cloud SQL, GKE, Cloud NAT, or large VMs) in the Console. Pair 1-to-1 student sandbox isolation with GCP Billing Budget Alerts—and add an Artifact Registry cleanup policy keeping the latest 2 image versions to bring idle host cost to **`$0.00/month`**.
+
+---
+
+## 5. Automated Verification
+
+- **51 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, `grader_service_account` auth gating, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse enforcement, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, trainer resets, and Firebase Hosting uploads.
+- **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Test Log` tab, and `✨ AI Tutor (Free)`.
+
+---
+
+*Next in Part 3: Where do dozens of live-verified GCP tasks come from without writing every Terraform file and pytest check by hand?*
