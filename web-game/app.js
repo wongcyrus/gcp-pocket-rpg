@@ -3019,9 +3019,13 @@ terraform init && terraform apply -auto-approve`;
   }
 
   function onCloudMonCaught(markRec) {
-    state.combat.trials += 1;
-    document.getElementById("battle-trial-badge").textContent =
-      `Trial ${state.combat.trials} / ${state.combat.maxTrials}`;
+    if (state.activeSession && typeof state.activeSession.trials_used === "number") {
+      syncCombatFromSession(state.activeSession);
+    } else {
+      state.combat.trials = Math.min(state.combat.maxTrials, state.combat.trials + 1);
+      document.getElementById("battle-trial-badge").textContent =
+        `Trial ${state.combat.trials} / ${state.combat.maxTrials}`;
+    }
     document.getElementById("battle-caught-pill").classList.remove("hidden");
     document.getElementById("battle-hp-fill").style.width = "0%";
     document.getElementById("battle-hp-text").textContent = "SHIELD 0% — CAUGHT!";

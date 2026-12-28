@@ -74,6 +74,22 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 
 ---
 
+## Live Gameplay Walkthrough (Real GCP Capture)
+
+| Branded Sign-In (`GCP Pocket RPG` + `IT114115 HKIIT`) | CloudStarter Town Overworld (Tier 0 Starters Nearby) |
+| --- | --- |
+| ![Live Sign-In](./images/live_01_signin.png) | ![Live Overworld](./images/live_02_overworld.png) |
+
+| Pick Your Partner (Starters + Unlocked Fighters) | Live Failure Path (`Log & Flow` + `404` Error) |
+| --- | --- |
+| ![Partner Picker](./images/live_03_partner_picker.png) | ![Live Failure Log & Flow](./images/live_04_battle_fail_log.png) |
+
+| On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed, Cleaned Up & Caterpie Unlocked! |
+| --- | --- |
+| ![Gemma 4 AI Tutor](./images/live_05_ai_tutor_404.png) | ![Caterpie Unlocked](./images/live_07_caterpie_unlocked.png) |
+
+---
+
 **Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
 
 *Next in Part 2: How do we safely grade live student GCP projects for `~$0.15 / student / month` (`~$15 / month` for 100 students, `$0` idle with cleanup) without JSON service account keys or exposing Firebase secrets on GitHub?*

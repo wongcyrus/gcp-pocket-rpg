@@ -49,6 +49,9 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 - **Partial `.tfstate` Persistence on Timeout**: During `setup`, `ready`, and `answer`, `grader-worker` uploads any existing `.tfstate` to GCS inside a `finally:` block so `phase_cleanup` can still tear down partially created resources after a timeout.
 - **Safe Player-Initiated Skip (`check_skip_action`)**: Giving up sends `{"action": "skip"}` to the callback, sets `failed_phase = "skipped"`, jumps straight to `run_cleanup_safely`, and skips re-raising `workflow_error` so Cloud Workflows records a clean exit instead of a false outage.
 
+![Live Complete 11-Step Execution Flow](./images/live_06_battle_caught_flow.png)
+*Live Cloud Workflows execution timeline (`sess-d9be91f10f14`): `Prepare Lab (14.9s)` → `Readiness Check (2.5s)` → `Verify Check Trial 1 (✗ 73.3s)` → `Waiting for You (Trial 2)` → `Verify Check Trial 2 (✓ 3.1s)` → `Cleanup (✓ 11.0s)` → `Completed — Caught!`*
+
 ---
 
 ## 2. Making Firebase Safe for a Public GitHub Repo
