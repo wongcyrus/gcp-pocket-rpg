@@ -547,9 +547,11 @@ def _load_dex_catalog(game: str = "sample") -> list[dict[str, Any]]:
             "power_tier": power_tier,
             "starter_rank": starter_rank,
             "full_marks": int(meta.get("marks") or DIFFICULTY_FULL_MARKS.get(difficulty, 20)),
-            "setup_seconds_estimate": meta.get("setup_seconds_estimate", 15),
-            "check_seconds_estimate": meta.get("check_seconds_estimate", 5),
-            "cleanup_seconds_estimate": meta.get("cleanup_seconds_estimate", 15),
+            "estimated_minutes": int(meta.get("estimated_minutes") or 5),
+            "setup_seconds_estimate": int(meta.get("setup_seconds_estimate") or 15),
+            "check_seconds_estimate": int(meta.get("check_seconds_estimate") or 5),
+            "check_fail_seconds_estimate": int(meta.get("check_fail_seconds_estimate") or meta.get("check_seconds_estimate") or 15),
+            "cleanup_seconds_estimate": int(meta.get("cleanup_seconds_estimate") or 15),
         }
         if pokemon_id is not None:
             entry["pokemon_id"] = pokemon_id

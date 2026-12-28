@@ -3189,6 +3189,88 @@ html, body {
   color: #e2e8f0;
 }
 
+.hud-game-select option {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Per-phase ETA pills & Long-Wait Notice */
+.pipe-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.pipe-eta {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.pipe-eta:empty {
+  display: none;
+}
+
+.pipe-eta.is-warn {
+  background: rgba(251, 188, 5, 0.2);
+  color: #fde68a;
+  border: 1px solid rgba(251, 188, 5, 0.45);
+}
+
+.pipe-eta.is-slow {
+  background: rgba(234, 67, 53, 0.22);
+  color: #fecaca;
+  border: 1px solid rgba(234, 67, 53, 0.5);
+}
+
+.battle-wait-notice {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+
+.battle-wait-notice.is-slow {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.48);
+  color: #fecaca;
+}
+
+.dex-eta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+.dex-eta-pill.is-warn {
+  background: rgba(251, 188, 5, 0.18);
+  border-color: rgba(251, 188, 5, 0.45);
+  color: #fde68a;
+}
+
+.dex-eta-pill.is-slow {
+  background: rgba(234, 67, 53, 0.2);
+  border-color: rgba(234, 67, 53, 0.5);
+  color: #fecaca;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

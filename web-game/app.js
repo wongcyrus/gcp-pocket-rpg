@@ -1859,6 +1859,7 @@ terraform init && terraform apply -auto-approve`;
     updateTestLogTabDot();
     stopSessionStatusPolling();
     syncCombatFromSession(reusingActive);
+    updatePhaseEtaUi(mon, reusingActive);
 
     const svc = getMonPrimaryService(mon);
     const isBoss = mon.task_type === "modify" || mon.task_type === "debug";
@@ -2001,7 +2002,117 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  let phaseWaitTimerId = null;
+  let phaseWaitStartedMs = 0;
+  let phaseWaitKey = "";
+
+  function formatEtaSeconds(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+  }
+
+  function applyEtaTone(el, sec) {
+    if (!el) return;
+    el.classList.remove("is-warn", "is-slow");
+    if (sec >= 120) el.classList.add("is-slow");
+    else if (sec >= 60) el.classList.add("is-warn");
+  }
+
+  function stopPhaseWaitTimer() {
+    if (phaseWaitTimerId) {
+      clearInterval(phaseWaitTimerId);
+      phaseWaitTimerId = null;
+    }
+    phaseWaitKey = "";
+    phaseWaitStartedMs = 0;
+  }
+
+  function updatePhaseEtaUi(mon = state.activeMon, sess = state.activeSession) {
+    const setupSec = Math.max(1, Number((mon && mon.setup_seconds_estimate) || 15));
+    const solveMin = Math.max(1, Number((mon && mon.estimated_minutes) || 5));
+    const checkSec = Math.max(1, Number((mon && mon.check_seconds_estimate) || 5));
+    const checkFailSec = Math.max(checkSec, Number((mon && mon.check_fail_seconds_estimate) || 15));
+    const cleanupSec = Math.max(1, Number((mon && mon.cleanup_seconds_estimate) || 15));
+
+    const p1 = document.getElementById("pipe-eta-1");
+    const p2 = document.getElementById("pipe-eta-2");
+    const p3 = document.getElementById("pipe-eta-3");
+    const p4 = document.getElementById("pipe-eta-4");
+    if (p1) {
+      p1.textContent = setupSec >= 120 ? `🐢 ~${formatEtaSeconds(setupSec)}` : `~${formatEtaSeconds(setupSec)}`;
+      applyEtaTone(p1, setupSec);
+    }
+    if (p2) {
+      p2.textContent = `~${solveMin}m`;
+      applyEtaTone(p2, 0);
+    }
+    if (p3) {
+      p3.textContent =
+        checkFailSec > checkSec + 10
+          ? `~${formatEtaSeconds(checkSec)}–${formatEtaSeconds(checkFailSec)}`
+          : `~${formatEtaSeconds(checkSec)}`;
+      applyEtaTone(p3, Math.max(checkSec, checkFailSec));
+    }
+    if (p4) {
+      p4.textContent = cleanupSec >= 120 ? `🐢 ~${formatEtaSeconds(cleanupSec)}` : `~${formatEtaSeconds(cleanupSec)}`;
+      applyEtaTone(p4, cleanupSec);
+    }
+
+    const notice = document.getElementById("battle-wait-notice");
+    if (notice) {
+      const isSlow = setupSec >= 120 || cleanupSec >= 120;
+      const isWarn = setupSec >= 60 || cleanupSec >= 60;
+      const showBeforeStart = !sess || sess.status === "pending" || sess.status === "setting_up" || sess.status === "cleaning_up";
+      if (isWarn && showBeforeStart) {
+        notice.classList.remove("hidden", "is-slow");
+        if (isSlow) notice.classList.add("is-slow");
+        const icon = isSlow ? "🐢" : "⏳";
+        notice.textContent =
+          `${icon} Long-running GCP lab: Setup ~${formatEtaSeconds(setupSec)} · Verify ~${formatEtaSeconds(checkSec)}–${formatEtaSeconds(checkFailSec)} · Cleanup ~${formatEtaSeconds(cleanupSec)}. ` +
+          `Close this window anytime before clicking "1. Prepare GCP Lab" to skip for later — no penalty!`;
+      } else {
+        notice.classList.add("hidden");
+      }
+    }
+
+    const st = sess && sess.status;
+    if (st === "setting_up" || st === "checking" || st === "cleaning_up") {
+      const estSec = st === "setting_up" ? setupSec : st === "cleaning_up" ? cleanupSec : Math.max(checkSec, checkFailSec);
+      const label =
+        st === "setting_up"
+          ? "Preparing GCP Lab"
+          : st === "checking"
+            ? "Verifying in GCP"
+            : "Cleaning up GCP Lab";
+      const key = `${sess.session_id || ""}:${st}`;
+      if (phaseWaitKey !== key) {
+        stopPhaseWaitTimer();
+        phaseWaitKey = key;
+        const parsedStart = sess.updated_at ? Date.parse(sess.updated_at) : NaN;
+        phaseWaitStartedMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+        const tick = () => {
+          const hintEl = document.getElementById("battle-report-hint");
+          if (!hintEl) return;
+          const elapsed = Math.max(0, Math.floor((Date.now() - phaseWaitStartedMs) / 1000));
+          if (elapsed <= estSec) {
+            hintEl.textContent = `⏳ ${label}: ${formatEtaSeconds(elapsed)} / ~${formatEtaSeconds(estSec)} est. (progress resumes automatically on refresh)`;
+          } else {
+            hintEl.textContent = `⏳ Still working on ${label} (${formatEtaSeconds(elapsed)} elapsed — GCP resources can take extra time)`;
+          }
+        };
+        tick();
+        phaseWaitTimerId = setInterval(tick, 1000);
+      }
+    } else {
+      stopPhaseWaitTimer();
+    }
+  }
+
   function updateGcpPipelineUi(sess) {
+    updatePhaseEtaUi(state.activeMon, sess);
     const bar = document.getElementById("battle-gcp-pipeline");
     if (!bar) return;
     const steps = bar.querySelectorAll(".pipe-step");
@@ -3296,6 +3407,12 @@ terraform init && terraform apply -auto-approve`;
         const reportUrl = isSafeHttpUrl(rawUrl) ? rawUrl : null;
         const hintBadge = m.hint_used ? " &bull; Guide (-50%)" : "";
         const spriteId = getSpriteIdForMon(m);
+        const setupSec = Number(m.setup_seconds_estimate || 15);
+        const cleanupSec = Number(m.cleanup_seconds_estimate || 15);
+        const maxWait = Math.max(setupSec, cleanupSec);
+        const etaCls = maxWait >= 120 ? " is-slow" : maxWait >= 60 ? " is-warn" : "";
+        const etaIcon = maxWait >= 120 ? "🐢" : "⏱";
+        const etaPill = `<span class="dex-eta-pill${etaCls}" title="Estimated setup / cleanup time">${etaIcon} Setup ~${formatEtaSeconds(setupSec)} · Clean ~${formatEtaSeconds(cleanupSec)}</span>`;
         return `
           <div class="dex-card ${m.caught ? "is-caught" : ""}">
             <div class="dex-card-top">
@@ -3310,7 +3427,7 @@ terraform init && terraform apply -auto-approve`;
               </span>
             </div>
             <div class="dex-svc-row">
-              ${svcPills}${hintBadge ? `<span class="dex-card-meta">${hintBadge}</span>` : ""}
+              ${svcPills}${etaPill}${hintBadge ? `<span class="dex-card-meta">${hintBadge}</span>` : ""}
             </div>
             <div class="dex-card-actions">
               ${

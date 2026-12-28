@@ -370,14 +370,15 @@
 
           <!-- 4-Step Student Mission Progress Bar -->
           <div id="battle-gcp-pipeline" class="gcp-pipeline-bar" aria-label="Mission Progress">
-            <span class="pipe-step" data-step="1" title="Prepares your GCP sandbox environment for this mission"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />1. Prepare Lab</span>
+            <span class="pipe-step" data-step="1" title="Prepares your GCP sandbox environment for this mission"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span>1. Prepare Lab</span><span class="pipe-eta" id="pipe-eta-1"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="2" title="Your turn: create or configure the target resources in Google Cloud Console"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />2. Solve in GCP</span>
+            <span class="pipe-step" data-step="2" title="Your turn: create or configure the target resources in Google Cloud Console"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span>2. Solve in GCP</span><span class="pipe-eta" id="pipe-eta-2"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="3" title="Throw a CloudBall to run live verification against your GCP project">3. Verify &amp; Catch</span>
+            <span class="pipe-step" data-step="3" title="Attack to run live verification against your GCP project"><span>3. Verify &amp; Catch</span><span class="pipe-eta" id="pipe-eta-3"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="4" title="Automatically cleans up temporary lab resources when done">4. Cleanup</span>
+            <span class="pipe-step" data-step="4" title="Automatically cleans up temporary lab resources when done"><span>4. Cleanup</span><span class="pipe-eta" id="pipe-eta-4"></span></span>
           </div>
+          <div id="battle-wait-notice" class="battle-wait-notice hidden" role="note"></div>
 
           <!-- Classic Pokémon Bottom Command Deck -->
           <div class="battle-command-deck">
