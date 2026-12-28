@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/images/logo_gcp_pocket_rpg.jpg" alt="GCP Pocket Monster RPG Logo" width="160" />
+</p>
+
 # GCP Pocket Monster RPG
 
 ![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
