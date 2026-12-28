@@ -29,7 +29,7 @@ import {
 
   const MAP_COLS = SCENE_COLS;
   const MAP_ROWS = SCENE_ROWS;
-  const GAME_ID = "sample";
+  const DEFAULT_GAME_ID = "game01";
   const API_BASE = String(window.POCKET_RPG_API_BASE || "").trim().replace(/\/+$/, "");
 
   // Exact FireRed/Obsidian 32x32 tileset coordinates from blackscythe123/FireRed-RPG
@@ -86,6 +86,8 @@ import {
   const state = {
     devUser: sessionStorage.getItem("gcp_rpg_dev_user") || "",
     authConfig: { auth_mode: "firebase", api_key: "", auth_domain: "", allow_self_signup: false, exam_mode: false, allow_student_reset: false },
+    gameId: localStorage.getItem("gcp_rpg_game") || DEFAULT_GAME_ID,
+    availableGames: [],
     authConfigError: false,
     authFormMode: "signin",
     idToken: sessionStorage.getItem("gcp_rpg_id_token") || "",
@@ -1227,7 +1229,7 @@ import {
   async function fetchSceneSpawns(sceneId = state.currentScene) {
     try {
       const res = await apiFetch(
-        `/api/overworld/spawns?game=${GAME_ID}&scene=${encodeURIComponent(sceneId)}`
+        `/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(sceneId)}`
       );
       if (state.currentScene !== sceneId) return;
       state.sceneSpawns = res.spawns || [];
@@ -1242,7 +1244,7 @@ import {
   async function refreshDexAndMarks() {
     try {
       const [dexRes, marksRes] = await Promise.all([
-        apiFetch(`/api/dex?game=${GAME_ID}`),
+        apiFetch(`/api/dex?game=${encodeURIComponent(state.gameId)}`),
         apiFetch("/api/marks"),
       ]);
       state.dex = dexRes.cloudmons || [];
@@ -2100,7 +2102,7 @@ terraform init && terraform apply -auto-approve`;
           ? `&encounter_token=${encodeURIComponent(state.activeEncounterToken)}`
           : "";
       const brief = await apiFetch(
-        `/api/mission/brief?game=${GAME_ID}&task_id=${encodeURIComponent(taskId)}${sessParam}${tokParam}`
+        `/api/mission/brief?game=${encodeURIComponent(state.gameId)}&task_id=${encodeURIComponent(taskId)}${sessParam}${tokParam}`
       );
       state.activeBrief = brief;
       if (state.activeMon && brief.hint_used !== undefined) {
@@ -2109,7 +2111,7 @@ terraform init && terraform apply -auto-approve`;
       updateBattleXpUi();
       renderBriefTab();
       if (!isExamModeActive()) {
-        apiFetch(`/api/dex?game=${GAME_ID}`)
+        apiFetch(`/api/dex?game=${encodeURIComponent(state.gameId)}`)
           .then((dexRes) => {
             state.dex = dexRes.cloudmons || [];
             if (dexRes.progression) state.dexProgression = dexRes.progression;
@@ -2606,7 +2608,7 @@ terraform init && terraform apply -auto-approve`;
     try {
       await apiFetch("/api/mission/unlock-guide", {
         method: "POST",
-        body: JSON.stringify({ game: GAME_ID, task_id: state.activeMon.task_id }),
+        body: JSON.stringify({ game: state.gameId, task_id: state.activeMon.task_id }),
       });
       state.activeMon.hint_used = true;
       state.activeTab = "instruction";
@@ -2640,7 +2642,7 @@ terraform init && terraform apply -auto-approve`;
       const res = await apiFetch("/api/mission/start", {
         method: "POST",
         body: JSON.stringify({
-          game: GAME_ID,
+          game: state.gameId,
           task_id: state.activeMon.task_id,
           encounter_token: state.activeEncounterToken,
           encounter_source: state.activeEncounterSource || "overworld_sprite",
@@ -4793,7 +4795,7 @@ terraform init && terraform apply -auto-approve`;
       try {
         await apiFetch("/api/reset", {
           method: "POST",
-          body: JSON.stringify({ game: GAME_ID, confirm: "RESET" }),
+          body: JSON.stringify({ game: state.gameId, confirm: "RESET" }),
         });
         document.getElementById("input-reset-confirm").value = "";
         await refreshDexAndMarks();
@@ -4879,7 +4881,65 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  function getActiveGameLabel() {
+    const g = state.availableGames.find((x) => x.game === state.gameId);
+    if (g && g.title) return g.title;
+    const m = /^game(\d+)$/i.exec(state.gameId || "");
+    return m ? `Game ${m[1].padStart(2, "0")}` : state.gameId;
+  }
+
+  function renderGameSelector() {
+    const sel = document.getElementById("hud-game-select");
+    if (!sel) return;
+    if (state.availableGames.length > 0) {
+      sel.innerHTML = state.availableGames
+        .map(
+          (g) =>
+            `<option value="${escapeHtml(g.game)}">${escapeHtml(g.title)} (${g.task_count || 0})</option>`
+        )
+        .join("");
+    }
+    sel.value = state.gameId;
+  }
+
+  async function refreshAvailableGames() {
+    try {
+      const data = await apiFetch("/api/games");
+      const list = Array.isArray(data && data.games) ? data.games : [];
+      if (list.length > 0) {
+        state.availableGames = list;
+        const validIds = list.map((g) => g.game);
+        if (!validIds.includes(state.gameId)) {
+          state.gameId = validIds.includes(data.default_game) ? data.default_game : list[0].game;
+          localStorage.setItem("gcp_rpg_game", state.gameId);
+        }
+      }
+      renderGameSelector();
+    } catch (err) {
+      console.warn("Games list fetch skipped:", err);
+    }
+  }
+
+  async function switchGame(newGameId) {
+    if (!newGameId || newGameId === state.gameId) return;
+    if (state.activeSession && ["setting_up", "ready", "checking", "cleaning_up"].includes(state.activeSession.status)) {
+      showDialogue("ACTIVE LAB", "Finish or Give Up your active GCP lab before switching games!");
+      renderGameSelector();
+      return;
+    }
+    state.gameId = newGameId;
+    localStorage.setItem("gcp_rpg_game", newGameId);
+    state.dex = [];
+    state.mapEntities = [];
+    renderGameSelector();
+    await Promise.all([refreshDexAndMarks(), fetchSceneSpawns(state.currentScene)]);
+    updateHud();
+    renderDexGrid();
+    showDialogue("GAME SWITCHED", `Loaded ${getActiveGameLabel()} (${state.dex.length} CloudMon).`);
+  }
+
   async function bootstrapAuthenticatedSession({ showWelcome = false } = {}) {
+    await refreshAvailableGames();
     await Promise.all([
       refreshAccountStatus(),
       refreshDexAndMarks(),
@@ -4944,6 +5004,12 @@ terraform init && terraform apply -auto-approve`;
     if (btnPrintChamp) btnPrintChamp.addEventListener("click", () => window.print());
     const btnCloseChamp = document.getElementById("btn-close-champion");
     if (btnCloseChamp) btnCloseChamp.addEventListener("click", () => closeModal("modal-champion"));
+    const gameSelect = document.getElementById("hud-game-select");
+    if (gameSelect) {
+      gameSelect.addEventListener("change", (e) => {
+        switchGame(String(e.target.value || "").trim());
+      });
+    }
     setLoadingStatus("Connecting to GCP Pocket RPG...");
     await fetchAuthConfig();
     if (state.authConfigError) {

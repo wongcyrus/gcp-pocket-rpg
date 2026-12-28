@@ -402,6 +402,87 @@ def _resolve_game_dir(game: str = "sample") -> Path | None:
     return None
 
 
+def _load_manifest_meta(game_dir: Path, fallback_game: str) -> dict[str, Any]:
+    """Read display metadata (title, order, description, task_count) from game_manifest.json."""
+    manifest_path = game_dir / "game_manifest.json"
+    meta: dict[str, Any] = {}
+    if manifest_path.is_file():
+        try:
+            raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                meta = raw
+        except Exception:
+            meta = {}
+    task_count = sum(
+        1 for p in game_dir.iterdir() if p.is_dir() and (p / "metadata.json").is_file()
+    )
+    order_raw = meta.get("order")
+    if isinstance(order_raw, (int, float)):
+        order = int(order_raw)
+    else:
+        m = re.match(r"^game(\d+)$", fallback_game, re.IGNORECASE)
+        order = int(m.group(1)) if m else 999
+    default_title = (
+        f"Game {int(re.match(r'^game(\d+)$', fallback_game, re.IGNORECASE).group(1)):02d}"
+        if re.match(r"^game(\d+)$", fallback_game, re.IGNORECASE)
+        else fallback_game.replace("_", " ").replace("-", " ").title()
+    )
+    return {
+        "game": fallback_game,
+        "title": str(meta.get("title") or default_title),
+        "description": str(meta.get("description") or ""),
+        "order": order,
+        "task_count": task_count,
+    }
+
+
+def _list_available_games() -> list[dict[str, Any]]:
+    """List available task packs from LOCAL_PACKS_ROOT or GAME_PACKS_BUCKET."""
+    seen: set[str] = set()
+    games: list[dict[str, Any]] = []
+    local_root = os.getenv("LOCAL_PACKS_ROOT", "").strip()
+    if local_root and Path(local_root).is_dir():
+        for child in sorted(Path(local_root).iterdir()):
+            if child.is_dir() and not child.name.startswith("."):
+                try:
+                    safe = validate_safe_id(child.name, "game")
+                except ValueError:
+                    continue
+                if safe not in seen:
+                    seen.add(safe)
+                    games.append(_load_manifest_meta(child, safe))
+
+    bucket_name = os.getenv("GAME_PACKS_BUCKET", "").strip()
+    if bucket_name:
+        try:
+            from google.cloud import storage
+
+            for blob in storage.Client().bucket(bucket_name).list_blobs():
+                if not blob.name.endswith(".zip") or "/" in blob.name:
+                    continue
+                gid = blob.name[:-4]
+                if gid == "sample" and any(g["game"].startswith("game") for g in games):
+                    continue
+                try:
+                    safe = validate_safe_id(gid, "game")
+                except ValueError:
+                    continue
+                if safe in seen:
+                    continue
+                seen.add(safe)
+                gdir = _resolve_game_dir(safe)
+                if gdir is not None and gdir.is_dir():
+                    games.append(_load_manifest_meta(gdir, safe))
+        except Exception as exc:
+            logger.warning("Failed to list GAME_PACKS_BUCKET: %s", exc)
+
+    # Hide legacy `sample` pack when numbered games (`game01`, `game02`, ...) exist
+    if any(re.match(r"^game\d+$", g["game"], re.IGNORECASE) for g in games):
+        games = [g for g in games if g["game"] != "sample"]
+    games.sort(key=lambda g: (g["order"], g["game"]))
+    return games
+
+
 def _load_dex_catalog(game: str = "sample") -> list[dict[str, Any]]:
     game_dir = _resolve_game_dir(game)
     if game_dir is None or not game_dir.is_dir():
@@ -1255,6 +1336,15 @@ def create_app(
             "grader_service_account": grader_sa,
             "historical_project_ids": hist_ids,
         }
+
+    @app.get("/api/games")
+    def list_games(user_id: str = Depends(_resolve_user_id)) -> dict[str, Any]:
+        del user_id
+        games = _list_available_games()
+        env_default = os.getenv("DEFAULT_GAME", "game01").strip() or "game01"
+        game_ids = [g["game"] for g in games]
+        default_game = env_default if env_default in game_ids else (game_ids[0] if game_ids else "game01")
+        return {"default_game": default_game, "games": games}
 
     @app.get("/api/dex")
     def list_cloudmon_dex(

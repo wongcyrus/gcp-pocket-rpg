@@ -3168,6 +3168,27 @@ html, body {
   }
 }
 
+.stat-pill-game {
+  gap: 5px;
+}
+
+.hud-game-select {
+  background: transparent;
+  border: none;
+  color: #7dd3fc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  max-width: 148px;
+}
+
+.hud-game-select option {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

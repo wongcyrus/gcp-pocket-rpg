@@ -51,7 +51,7 @@ def test_health_and_account_registration(client: TestClient) -> None:
 
 
 def test_cloudmon_dex_lists_sample_tasks(client: TestClient) -> None:
-    res = client.get("/api/dex?game=sample")
+    res = client.get("/api/dex?game=game02")
     assert res.status_code == 200
     data = res.json()
     assert data["count"] >= 3
@@ -63,7 +63,7 @@ def test_mission_lifecycle_hint_penalty_and_reset(client: TestClient) -> None:
     # Cannot start without connecting a GCP project
     no_acct = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     assert no_acct.status_code == 400
 
@@ -71,7 +71,7 @@ def test_mission_lifecycle_hint_penalty_and_reset(client: TestClient) -> None:
 
     start_res = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     assert start_res.status_code == 200
     session_id = start_res.json()["session"]["session_id"]
@@ -80,7 +80,7 @@ def test_mission_lifecycle_hint_penalty_and_reset(client: TestClient) -> None:
     # Unlock detailed guide (-50% marks penalty, permanently persisted)
     unlock = client.post(
         "/api/mission/unlock-guide",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     assert unlock.status_code == 200
     assert unlock.json()["multiplier"] == 0.5
@@ -95,15 +95,15 @@ def test_mission_lifecycle_hint_penalty_and_reset(client: TestClient) -> None:
     assert submit.json()["mark"]["hint_used"] is True
 
     # Reset all marks requires confirm="RESET"
-    bad_reset = client.post("/api/reset", json={"game": "sample"})
+    bad_reset = client.post("/api/reset", json={"game": "game02"})
     assert bad_reset.status_code == 400
 
-    ok_reset = client.post("/api/reset", json={"game": "sample", "confirm": "RESET"})
+    ok_reset = client.post("/api/reset", json={"game": "game02", "confirm": "RESET"})
     assert ok_reset.status_code == 200
     assert ok_reset.json()["deleted"] == 1
 
     # Hint flag persists even after reset
-    dex = client.get("/api/dex?game=sample").json()
+    dex = client.get("/api/dex?game=game02").json()
     m164 = next(m for m in dex["cloudmons"] if m["task_id"] == "164_uptime_check_create")
     assert m164["caught"] is False
     assert m164["hint_used"] is True
@@ -149,7 +149,7 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     )
     res = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     assert res.status_code == 200
     sess = res.json()["session"]
@@ -206,7 +206,7 @@ def test_callback_storage_send_http_callback_and_complete(
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sess = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]
     session_id = sess["session_id"]
 
@@ -280,7 +280,7 @@ def test_marks_v4_signed_url_generation(monkeypatch: pytest.MonkeyPatch) -> None
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
     client.post(
         "/api/mission/submit",
@@ -412,7 +412,7 @@ def test_mission_brief_and_web_game_static_mount(
     assert client.get("/health").json() == {"status": "ok"}
 
     # Before unlock-guide: challenge_md returned, instruction_md locked
-    brief_locked = client.get("/api/mission/brief?game=sample&task_id=164_uptime_check_create")
+    brief_locked = client.get("/api/mission/brief?game=game02&task_id=164_uptime_check_create")
     assert brief_locked.status_code == 200
     locked_data = brief_locked.json()
     assert locked_data["locked"] is True
@@ -423,9 +423,9 @@ def test_mission_brief_and_web_game_static_mount(
     # After unlock-guide: instruction_md unlocked
     client.post(
         "/api/mission/unlock-guide",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
-    brief_unlocked = client.get("/api/mission/brief?game=sample&task_id=164_uptime_check_create")
+    brief_unlocked = client.get("/api/mission/brief?game=game02&task_id=164_uptime_check_create")
     assert brief_unlocked.status_code == 200
     unlocked_data = brief_unlocked.json()
     assert unlocked_data["locked"] is False
@@ -433,7 +433,7 @@ def test_mission_brief_and_web_game_static_mount(
     assert len(unlocked_data["instruction_md"]) > 0
 
     # Unknown task returns 404
-    assert client.get("/api/mission/brief?game=sample&task_id=does_not_exist").status_code == 404
+    assert client.get("/api/mission/brief?game=game02&task_id=does_not_exist").status_code == 404
 
 
 def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -572,7 +572,7 @@ def test_mission_status_polling_endpoint(monkeypatch: pytest.MonkeyPatch) -> Non
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     res1 = client.get(f"/api/mission/status/{sid}")
@@ -608,15 +608,15 @@ def test_mission_brief_renders_jinja_variables(monkeypatch: pytest.MonkeyPatch) 
     )
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     client.post(
         "/api/mission/unlock-guide",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     brief = client.get(
-        f"/api/mission/brief?game=sample&task_id=164_uptime_check_create&session_id={sid}"
+        f"/api/mission/brief?game=game02&task_id=164_uptime_check_create&session_id={sid}"
     )
     assert brief.status_code == 200
     data = brief.json()
@@ -642,7 +642,7 @@ def test_submit_mission_requires_ready_status(monkeypatch: pytest.MonkeyPatch) -
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     # status == "setting_up" without callback_url -> 409
@@ -669,7 +669,7 @@ def test_mission_complete_handles_setup_failure(monkeypatch: pytest.MonkeyPatch)
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     comp = client.post(
@@ -710,7 +710,7 @@ def test_mission_skip_marks_session_skipped(monkeypatch: pytest.MonkeyPatch) -> 
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     # Cross-user skip is 404
@@ -757,7 +757,7 @@ def test_failed_trial_callback_shares_log_and_signed_report_url(
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
     sid = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     cb_res = client.post(
@@ -848,7 +848,7 @@ def test_security_hardening_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     sid = client.post(
         "/api/mission/start",
         headers={"Authorization": "Bearer student-jwt"},
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     ).json()["session"]["session_id"]
 
     # 4. SSRF callback_url rejection (400) and untrusted OIDC caller rejection (401)
@@ -964,7 +964,7 @@ def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -
         client.post(
             "/api/mission/start",
             headers=auth_hdr,
-            json={"game": "sample", "task_id": "999_does_not_exist"},
+            json={"game": "game02", "task_id": "999_does_not_exist"},
         ).status_code
         == 404
     )
@@ -973,7 +973,7 @@ def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -
     start_res = client.post(
         "/api/mission/start",
         headers=auth_hdr,
-        json={"game": "sample", "task_id": "164_uptime_check_create"},
+        json={"game": "game02", "task_id": "164_uptime_check_create"},
     )
     assert start_res.status_code == 200
     sid = start_res.json()["session"]["session_id"]
@@ -1153,7 +1153,7 @@ def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch)
     app = create_app(store=store, workflow_starter=lambda _s: None)
     client = TestClient(app)
 
-    dex_res = client.get("/api/dex?game=sample")
+    dex_res = client.get("/api/dex?game=game02")
     assert dex_res.status_code == 200
     data = dex_res.json()
     assert data["progression"]["required_per_tier"] == 3
@@ -1163,8 +1163,8 @@ def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch)
     assert all(m["task_id"] is None and m["name"] == "???" for m in data["cloudmons"])
 
     # Discovering one reveals only that CloudMon
-    store.mark_discovered("trainer-demo", "sample", "164_uptime_check_create")
-    dex_after = client.get("/api/dex?game=sample").json()
+    store.mark_discovered("trainer-demo", "game02", "164_uptime_check_create")
+    dex_after = client.get("/api/dex?game=game02").json()
     revealed = [m for m in dex_after["cloudmons"] if m["discovered"] is True]
     assert len(revealed) == 1
     assert revealed[0]["task_id"] == "164_uptime_check_create"
@@ -1172,7 +1172,7 @@ def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch)
 
     # Exam Mode reveals all CloudMon
     monkeypatch.setenv("EXAM_MODE", "true")
-    dex_exam = client.get("/api/dex?game=sample").json()
+    dex_exam = client.get("/api/dex?game=game02").json()
     assert all(m["discovered"] is True and m["task_id"] is not None for m in dex_exam["cloudmons"])
 
 
@@ -1192,9 +1192,9 @@ def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.Monkey
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
 
     # Invalid scene -> 400
-    assert client.get("/api/overworld/spawns?game=sample&scene=invalid_zone").status_code == 400
+    assert client.get("/api/overworld/spawns?game=game02&scene=invalid_zone").status_code == 400
 
-    spawns_res = client.get("/api/overworld/spawns?game=sample&scene=sanctuary")
+    spawns_res = client.get("/api/overworld/spawns?game=game02&scene=sanctuary")
     assert spawns_res.status_code == 200
     spawns = spawns_res.json()["spawns"]
     assert 1 <= len(spawns) <= 8
@@ -1203,48 +1203,48 @@ def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.Monkey
     token = target["encounter_token"]
 
     # Missing, tampered, wrong-user, and expired tokens are rejected with 403
-    assert client.get(f"/api/mission/brief?game=sample&task_id={tid}").status_code == 403
+    assert client.get(f"/api/mission/brief?game=game02&task_id={tid}").status_code == 403
     assert (
-        client.post("/api/mission/start", json={"game": "sample", "task_id": tid}).status_code
+        client.post("/api/mission/start", json={"game": "game02", "task_id": tid}).status_code
         == 403
     )
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": tid, "encounter_token": token + "tamper"},
+            json={"game": "game02", "task_id": tid, "encounter_token": token + "tamper"},
         ).status_code
         == 403
     )
-    other_user_tok = _sign_encounter_token("other-trainer", "sample", tid, "sanctuary")
+    other_user_tok = _sign_encounter_token("other-trainer", "game02", tid, "sanctuary")
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": tid, "encounter_token": other_user_tok},
+            json={"game": "game02", "task_id": tid, "encounter_token": other_user_tok},
         ).status_code
         == 403
     )
     expired_tok = _sign_encounter_token(
-        "trainer-demo", "sample", tid, "sanctuary", ttl_seconds=-10
+        "trainer-demo", "game02", tid, "sanctuary", ttl_seconds=-10
     )
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": tid, "encounter_token": expired_tok},
+            json={"game": "game02", "task_id": tid, "encounter_token": expired_tok},
         ).status_code
         == 403
     )
 
     # Valid token unlocks brief + start and marks discovered
     brief_ok = client.get(
-        f"/api/mission/brief?game=sample&task_id={tid}&encounter_token={token}"
+        f"/api/mission/brief?game=game02&task_id={tid}&encounter_token={token}"
     )
     assert brief_ok.status_code == 200
-    assert tid in store.list_discovered("trainer-demo", "sample")
+    assert tid in store.list_discovered("trainer-demo", "game02")
 
     start_ok = client.post(
         "/api/mission/start",
         json={
-            "game": "sample",
+            "game": "game02",
             "task_id": tid,
             "encounter_token": token,
             "encounter_source": "overworld_sprite",
@@ -1259,7 +1259,7 @@ def test_server_side_difficulty_progression_gate(
     import json
     from src.platform_api.app import _sign_encounter_token
 
-    pack_dir = tmp_path / "sample"
+    pack_dir = tmp_path / "game02"
     tasks = [
         ("001_b1", "beginner"),
         ("002_b2", "beginner"),
@@ -1286,42 +1286,42 @@ def test_server_side_difficulty_progression_gate(
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
 
     # Spawns must only include beginner tasks while beginner_caught < 3
-    spawns = client.get("/api/overworld/spawns?game=sample&scene=harbor").json()["spawns"]
+    spawns = client.get("/api/overworld/spawns?game=game02&scene=harbor").json()["spawns"]
     assert {s["task_id"] for s in spawns} == {"001_b1", "002_b2", "003_b3"}
 
     # Starting intermediate/advanced directly even with a signed token is blocked (403)
-    inter_tok = _sign_encounter_token("trainer-demo", "sample", "004_i1", "harbor")
-    adv_tok = _sign_encounter_token("trainer-demo", "sample", "005_a1", "harbor")
+    inter_tok = _sign_encounter_token("trainer-demo", "game02", "004_i1", "harbor")
+    adv_tok = _sign_encounter_token("trainer-demo", "game02", "005_a1", "harbor")
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": "004_i1", "encounter_token": inter_tok},
+            json={"game": "game02", "task_id": "004_i1", "encounter_token": inter_tok},
         ).status_code
         == 403
     )
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": "005_a1", "encounter_token": adv_tok},
+            json={"game": "game02", "task_id": "005_a1", "encounter_token": adv_tok},
         ).status_code
         == 403
     )
 
     # Catch 3 beginner tasks -> intermediate unlocks (advanced still locked)
     for b_tid in ("001_b1", "002_b2", "003_b3"):
-        store.save_mark("trainer-demo", "sample", b_tid, {"passed": True, "mark": 20})
+        store.save_mark("trainer-demo", "game02", b_tid, {"passed": True, "mark": 20})
 
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": "004_i1", "encounter_token": inter_tok},
+            json={"game": "game02", "task_id": "004_i1", "encounter_token": inter_tok},
         ).status_code
         == 200
     )
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": "005_a1", "encounter_token": adv_tok},
+            json={"game": "game02", "task_id": "005_a1", "encounter_token": adv_tok},
         ).status_code
         == 403
     )
@@ -1333,7 +1333,7 @@ def test_server_side_difficulty_progression_gate(
     assert (
         client.post(
             "/api/mission/start",
-            json={"game": "sample", "task_id": "005_a1", "encounter_source": "exam_dex"},
+            json={"game": "game02", "task_id": "005_a1", "encounter_source": "exam_dex"},
         ).status_code
         == 200
     )
@@ -1356,7 +1356,7 @@ def test_student_reset_disabled_by_default_and_solve_telemetry(
     sid = client.post(
         "/api/mission/start",
         json={
-            "game": "sample",
+            "game": "game02",
             "task_id": "164_uptime_check_create",
             "encounter_source": "tall_grass",
         },
@@ -1382,11 +1382,11 @@ def test_student_reset_disabled_by_default_and_solve_telemetry(
     assert "ultra_fast_solve" in mark["anomaly_flags"]
 
     # Reset is 403 by default
-    assert client.post("/api/reset", json={"game": "sample", "confirm": "RESET"}).status_code == 403
+    assert client.post("/api/reset", json={"game": "game02", "confirm": "RESET"}).status_code == 403
 
     # Reset succeeds only when ALLOW_STUDENT_RESET=true
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    ok_reset = client.post("/api/reset", json={"game": "sample", "confirm": "RESET"})
+    ok_reset = client.post("/api/reset", json={"game": "game02", "confirm": "RESET"})
     assert ok_reset.status_code == 200
     assert ok_reset.json()["deleted"] == 1
 
@@ -1556,7 +1556,7 @@ def test_cloudstarter_places_101_starter_tasks_first(
     app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
     client = TestClient(app)
 
-    res = client.get("/api/overworld/spawns?game=sample&scene=cloudstarter")
+    res = client.get("/api/overworld/spawns?game=game01&scene=cloudstarter")
     assert res.status_code == 200
     spawns = res.json()["spawns"]
     top4 = [s["task_id"] for s in spawns[:4]]
@@ -1616,7 +1616,7 @@ def test_callback_url_accepts_host_project_number_and_renders_session_json(
 
     started = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
     )
     assert started.status_code == 200
     sess = started.json()["session"]
@@ -1624,7 +1624,7 @@ def test_callback_url_accepts_host_project_number_and_renders_session_json(
     assert bucket_name and "{{" not in bucket_name
 
     brief = client.get(
-        f"/api/mission/brief?game=sample&task_id=188_gcs_baseline_beginner&session_id={sess['session_id']}"
+        f"/api/mission/brief?game=game01&task_id=188_gcs_baseline_beginner&session_id={sess['session_id']}"
     )
     assert brief.status_code == 200
     assert bucket_name in brief.json()["challenge_md"]
@@ -1660,7 +1660,7 @@ def test_active_mission_resume_idempotent_start_and_backend_combat_state(
     # Start mission
     s1 = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
     ).json()
     assert s1["resumed"] is False
     sid = s1["session"]["session_id"]
@@ -1672,7 +1672,7 @@ def test_active_mission_resume_idempotent_start_and_backend_combat_state(
     # Re-calling POST /api/mission/start for same task resumes existing session (zero duplicate workflow!)
     s2 = client.post(
         "/api/mission/start",
-        json={"game": "sample", "task_id": "188_gcs_baseline_beginner"},
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
     ).json()
     assert s2["resumed"] is True
     assert s2["session"]["session_id"] == sid
@@ -1754,13 +1754,13 @@ def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.Monke
     assert client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"}).status_code == 200
 
     # Start task A -> acquires atomic active_locks/{user_id}
-    s1 = client.post("/api/mission/start", json={"game": "sample", "task_id": "188_gcs_baseline_beginner"})
+    s1 = client.post("/api/mission/start", json={"game": "game01", "task_id": "188_gcs_baseline_beginner"})
     assert s1.status_code == 200
     sid1 = s1.json()["session"]["session_id"]
     assert store.get_active_session_lock("trainer-demo")["session_id"] == sid1
 
     # Starting a DIFFERENT task while locked -> 409 Conflict
-    s_other = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    s_other = client.post("/api/mission/start", json={"game": "game01", "task_id": "191_pubsub_pull_subscription_create"})
     assert s_other.status_code == 409
 
     # Skipping while setting_up -> 409 Conflict
@@ -1799,7 +1799,7 @@ def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.Monke
     assert store.get_active_session_lock("trainer-demo") is None
 
     # Starting immediately after skip -> 429 skip cooldown
-    after_skip = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    after_skip = client.post("/api/mission/start", json={"game": "game01", "task_id": "191_pubsub_pull_subscription_create"})
     assert after_skip.status_code == 429
     assert "Cooldown active" in after_skip.json()["detail"]
 
@@ -1813,7 +1813,7 @@ def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.Monke
     import time
 
     store.save_rate_limit_state("trainer-demo", {"start_timestamps": [time.time(), time.time(), time.time()]})
-    over_quota = client.post("/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"})
+    over_quota = client.post("/api/mission/start", json={"game": "game01", "task_id": "191_pubsub_pull_subscription_create"})
     assert over_quota.status_code == 429
     assert "max 3 lab starts" in over_quota.json()["detail"]
 
@@ -1844,7 +1844,7 @@ def test_stale_callback_404_self_heals_submit_and_skip(monkeypatch: pytest.Monke
 
     # Case 1: submit on dead callback -> 410 Gone, marks failed, releases lock
     sid1 = client.post(
-        "/api/mission/start", json={"game": "sample", "task_id": "188_gcs_baseline_beginner"}
+        "/api/mission/start", json={"game": "game01", "task_id": "188_gcs_baseline_beginner"}
     ).json()["session"]["session_id"]
     client.post(
         "/api/mission/callback",
@@ -1858,7 +1858,7 @@ def test_stale_callback_404_self_heals_submit_and_skip(monkeypatch: pytest.Monke
 
     # Case 2: skip on dead callback -> 200 skipped, callback_expired=True, releases lock
     sid2 = client.post(
-        "/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"}
+        "/api/mission/start", json={"game": "game01", "task_id": "191_pubsub_pull_subscription_create"}
     ).json()["session"]["session_id"]
     client.post(
         "/api/mission/callback",
@@ -1875,3 +1875,15 @@ def test_stale_callback_404_self_heals_submit_and_skip(monkeypatch: pytest.Monke
 
 
 
+
+
+def test_list_games_returns_numbered_packs(client: TestClient) -> None:
+    res = client.get("/api/games")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["default_game"] == "game01"
+    ids = [g["game"] for g in data["games"]]
+    assert ids == ["game01", "game02"]
+    counts = {g["game"]: g["task_count"] for g in data["games"]}
+    assert counts["game01"] == 4
+    assert counts["game02"] == 26
