@@ -74,6 +74,14 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 
 ---
 
+## Watch the Live Gameplay Demo (1m 12s)
+
+[![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4)
+
+> **[Watch on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — see the branded loading screen, Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
+
+---
+
 ## Live Gameplay Walkthrough (Real GCP Capture)
 
 | Branded Sign-In (`GCP Pocket RPG` + `IT114115 HKIIT`) | CloudStarter Town Overworld (Tier 0 Starters Nearby) |

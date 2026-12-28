@@ -6,6 +6,12 @@
 
 ![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
 
+### Watch the Live Gameplay Demo (1m 12s)
+
+[![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4)
+
+**[Watch on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** — real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners (`Caterpie`, `Pidgey`, `Venusaur`, `Charizard`, `Blastoise`).
+
 A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **on-device Gemma 4 E2B WebGPU AI Tutor** (`0% XP` penalty).
 
 ![GCP Pocket Monster RPG Architecture](./docs/images/arch_gcp_pocket_rpg.jpg)

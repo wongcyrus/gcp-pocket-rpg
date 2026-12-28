@@ -37,6 +37,8 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 ![Live Complete 11-Step Execution Flow](./images/live_06_battle_caught_flow.png)
 *Live Cloud Workflows execution timeline (`sess-d9be91f10f14`): `Prepare Lab (14.9s)` → `Readiness Check (2.5s)` → `Verify Check Trial 1 (✗ 73.3s)` → `Waiting for You (Trial 2)` → `Verify Check Trial 2 (✓ 3.1s)` → `Cleanup (✓ 11.0s)` → `Completed — Caught!`*
 
+> **Watch it live (1m 12s):** [Live GCP Pocket RPG Demo — Catching Pidgey with Gemma 4 & Cloud Workflows (`https://youtu.be/cOU2Y6K7hd4`)](https://youtu.be/cOU2Y6K7hd4) shows the real Trial 1 `404` failure, Gemma 4 log decoding, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
+
 ---
 
 ## 2. Making Firebase Safe for a Public GitHub Repo
