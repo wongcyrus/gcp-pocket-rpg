@@ -2998,3 +2998,200 @@ html, body {
     max-width: 100%;
   }
 }
+
+/* Champion / Course Complete Modal */
+.btn-champion {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0f172a;
+  font-weight: 800;
+  border: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.btn-champion:hover {
+  filter: brightness(1.08);
+}
+
+.modal-champion-card {
+  max-width: 680px;
+  border: 1px solid rgba(251, 188, 5, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(251, 188, 5, 0.2);
+  overflow: hidden;
+  padding: 0;
+}
+
+.champion-stripe {
+  height: 6px;
+  width: 100%;
+  background: linear-gradient(90deg, #4285f4 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+}
+
+.champion-header {
+  padding: 18px 22px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.champion-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.champion-logo {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid rgba(251, 188, 5, 0.45);
+  flex-shrink: 0;
+}
+
+.champion-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  margin-bottom: 2px;
+}
+
+.champion-body {
+  padding: 16px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.champion-meta-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.champion-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.champion-meta-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.champion-meta-item strong {
+  font-size: 12.5px;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.champion-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.champion-stat {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  padding: 12px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.champion-stat-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.champion-stat-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fbbf24;
+}
+
+.champion-badges-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.champion-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(52, 168, 83, 0.16);
+  border: 1px solid rgba(52, 168, 83, 0.48);
+  color: #bbf7d0;
+}
+
+.champion-badge-chip img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.champion-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .champion-meta-row,
+  .champion-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #modal-champion,
+  #modal-champion * {
+    visibility: visible !important;
+  }
+  #modal-champion {
+    position: fixed;
+    inset: 0;
+    background: #ffffff !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-champion-card {
+    box-shadow: none !important;
+    border: 2px solid #0f172a !important;
+    background: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

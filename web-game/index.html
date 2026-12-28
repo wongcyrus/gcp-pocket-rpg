@@ -449,6 +449,7 @@
             <div class="dex-progress-label">
               <span>Caught: <strong id="dex-caught-count">0 / 26</strong></span>
               <span>Total Score: <strong id="dex-total-marks">0 XP</strong></span>
+              <button id="btn-open-champion" class="btn btn-sm btn-champion hidden" type="button">🏆 Champion Certificate</button>
             </div>
             <div class="dex-progress-track">
               <div class="dex-progress-fill" id="dex-progress-fill" style="width: 0%"></div>
@@ -578,6 +579,66 @@
       </div>
       <div class="modal-body">
         <div id="buddy-grid" class="buddy-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: GCP Cloud Champion / Course Complete -->
+  <div id="modal-champion" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="champion-title">
+    <div class="modal-card modal-champion-card">
+      <div class="champion-stripe" aria-hidden="true"></div>
+      <div class="modal-header champion-header">
+        <div class="champion-brand">
+          <img src="./assets/logo.jpg" alt="GCP Pocket RPG Logo" class="champion-logo" />
+          <div>
+            <div class="champion-kicker">COURSE COMPLETE · 100% CLEARED</div>
+            <h2 id="champion-title">🏆 GCP Cloud Champion!</h2>
+            <p class="modal-sub">Every wild CloudMon has been purified and verified on real Google Cloud infrastructure.</p>
+          </div>
+        </div>
+        <button class="btn-close no-print" data-close="modal-champion" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body champion-body">
+        <div class="champion-meta-row">
+          <div class="champion-meta-item">
+            <span class="champion-meta-label">Trainer</span>
+            <strong id="champion-trainer">-</strong>
+          </div>
+          <div class="champion-meta-item">
+            <span class="champion-meta-label">GCP Sandbox Project</span>
+            <strong id="champion-project">-</strong>
+          </div>
+          <div class="champion-meta-item">
+            <span class="champion-meta-label">Completed On</span>
+            <strong id="champion-date">-</strong>
+          </div>
+        </div>
+
+        <div class="champion-stats-grid">
+          <div class="champion-stat">
+            <span class="champion-stat-label">CloudMon Caught</span>
+            <strong id="champion-caught" class="champion-stat-val">0 / 0</strong>
+          </div>
+          <div class="champion-stat">
+            <span class="champion-stat-label">Region Badges</span>
+            <strong id="champion-badges-count" class="champion-stat-val">0 / 6</strong>
+          </div>
+          <div class="champion-stat">
+            <span class="champion-stat-label">Total Score</span>
+            <strong id="champion-xp" class="champion-stat-val">0 XP</strong>
+          </div>
+          <div class="champion-stat">
+            <span class="champion-stat-label">First-Try Aces</span>
+            <strong id="champion-aces" class="champion-stat-val">0</strong>
+          </div>
+        </div>
+
+        <div id="champion-badges" class="champion-badges-strip" aria-label="Earned Region Gym Badges"></div>
+
+        <div class="champion-footer no-print">
+          <button id="btn-print-champion" class="btn btn-primary" type="button">🖨 Print / Save Certificate</button>
+          <button id="btn-close-champion" class="btn btn-secondary" type="button">Continue Exploring</button>
+        </div>
       </div>
     </div>
   </div>

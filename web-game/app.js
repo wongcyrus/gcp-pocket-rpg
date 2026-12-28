@@ -1308,7 +1308,61 @@ import {
     document.querySelectorAll(".zone-chip").forEach((chip) => {
       chip.classList.toggle("active", chip.dataset.zone === state.currentZone);
     });
+    const champBtn = document.getElementById("btn-open-champion");
+    if (champBtn) {
+      const isComplete = totalCount > 0 && caughtCount >= totalCount;
+      champBtn.classList.toggle("hidden", !isComplete);
+    }
     updateQuestCard();
+  }
+
+  function openChampionModal() {
+    const caughtMons = state.dex.filter((m) => m.caught);
+    const totalCount = state.dex.length;
+    const badges = computeRegionBadges();
+    const earnedBadges = badges.filter((b) => b.earned);
+    const trainerRaw =
+      isFirebaseAuthActive() && state.trainerEmail
+        ? state.trainerEmail
+        : isLocalAuthActive()
+          ? state.devUser
+          : "Trainer";
+    const projId = (state.account && state.account.project_id) || "N/A";
+    const aces = caughtMons.filter((m) => {
+      const rec = state.marksByTask[m.task_id];
+      return rec && rec.trials_used === 1;
+    }).length;
+    const dateStr = new Date().toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+
+    const elTrainer = document.getElementById("champion-trainer");
+    const elProj = document.getElementById("champion-project");
+    const elDate = document.getElementById("champion-date");
+    const elCaught = document.getElementById("champion-caught");
+    const elBadgesCnt = document.getElementById("champion-badges-count");
+    const elXp = document.getElementById("champion-xp");
+    const elAces = document.getElementById("champion-aces");
+    const elBadges = document.getElementById("champion-badges");
+
+    if (elTrainer) elTrainer.textContent = trainerRaw;
+    if (elProj) elProj.textContent = projId;
+    if (elDate) elDate.textContent = dateStr;
+    if (elCaught) elCaught.textContent = `${caughtMons.length} / ${totalCount}`;
+    if (elBadgesCnt) elBadgesCnt.textContent = `${earnedBadges.length} / ${badges.length}`;
+    if (elXp) elXp.textContent = `${state.totalMarks} XP`;
+    if (elAces) elAces.textContent = `${aces}`;
+    if (elBadges) {
+      elBadges.innerHTML = earnedBadges
+        .map(
+          (b) =>
+            `<span class="champion-badge-chip"><img src="${escapeHtml(b.icon)}" alt="" />${escapeHtml(b.badgeName)}</span>`
+        )
+        .join("");
+    }
+    openModal("modal-champion");
   }
 
   function updateConnectUi() {
@@ -3104,9 +3158,19 @@ terraform init && terraform apply -auto-approve`;
     const monDisp = getMonDisplayName(state.activeMon);
     setBattleStatus(
       "success",
-      `COUNTER-ATTACK! Shield broken! ${monDisp} was caught!${xpMsg}${aceTag}`
+      `GOTCHA! ${monDisp} was caught!${xpMsg}${aceTag}`
     );
     showDialogue("CLOUD-DEX", `Purified & registered ${monDisp} (${state.activeMon.name}) in your CloudDex!${aceTag}`);
+
+    // Celebrate once per session when the trainer catches 100% of all CloudMon
+    const caughtNow = state.dex.filter((m) => m.caught).length;
+    if (state.dex.length > 0 && caughtNow >= state.dex.length) {
+      const seenKey = `gcp_rpg_champion_shown_${state.trainerEmail || state.devUser || "trainer"}`;
+      if (!sessionStorage.getItem(seenKey)) {
+        sessionStorage.setItem(seenKey, "1");
+        setTimeout(() => openChampionModal(), 1600);
+      }
+    }
   }
 
   // CloudDex & Marks Grid
@@ -4874,6 +4938,12 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-story");
       }
     });
+    const btnOpenChamp = document.getElementById("btn-open-champion");
+    if (btnOpenChamp) btnOpenChamp.addEventListener("click", openChampionModal);
+    const btnPrintChamp = document.getElementById("btn-print-champion");
+    if (btnPrintChamp) btnPrintChamp.addEventListener("click", () => window.print());
+    const btnCloseChamp = document.getElementById("btn-close-champion");
+    if (btnCloseChamp) btnCloseChamp.addEventListener("click", () => closeModal("modal-champion"));
     setLoadingStatus("Connecting to GCP Pocket RPG...");
     await fetchAuthConfig();
     if (state.authConfigError) {
