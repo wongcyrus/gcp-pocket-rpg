@@ -623,6 +623,14 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.battle-candy-wrap span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .story-gcp-strip {
@@ -1985,6 +1993,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 11px;
   color: #f472b6;
 }
@@ -1997,6 +2006,8 @@ html, body {
   font-weight: 600;
   cursor: pointer;
   padding: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .battle-command-deck {

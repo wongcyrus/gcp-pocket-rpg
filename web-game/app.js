@@ -1824,8 +1824,12 @@ terraform init && terraform apply -auto-approve`;
     if (ballImg) ballImg.src = getBallSpriteForDifficulty(mon.difficulty);
     document.getElementById("battle-dmg-float").classList.add("hidden");
     const candyCount = state.candies[svc] || 0;
+    const candyLabel = `${candyCount} ${getServiceInfo(svc).label} Candy`;
     const candyEl = document.getElementById("battle-candy-badge");
-    if (candyEl) candyEl.textContent = `${candyCount} ${svc.toUpperCase()} Candy`;
+    if (candyEl) {
+      candyEl.textContent = candyLabel;
+      candyEl.title = candyLabel;
+    }
     const candyIcon = document.getElementById("battle-candy-icon");
     if (candyIcon) candyIcon.src = getServiceIconPath(svc);
 
@@ -2958,6 +2962,7 @@ terraform init && terraform apply -auto-approve`;
       }
     }
 
+    const buddy = getActiveBuddy();
     const btnThrow = document.getElementById("btn-throw-ball");
     const btnStart = document.getElementById("btn-start-setup");
     const canRetryThrow = Boolean(sess && sess.status === "ready" && state.combat.buddyHp > 0);
@@ -2966,20 +2971,20 @@ terraform init && terraform apply -auto-approve`;
       btnStart.disabled = true;
       setBattleStatus(
         "error",
-        "CloudPup fainted after 4 failed trials! Retreating to CloudCenter — inspect the report & retry."
+        `${buddy.name} fainted after 4 failed trials! Retreating to CloudCenter — inspect the report & retry.`
       );
     } else if (canRetryThrow) {
       btnStart.disabled = true;
       setBattleStatus(
         "error",
-        `Trial #${state.combat.trials} failed! ${state.activeMon.name} hit Pikachu for -25 HP. Fix in GCP Console & click "2. Throw CloudBall!" again!`
+        `Trial #${state.combat.trials} failed! ${state.activeMon.name} hit ${buddy.name} for -25 HP. Fix in GCP Console & click "2. Use ${buddy.moveName}!" again!`
       );
     } else {
       btnStart.disabled = false;
       btnStart.textContent = "1. Prepare Next Trial (Setup)";
       setBattleStatus(
         "error",
-        `Trial #${state.combat.trials} failed (${statusLabel})! ${state.activeMon.name} hit Pikachu for -25 HP. Click "1. Prepare Next Trial (Setup)" to retry!`
+        `Trial #${state.combat.trials} failed (${statusLabel})! ${state.activeMon.name} hit ${buddy.name} for -25 HP. Click "1. Prepare Next Trial (Setup)" to retry!`
       );
     }
 
@@ -3065,8 +3070,12 @@ terraform init && terraform apply -auto-approve`;
         }
       }, 280);
     }
+    const candyLabel = `${state.candies[svc]} ${getServiceInfo(svc).label} Candy`;
     const candyEl = document.getElementById("battle-candy-badge");
-    if (candyEl) candyEl.textContent = `${state.candies[svc]} ${svc.toUpperCase()} Candy`;
+    if (candyEl) {
+      candyEl.textContent = candyLabel;
+      candyEl.title = candyLabel;
+    }
     const candyIcon = document.getElementById("battle-candy-icon");
     if (candyIcon) candyIcon.src = getServiceIconPath(svc);
     playSfx("gotcha");
