@@ -40,6 +40,15 @@ Place `game_manifest.json` at `tests/<game>/game_manifest.json`:
 }
 ```
 
+### Top-Level Manifest Metadata Fields
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `schema_version` | `int` | Yes | Currently `1`. |
+| `game` | `string` | Yes | Pack ID matching the folder and GCS zip filename (e.g., `game01`, `game02`, `game03`). |
+| `title` | `string` | Optional | Display label shown in the HUD `GAME` dropdown (e.g., `"Game 01 · GCP 101 Starter"`). |
+| `order` | `int` | Optional | Sort order in `GET /api/games` (defaults to numeric suffix for `gameNN`). |
+| `description` | `string` | Optional | Short pack summary returned by `GET /api/games`. |
+
 ### Supported Task Entry Fields
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -77,12 +86,41 @@ When `platform-api` loads a pack in `_load_dex_catalog()`, every task resolves f
 
 ---
 
+## Numbered Game Packs, Public vs. Private Repos & Memory Dedup
+
+`GET /api/games` automatically discovers every `<game>.zip` uploaded to `GAME_PACKS_BUCKET` (hiding legacy `sample.zip` whenever any `gameNN` pack exists) and populates the HUD **`GAME`** switcher in `order` sequence.
+
+> **Important: What "private" means**
+> Here, **private** means *not published on GitHub* (kept in a private repo such as `gcp-game-rule-private` so students cannot read `answer.tf` or task source). Every pack uploaded to the private GCS bucket `GAME_PACKS_BUCKET` is served strictly through `platform-api` and appears in the game for signed-in students.
+
+### Recommended Pack Naming (Avoid GCS Overwrites!)
+- **Public repo (`gcp-game-rule-sample`):**
+  - `tests/game01/` → `game01.zip` (`Game 01 · GCP 101 Starter` — 4 Tier 0 single-resource tasks)
+  - `tests/game02/` → `game02.zip` (`Game 02 · Cloud Builder` — 26 Tier 1–3 tasks)
+- **Private repo (`gcp-game-rule-private`):**
+  - Use **distinct pack IDs** such as `game03.zip`, `game04.zip`, `exam01.zip`, or `assign01.zip` — **never** upload a private pack as `game01.zip` or `game02.zip`, or it will overwrite the public pack in GCS.
+- **Per-pack `README.md`:** Not required by code (`platform-api` only reads `game_manifest.json` + `metadata.json`), but recommended for humans browsing GitHub (see `tests/game01/README.md` and `tests/game02/README.md`).
+
+### Preventing Repeated Questions Between Public & Private Packs
+In `gcp-game-rule-builder/.env`, point the generator at your **private** output root while listing **all public pack folders** in `GCP_RULE_EXTRA_MEMORY_ROOTS`:
+
+```env
+GCP_RULE_TESTS_ROOT="e:/working/gcp-game-rule-private/tests"
+GCP_RULE_GAME_NAME="game01"
+GCP_RULE_EXTRA_MEMORY_ROOTS="e:/working/gcp-game-rule-sample/tests/game01,e:/working/gcp-game-rule-sample/tests/game02"
+```
+
+Keep `task_ideas_memory.json`, `task_embeddings.json`, and `task_lessons.json` inside the private pack directory so every new generated question is checked against both private history and all public packs (zero repeated tasks).
+
+---
+
 ## Workflow: Adding New Tasks Without Touching Game Code
 
-1. Generate new verified tasks with `gcp-game-rule-builder` and copy them into `tests/<game>/`.
+1. Generate new verified tasks with `gcp-game-rule-builder` and place them into `tests/<game>/`.
 2. Run the append-only manifest sync helper (preserves all existing task mappings untouched and assigns unique unused BST-matched Pokémon to new tasks):
    ```bash
-   python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/sample
-   python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/sample --check
+   python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/game01
+   python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/game02 --check
    ```
-3. Re-zip `tests/<game>/` (including `game_manifest.json`) and upload `<game>.zip` to your `GAME_PACKS_BUCKET`—no changes to `platform-api` or `web-game/` required.
+3. Add or update `tests/<game>/README.md` for human readability (optional).
+4. Re-zip `tests/<game>/` (including `game_manifest.json`) and upload `<game>.zip` to your `GAME_PACKS_BUCKET` — using a **unique** `<game>.zip` name for private packs so you never overwrite `game01.zip` or `game02.zip`. No changes to `platform-api` or `web-game/` required.
