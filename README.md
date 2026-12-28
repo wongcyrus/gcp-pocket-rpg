@@ -138,7 +138,7 @@ python scripts/reset_trainer.py \
 
 ### 3. Run Tests & Verification
 ```bash
-# Backend, IAM preflight, project history, manifest sync, reset helper & deployment unit tests (51 tests)
+# Backend, IAM preflight, project history, workflow/cleanup hardening & deployment unit tests (55 tests)
 python -m pytest tests -v
 
 # Validate static task-pack manifest (zero duplicate pokemon_id, valid tiers)
@@ -162,6 +162,7 @@ GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.c
 Read the full 5-part Dev.to / GDE engineering series:
 - **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Pocket Monster RPG (6 Regions, 36 GCP Icons & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
 - **Part 2 (this repository)**: [Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Grading, Hardened Firebase & Isolated Terraform](./docs/BLOG_GCP_POCKET_RPG_ARCHITECTURE.md)
+- **Architecture Deep Dive**: [Durable Cloud Workflows Grader Design](./docs/CLOUD_WORKFLOWS_DESIGN.md) · [100-Student Running Cost](./docs/RUNNING_COST_100_STUDENTS.md) · [Static Task-Pack Manifest](./docs/TASK_PACK_MANIFEST.md)
 - **Parts 3–5** (in `gcp-game-rule-builder`): *Why We Built a 4-Loop GCP Learning Exercise Generator*, *Inside Google ADK (SkillToolset & Middleware)*, and *One Complete `$0.26` Cycle End-to-End*.
 
 ---

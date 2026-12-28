@@ -22,27 +22,32 @@ In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. 
 
 ## 1. Durable Grading Architecture: Cloud Workflows + Cloud Run
 
-Long-running Terraform provisions (`30–120s`) cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine`) that orchestrates the entire lifecycle durably:
+Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](./CLOUD_WORKFLOWS_DESIGN.md)):
 
 ```mermaid
-stateDiagram-v2
-    [*] --> setting_up: POST /api/mission/start
-    setting_up --> ready: Terraform apply + readiness check pass
-    setting_up --> failed: Setup or readiness error (cleanup runs)
-    ready --> await_callback: Wait for student Throw CloudBall
-    await_callback --> checking: POST /api/mission/submit resumes callback
-    checking --> caught: pytest passed (cleanup + award XP)
-    checking --> ready: pytest failed (trial < 4, -25 HP)
-    checking --> escaped: 4 failed trials (cleanup + retreat)
-    caught --> [*]
-    escaped --> [*]
-    failed --> [*]
+flowchart TD
+    A["POST /api/mission/start<br/>(active_locks/{uid})"] --> B["create_callback + register_callback"]
+    B --> C["phase_setup (test_01_setup.py)"]
+    C -->|"passed"| D["phase_ready (test_02_ready.py)"]
+    C -->|"failed"| CLEAN
+    D -->|"passed"| E["await_student_submit<br/>($0 wait · timeout 7200s)"]
+    D -->|"failed"| CLEAN
+    E -->|"action = skip"| CLEAN
+    E -->|"2h timeout / error"| CLEAN
+    E -->|"Attack & Verify"| F["phase_check (test_05_check.py)"]
+    F -->|"passed"| CLEAN
+    F -->|"failed & trial < 4"| R["new callback_url + status = ready"] --> E
+    F -->|"failed & trial == 4"| CLEAN
+    CLEAN["run_cleanup_safely (try/except)<br/>phase_cleanup (test_06_cleanup.py)"] --> H["POST /api/mission/complete<br/>(release active_locks/{uid})"]
 ```
 
-Key design choices in `src/grader_worker/main.py` and `workflows/grader_workflow.yaml`:
-- **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) using an OIDC token minted for `gcp-pocket-grader@<HOST_PROJECT_ID>.iam.gserviceaccount.com`.
-- **Ephemeral `/tmp/<session_id>` State**: Each grading session extracts its task pack from the private `game_packs` GCS bucket, runs Terraform inside `/tmp/<session_id>`, and guarantees `terraform destroy` cleanup on pass, escape, or timeout.
-- **4-Trial Retry Loop**: When a student clicks `Throw CloudBall!`, `platform-api` resumes the suspended Cloud Workflows callback, `grader-worker` executes `pytest` against the student's target GCP project, and any failure log is stored on the session document for the Battle Arena diagnostic box.
+Key production-hardening choices in `src/grader_worker/app.py` and `src/workflows/grader_workflow.yaml`:
+- **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) and `platform-api` using OIDC tokens.
+- **One-Time Callback Retry Loop (`max_trials = 4`)**: Cloud Workflows callback URLs are single-use. On each failed check with `trial_count < 4`, the workflow generates a **brand-new** callback endpoint, calls `POST /api/mission/callback` with `status: "ready"`, `failure_detail` (`--tb=short`, up to `6000` chars), and `report_object`, and loops back to `await_student_submit`.
+- **Self-Healing `404` Callback Handling**: If a student clicks during the sub-second retry-registration race, `platform-api` waits `0.8s` and retries once. If the callback is permanently dead (`404`), `submit` marks `failed` (`callback_expired`) and returns `410 Gone`, while `skip` marks `skipped` — both release `active_locks/{user_id}` immediately.
+- **Guarded `run_cleanup_safely` (`try / except`)**: Because cleanup itself can hit an HTTP `500`, `504` timeout, or network error, `phase_cleanup` runs inside its own `try / except`. Even if cleanup fails, `cleanup_passed: false` is recorded and `maybe_report_complete` **always runs and releases `active_locks/{user_id}`** so no student is ever locked out for 2 hours.
+- **Partial `.tfstate` Persistence on Timeout**: During `setup`, `ready`, and `answer`, `grader-worker` uploads any existing `.tfstate` to GCS inside a `finally:` block so `phase_cleanup` can still tear down partially created resources after a timeout.
+- **Safe Player-Initiated Skip (`check_skip_action`)**: Giving up sends `{"action": "skip"}` to the callback, sets `failed_phase = "skipped"`, jumps straight to `run_cleanup_safely`, and skips re-raising `workflow_error` so Cloud Workflows records a clean exit instead of a false outage.
 
 ---
 
