@@ -14,6 +14,10 @@ tags: googlecloud, gcp, gamedev, learning
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
+## TL;DR (At a Glance)
+
+![TL;DR — Learn Google Cloud by Playing a Pocket Monster RPG](./images/tldr_part1_learn_gcp_rpg.jpg)
+
 Passive cloud tutorials tell you what button to click, and five minutes later you forget why it mattered. **GCP Pocket Monster RPG** flips that script: every wild encounter in a Pokémon FireRed-style 2.5D world is a live Google Cloud engineering problem running in your own isolated sandbox project—complete with real consequences when your configuration is wrong.
 
 > **Built for Education Grants & Event Sandboxes:** This game is specifically designed for dedicated, throwaway sandbox projects funded by **Google Cloud Education Grants** (faculty teaching credits—typically up to `$50` per student and `$100` for instructors, with no student credit card required) or **community event credits** from **GDG DevFests**, **Cloud Study Jams**, **Buildathons**, and **student hackathons**. Because the Grader Worker automates `terraform apply` / `pytest` / `terraform destroy` via cross-project IAM (`roles/editor` + `roles/resourcemanager.projectIamAdmin`), learners should always connect a dedicated sandbox project—never a production or personal-billing project.

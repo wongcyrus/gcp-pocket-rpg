@@ -14,6 +14,10 @@ tags: googlecloud, gcp, terraform, security
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
+## TL;DR (At a Glance)
+
+![TL;DR — GCP Pocket RPG Architecture, Security & Cost](./images/tldr_part2_security_finops.jpg)
+
 In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost—and how we hardened Firebase and Terraform so the entire repository can live publicly on GitHub without leaking secrets or leaving open attack surfaces.
 
 ![GCP Pocket Monster RPG Architecture](./images/arch_gcp_pocket_rpg.jpg)
