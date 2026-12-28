@@ -3,7 +3,7 @@ title: "Part 1: Learn Google Cloud by Playing a Pocket Monster RPG (6 Regions, 3
 published: false
 description: "Why learning Google Cloud through playable consequences beats passive tutorials: 6 FireRed regions, 36 interactive GCP service pylons, 4-trial capture battles, and an on-device Gemma 4 AI Tutor."
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
-cover_image: ./images/cover_gcp_pocket_rpg.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/cover_gcp_pocket_rpg.jpg
 tags: googlecloud, gcp, gamedev, gde
 ---
 
@@ -23,7 +23,7 @@ tags: googlecloud, gcp, gamedev, gde
 - **Zero-penalty AI Tutor:** On-device **Gemma 4 E2B** runs locally via WebGPU (`0% XP` penalty, `$0` cloud LLM cost) and decodes real `404` / assertion errors without leaking the locked Detailed Guide.
 - **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
 
-![TL;DR Infographic showing 6 GCP regions, 6 BST power tiers, 4-trial battle loop, 3 help modes, and classroom stats](./images/tldr_part1_learn_gcp_rpg.jpg)
+![TL;DR Infographic showing 6 GCP regions, 6 BST power tiers, 4-trial battle loop, 3 help modes, and classroom stats](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/tldr_part1_learn_gcp_rpg.jpg)
 <figcaption>Part 1 at a glance — gameplay loop, power tiers, help modes, and 100-student cost.</figcaption>
 
 Passive cloud tutorials tell you what button to click, and five minutes later you forget why it mattered. **GCP Pocket Monster RPG** flips that script: every wild encounter in a Pokémon FireRed-style 2.5D world is a live Google Cloud engineering problem running in your own isolated sandbox project—complete with real consequences when your configuration is wrong.
@@ -31,7 +31,7 @@ Passive cloud tutorials tell you what button to click, and five minutes later yo
 > [!IMPORTANT]
 > **Built for Education Grants & Event Sandboxes:** Connect only a dedicated, throwaway sandbox project funded by **Google Cloud Education Grants** (faculty teaching credits—typically up to `$50` per student and `$100` for instructors, no student credit card required) or **community event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**). Never connect a production or personal-billing project.
 
-![GCP Pocket Monster RPG Gameplay Loop showing explore, battle, fix in GCP, verify, and catch phases](./images/gameplay_loop_gcp_rpg.jpg)
+![GCP Pocket Monster RPG Gameplay Loop showing explore, battle, fix in GCP, verify, and catch phases](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/gameplay_loop_gcp_rpg.jpg)
 <figcaption>Core player journey from spawning in CloudStarter Town to catching wild CloudMon.</figcaption>
 
 ***
@@ -76,7 +76,7 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
    - **If `pytest` fails:** the wild CloudMon **counter-attacks** back (`-25 HP` up to **4 trials**), and the spacious **`📋 Log & Flow`** tab displays the live step-by-step execution flow, extracted root-cause error summary, one-click log copy, and **`✨ Ask AI Tutor Why It Failed`**.
    - **If `pytest` passes:** *now* the **CloudBall** (`poke-ball`, `great-ball`, or `ultra-ball` by difficulty) flies in an arc, shrinks the CloudMon inside, wobbles 3 times, awards full XP, and immediately unlocks that CloudMon to fight as your partner!
 
-![4-Trial Partner Battle and Live GCP Grading Loop diagram](./images/diagram_part1_battle_loop_gcp.jpg)
+![4-Trial Partner Battle and Live GCP Grading Loop diagram](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/diagram_part1_battle_loop_gcp.jpg)
 <figcaption>4-trial partner battle loop: pass to catch with a CloudBall, or diagnose failures with Log & Flow + Gemma 4 at 0% XP penalty.</figcaption>
 
 ***
@@ -103,18 +103,18 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 
 | Branded Sign-In (`GCP Pocket RPG` + `IT114115 HKIIT`) | CloudStarter Town Overworld (Tier 0 Starters Nearby) |
 | --- | --- |
-| ![Live Sign-In](./images/live_01_signin.png) | ![Live Overworld](./images/live_02_overworld.png) |
+| ![Live Sign-In](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_01_signin.png) | ![Live Overworld](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_02_overworld.png) |
 
 | Pick Your Partner (Starters + Unlocked Fighters) | Live Failure Path (`Log & Flow` + `404` Error) |
 | --- | --- |
-| ![Partner Picker](./images/live_03_partner_picker.png) | ![Live Failure Log & Flow](./images/live_04_battle_fail_log.png) |
+| ![Partner Picker](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_03_partner_picker.png) | ![Live Failure Log & Flow](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_04_battle_fail_log.png) |
 
 | On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed, Cleaned Up & Caterpie Unlocked! |
 | --- | --- |
-| ![Gemma 4 AI Tutor](./images/live_05_ai_tutor_404.png) | ![Caterpie Unlocked](./images/live_07_caterpie_unlocked.png) |
+| ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_05_ai_tutor_404.png) | ![Caterpie Unlocked](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_07_caterpie_unlocked.png) |
 
 ***
 
-**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
+**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/NOTICE.md)).
 
 *Next in Part 2: How do we safely grade live student GCP projects for `~$0.15 / student / month` (`~$15 / month` for 100 students, `$0` idle with cleanup) without JSON service account keys or exposing Firebase secrets on GitHub?*

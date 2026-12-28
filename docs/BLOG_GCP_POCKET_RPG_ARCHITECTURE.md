@@ -3,7 +3,7 @@ title: "Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Gradin
 published: false
 description: "Under the hood of GCP Pocket Monster RPG: Cloud Workflows durable grading, OIDC-verified Cloud Run workers, hardened Firebase auth, 4 server-side anti-bypass controls, and real ~$15/mo running cost for 100 students."
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
-cover_image: ./images/cover_gcp_pocket_rpg_arch.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/cover_gcp_pocket_rpg_arch.jpg
 tags: googlecloud, gcp, terraform, gde
 ---
 
@@ -22,21 +22,21 @@ tags: googlecloud, gcp, terraform, gde
 - **Safe for public GitHub repos:** Isolated random-suffixed Terraform projects, referrer/API-restricted Firebase keys, deny-all `firestore.rules`, fail-closed `K_SERVICE` auth guards, atomic `active_locks`, rate limits, and permanent `project_history` anti-reuse.
 - **Classroom FinOps:** `~$0.06 / mo` idle, **`~$15.15 / mo` active** for 100 students (`2,000` labs/mo) with GCP free tier, and **`$0.00` AI Tutor spend** via on-device Gemma 4 E2B WebGPU.
 
-![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](./images/tldr_part2_security_finops.jpg)
+![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/tldr_part2_security_finops.jpg)
 <figcaption>Part 2 at a glance — serverless pipeline, defense-in-depth controls, and 100-student monthly cost.</figcaption>
 
 In **Part 1**, we explored the player experience of **GCP Pocket Monster RPG**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost—and how we hardened Firebase and Terraform so the entire repository can live publicly on GitHub without leaking secrets or leaving open attack surfaces.
 
-![GCP Pocket Monster RPG full architecture diagram](./images/arch_gcp_pocket_rpg.jpg)
+![GCP Pocket Monster RPG full architecture diagram](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/arch_gcp_pocket_rpg.jpg)
 <figcaption>End-to-end architecture connecting Firebase Hosting, Cloud Run, Cloud Workflows, Firestore, and isolated student sandboxes.</figcaption>
 
 ***
 
 ## 1. Durable Grading Architecture: Cloud Workflows + Cloud Run
 
-Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](./CLOUD_WORKFLOWS_DESIGN.md)):
+Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/docs/CLOUD_WORKFLOWS_DESIGN.md)):
 
-![Durable Cloud Workflows Grader State Machine](./images/workflows_state_machine_gcp.jpg)
+![Durable Cloud Workflows Grader State Machine](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/workflows_state_machine_gcp.jpg)
 
 Key production-hardening choices in `src/grader_worker/app.py` and `src/workflows/grader_workflow.yaml`:
 - **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) and `platform-api` using OIDC tokens.
@@ -46,7 +46,7 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 - **Partial `.tfstate` Persistence on Timeout**: During `setup`, `ready`, and `answer`, `grader-worker` uploads any existing `.tfstate` to GCS inside a `finally:` block so `phase_cleanup` can still tear down partially created resources after a timeout.
 - **Safe Player-Initiated Skip (`check_skip_action`)**: Giving up sends `{"action": "skip"}` to the callback, sets `failed_phase = "skipped"`, jumps straight to `run_cleanup_safely`, and skips re-raising `workflow_error` so Cloud Workflows records a clean exit instead of a false outage.
 
-![Live Complete 11-Step Execution Flow](./images/live_06_battle_caught_flow.png)
+![Live Complete 11-Step Execution Flow](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_06_battle_caught_flow.png)
 *Live Cloud Workflows execution timeline (`sess-d9be91f10f14`): `Prepare Lab (14.9s)` → `Readiness Check (2.5s)` → `Verify Check Trial 1 (✗ 73.3s)` → `Waiting for You (Trial 2)` → `Verify Check Trial 2 (✓ 3.1s)` → `Cleanup (✓ 11.0s)` → `Completed — Caught!`*
 
 > [!TIP]
@@ -112,7 +112,7 @@ Modeling **100 active students** completing **20 labs/student/month** (**`2,000`
 
 *\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
 
-Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](./RUNNING_COST_100_STUDENTS.md)):
+Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/docs/RUNNING_COST_100_STUDENTS.md)):
 1. **On-Device Gemma 4 Eliminates LLM Token Risk**: Running Gemma 4 E2B locally in the browser keeps `~6,000` monthly tutor prompts at **`$0.00`** instead of `$15–$60+/month` in cloud LLM API calls—with zero risk of a student script draining an instructor's Vertex AI quota.
 2. **Raise `max_instance_count` for Live Exams at `$0` Idle Cost**: Default `grader_worker_max_instances = 10` works for asynchronous homework, while a 100-student synchronized exam benefits from `grader_worker_max_instances = 35` and `platform_api_max_instances = 10`. Under Cloud Run request-based billing (`min = 0`), higher max concurrency adds zero idle cost.
 3. **Use Dedicated Sandbox Projects (Education Grants / Event Credits):** This platform is built for throwaway sandbox projects funded by **Google Cloud Education Grants (Teaching Credits)**, **Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never production accounts. While `grader-worker` automatically tears down Terraform lab resources (`~$0.00–$0.10/student/month`), the #1 real cost risk is a student manually creating non-Terraform resources (Cloud SQL, GKE, Cloud NAT, or large VMs) in the Console. Pair 1-to-1 student sandbox isolation with GCP Billing Budget Alerts—and add an Artifact Registry cleanup policy keeping the latest 2 image versions to bring idle host cost to **`$0.00/month`**.
@@ -126,6 +126,6 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 ***
 
-**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](../NOTICE.md)).
+**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/NOTICE.md)).
 
 *Next in Part 3: Where do dozens of live-verified GCP tasks come from without writing every Terraform file and pytest check by hand?*
