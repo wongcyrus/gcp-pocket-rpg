@@ -203,27 +203,37 @@ main:
                     assign:
                       - failure_detail: ${default(map.get(e, "message"), "Workflow timeout or execution error")}
 
-    - phase_cleanup:
-        call: http.post
-        args:
-          url: ${worker_url + "/phase"}
-          auth:
-            type: OIDC
-          body:
-            session_id: ${session_id}
-            user_id: ${user_id}
-            game: ${game}
-            task_id: ${task_id}
-            phase: "cleanup"
-            target_project_id: ${target_project_id}
-            target_region: ${target_region}
-            impersonate_sa: ${impersonate_sa}
-            session_json: ${session_json}
-        result: cleanup_res
+    - run_cleanup_safely:
+        try:
+          steps:
+            - phase_cleanup:
+                call: http.post
+                args:
+                  url: ${worker_url + "/phase"}
+                  auth:
+                    type: OIDC
+                  body:
+                    session_id: ${session_id}
+                    user_id: ${user_id}
+                    game: ${game}
+                    task_id: ${task_id}
+                    phase: "cleanup"
+                    target_project_id: ${target_project_id}
+                    target_region: ${target_region}
+                    impersonate_sa: ${impersonate_sa}
+                    session_json: ${session_json}
+                result: cleanup_res
 
-    - record_cleanup:
-        assign:
-          - cleanup_passed: ${cleanup_res.body.passed}
+            - record_cleanup:
+                assign:
+                  - cleanup_passed: ${cleanup_res.body.passed}
+        except:
+          as: ce
+          steps:
+            - mark_cleanup_failed:
+                assign:
+                  - cleanup_passed: false
+                  - failure_detail: '${default(failure_detail, "Cleanup HTTP error or timeout - " + default(map.get(ce, "message"), "unknown error"))}'
 
     - maybe_report_complete:
         switch:

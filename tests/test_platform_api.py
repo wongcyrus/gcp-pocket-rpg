@@ -349,7 +349,9 @@ def test_grader_workflow_yaml_contract() -> None:
     try_block = next(s["run_with_cleanup"] for s in steps if "run_with_cleanup" in s)
     try_steps = {next(iter(s.keys())): s[next(iter(s.keys()))] for s in try_block["try"]["steps"]}
     assert "except" in try_block
-    cleanup_step = next(s["phase_cleanup"] for s in steps if "phase_cleanup" in s)
+    cleanup_block = next(s["run_cleanup_safely"] for s in steps if "run_cleanup_safely" in s)
+    assert "except" in cleanup_block
+    cleanup_step = next(s["phase_cleanup"] for s in cleanup_block["try"]["steps"] if "phase_cleanup" in s)
 
     assert list(try_steps.keys()) == [
         "phase_setup",
@@ -364,7 +366,7 @@ def test_grader_workflow_yaml_contract() -> None:
         "maybe_retry_check",
     ]
     assert "maybe_report_complete" in step_names
-    assert "record_cleanup" in step_names
+    assert any("record_cleanup" in s for s in cleanup_block["try"]["steps"])
 
     required_fields = {
         "session_id",

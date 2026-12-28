@@ -607,6 +607,11 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
             stdout_tail=combined[-6000:],
         )
     finally:
+        if req.phase in ("setup", "ready", "answer"):
+            try:
+                _upload_tfstate_if_configured(safe_session, tf_seed_root)
+            except Exception as exc:  # pragma: no cover - best-effort partial state upload
+                logger.warning("Best-effort tfstate upload failed for %s phase=%s: %s", safe_session, req.phase, exc)
         if req.phase == "cleanup":
             shutil.rmtree(work_dir, ignore_errors=True)
             shutil.rmtree(tf_seed_root, ignore_errors=True)
