@@ -594,6 +594,10 @@ def _start_cloud_workflow(
     return str(response.name)
 
 
+class WorkflowCallbackNotFoundError(RuntimeError):
+    """Raised when Cloud Workflows reports 404 (no callback registered / already consumed / expired)."""
+
+
 def _send_workflow_callback(callback_url: str, payload: dict[str, Any]) -> None:
     """Resume a paused Cloud Workflows execution via SendHttpCallback (authenticated POST)."""
     import google.auth
@@ -604,6 +608,14 @@ def _send_workflow_callback(callback_url: str, payload: dict[str, Any]) -> None:
     )
     authed_session = AuthorizedSession(credentials)
     resp = authed_session.post(callback_url, json=payload, timeout=15)
+    if resp.status_code == 404:
+        # Handle the brief race right after post_retry_callback registers before await_callback parks
+        time.sleep(0.8)
+        resp = authed_session.post(callback_url, json=payload, timeout=15)
+    if resp.status_code == 404:
+        raise WorkflowCallbackNotFoundError(
+            f"SendHttpCallback failed (404): {resp.text[:200]}"
+        )
     if resp.status_code >= 400:
         raise RuntimeError(
             f"SendHttpCallback failed ({resp.status_code}): {resp.text[:200]}"
@@ -1824,6 +1836,29 @@ def create_app(
                 workflow_resumer(callback_url, payload)
             else:
                 _send_workflow_callback(callback_url, payload)
+        except WorkflowCallbackNotFoundError as exc:
+            msg = "This grading session expired or already ended. Please start a fresh lab."
+            backing_store.update_session(
+                req.session_id,
+                {
+                    "status": "failed",
+                    "failed_phase": "callback_expired",
+                    "failure_detail": msg,
+                },
+            )
+            if hasattr(backing_store, "release_active_session_lock"):
+                backing_store.release_active_session_lock(user_id, req.session_id)
+            if hasattr(backing_store, "append_session_timeline"):
+                backing_store.append_session_timeline(
+                    req.session_id,
+                    {
+                        "step": "completed",
+                        "status": "failed",
+                        "failed_phase": "callback_expired",
+                        "at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+            raise HTTPException(status_code=410, detail=msg) from exc
         except Exception as exc:
             raise HTTPException(
                 status_code=502, detail=f"Failed to resume workflow callback: {exc}"
@@ -1915,6 +1950,20 @@ def create_app(
                     workflow_resumer(callback_url, payload)
                 else:
                     _send_workflow_callback(callback_url, payload)
+            except WorkflowCallbackNotFoundError:
+                backing_store.update_session(
+                    req.session_id,
+                    {"status": "skipped", "failed_phase": "callback_expired"},
+                )
+                if hasattr(backing_store, "release_active_session_lock"):
+                    backing_store.release_active_session_lock(user_id, req.session_id)
+                _set_user_cooldown(backing_store, user_id, "skip", skip_cd)
+                return {
+                    "session_id": req.session_id,
+                    "status": "skipped",
+                    "callback_expired": True,
+                    "cooldown_seconds": skip_cd,
+                }
             except Exception as exc:
                 raise HTTPException(
                     status_code=502, detail=f"Failed to send skip/cleanup signal: {exc}"

@@ -1823,6 +1823,53 @@ def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.Monke
     assert over_verify.status_code == 429
 
 
+def test_stale_callback_404_self_heals_submit_and_skip(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.platform_api.app import WorkflowCallbackNotFoundError
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    def _always_404(_url: str, _payload: dict[str, Any]) -> None:
+        raise WorkflowCallbackNotFoundError("SendHttpCallback failed (404): no callback registered")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None, workflow_resumer=_always_404)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+
+    # Case 1: submit on dead callback -> 410 Gone, marks failed, releases lock
+    sid1 = client.post(
+        "/api/mission/start", json={"game": "sample", "task_id": "188_gcs_baseline_beginner"}
+    ).json()["session"]["session_id"]
+    client.post(
+        "/api/mission/callback",
+        json={"session_id": sid1, "callback_url": "http://localhost/cb/dead1", "status": "ready"},
+    )
+    res_sub = client.post("/api/mission/submit", json={"session_id": sid1})
+    assert res_sub.status_code == 410
+    assert store.get_session(sid1)["status"] == "failed"
+    assert store.get_session(sid1)["failed_phase"] == "callback_expired"
+    assert store.get_active_session_lock("trainer-demo") is None
+
+    # Case 2: skip on dead callback -> 200 skipped, callback_expired=True, releases lock
+    sid2 = client.post(
+        "/api/mission/start", json={"game": "sample", "task_id": "191_pubsub_pull_subscription_create"}
+    ).json()["session"]["session_id"]
+    client.post(
+        "/api/mission/callback",
+        json={"session_id": sid2, "callback_url": "http://localhost/cb/dead2", "status": "ready"},
+    )
+    res_skip = client.post("/api/mission/skip", json={"session_id": sid2})
+    assert res_skip.status_code == 200
+    assert res_skip.json()["status"] == "skipped"
+    assert res_skip.json()["callback_expired"] is True
+    assert store.get_session(sid2)["status"] == "skipped"
+    assert store.get_active_session_lock("trainer-demo") is None
+
+
 
 
 
