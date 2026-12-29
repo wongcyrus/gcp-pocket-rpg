@@ -49,7 +49,7 @@ This document provides an auditable Google Cloud running cost estimate for opera
 | **Firestore Native (`nam5`)** | Deny-all browser rules; backend IAM only | `~120k` reads/mo (`~4k`/day avg, `~12k` peak), `~24k` writes/mo | `$0.00` | `$0.00` | `$0.12` |
 | **Firebase Hosting** | `851` static files (`51.25 MB`), CDN cached | `0.05 GB` storage, `~3.5 GB` transfer/mo | `$0.00` | `$0.00` | `$0.53` |
 | **Identity Platform** | Email/password (`allow_self_signup=false`) | `100` MAUs (`50,000` free MAUs) | `$0.00` | `$0.00` | `$0.00` |
-| **Cloud Storage** | Private `game_packs` (`652 KiB`) + `grader_reports` (30d TTL) | `~0.1 GB`, `2k` Class A, `10k` Class B ops | `$0.00` | `$0.00` | `$0.02` |
+| **Cloud Storage** | Private `game_packs` (`~1 MB`) + `grader_reports` (`.html` + `.log`, **180d TTL**) | `~0.5 GB`, `4k` Class A, `10k` Class B ops | `$0.00` | `$0.00` | `$0.03` |
 | **Artifact Registry** | Docker repo (`1.09 GB` deduplicated across `10` tags `v1..v5`) | `0.59 GB` above `0.5 GB` free tier | `$0.06`† | `$0.06`† | `$0.11` |
 | **Secret Manager** | `pocket-rpg-encounter-secret` (`1` active version) | `1` version (`6` free), `~500` cold-start reads | `$0.00` | `$0.00` | `$0.06` |
 | **Cloud Build & Logging** | Deploy builds + Cloud Run/Auth request logs | `<30` build-min (`2,500` free); `~1–2 GiB` logs (`50 GiB` free) | `$0.00` | `$0.00` | `$0.00` |
@@ -75,6 +75,7 @@ This document provides an auditable Google Cloud running cost estimate for opera
 3. **Firestore Native (`nam5`):**
    - Free quota resets daily (`50,000` reads/day, `20,000` writes/day, `20,000` deletes/day, `1 GiB` storage).
    - Even on a peak class day (`200` labs in a single day = `~12,000` reads, `~2,400` writes), usage stays below **25% of the daily free quota** -> **`$0.00 / month`**.
+   - **GCS-only forensic Pytest logging:** Full untruncated Pytest `.log` and `pytest-html` `.html` files are stored exclusively in GCS (`grader_reports`, **180-day TTL** for full-semester auditability). Firestore `trial_logs` stores only compact metadata, telemetry counters, a 12-char normalized `error_signature`, a `<=240`-char error preview, and GCS object pointers. Client behavior telemetry rides inside the existing `POST /api/mission/submit` payload (**0 extra Firestore writes**).
 
 ---
 

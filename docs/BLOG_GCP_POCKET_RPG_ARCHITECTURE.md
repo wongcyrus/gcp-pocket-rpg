@@ -108,7 +108,7 @@ Modeling **100 active students** completing **20 labs/student/month** (**`2,000`
 | **Cloud Workflows (`grader-state-machine`)** | `~48k` internal + `~16k` HTTP steps (`$0` callback wait) | `$0.00` | `$0.78` | `$0.88` |
 | **Firestore Native (`nam5`)** | `~4k` reads/day avg (`~12k` peak), `~800` writes/day | `$0.00` | `$0.00` | `$0.12` |
 | **Firebase Hosting** | `51.25 MB` (`851` files), `~3.5 GB` cached transfer | `$0.00` | `$0.00` | `$0.53` |
-| **Identity Platform, GCS, Secret Mgr, Build & Logs** | `100` MAUs, `~0.1 GB` reports (30d TTL), `1` secret | `$0.00` | `$0.00` | `$0.08` |
+| **Identity Platform, GCS, Secret Mgr, Build & Logs** | `100` MAUs, `~0.5 GB` reports & `.log` (180d TTL), `1` secret | `$0.00` | `$0.00` | `$0.09` |
 | **Artifact Registry (`1.09 GB` across `10` tags)** | `0.59 GB` over `0.5 GB` free (`$0.00` w/ 2-tag cleanup) | `$0.06` | `$0.06` | `$0.11` |
 | **AI Tutor (On-Device Gemma 4 E2B WebGPU)** | `~6,000` student tutor prompts/mo (`0` Cloud AI calls) | `$0.00` | `$0.00` | `$0.00` |
 | **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.30`** |
@@ -122,9 +122,32 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 ***
 
-## 5. Automated Verification
+## 5. Instructor Admin Console, Time-Ranked Excel Export & GCS-Only Forensic Logs
 
-- **54 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, `grader_service_account` auth gating, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse enforcement, atomic `active_locks` single-session locking, safe skip cleanup callbacks, persistent rate limits & cooldowns, sanitized per-session `timeline` tracking, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, trainer resets, and Firebase Hosting uploads.
+For graded university courses, completion alone isn't always enough—instructors need fair **speed-order ranking**, **full pass/fail audit trails**, and **academic-integrity telemetry** without bloating Firestore costs.
+
+```mermaid
+flowchart LR
+    B["Browser Telemetry<br/>(copy, tabs, links, tutor)"] --> API["platform-api<br/>(Cloud Run)"]
+    GW["grader-worker<br/>(pytest)"] --> GCS["GCS Bucket (180d TTL)<br/>Pytest .html + full .log"]
+    GW --> WF["Cloud Workflows<br/>(report_object + log_object)"]
+    WF --> API
+    API --> FS["Firestore trial_logs<br/>(metadata + 12ch sig ONLY)"]
+    API --> RAM["In-RAM Cross-Student<br/>Forensics & Time Ranking"]
+    RAM --> XLS["/admin.html & CLI<br/>3-Sheet Excel (.xlsx)"]
+```
+
+- **Fail-Closed RBAC (`/admin.html` & `/api/admin/*`)**: Empty `ADMIN_EMAILS` denies all requests with `403`. Instructors configure `ADMIN_EMAILS` via Cloud Run CLI, toggle game packs on/off live, pause submissions, and unlock stuck student labs via a single 60s-cached Firestore doc (`platform_config/settings`) with an immutable `admin_audit_logs` trail.
+- **Completion-Time Ranked Final Marks**: First student to complete each task earns `+weight × base_mark` (configurable `0%`–`50%` in `/admin.html`, default `+25%`), scaling linearly down to `0%` for the last passer; leaderboard ties break by earliest `last_completed_at`.
+- **Full Pytest Logs in GCS Only (Never Firestore DB)**: `grader-worker` writes both the paired `pytest-html` report (`.html`) and full untruncated stdout/stderr (`.log`) directly to GCS (`180-day` retention) using its existing `roles/storage.objectAdmin` role—keeping `platform-api` strictly read-only (`roles/storage.objectViewer`). Firestore `trial_logs` holds only compact metadata, telemetry counters, a 12-char normalized `error_signature`, a `<=240`-char preview, and GCS object pointers signed via V4 URLs on demand.
+- **Cross-Student Forensic Correlation (Zero Extra DB Writes)**: `web-game/app.js` attaches lightweight behavior counters (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`) directly to `POST /api/mission/submit`. At export time, Cloud Run computes 6 flags in RAM: `ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, and `same_device_fingerprint`.
+- **Zero-Dependency 3-Sheet Excel (`.xlsx`) Export**: `src/platform_api/grades.py` builds standards-compliant OOXML `.xlsx` workbooks (`Final Grades`, `Per-Task Marks`, and `All Trials & Forensics`) with frozen headers, auto-filters, native numeric cells, and spreadsheet formula-injection neutralization—accessible from `/admin.html`, `/api/admin/grades?format=xlsx`, or `scripts/export_grades.py --format xlsx`.
+
+***
+
+## 6. Automated Verification
+
+- **71 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_admin_api.py`, `tests/test_export_grades.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, Instructor Admin RBAC, live game enable/disable & pause gates, completion-time ranking, GCS-only Pytest `.log` archival, cross-student forensic flags, native 3-sheet `.xlsx` export, formula-injection neutralization, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse, atomic `active_locks` locking, safe skip cleanup callbacks, persistent rate limits & cooldowns, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, and Firebase Hosting uploads.
 - **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow` tab, and `✨ AI Tutor (Free)`.
 
 ***

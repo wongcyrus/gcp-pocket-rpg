@@ -46,6 +46,8 @@ Both `grader-worker` and `platform-api` atomically append sanitized step records
 
 ---
 
+- **One-Time Callback Retry Loop (`max_trials = 4`) & GCS Artifact Forwarding:** On each failed check with `trial_count < 4`, the workflow registers a fresh callback URL and forwards both **`report_object`** (paired `pytest-html` report) and **`log_object`** (full untruncated Pytest stdout/stderr `.log` archived in GCS, never stored in Firestore). On completion, `maybe_report_complete` forwards both pointers so instructors can inspect every pass/fail attempt in `/admin.html` or Excel (`.xlsx`) export for **180 days**.
+
 ## Anti-DoS Guards Protecting the Workflow
 
 - **Atomic single-session lock:** `active_locks/{user_id}` (`@firestore.transactional`) enforces at most **1 active workflow per student** even under parallel `POST /api/mission/start` bursts (`409 Conflict`).

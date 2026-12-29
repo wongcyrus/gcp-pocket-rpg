@@ -147,9 +147,10 @@ python scripts/reset_trainer.py \
   --email "trainer@example.com"
 ```
 
-### 3. Instructor Admin Console (`/admin.html`) & Grade Export
+### 3. Instructor Admin Console (`/admin.html`), Time-Ranked Excel Export & Forensic Telemetry
 Authorized instructors can manage the live game from **`https://<site-id>.web.app/admin.html`** (a `🛠 Admin` shortcut also appears in the game HUD only for authorized admins):
-- **Gradebook & Marks Export:** Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags; export spreadsheet-safe CSV or JSON in one click.
+- **Completion-Time Ranked Gradebook & 3-Sheet Excel (`.xlsx`) Export:** Configurable Time-Rank Bonus Weight (`0%`–`50%`, default `+25%` for the 1st student to finish each task, scaling linearly to `0%` for the last passer; ties break by earliest completion). Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags, and export a native zero-dependency **3-sheet Excel workbook** (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`), CSV, or JSON in one click.
+- **All Trials (Pass/Fail) & GCS-Only Forensic Logs:** Every check attempt (pass, fail, setup failure, skip) is logged with lightweight client telemetry (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`), salted SHA-256 IP hash, normalized `error_signature`, and cross-student forensic flags (`ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, `same_device_fingerprint`). Full untruncated **Pytest `.log` and `.html` reports stay exclusively in GCS** (`grader_reports` bucket, **180-day retention**) — never in Firestore DB.
 - **Enable / Disable Games & Classroom Modes:** Toggle any game pack on/off live, rename titles, switch default game, toggle Exam Mode, allow/disable student reset, or pause new lab submissions (stored in a single 60s-cached Firestore doc `platform_config/settings`).
 - **Student Recovery & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail.
 
@@ -164,6 +165,15 @@ gcloud run services update platform-api \
 Alternatively, instructors can also export every trainer's progress, earned XP, derived **Player Level** (`1 + XP // 20`), Trainer Rank, connected/historical GCP project IDs, first-try aces, hints used, and anti-cheat anomaly flags directly from the CLI (zero `pip` dependencies required):
 
 ```bash
+# 3-sheet Excel workbook (Final Grades, Per-Task Marks, All Trials & Forensics) with +25% 1st-finisher time bonus
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --game "game01" \
+  --time-bonus-weight 0.25 \
+  --packs-dir "../gcp-game-rule-sample/tests" \
+  --format xlsx \
+  --output "./grades_game01.xlsx"
+
 # Per-game gradebook CSV (game01, game02, game03, ...)
 python scripts/export_grades.py \
   --project-id "<HOST_PROJECT_ID>" \
@@ -191,17 +201,18 @@ python scripts/export_grades.py \
   --format csv \
   --output "./grades_detailed.csv"
 
-# Full pass/fail trial history (every single student check attempt, failed or passed, plus setup failures & skips)
+# Forensic-flagged pass/fail trial history as Excel (.xlsx) or CSV
 python scripts/export_grades.py \
   --project-id "<HOST_PROJECT_ID>" \
   --trials \
-  --format csv \
-  --output "./all_trials.csv"
+  --flagged-only \
+  --format xlsx \
+  --output "./flagged_trials.xlsx"
 ```
 
 ### 4. Run Tests & Verification
 ```bash
-# Backend, IAM preflight, project history, workflow/cleanup hardening, grade export & deployment unit tests
+# Backend, IAM preflight, project history, workflow/cleanup hardening, admin/forensics, Excel export & deployment unit tests
 python -m pytest tests -v
 
 # Validate static task-pack manifest (zero duplicate pokemon_id within each game, valid tiers)
