@@ -40,10 +40,10 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every
   - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id`, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
 - **Visual GCP Elements & Retro Audio**:
   - **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`) across the HUD, region pills, Nearby Radar, Mini-Map, roaming CloudMon service badges, CloudStops, building signboards, and interactive **GCP Service Pylons** (`gcpLandmarks`).
-  - **Web Audio 8-Bit Chiptune Engine**: First-gesture `AudioContext` unlock, `"overworld"` (~124 BPM) & `"battle"` (~152 BPM) 2-voice BGM loops, and crisp retro SFX (`encounter`, `gotcha`, `hit`, `spin`, `shake`, `talk`, `gate`, `step`).
+  - **Upgraded Web Audio Engine (`web-game/sound-engine.js`)**: First-gesture `AudioContext` unlock, `DynamicsCompressorNode`, BGM low-pass filter & ducking, white-noise synthesis, 32-step multi-channel BGM loops, elemental move SFX (`bolt`/`beam`/`wave`/`slash`/`orb`/`stars`), `ready` chime & `champion` fanfare, and a **3-state HUD toggle** (`🔊 All` / `🔔 SFX` / `🔇 Mute`).
 
 ### 2. Battle Arena & On-Device Gemma 4 AI Tutor (`✨ AI Tutor (Free)`)
-- **4-Step Student Mission Progress Bar & Full Test Log Tab**: `1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup` (synced via authenticated `GET /api/mission/status` polling), plus a spacious `📋 Test Log` tab with root-cause error summary, one-click log copy, and direct `✨ Ask AI Tutor` troubleshooting.
+- **4-Step Student Mission Progress Bar, Per-Phase ETAs & Full Test Log Tab**: `1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup` (synced via authenticated `4s` `GET /api/mission/status` polling with `document.hidden` pause), showing **per-phase estimated waiting times**, a **long-running lab notice** so players can skip before setup with zero penalty, a live elapsed timer, and a spacious `📋 Log & Flow` tab with root-cause error summary, one-click log copy, and direct `✨ Ask AI Tutor` troubleshooting.
 - **1-Click Google Cloud Console Deep Links**: Opens the exact GCP Console pages for `mon.services` scoped to the student's connected project.
 - **4-Trial Capture Loop**:
   - `Challenge Mode (100% XP)` vs `Unlock Detailed Guide (-50% XP)`.
@@ -54,9 +54,9 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every
 
 ### 3. Production Security & Hardened Firebase
 - **Isolated Random-Suffixed GCP Projects** (`terraform/main.tf`):
-  - Provisions `google_project.host` (`<host_project_prefix>-<random_hex>`) and `google_project.sandbox` (`<sandbox_project_prefix>-<random_hex>`) with `deletion_policy = "DELETE"`.
+  - Provisions `google_project.host` (`<host_project_prefix>-<random_hex>`) with `deletion_policy = "DELETE"`. Optional `google_project.sandbox` is disabled by default (`create_sandbox_project = false`) since students connect their own isolated sandbox projects.
 - **Hardened Firebase Hosting & Identity Platform**:
-  - Zero-npm Python uploader (`scripts/deploy_firebase_hosting.py`) setting `Cache-Control`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+  - Zero-npm Python uploader (`scripts/deploy_firebase_hosting.py`) setting **`Content-Security-Policy`**, `Cache-Control`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` on both `/` and `/*.{html,js,css}`.
   - **Fail-Closed Auth**: `AUTH_MODE=firebase` by default with a Cloud Run `K_SERVICE` hard guard rejecting insecure local mode; `google_apikeys_key` restricted strictly to the Hosting site referrers and `identitytoolkit`/`securetoken` APIs; `disabled_user_signup = true` by default (`allow_self_signup = false` opt-in).
   - **Deny-All `firestore.rules`**: `allow read, write: if false;` — Firestore is accessed strictly server-side via Cloud Run IAM (`roles/datastore.user`).
   - **Frontend Security**: Tokens stored in `sessionStorage` (cleared on tab close/sign-out), zero client-side Firestore SDK, fail-closed `fetchAuthConfig()`.
@@ -148,11 +148,14 @@ python scripts/reset_trainer.py \
 ```
 
 ### 3. Instructor Admin Console (`/admin.html`), Time-Ranked Excel Export & Forensic Telemetry
+
+![Instructor Admin Console Sign-In](./docs/images/live_08_admin_signin.png)
+
 Authorized instructors can manage the live game from **`https://<site-id>.web.app/admin.html`** (a `🛠 Admin` shortcut also appears in the game HUD only for authorized admins):
 - **Completion-Time Ranked Gradebook & 3-Sheet Excel (`.xlsx`) Export:** Configurable Time-Rank Bonus Weight (`0%`–`50%`, default `+25%` for the 1st student to finish each task, scaling linearly to `0%` for the last passer; ties break by earliest completion). Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags, and export a native zero-dependency **3-sheet Excel workbook** (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`), CSV, or JSON in one click.
 - **All Trials (Pass/Fail) & GCS-Only Forensic Logs:** Every check attempt (pass, fail, setup failure, skip) is logged with lightweight client telemetry (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`), salted SHA-256 IP hash, normalized `error_signature`, and cross-student forensic flags (`ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, `same_device_fingerprint`). Full untruncated **Pytest `.log` and `.html` reports stay exclusively in GCS** (`grader_reports` bucket, **180-day retention**) — never in Firestore DB.
 - **Enable / Disable Games & Classroom Modes:** Toggle any game pack on/off live, rename titles, switch default game, toggle Exam Mode, allow/disable student reset, or pause new lab submissions (stored in a single 60s-cached Firestore doc `platform_config/settings`).
-- **Student Recovery & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail.
+- **Student Recovery, Isolation & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` / `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
 
 Authorize instructor email(s) via CLI (fail-closed by default — empty `ADMIN_EMAILS` denies all `/api/admin/*` requests with `403`):
 ```bash
@@ -211,9 +214,11 @@ python scripts/export_grades.py \
 ```
 
 ### 4. Run Tests & Verification
+GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **4 `node --test` unit tests**):
+
 ```bash
-# Backend, IAM preflight, project history, workflow/cleanup hardening, admin/forensics, Excel export & deployment unit tests
-python -m pytest tests -v
+# Backend suite with coverage gate (includes mocked FirestoreStore, workflow YAML contract & shared pack_zip tests)
+python -m pytest tests --cov=src --cov-fail-under=85 --cov-report=term -q
 
 # Validate static task-pack manifest (zero duplicate pokemon_id within each game, valid tiers)
 python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/game01" --check
@@ -223,11 +228,17 @@ python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/g
 terraform -chdir=terraform fmt -check -recursive
 terraform -chdir=terraform validate
 
-# Frontend JS syntax check
+# Frontend JS syntax checks & pure utility unit tests (zero npm dependencies)
+node --check web-game/utils.js
 node --check web-game/app.js
+node --check web-game/admin.js
+node --check web-game/sound-engine.js
+node --check web-game/local-ai.js
+node --test tests/utils.test.mjs
 
 # Live Playwright E2E (against deployed Firebase Hosting URL)
 GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
+GAME_URL="https://<site-id>.web.app" node tests/e2e_admin_check.mjs
 ```
 
 ---

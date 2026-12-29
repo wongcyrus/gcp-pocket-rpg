@@ -59,7 +59,7 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 Hosting a static web game with Firebase in a public repo requires defense-in-depth at every layer:
 
 1. **Isolated Random-Suffixed Projects (`terraform/main.tf`)**:
-   - `google_project.host` (`<host_project_prefix>-<random_hex>`) and `google_project.sandbox` (`<sandbox_project_prefix>-<random_hex>`) are created fresh with `deletion_policy = "DELETE"`, zero hardcoded personal project IDs or billing IDs.
+   - `google_project.host` (`<host_project_prefix>-<random_hex>`) is created fresh with `deletion_policy = "DELETE"`, zero hardcoded personal project IDs or billing IDs. An optional `google_project.sandbox` is disabled by default (`create_sandbox_project = false`) since students connect their own isolated sandbox projects.
 2. **Referrer + API-Restricted Browser Key (`google_apikeys_key`)**:
    - Terraform provisions a restricted key locked to `https://<site-id>.web.app/*` and `https://<site-id>.firebaseapp.com/*` referrers, and restricted exclusively to `identitytoolkit.googleapis.com` and `securetoken.googleapis.com`.
 3. **Disabled Public Self-Signup (`allow_self_signup = false` default)**:
@@ -78,7 +78,8 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
    - **Persistent Rate Limits & Cooldowns (`rate_limits/{user_id}`)**: Enforces `60s` skip cooldown, `30s` fail cooldown, `15s` check submit cooldown, `3` starts / 10 min, `20` starts / 24h, and `5` project verifications / 10 min (`429 Too Many Requests` with `Retry-After`).
    - **Sanitized Per-Session Execution Flow (`timeline`)**: `grader-worker` and `platform-api` atomically append `{step, status, at, duration_s, trial}` via `firestore.ArrayUnion`, allowing players to inspect their own live workflow timeline inside **`📋 Log & Flow`** without exposing `callback_url`, `workflow_execution`, or extra IAM roles.
    - **Disabled Self-Reset & Solve-Time Telemetry**: `POST /api/reset` returns `403` by default (`allow_student_reset = false`), while sessions record `solve_duration_sec`, `trials_used`, `hint_used`, and anomaly flags.
-   - **HTTPS REST Polling vs. WebSockets**: Stateless `2.5s` polling during active `setting_up`/`checking`/`cleaning_up` windows keeps Cloud Run scale-to-zero (`min = 0`) with zero idle WebSocket billing—and since Chrome DevTools captures both WS and REST frames anyway, real security comes from keeping `answer.tf`, `test_05_check.py`, locked guides, and grading strictly server-side.
+   - **HTTPS REST Polling vs. WebSockets**: Stateless `4s` polling (with `document.hidden` pause and an 8-error cap) during active `setting_up`/`checking`/`cleaning_up` windows keeps Cloud Run scale-to-zero (`min = 0`) with zero idle WebSocket billing—and since Chrome DevTools captures both WS and REST frames anyway, real security comes from keeping `answer.tf`, `test_05_check.py`, locked guides, and grading strictly server-side.
+   - **Zero Firestore Read/Write Amplification**: O(1) active session lookup via `active_locks/{user_id}`, single `list_hints_used()` call per `/api/dex` request (no N+1 loop), O(1) `get_mark()` + `is_discovered()` on `/api/mission/brief`, and timeline events folded directly into primary session writes.
 
 ***
 
@@ -90,7 +91,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 - **Designed Exclusively for Isolated Sandbox Projects (Education Grants & Events):** Students grant `roles/editor` and `roles/resourcemanager.projectIamAdmin` to the Grader Worker service account strictly on a dedicated throwaway sandbox project—such as projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required), **GDG Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never on production or personal-billing projects.
 - **Authenticated-Only `grader_service_account`**: `GET /api/auth/config` never exposes `grader_service_account` or `project_id`. Only authenticated `GET /api/gcpaccount/status` returns `grader_service_account`, auto-filling the 3-step Google Cloud Shell `gcloud projects add-iam-policy-binding` commands. When no project is bound yet, the **Connect GCP Project** modal opens automatically right after sign-in.
 - **Live Preflight IAM Check (`POST /verify-project`) & Permanent Historical Project Ledger (`project_history`):** Clicking **Verify & Connect Project** does not blindly store a string in Firestore. `platform-api` calls `grader-worker /verify-project` over OIDC, which queries Cloud Resource Manager v3 (`GET /v3/projects/{id}` + `:testIamPermissions`) to verify the project is `ACTIVE` and that the Grader Service Account holds both `roles/editor` (`resourcemanager.projects.get`, `serviceusage.services.enable`, `storage.buckets.create`, `pubsub.topics.create`) and `roles/resourcemanager.projectIamAdmin` (`getIamPolicy`, `setIamPolicy`). Missing roles or mistyped project IDs fail closed with HTTP `422` without locking a broken record. Once verified, an atomic Firestore transaction claims `project_history/{project_id}` permanently for that trainer so no other student can ever reuse a current or historical project ID (`409 Conflict`), even after a teacher-unlocked project switch or reset.
-- **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+- **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with **`Content-Security-Policy`**, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` (applied to both `/` and `/*.{html,js,css}` so the root route is covered).
 - **Decoupled Static Task-Pack Manifest (`game_manifest.json`)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (across 6 Canon Pokémon BST Power Tiers), `power_tier`, `starter_rank`, and `realm`. At runtime, `_load_dex_catalog()` resolves `game_manifest.json` → per-task `metadata.json` → stable `FNV1a(task_id:primary_service)` fallback, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Pokémon without mutating existing entries—so instructors can grow a pack from 30 to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](./TASK_PACK_MANIFEST.md)).
 
 ***
@@ -107,11 +108,11 @@ Modeling **100 active students** completing **20 labs/student/month** (**`2,000`
 | **Cloud Run (`platform-api`, 1 vCPU / 512 MiB)** | `18k` vCPU-s, `9k` GiB-s, `120k` reqs | `$0.00` | `$0.45`* | `$0.50` |
 | **Cloud Workflows (`grader-state-machine`)** | `~48k` internal + `~16k` HTTP steps (`$0` callback wait) | `$0.00` | `$0.78` | `$0.88` |
 | **Firestore Native (`nam5`)** | `~4k` reads/day avg (`~12k` peak), `~800` writes/day | `$0.00` | `$0.00` | `$0.12` |
-| **Firebase Hosting** | `51.25 MB` (`851` files), `~3.5 GB` cached transfer | `$0.00` | `$0.00` | `$0.53` |
+| **Firebase Hosting** | `51.3 MB` (`900` files), `~3.5 GB` cached transfer | `$0.00` | `$0.00` | `$0.53` |
 | **Identity Platform, GCS, Secret Mgr, Build & Logs** | `100` MAUs, `~0.5 GB` reports & `.log` (180d TTL), `1` secret | `$0.00` | `$0.00` | `$0.09` |
 | **Artifact Registry (`1.09 GB` across `10` tags)** | `0.59 GB` over `0.5 GB` free (`$0.00` w/ 2-tag cleanup) | `$0.06` | `$0.06` | `$0.11` |
 | **AI Tutor (On-Device Gemma 4 E2B WebGPU)** | `~6,000` student tutor prompts/mo (`0` Cloud AI calls) | `$0.00` | `$0.00` | `$0.00` |
-| **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.30`** |
+| **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.31`** |
 
 *\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
 
@@ -137,7 +138,11 @@ flowchart LR
     RAM --> XLS["/admin.html & CLI<br/>3-Sheet Excel (.xlsx)"]
 ```
 
-- **Fail-Closed RBAC (`/admin.html` & `/api/admin/*`)**: Empty `ADMIN_EMAILS` denies all requests with `403`. Instructors configure `ADMIN_EMAILS` via Cloud Run CLI, toggle game packs on/off live, pause submissions, and unlock stuck student labs via a single 60s-cached Firestore doc (`platform_config/settings`) with an immutable `admin_audit_logs` trail.
+![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_08_admin_signin.png)
+<figcaption>Fail-closed Instructor Admin Console (`/admin.html`) protected by `ADMIN_EMAILS`, CSP, and `X-Frame-Options: DENY`.</figcaption>
+
+- **Fail-Closed RBAC & Zero Student-Account Control (`src/platform_api/routes/admin.py`)**: Empty `ADMIN_EMAILS` denies all requests with `403`. Instructors configure `ADMIN_EMAILS` via Cloud Run CLI, toggle game packs on/off live, pause submissions, and unlock stuck student labs via a single 60s-cached Firestore doc (`platform_config/settings`) with an immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` and `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
+- **Modular Codebase**: Shared zip-slip safe pack extraction lives in `src/common/pack_zip.py` (used by both `platform-api` and `grader-worker`), `/api/admin/*` lives in `src/platform_api/routes/admin.py`, and pure DOM-free frontend helpers live in `web-game/utils.js`.
 - **Completion-Time Ranked Final Marks**: First student to complete each task earns `+weight × base_mark` (configurable `0%`–`50%` in `/admin.html`, default `+25%`), scaling linearly down to `0%` for the last passer; leaderboard ties break by earliest `last_completed_at`.
 - **Full Pytest Logs in GCS Only (Never Firestore DB)**: `grader-worker` writes both the paired `pytest-html` report (`.html`) and full untruncated stdout/stderr (`.log`) directly to GCS (`180-day` retention) using its existing `roles/storage.objectAdmin` role—keeping `platform-api` strictly read-only (`roles/storage.objectViewer`). Firestore `trial_logs` holds only compact metadata, telemetry counters, a 12-char normalized `error_signature`, a `<=240`-char preview, and GCS object pointers signed via V4 URLs on demand.
 - **Cross-Student Forensic Correlation (Zero Extra DB Writes)**: `web-game/app.js` attaches lightweight behavior counters (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`) directly to `POST /api/mission/submit`. At export time, Cloud Run computes 6 flags in RAM: `ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, and `same_device_fingerprint`.
@@ -145,10 +150,12 @@ flowchart LR
 
 ***
 
-## 6. Automated Verification
+## 6. Automated Verification & CI
 
-- **71 `pytest` tests** (`tests/test_platform_api.py`, `tests/test_admin_api.py`, `tests/test_export_grades.py`, `tests/test_grader_worker.py`, `tests/test_deploy_firebase_hosting.py`, `tests/test_reset_trainer.py`, `tests/test_sync_game_manifest.py`) covering fail-closed Cloud Run auth guards, Instructor Admin RBAC, live game enable/disable & pause gates, completion-time ranking, GCS-only Pytest `.log` archival, cross-student forensic flags, native 3-sheet `.xlsx` export, formula-injection neutralization, CORS origin pinning, `allow_self_signup` / `exam_mode` / `allow_student_reset` flags, live `POST /verify-project` IAM preflight checks, permanent `project_history` anti-reuse, atomic `active_locks` locking, safe skip cleanup callbacks, persistent rate limits & cooldowns, data-driven `game_manifest.json` sync & loading, HMAC encounter tickets, Pokédex Fog-of-War, difficulty gates, and Firebase Hosting uploads.
-- **Playwright Live E2E (`tests/e2e_ui_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, truncated trainer handles, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld BFS pathfinding encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow` tab, and `✨ AI Tutor (Free)`.
+- **83 `pytest` tests (`89.50%` coverage across `src/`)** — covering `src/common/pack_zip.py` (`100%`), `src/platform_api/store.py` (`94%`), `src/platform_api/grades.py` (`93%`), `src/grader_worker/app.py` (`92%`), `src/platform_api/routes/admin.py` (`91%`), and `src/platform_api/app.py` (`86%`). Test suites: `test_platform_api.py`, `test_admin_api.py`, `test_export_grades.py`, `test_firestore_store.py`, `test_grader_worker.py`, `test_grader_workflow_yaml.py`, `test_pack_zip.py`, `test_deploy_firebase_hosting.py`, `test_reset_trainer.py`, and `test_sync_game_manifest.py`.
+- **Zero-dependency JS unit tests (`node --test tests/utils.test.mjs`)** covering URL safety, CSV formula-injection neutralization, ETA formatting, and telemetry clamping.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)** running `pytest --cov=src --cov-fail-under=85`, JS syntax & unit checks, and `terraform fmt -check` + `terraform validate` on every push/PR to `main`.
+- **Playwright Live E2E (`tests/e2e_ui_check.mjs` & `tests/e2e_admin_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow`, `✨ AI Tutor (Free)`, and the fail-closed `/admin.html` gate (`200`, CSP, `X-Frame-Options: DENY`).
 
 ***
 

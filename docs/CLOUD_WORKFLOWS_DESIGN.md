@@ -47,6 +47,7 @@ Both `grader-worker` and `platform-api` atomically append sanitized step records
 ---
 
 - **One-Time Callback Retry Loop (`max_trials = 4`) & GCS Artifact Forwarding:** On each failed check with `trial_count < 4`, the workflow registers a fresh callback URL and forwards both **`report_object`** (paired `pytest-html` report) and **`log_object`** (full untruncated Pytest stdout/stderr `.log` archived in GCS, never stored in Firestore). On completion, `maybe_report_complete` forwards both pointers so instructors can inspect every pass/fail attempt in `/admin.html` or Excel (`.xlsx`) export for **180 days**.
+- **Contract Verification & Admin Lock Recovery:** `tests/test_grader_workflow_yaml.py` validates workflow structure, nested `try / except` cleanup guards, `check_skip_action`, and strict Pydantic field parity across `PhaseResult`, `MissionCallbackRequest`, and `MissionCompleteRequest`. If an execution ever leaves a student stuck, an instructor can call **Release Lock** in `/admin.html` (`failed_phase = "admin_released"`).
 
 ## Anti-DoS Guards Protecting the Workflow
 

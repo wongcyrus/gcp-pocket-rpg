@@ -63,7 +63,7 @@ Nobody wants to walk out of the starting town and immediately hit a multi-servic
 | **Tier 4 (Elite)** | Inter `modify`/`debug` / Adv `create` | **Charizard, Gengar, Gyarados, Dragonite, Tyranitar, Metagross** (525–600) | `Lv.40–52` · `21–28` tiles |
 | **Tier 5 (Boss Legendaries)** | Advanced `modify`/`debug` | **Articuno, Zapdos, Moltres, Mewtwo, Lugia, Rayquaza** (580–680) | `Lv.60–75` · `24+` tiles *(outer boss edge)* |
 
-Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym Badge** in CloudDex—and because task-to-monster assignments live in a static `game_manifest.json` inside the task pack repo (not hardcoded in the game), instructors can expand the curriculum from 30 to 300+ tasks without ever breaking existing students' CloudDex progress.
+Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym Badge** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-monster assignments live in a static `game_manifest.json` inside each task pack (not hardcoded in the game), instructors can expand the curriculum from 30 to 300+ tasks—and offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher—without ever breaking existing students' CloudDex progress.
 
 ***
 
@@ -71,8 +71,8 @@ Catching at least one CloudMon per region unlocks its hexagonal **GCP Region Gym
 
 1. **One-Time Zero-Key Cloud Shell Setup (Live-Verified):** Connect your dedicated sandbox GCP project in 3 steps—paste the auto-filled `gcloud` IAM commands into **Google Cloud Shell** (`Open Cloud Shell ↗`, no JSON keys required) and click **Verify & Connect Project**. The backend live-tests Cloud Resource Manager v3 permissions (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving so typos or missing roles are caught immediately ([watch setup walkthrough →](https://youtu.be/o308qUcSZ5Y)).
 2. **Pick Your Partner & Meet the Matchup:** Walk into a wild CloudMon and the **Partner Picker** opens first—choose from 8 unlocked starters (Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Treecko, Torchic, Mudkip), milestone unlocks (Charizard, Blastoise, Venusaur, Gengar, Gardevoir, Dragonite, Mewtwo, Rayquaza), **or any CloudMon you've already caught!** All 30 manifest CloudMon ship with local FireRed-style back-sprites. Once selected, your partner delivers a battle cry powered by on-device **Gemma 4** (with an instant monster-specific fallback line).
-3. **Prepare GCP Lab & Fix Real Resources:** Click `1. Prepare GCP Lab` and follow the 4-step student bar (`1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup`). Jump straight to the exact GCP Console pages via 1-click deep links, diagnose the drift, and fix it.
-4. **Attack with Canon Moves → Catch on Pass:** Click **`2. Use Thunderbolt!`** (or `Flamethrower`, `Hydro Pump`, `Vine Whip`, `Shadow Ball`, `Psychic`, `Hyper Beam` — matching your partner's type VFX!). No ball is thrown during combat:
+3. **Check Waiting Times First, Then Prepare GCP Lab:** Before clicking `1. Prepare GCP Lab`, every battle card displays **per-phase ETA pills** (`Setup` / `Solve` / `Verify` / `Cleanup`) plus a **long-running lab notice** for slower tasks (e.g., Firestore/Workflows) so you can safely close and skip for later with zero penalty. Once started, follow the 4-step student bar with a live elapsed timer (`1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup`), and jump straight to the exact GCP Console pages via 1-click deep links.
+4. **Attack with Canon Moves → Catch on Pass (with Elemental Audio):** Click **`2. Use Thunderbolt!`** (or `Flamethrower`, `Hydro Pump`, `Vine Whip`, `Shadow Ball`, `Psychic`, `Hyper Beam` — matching your partner's type VFX and synthesized Web Audio move SFX, controllable anytime with the 3-state **`🔊 All` / `🔔 SFX` / `🔇 Mute`** HUD toggle!). No ball is thrown during combat:
    - **If `pytest` fails:** the wild CloudMon **counter-attacks** back (`-25 HP` up to **4 trials**), and the spacious **`📋 Log & Flow`** tab displays the live step-by-step execution flow, extracted root-cause error summary, one-click log copy, and **`✨ Ask AI Tutor Why It Failed`**.
    - **If `pytest` passes:** *now* the **CloudBall** (`poke-ball`, `great-ball`, or `ultra-ball` by difficulty) flies in an arc, shrinks the CloudMon inside, wobbles 3 times, awards full XP, and immediately unlocks that CloudMon to fight as your partner!
 
@@ -122,6 +122,10 @@ And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode
 | On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed, Cleaned Up & Caterpie Unlocked! |
 | --- | --- |
 | ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_05_ai_tutor_404.png) | ![Caterpie Unlocked](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_07_caterpie_unlocked.png) |
+
+| Instructor Admin Console (`/admin.html`, Fail-Closed Gate) |
+| :---: |
+| ![Instructor Admin Sign-In](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_08_admin_signin.png) |
 
 ***
 
