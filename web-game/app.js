@@ -23,6 +23,7 @@ import {
   SCENES,
   SCENE_ORDER,
 } from "./scenes.js";
+import { createSoundEngine } from "./sound-engine.js";
 
 (() => {
   "use strict";
@@ -124,7 +125,12 @@ import {
     selectedBuddyId: Number(localStorage.getItem("gcp_rpg_buddy_id") || 25),
     chattingNpc: null,
     npcHistory: [],
-    soundEnabled: localStorage.getItem("gcp_rpg_sound") !== "false",
+    soundMode: (() => {
+      const saved = localStorage.getItem("gcp_rpg_sound");
+      if (saved === "false" || saved === "mute") return "mute";
+      if (saved === "sfx") return "sfx";
+      return "all";
+    })(),
     audioCtx: null,
     currentScene: "cloudstarter",
     currentZone: "CloudStarter Town",
@@ -456,147 +462,32 @@ import {
   }
 
   // Retro Web Audio Engine (Unlock + 8-Bit BGM + Audible SFX)
-  let masterGain = null;
-  let bgmTimer = null;
-  let bgmMode = null;
-  let bgmStep = 0;
-  let audioUnlocked = false;
   let stepSfxCounter = 0;
-
-  async function ensureAudioReady() {
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      if (!state.audioCtx) {
-        state.audioCtx = new Ctx();
-        masterGain = state.audioCtx.createGain();
-        masterGain.gain.setValueAtTime(0.85, state.audioCtx.currentTime);
-        masterGain.connect(state.audioCtx.destination);
-      }
-      if (state.audioCtx.state === "suspended") {
-        await state.audioCtx.resume();
-      }
-      if (state.audioCtx.state === "running") {
-        audioUnlocked = true;
-      }
-      return state.audioCtx;
-    } catch {
-      return null;
-    }
-  }
-
-  function scheduleVoice(ctxA, freq, dur, delay = 0, wave = "square", vol = 0.18) {
-    if (!ctxA || ctxA.state !== "running" || !masterGain || !freq) return;
-    const t0 = ctxA.currentTime + delay;
-    const osc = ctxA.createOscillator();
-    const gain = ctxA.createGain();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(freq, t0);
-    gain.gain.setValueAtTime(0.001, t0);
-    gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.02, dur));
-    osc.connect(gain);
-    gain.connect(masterGain);
-    osc.start(t0);
-    osc.stop(t0 + Math.max(0.025, dur) + 0.01);
-  }
 
   function getDesiredBgmMode() {
     const battleModal = document.getElementById("modal-battle");
     return battleModal && !battleModal.classList.contains("hidden") ? "battle" : "overworld";
   }
 
-  function stopBgm() {
-    if (bgmTimer) {
-      clearInterval(bgmTimer);
-      bgmTimer = null;
-    }
-    bgmMode = null;
-  }
+  const soundEngine = createSoundEngine({
+    getMode: () => state.soundMode,
+    getBgmContext: getDesiredBgmMode,
+  });
 
-  const BGM_PATTERNS = {
-    overworld: {
-      stepMs: 242, // ~124 BPM eighth notes
-      lead: [523, 659, 784, 659, 880, 784, 659, 523, 587, 659, 698, 659, 587, 523, 494, 587],
-      bass: [262, 0, 196, 0, 220, 0, 196, 0, 175, 0, 196, 0, 247, 0, 196, 0],
-    },
-    battle: {
-      stepMs: 197, // ~152 BPM battle riff
-      lead: [659, 784, 988, 784, 880, 784, 659, 587, 659, 784, 988, 1175, 988, 880, 784, 659],
-      bass: [165, 165, 196, 165, 147, 147, 175, 147, 131, 131, 165, 131, 123, 147, 165, 196],
-    },
-  };
+  function ensureAudioReady() {
+    return soundEngine.ensureReady();
+  }
 
   function startBgm(mode = "overworld") {
-    if (!state.soundEnabled || document.hidden) {
-      stopBgm();
-      return;
-    }
-    if (bgmMode === mode && bgmTimer) return;
-    stopBgm();
-    bgmMode = mode;
-    bgmStep = 0;
-    const pat = BGM_PATTERNS[mode] || BGM_PATTERNS.overworld;
-    const tickNote = () => {
-      if (!state.soundEnabled || document.hidden) {
-        stopBgm();
-        return;
-      }
-      const ctxA = state.audioCtx;
-      if (!ctxA || ctxA.state !== "running") return;
-      const idx = bgmStep % pat.lead.length;
-      const leadFreq = pat.lead[idx];
-      const bassFreq = pat.bass[idx];
-      if (leadFreq) scheduleVoice(ctxA, leadFreq, (pat.stepMs / 1000) * 0.78, 0, "square", 0.085);
-      if (bassFreq) scheduleVoice(ctxA, bassFreq, (pat.stepMs / 1000) * 0.85, 0, "triangle", 0.11);
-      bgmStep++;
-    };
-    tickNote();
-    bgmTimer = setInterval(tickNote, pat.stepMs);
+    soundEngine.startBgm(mode);
   }
 
-  function playSfx(type) {
-    if (!state.soundEnabled) return;
-    ensureAudioReady().then((ctxA) => {
-      if (!ctxA || ctxA.state !== "running") return;
-      const tone = (freq, dur, delay = 0, wave = "square", vol = 0.2) =>
-        scheduleVoice(ctxA, freq, dur, delay, wave, vol);
+  function stopBgm() {
+    soundEngine.stopBgm();
+  }
 
-      if (type === "encounter") {
-        tone(523, 0.09, 0, "square", 0.22);
-        tone(659, 0.09, 0.08, "square", 0.22);
-        tone(784, 0.09, 0.16, "square", 0.22);
-        tone(1046, 0.18, 0.24, "square", 0.24);
-      } else if (type === "hit") {
-        tone(220, 0.09, 0, "sawtooth", 0.22);
-        tone(130, 0.14, 0.05, "square", 0.2);
-      } else if (type === "spin") {
-        tone(587, 0.08, 0, "triangle", 0.22);
-        tone(880, 0.09, 0.07, "triangle", 0.22);
-        tone(1174, 0.15, 0.14, "triangle", 0.24);
-      } else if (type === "shake") {
-        tone(330, 0.08, 0, "sine", 0.19);
-        tone(280, 0.08, 0.12, "sine", 0.19);
-      } else if (type === "gotcha") {
-        tone(523, 0.09, 0, "square", 0.22);
-        tone(659, 0.09, 0.09, "square", 0.22);
-        tone(784, 0.09, 0.18, "square", 0.22);
-        tone(1046, 0.14, 0.27, "square", 0.24);
-        tone(1318, 0.24, 0.39, "square", 0.24);
-      } else if (type === "click") {
-        tone(740, 0.05, 0, "triangle", 0.18);
-      } else if (type === "talk") {
-        tone(660, 0.045, 0, "square", 0.18);
-        tone(880, 0.05, 0.045, "square", 0.18);
-      } else if (type === "gate") {
-        tone(440, 0.07, 0, "triangle", 0.2);
-        tone(554, 0.07, 0.06, "triangle", 0.2);
-        tone(659, 0.07, 0.12, "triangle", 0.2);
-        tone(880, 0.14, 0.18, "triangle", 0.22);
-      } else if (type === "step") {
-        tone(140, 0.035, 0, "triangle", 0.07);
-      }
-    });
+  function playSfx(type, opts = {}) {
+    soundEngine.playSfx(type, opts);
   }
 
   function spinCloudStop(stop) {
@@ -1073,7 +964,7 @@ import {
     }
     if (id === "modal-battle") {
       stopSessionStatusPolling();
-      if (state.soundEnabled && audioUnlocked) startBgm("overworld");
+      if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
     }
     if (!isAnyModalOpen() && canvas) {
       canvas.focus({ preventScroll: true });
@@ -1367,6 +1258,7 @@ import {
         .join("");
     }
     openModal("modal-champion");
+    playSfx("champion");
   }
 
   function updateConnectUi() {
@@ -1842,7 +1734,7 @@ terraform init && terraform apply -auto-approve`;
     clearMovementKeys();
     clearClickMove();
     playSfx("encounter");
-    if (state.soundEnabled && audioUnlocked) startBgm("battle");
+    if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("battle");
     const reusingActive =
       resumeSession ||
       (isActiveMissionPending() &&
@@ -2738,6 +2630,7 @@ terraform init && terraform apply -auto-approve`;
       });
       state.activeMon.hint_used = true;
       state.activeTab = "instruction";
+      playSfx("unlock");
       await loadMissionBrief(state.activeMon.task_id);
       await refreshDexAndMarks();
       setBattleStatus("info", "Detailed Guide unlocked (-50% XP). Read the instructions and Start Setup!");
@@ -2811,7 +2704,8 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("battle-diagnostic").classList.add("hidden");
     if (state.activeTab === "log") renderBriefTab();
     playAttackVfx(buddy);
-    playSfx("shake");
+    playSfx("attack", { vfx: buddy.vfx, type: buddy.type });
+    setTimeout(() => playSfx("shake"), 240);
     setBattleStatus("info", `${buddy.name} used ${buddy.moveName}! Verifying resources in your GCP project...`);
 
     try {
@@ -2926,7 +2820,10 @@ terraform init && terraform apply -auto-approve`;
         btnThrow.disabled = state.combat.buddyHp <= 0;
       } else {
         setBattleStatus("success", `READY — Solve in GCP Console & Throw CloudBall! (Session ${sess.session_id})`);
-        if (!fromResume) triggerGemmaBattleCallout("success", "setup_ready", sess);
+        if (!fromResume) {
+          playSfx("ready");
+          triggerGemmaBattleCallout("success", "setup_ready", sess);
+        }
         btnThrow.disabled = false;
       }
     } else if (st === "checking") {
@@ -2964,6 +2861,7 @@ terraform init && terraform apply -auto-approve`;
       stopSessionStatusPolling();
       btnThrow.disabled = true;
       ballAnim.classList.add("hidden");
+      if (!fromResume) playSfx("error");
       onLabSetupFailed(sess);
     } else if (st === "escaped") {
       stopSessionStatusPolling();
@@ -4610,7 +4508,7 @@ terraform init && terraform apply -auto-approve`;
 
     const unlockAudioOnGesture = () => {
       ensureAudioReady().then((ctxA) => {
-        if (ctxA && ctxA.state === "running" && state.soundEnabled && !document.hidden && !bgmTimer) {
+        if (ctxA && ctxA.state === "running" && state.soundMode === "all" && !document.hidden && !soundEngine.isBgmRunning()) {
           startBgm(getDesiredBgmMode());
         }
       });
@@ -4624,7 +4522,7 @@ terraform init && terraform apply -auto-approve`;
       if (document.hidden) {
         clearMovementKeys();
         stopBgm();
-      } else if (state.soundEnabled && audioUnlocked) {
+      } else if (state.soundMode === "all" && soundEngine.isUnlocked()) {
         startBgm(getDesiredBgmMode());
       }
     });
@@ -4795,17 +4693,35 @@ terraform init && terraform apply -auto-approve`;
     });
 
     const soundBtn = document.getElementById("btn-sound-toggle");
+    const renderSoundBtn = () => {
+      if (!soundBtn) return;
+      if (state.soundMode === "all") {
+        soundBtn.textContent = "🔊 All";
+        soundBtn.title = "Audio: Music + SFX (click for SFX Only)";
+      } else if (state.soundMode === "sfx") {
+        soundBtn.textContent = "🔔 SFX";
+        soundBtn.title = "Audio: SFX Only, no BGM (click to Mute)";
+      } else {
+        soundBtn.textContent = "🔇 Mute";
+        soundBtn.title = "Audio: Muted (click for Music + SFX)";
+      }
+    };
     if (soundBtn) {
-      soundBtn.textContent = state.soundEnabled ? "🔊 On" : "🔇 Off";
+      renderSoundBtn();
       soundBtn.addEventListener("click", () => {
-        state.soundEnabled = !state.soundEnabled;
-        localStorage.setItem("gcp_rpg_sound", String(state.soundEnabled));
-        soundBtn.textContent = state.soundEnabled ? "🔊 On" : "🔇 Off";
-        if (state.soundEnabled) {
+        const order = ["all", "sfx", "mute"];
+        const nextIdx = (order.indexOf(state.soundMode) + 1) % order.length;
+        state.soundMode = order[nextIdx];
+        localStorage.setItem("gcp_rpg_sound", state.soundMode);
+        renderSoundBtn();
+        if (state.soundMode === "all") {
           ensureAudioReady().then(() => {
             playSfx("spin");
             startBgm(getDesiredBgmMode());
           });
+        } else if (state.soundMode === "sfx") {
+          stopBgm();
+          ensureAudioReady().then(() => playSfx("click"));
         } else {
           stopBgm();
         }
