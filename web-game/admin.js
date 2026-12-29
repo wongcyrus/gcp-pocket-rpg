@@ -1,4 +1,4 @@
-import { paginateRows } from "./utils.js";
+import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js";
 
 (() => {
   "use strict";
@@ -72,16 +72,6 @@ import { paginateRows } from "./utils.js";
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
-  }
-
-  function isSafeHttpUrl(url) {
-    if (!url || typeof url !== "string") return false;
-    try {
-      const parsed = new URL(url);
-      return parsed.protocol === "https:" || parsed.protocol === "http:";
-    } catch {
-      return false;
-    }
   }
 
   function isLocalAuth() {
@@ -417,12 +407,6 @@ import { paginateRows } from "./utils.js";
         renderGradesTable();
       }
     );
-  }
-
-  function csvSafe(val) {
-    const s = String(val == null ? "" : val);
-    const safe = s && ["=", "+", "-", "@", "\t", "\r"].includes(s[0]) ? "'" + s : s;
-    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   }
 
   async function apiFetchBlob(path, _retried = false) {

@@ -24,6 +24,7 @@ import {
   SCENE_ORDER,
 } from "./scenes.js";
 import { createSoundEngine } from "./sound-engine.js";
+import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
 (() => {
   "use strict";
@@ -1743,15 +1744,7 @@ terraform init && terraform apply -auto-approve`;
 
   function getBattleTelemetrySnapshot() {
     flushBattleHiddenTime();
-    const bt = state.battleTelemetry || {};
-    return {
-      brief_copy_count: Math.min(500, Math.max(0, Number(bt.briefCopyCount) || 0)),
-      brief_copy_chars: Math.min(200000, Math.max(0, Number(bt.briefCopyChars) || 0)),
-      tab_switches: Math.min(1000, Math.max(0, Number(bt.tabSwitches) || 0)),
-      focus_away_sec: Math.min(86400, Math.round(((Number(bt.focusAwayMs) || 0) / 1000) * 10) / 10),
-      console_link_clicks: Math.min(500, Math.max(0, Number(bt.consoleLinkClicks) || 0)),
-      ai_tutor_asks: Math.min(500, Math.max(0, Number(bt.aiTutorAsks) || 0)),
-    };
+    return buildBattleTelemetrySnapshot(state.battleTelemetry);
   }
 
   // Encounter / Battle Modal (Direct 3-Step GCP Capture Flow)
@@ -1957,14 +1950,6 @@ terraform init && terraform apply -auto-approve`;
   let phaseWaitTimerId = null;
   let phaseWaitStartedMs = 0;
   let phaseWaitKey = "";
-
-  function formatEtaSeconds(sec) {
-    const s = Math.max(0, Math.round(Number(sec) || 0));
-    if (s < 60) return `${s}s`;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
-  }
 
   function applyEtaTone(el, sec) {
     if (!el) return;
@@ -2937,19 +2922,6 @@ terraform init && terraform apply -auto-approve`;
     if (phase === "timeout_or_error") return "Workflow Timeout / Error";
     if (phase === "check") return "Check Failed";
     return "Mission Failed";
-  }
-
-  function isSafeHttpUrl(url) {
-    if (typeof url !== "string") return false;
-    const clean = url.trim();
-    if (clean.startsWith("https://")) return true;
-    if (
-      clean.startsWith("http://localhost") ||
-      clean.startsWith("http://127.0.0.1")
-    ) {
-      return true;
-    }
-    return false;
   }
 
   function showBattleDiagnostic({ phaseLabel, detail, cleanupPassed = null, reportUrl = null, isError = true }) {

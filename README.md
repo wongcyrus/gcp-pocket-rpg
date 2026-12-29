@@ -4,6 +4,8 @@
 
 # GCP Pocket Monster RPG
 
+[![CI](https://github.com/wongcyrus/gcp-pocket-rpg/actions/workflows/ci.yml/badge.svg)](https://github.com/wongcyrus/gcp-pocket-rpg/actions/workflows/ci.yml)
+
 ![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
 
 ### Watch the Setup & Gameplay Demos
@@ -40,7 +42,7 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG where every
   - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id`, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
 - **Visual GCP Elements & Retro Audio**:
   - **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`) across the HUD, region pills, Nearby Radar, Mini-Map, roaming CloudMon service badges, CloudStops, building signboards, and interactive **GCP Service Pylons** (`gcpLandmarks`).
-  - **Upgraded Web Audio Engine (`web-game/sound-engine.js`)**: First-gesture `AudioContext` unlock, `DynamicsCompressorNode`, BGM low-pass filter & ducking, white-noise synthesis, 32-step multi-channel BGM loops, elemental move SFX (`bolt`/`beam`/`wave`/`slash`/`orb`/`stars`), `ready` chime & `champion` fanfare, and a **3-state HUD toggle** (`🔊 All` / `🔔 SFX` / `🔇 Mute`).
+  - **Upgraded Web Audio Engine (`web-game/sound-engine.js`)**: First-gesture `AudioContext` unlock, `DynamicsCompressorNode`, BGM low-pass filter & ducking, white-noise synthesis, 32-step multi-channel BGM loops, elemental move SFX (`bolt`/`beam`/`wave`/`slash`/`orb`/`stars`), `ready` chime & `champion` fanfare, a **3-state HUD toggle** (`🔊 All` / `🔔 SFX` / `🔇 Mute`), and **focus-aware auto-mute/suspend** on `blur` & `visibilitychange` (so switching to Cloud Console is completely silent).
 
 ### 2. Battle Arena & On-Device Gemma 4 AI Tutor (`✨ AI Tutor (Free)`)
 - **4-Step Student Mission Progress Bar, Per-Phase ETAs & Full Test Log Tab**: `1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup` (synced via authenticated `4s` `GET /api/mission/status` polling with `document.hidden` pause), showing **per-phase estimated waiting times**, a **long-running lab notice** so players can skip before setup with zero penalty, a live elapsed timer, and a spacious `📋 Log & Flow` tab with root-cause error summary, one-click log copy, and direct `✨ Ask AI Tutor` troubleshooting.
@@ -152,7 +154,7 @@ python scripts/reset_trainer.py \
 ![Instructor Admin Console Sign-In](./docs/images/live_08_admin_signin.png)
 
 Authorized instructors can manage the live game from **`https://<site-id>.web.app/admin.html`** (a `🛠 Admin` shortcut also appears in the game HUD only for authorized admins):
-- **Completion-Time Ranked Gradebook & 3-Sheet Excel (`.xlsx`) Export:** Configurable Time-Rank Bonus Weight (`0%`–`50%`, default `+25%` for the 1st student to finish each task, scaling linearly to `0%` for the last passer; ties break by earliest completion). Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags, and export a native zero-dependency **3-sheet Excel workbook** (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`), CSV, or JSON in one click.
+- **Completion-Time Ranked Gradebook & 3-Sheet Excel (`.xlsx`) Export:** Configurable Time-Rank Bonus Weight (`0%`–`50%`, default `+25%` for the 1st student to finish each task, scaling linearly to `0%` for the last passer; ties break by earliest completion). Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags with built-in **pagination (`25` / `50` / `100` / `250` rows/page)** on Gradebook, All Trials, and Students — while Excel, CSV, and JSON buttons still export **all** matched rows.
 - **All Trials (Pass/Fail) & GCS-Only Forensic Logs:** Every check attempt (pass, fail, setup failure, skip) is logged with lightweight client telemetry (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`), salted SHA-256 IP hash, normalized `error_signature`, and cross-student forensic flags (`ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, `same_device_fingerprint`). Full untruncated **Pytest `.log` and `.html` reports stay exclusively in GCS** (`grader_reports` bucket, **180-day retention**) — never in Firestore DB.
 - **Enable / Disable Games & Classroom Modes:** Toggle any game pack on/off live, rename titles, switch default game, toggle Exam Mode, allow/disable student reset, or pause new lab submissions (stored in a single 60s-cached Firestore doc `platform_config/settings`).
 - **Student Recovery, Isolation & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` / `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
@@ -214,7 +216,7 @@ python scripts/export_grades.py \
 ```
 
 ### 4. Run Tests & Verification
-GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **4 `node --test` unit tests**):
+GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **7 `node --test` unit tests**, passing in ~46s):
 
 ```bash
 # Backend suite with coverage gate (includes mocked FirestoreStore, workflow YAML contract & shared pack_zip tests)
@@ -234,7 +236,7 @@ node --check web-game/app.js
 node --check web-game/admin.js
 node --check web-game/sound-engine.js
 node --check web-game/local-ai.js
-node --test tests/utils.test.mjs
+node --test tests/utils.test.mjs tests/sound-engine.test.mjs
 
 # Live Playwright E2E (against deployed Firebase Hosting URL)
 GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
