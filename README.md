@@ -190,6 +190,13 @@ python scripts/export_grades.py \
   --detailed \
   --format csv \
   --output "./grades_detailed.csv"
+
+# Full pass/fail trial history (every single student check attempt, failed or passed, plus setup failures & skips)
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --trials \
+  --format csv \
+  --output "./all_trials.csv"
 ```
 
 ### 4. Run Tests & Verification

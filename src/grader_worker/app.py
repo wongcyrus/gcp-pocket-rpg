@@ -486,7 +486,11 @@ def _upload_report_if_configured(
     if not bucket_name or not html_path.exists():
         return None
 
-    object_name = f"reports/{session_id}/{task_id}_{phase}.html"
+    if phase == "check":
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        object_name = f"reports/{session_id}/{task_id}_check_{ts}.html"
+    else:
+        object_name = f"reports/{session_id}/{task_id}_{phase}.html"
     client = _get_storage_client()
     client.bucket(bucket_name).blob(object_name).upload_from_filename(
         str(html_path), content_type="text/html"

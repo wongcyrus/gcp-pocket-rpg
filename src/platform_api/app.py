@@ -25,7 +25,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.grader_worker.app import validate_project_id, validate_safe_id, validate_service_account
-from src.platform_api.grades import build_grade_rows, format_rows_csv
+from src.platform_api.grades import (
+    build_grade_rows,
+    build_trial_rows,
+    format_rows_csv,
+    format_trials_csv,
+)
 from src.platform_api.store import (
     MemoryStore,
     ProjectAlreadyClaimedError,
@@ -1007,6 +1012,46 @@ def _record_mission_result(
         session_update["cleanup_passed"] = cleanup_passed
 
     backing_store.save_session(sess["session_id"], session_update)
+    if hasattr(backing_store, "save_trial_log"):
+        if passed:
+            outcome = "passed"
+            trial_phase = "check"
+        elif failed_phase == "skipped":
+            outcome = "skipped"
+            trial_phase = "skipped"
+        elif failed_phase in {"setup", "ready", "timeout_or_error"}:
+            outcome = "setup_failed"
+            trial_phase = str(failed_phase)
+        else:
+            outcome = "failed"
+            trial_phase = "check"
+        err_text = (
+            str(failure_detail or sess.get("failure_detail") or "")[-1200:]
+            if not passed
+            else ""
+        )
+        backing_store.save_trial_log(
+            {
+                "user_id": user_id,
+                "game": sess["game"],
+                "task_id": sess["task_id"],
+                "session_id": sess["session_id"],
+                "target_project_id": str(sess.get("target_project_id") or ""),
+                "trial_number": max(1, trials_used) if trial_phase == "check" else trials_used,
+                "outcome": outcome,
+                "passed": bool(passed),
+                "phase": trial_phase,
+                "mark_awarded": awarded,
+                "full_marks": full_marks,
+                "hint_used": hint_used,
+                "solve_duration_sec": solve_duration_sec,
+                "anomaly_flags": anomaly_flags,
+                "error_summary": err_text,
+                "report_object": report_object,
+                "encounter_source": encounter_source,
+                "recorded_at": completed_at,
+            }
+        )
     if hasattr(backing_store, "release_active_session_lock"):
         backing_store.release_active_session_lock(user_id, sess["session_id"])
     if status in {"failed", "escaped"}:
@@ -1436,6 +1481,7 @@ def create_app(
             "hints_used": backing_store.list_all_hints_used() if hasattr(backing_store, "list_all_hints_used") else [],
             "project_history": backing_store.list_all_project_history() if hasattr(backing_store, "list_all_project_history") else [],
             "active_locks": backing_store.list_all_active_locks() if hasattr(backing_store, "list_all_active_locks") else [],
+            "trial_logs": backing_store.list_all_trial_logs() if hasattr(backing_store, "list_all_trial_logs") else [],
             "catalog": _build_pack_catalog_for_grades(),
         }
         _grades_snapshot_cache["data"] = snap
@@ -2259,6 +2305,60 @@ def create_app(
         )
         if updated is None:
             raise HTTPException(status_code=404, detail="Session not found")
+        # Record every failed check retry attempt so instructors see full pass/fail history
+        if (
+            req.status == "ready"
+            and req.failure_detail is not None
+            and hasattr(backing_store, "save_trial_log")
+        ):
+            now_iso = datetime.now(timezone.utc).isoformat()
+            elapsed_sec: float | None = None
+            ref_ts = updated.get("ready_at") or updated.get("started_at")
+            if ref_ts:
+                try:
+                    elapsed_sec = round(
+                        max(
+                            0.0,
+                            (
+                                datetime.fromisoformat(now_iso)
+                                - datetime.fromisoformat(str(ref_ts))
+                            ).total_seconds(),
+                        ),
+                        2,
+                    )
+                except Exception:
+                    elapsed_sec = None
+            full_marks = 20
+            for item in _load_dex_catalog(str(updated.get("game") or "sample")):
+                if item["task_id"] == updated.get("task_id"):
+                    full_marks = int(item["full_marks"])
+                    break
+            backing_store.save_trial_log(
+                {
+                    "user_id": str(updated.get("user_id") or ""),
+                    "game": str(updated.get("game") or ""),
+                    "task_id": str(updated.get("task_id") or ""),
+                    "session_id": req.session_id,
+                    "target_project_id": str(updated.get("target_project_id") or ""),
+                    "trial_number": max(1, int(updated.get("trials_used") or 1)),
+                    "outcome": "failed",
+                    "passed": False,
+                    "phase": "check",
+                    "mark_awarded": 0,
+                    "full_marks": full_marks,
+                    "hint_used": backing_store.is_hint_used(
+                        str(updated.get("user_id") or ""),
+                        str(updated.get("game") or ""),
+                        str(updated.get("task_id") or ""),
+                    ),
+                    "solve_duration_sec": elapsed_sec,
+                    "anomaly_flags": [],
+                    "error_summary": str(req.failure_detail)[-1200:],
+                    "report_object": patch.get("report_object"),
+                    "encounter_source": str(updated.get("encounter_source") or "overworld_sprite"),
+                    "recorded_at": now_iso,
+                }
+            )
         return {"session_id": req.session_id, "callback_registered": True}
 
     @app.post("/api/mission/submit")
@@ -2538,10 +2638,16 @@ def create_app(
         all_games = _list_available_games()
         enabled_games = [g["game"] for g in all_games if _is_game_enabled(g["game"])]
         caught_marks = sum(1 for m in snap["marks"] if m.get("passed"))
+        check_trials = [
+            t for t in snap.get("trial_logs") or [] if str(t.get("outcome") or "") in {"passed", "failed"}
+        ]
+        passed_trials = sum(1 for t in check_trials if t.get("passed"))
+        failed_trials = sum(1 for t in check_trials if not t.get("passed"))
         all_uids = (
             set(snap["users_by_uid"].keys())
             | {str(a.get("user_id") or "") for a in snap["accounts"] if a.get("user_id")}
             | {str(m.get("user_id") or "") for m in snap["marks"] if m.get("user_id")}
+            | {str(t.get("user_id") or "") for t in (snap.get("trial_logs") or []) if t.get("user_id")}
         )
         return {
             "admin": {"uid": admin["uid"], "email": admin.get("email") or ""},
@@ -2550,6 +2656,9 @@ def create_app(
                 "connected_projects": sum(1 for a in snap["accounts"] if a.get("project_id")),
                 "active_locks": len(snap["active_locks"]),
                 "total_caught_marks": caught_marks,
+                "total_trials": passed_trials + failed_trials,
+                "passed_trials": passed_trials,
+                "failed_trials": failed_trials,
                 "total_games": len(all_games),
                 "enabled_games": len(enabled_games),
             },
@@ -2579,6 +2688,7 @@ def create_app(
             marks=snap["marks"],
             hints_used=snap["hints_used"],
             project_history=snap["project_history"],
+            trial_logs=snap.get("trial_logs") or [],
             catalog=snap["catalog"],
             game_filter=game.strip(),
             email_filter=email.strip(),
@@ -2735,6 +2845,7 @@ def create_app(
             marks=snap["marks"],
             hints_used=snap["hints_used"],
             project_history=snap["project_history"],
+            trial_logs=snap.get("trial_logs") or [],
             catalog=snap["catalog"],
             overall=True,
             include_empty=True,
@@ -2873,6 +2984,65 @@ def create_app(
             {"game": safe_game or "ALL", "deleted_marks": deleted},
         )
         return {"user_id": target_uid, "game": safe_game or "ALL", "deleted": deleted}
+
+    @app.get("/api/admin/trials")
+    def admin_list_trials(
+        game: str = "",
+        outcome: str = "",
+        search: str = "",
+        user_id: str = "",
+        limit: int = 500,
+        refresh: bool = False,
+        format: str = "json",
+        _admin: dict[str, Any] = Depends(_resolve_admin_user),
+    ) -> Any:
+        snap = _get_admin_raw_snapshot(force=refresh)
+        rows = build_trial_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            trial_logs=snap.get("trial_logs") or [],
+            game_filter=game,
+            outcome_filter=outcome,
+            search_filter=search,
+            user_id_filter=user_id,
+        )
+        safe_limit = max(1, min(2000, int(limit)))
+        if format.strip().lower() == "csv":
+            csv_body = format_trials_csv(rows)
+            fname = f"gcp_rpg_trials_{game.strip() or 'all'}_{outcome.strip() or 'all'}.csv"
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+            )
+        sliced = rows[:safe_limit]
+        bucket_name = os.getenv("GRADER_REPORTS_BUCKET", "").strip()
+        for row in sliced:
+            report_obj = row.get("report_object")
+            report_url: str | None = None
+            if report_obj and (signed_url_generator is not None or bucket_name):
+                try:
+                    safe_report = _validate_report_object(report_obj)
+                    if safe_report is None:
+                        report_url = None
+                    elif signed_url_generator is not None:
+                        report_url = signed_url_generator(bucket_name, safe_report)
+                    else:
+                        report_url = _generate_report_signed_url(safe_report, bucket_name)
+                except Exception as exc:
+                    logger.warning("Failed to sign trial report %s: %s", report_obj, exc)
+                    report_url = None
+            row["report_url"] = report_url
+        passed_cnt = sum(1 for r in rows if r.get("outcome") == "passed")
+        failed_cnt = sum(1 for r in rows if r.get("outcome") == "failed")
+        return {
+            "count": len(sliced),
+            "total": len(rows),
+            "passed_count": passed_cnt,
+            "failed_count": failed_cnt,
+            "games": [g["game"] for g in _list_available_games()],
+            "rows": sliced,
+        }
 
     @app.get("/api/admin/audit")
     def admin_list_audit(

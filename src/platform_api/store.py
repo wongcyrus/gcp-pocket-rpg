@@ -48,6 +48,7 @@ class MemoryStore:
     platform_settings: dict[str, Any] = field(default_factory=dict)
     trainer_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
+    trial_logs: list[dict[str, Any]] = field(default_factory=list)
 
     def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
@@ -355,6 +356,28 @@ class MemoryStore:
             reverse=True,
         )
         return [dict(r) for r in rows[: max(1, int(limit))]]
+
+    def save_trial_log(self, entry: dict[str, Any]) -> dict[str, Any]:
+        record = {
+            **entry,
+            "trial_id": str(entry.get("trial_id") or f"trial-{len(self.trial_logs) + 1}"),
+            "recorded_at": str(entry.get("recorded_at") or _utc_now()),
+        }
+        self.trial_logs.append(record)
+        return dict(record)
+
+    def list_all_trial_logs(self) -> list[dict[str, Any]]:
+        rows = sorted(
+            self.trial_logs,
+            key=lambda r: str(r.get("recorded_at") or ""),
+            reverse=True,
+        )
+        return [dict(r) for r in rows]
+
+    def list_user_trial_logs(self, user_id: str) -> list[dict[str, Any]]:
+        rows = [dict(r) for r in self.trial_logs if r.get("user_id") == user_id]
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+        return rows
 
 
 class FirestoreStore:
@@ -764,6 +787,29 @@ class FirestoreStore:
         rows = [d.to_dict() or {} for d in self.db.collection("admin_audit_logs").stream()]
         rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
         return rows[: max(1, int(limit))]
+
+    def save_trial_log(self, entry: dict[str, Any]) -> dict[str, Any]:
+        import uuid as _uuid
+
+        now_iso = str(entry.get("recorded_at") or _utc_now())
+        ts_slug = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        sess_slug = str(entry.get("session_id") or "sess")
+        trial_num = int(entry.get("trial_number") or 0)
+        doc_id = str(entry.get("trial_id") or f"{ts_slug}_{sess_slug}_t{trial_num}_{_uuid.uuid4().hex[:6]}")
+        record = {**entry, "trial_id": doc_id, "recorded_at": now_iso}
+        self.db.collection("trial_logs").document(doc_id).set(record)
+        return record
+
+    def list_all_trial_logs(self) -> list[dict[str, Any]]:
+        rows = [d.to_dict() or {} for d in self.db.collection("trial_logs").stream()]
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+        return rows
+
+    def list_user_trial_logs(self, user_id: str) -> list[dict[str, Any]]:
+        docs = self.db.collection("trial_logs").where("user_id", "==", user_id).stream()
+        rows = [d.to_dict() or {} for d in docs]
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+        return rows
 
 
 def create_store() -> MemoryStore | FirestoreStore:

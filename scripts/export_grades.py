@@ -36,11 +36,36 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
     "max_xp",
     "score_pct",
     "first_try_aces",
+    "total_trials",
+    "passed_trials",
+    "failed_trials",
+    "pass_rate_pct",
     "hints_used",
     "avg_solve_sec",
     "anomaly_count",
     "anomaly_flags",
     "last_completed_at",
+)
+
+TRIAL_COLUMNS: tuple[str, ...] = (
+    "recorded_at",
+    "trainer_email",
+    "user_id",
+    "gcp_project_id",
+    "game",
+    "task_id",
+    "session_id",
+    "trial_number",
+    "outcome",
+    "passed",
+    "phase",
+    "mark_awarded",
+    "full_marks",
+    "hint_used",
+    "solve_duration_sec",
+    "anomaly_flags",
+    "error_summary",
+    "report_object",
 )
 
 DETAILED_COLUMNS: tuple[str, ...] = (
@@ -294,6 +319,7 @@ def build_grade_rows(
     marks: list[dict[str, Any]],
     hints_used: list[dict[str, Any]],
     project_history: list[dict[str, Any]],
+    trial_logs: list[dict[str, Any]] | None = None,
     catalog: dict[str, dict[str, dict[str, Any]]] | None = None,
     game_filter: str = "",
     email_filter: str = "",
@@ -326,6 +352,13 @@ def build_grade_rows(
         if uid and game and tid:
             hints_by_uid_game.setdefault((uid, game), set()).add(tid)
 
+    trials_by_uid_game: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for t in trial_logs or []:
+        uid = str(t.get("user_id") or "").strip()
+        game = str(t.get("game") or "").strip()
+        if uid and game:
+            trials_by_uid_game.setdefault((uid, game), []).append(t)
+
     all_uids: set[str] = set(acct_by_uid.keys()) | set(hist_by_uid.keys())
     if include_empty:
         all_uids |= set(users_by_uid.keys())
@@ -334,6 +367,8 @@ def build_grade_rows(
         if uid:
             all_uids.add(uid)
     for uid, _g in hints_by_uid_game:
+        all_uids.add(uid)
+    for uid, _g in trials_by_uid_game:
         all_uids.add(uid)
 
     email_sub = email_filter.strip().lower()
@@ -428,9 +463,11 @@ def build_grade_rows(
 
         if overall:
             user_marks: list[dict[str, Any]] = []
+            user_trials: list[dict[str, Any]] = []
             user_hints: set[tuple[str, str]] = set()
             for g in target_games:
                 user_marks.extend(marks_by_uid_game.get((uid, g), []))
+                user_trials.extend(trials_by_uid_game.get((uid, g), []))
                 for tid in hints_by_uid_game.get((uid, g), set()):
                     user_hints.add((g, tid))
             for m in user_marks:
@@ -451,24 +488,25 @@ def build_grade_rows(
                 hints_count=len(user_hints),
                 total_tasks=total_tasks,
                 max_xp=max_xp,
+                trial_logs_list=user_trials,
             )
-            if include_empty or row["caught_count"] > 0 or row["xp_earned"] > 0 or row["hints_used"] > 0 or current_proj:
+            if (
+                include_empty
+                or row["caught_count"] > 0
+                or row["xp_earned"] > 0
+                or row["total_trials"] > 0
+                or row["hints_used"] > 0
+                or current_proj
+            ):
                 summary_rows.append(row)
         else:
             games_for_user = (
                 [g_filter]
                 if g_filter
                 else sorted(
-                    {
-                        g
-                        for (u, g) in marks_by_uid_game.keys()
-                        if u == uid
-                    }
-                    | {
-                        g
-                        for (u, g) in hints_by_uid_game.keys()
-                        if u == uid
-                    }
+                    {g for (u, g) in marks_by_uid_game.keys() if u == uid}
+                    | {g for (u, g) in hints_by_uid_game.keys() if u == uid}
+                    | {g for (u, g) in trials_by_uid_game.keys() if u == uid}
                 )
             )
             if not games_for_user:
@@ -477,6 +515,7 @@ def build_grade_rows(
                 games_for_user = [target_games[0]] if target_games else ["(none)"]
             for g in games_for_user:
                 g_marks = marks_by_uid_game.get((uid, g), [])
+                g_trials = trials_by_uid_game.get((uid, g), [])
                 g_hints = set(hints_by_uid_game.get((uid, g), set()))
                 for m in g_marks:
                     if m.get("hint_used") and m.get("task_id"):
@@ -494,6 +533,7 @@ def build_grade_rows(
                     hints_count=len(g_hints),
                     total_tasks=total_tasks,
                     max_xp=max_xp,
+                    trial_logs_list=g_trials,
                 )
                 summary_rows.append(row)
 
@@ -519,6 +559,7 @@ def _aggregate_row(
     hints_count: int,
     total_tasks: int,
     max_xp: int,
+    trial_logs_list: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     # Deduplicate marks by (game, task_id) keeping highest XP / passed record
     by_task: dict[tuple[str, str], dict[str, Any]] = {}
@@ -533,6 +574,19 @@ def _aggregate_row(
     caught_count = len(passed_recs)
     xp_earned = sum(int(m.get("mark") or 0) for m in deduped)
     first_try_aces = sum(1 for m in passed_recs if int(m.get("trials_used") or 0) == 1)
+
+    tlogs = list(trial_logs_list or [])
+    check_logs = [t for t in tlogs if str(t.get("outcome") or "") in {"passed", "failed"}]
+    passed_trials = sum(1 for t in check_logs if t.get("passed"))
+    failed_trials = sum(1 for t in check_logs if not t.get("passed"))
+    total_trials = passed_trials + failed_trials
+    if total_trials == 0 and deduped:
+        total_trials = sum(int(m.get("trials_used") or 0) for m in deduped)
+        passed_trials = caught_count
+        failed_trials = max(0, total_trials - passed_trials)
+    pass_rate_pct: Any = (
+        round((passed_trials / total_trials) * 100.0, 1) if total_trials > 0 else ""
+    )
 
     solve_secs = [
         float(m["solve_duration_sec"])
@@ -581,6 +635,10 @@ def _aggregate_row(
         "max_xp": max_xp if max_xp > 0 else "",
         "score_pct": score_pct,
         "first_try_aces": first_try_aces,
+        "total_trials": total_trials,
+        "passed_trials": passed_trials,
+        "failed_trials": failed_trials,
+        "pass_rate_pct": pass_rate_pct,
         "hints_used": hints_count,
         "avg_solve_sec": avg_solve_sec,
         "anomaly_count": len(anomalies),
@@ -589,9 +647,71 @@ def _aggregate_row(
     }
 
 
-def format_rows(rows: list[dict[str, Any]], *, fmt: str, detailed: bool = False) -> str:
-    """Serialize grade rows to CSV, JSON, or Markdown table."""
-    columns = DETAILED_COLUMNS if detailed else SUMMARY_COLUMNS
+def build_trial_rows(
+    *,
+    users_by_uid: dict[str, dict[str, Any]],
+    accounts: list[dict[str, Any]],
+    trial_logs: list[dict[str, Any]],
+    game_filter: str = "",
+    email_filter: str = "",
+    outcome_filter: str = "",
+) -> list[dict[str, Any]]:
+    acct_by_uid = {
+        str(a.get("user_id") or a.get("_doc_id") or "").strip(): a
+        for a in accounts
+        if str(a.get("user_id") or a.get("_doc_id") or "").strip()
+    }
+    g_filter = game_filter.strip()
+    e_filter = email_filter.strip().lower()
+    o_filter = outcome_filter.strip().lower()
+    rows: list[dict[str, Any]] = []
+    for t in trial_logs:
+        uid = str(t.get("user_id") or "").strip()
+        game = str(t.get("game") or "").strip()
+        outcome = str(t.get("outcome") or ("passed" if t.get("passed") else "failed")).strip().lower()
+        if g_filter and game != g_filter:
+            continue
+        if o_filter and outcome != o_filter:
+            continue
+        em = str((users_by_uid.get(uid) or {}).get("email") or "").strip().lower() or "(unknown)"
+        if e_filter and e_filter not in em and e_filter not in uid.lower():
+            continue
+        acct = acct_by_uid.get(uid) or {}
+        rows.append(
+            {
+                "recorded_at": str(t.get("recorded_at") or ""),
+                "trainer_email": em,
+                "user_id": uid,
+                "gcp_project_id": str(t.get("target_project_id") or acct.get("project_id") or ""),
+                "game": game,
+                "task_id": str(t.get("task_id") or ""),
+                "session_id": str(t.get("session_id") or ""),
+                "trial_number": int(t.get("trial_number") or 0),
+                "outcome": outcome,
+                "passed": bool(t.get("passed")),
+                "phase": str(t.get("phase") or "check"),
+                "mark_awarded": int(t.get("mark_awarded") or 0),
+                "full_marks": int(t.get("full_marks") or 20),
+                "hint_used": bool(t.get("hint_used")),
+                "solve_duration_sec": (
+                    round(float(t["solve_duration_sec"]), 2)
+                    if t.get("solve_duration_sec") is not None
+                    else ""
+                ),
+                "anomaly_flags": ";".join(str(f) for f in (t.get("anomaly_flags") or []) if f),
+                "error_summary": str(t.get("error_summary") or ""),
+                "report_object": str(t.get("report_object") or ""),
+            }
+        )
+    rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+    return rows
+
+
+def format_rows(
+    rows: list[dict[str, Any]], *, fmt: str, detailed: bool = False, trials: bool = False
+) -> str:
+    """Serialize grade or trial rows to CSV, JSON, or Markdown table."""
+    columns = TRIAL_COLUMNS if trials else (DETAILED_COLUMNS if detailed else SUMMARY_COLUMNS)
     if fmt == "json":
         return json.dumps(rows, indent=2, sort_keys=False) + "\n"
     if fmt == "csv":
@@ -602,7 +722,19 @@ def format_rows(rows: list[dict[str, Any]], *, fmt: str, detailed: bool = False)
             writer.writerow({k: _csv_safe(row.get(k, "")) for k in columns})
         return buf.getvalue()
     if fmt == "markdown":
-        if detailed:
+        if trials:
+            md_cols = (
+                "recorded_at",
+                "trainer_email",
+                "game",
+                "task_id",
+                "trial_number",
+                "outcome",
+                "mark_awarded",
+                "solve_duration_sec",
+                "report_object",
+            )
+        elif detailed:
             md_cols = (
                 "trainer_email",
                 "game",
@@ -625,6 +757,8 @@ def format_rows(rows: list[dict[str, Any]], *, fmt: str, detailed: bool = False)
                 "caught_count",
                 "total_tasks",
                 "xp_earned",
+                "passed_trials",
+                "failed_trials",
                 "first_try_aces",
                 "hints_used",
                 "anomaly_count",
@@ -646,12 +780,14 @@ def export_grades(
     email: str = "",
     overall: bool = False,
     detailed: bool = False,
+    trials: bool = False,
+    outcome: str = "",
     include_empty: bool = True,
     packs_dirs: list[Path] | None = None,
     token: str | None = None,
     http_json: Callable[..., tuple[int, Any]] = _default_http_json,
 ) -> list[dict[str, Any]]:
-    """Fetch Firestore + Identity Platform data and return aggregated grade rows."""
+    """Fetch Firestore + Identity Platform data and return aggregated grade or trial rows."""
     auth_token = token or _get_access_token()
     users_by_uid = list_identity_users(
         project_id=project_id, token=auth_token, http_json=http_json
@@ -659,6 +795,18 @@ def export_grades(
     accounts = list_firestore_collection(
         project_id=project_id, collection_id="accounts", token=auth_token, http_json=http_json
     )
+    trial_logs = list_firestore_collection(
+        project_id=project_id, collection_id="trial_logs", token=auth_token, http_json=http_json
+    )
+    if trials:
+        return build_trial_rows(
+            users_by_uid=users_by_uid,
+            accounts=accounts,
+            trial_logs=trial_logs,
+            game_filter=game,
+            email_filter=email,
+            outcome_filter=outcome,
+        )
     marks = list_firestore_collection(
         project_id=project_id, collection_id="marks", token=auth_token, http_json=http_json
     )
@@ -678,6 +826,7 @@ def export_grades(
         marks=marks,
         hints_used=hints_used,
         project_history=project_history,
+        trial_logs=trial_logs,
         catalog=catalog,
         game_filter=game,
         email_filter=email,
@@ -722,6 +871,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Export one row per (trainer, game, task_id) instead of summary totals.",
     )
     parser.add_argument(
+        "--trials",
+        action="store_true",
+        help="Export every individual student trial attempt (both passed and failed, plus setup failures and skips).",
+    )
+    parser.add_argument(
+        "--outcome",
+        default="",
+        choices=("", "passed", "failed", "setup_failed", "skipped"),
+        help="Optional outcome filter when --trials is set.",
+    )
+    parser.add_argument(
         "--active-only",
         action="store_true",
         help="Omit registered trainers who have no marks, hints, or linked GCP project yet.",
@@ -754,10 +914,12 @@ def main(argv: list[str] | None = None) -> int:
         email=args.email,
         overall=args.overall,
         detailed=args.detailed,
+        trials=args.trials,
+        outcome=args.outcome,
         include_empty=not args.active_only,
         packs_dirs=[Path(p) for p in args.packs_dir],
     )
-    rendered = format_rows(rows, fmt=args.format, detailed=args.detailed)
+    rendered = format_rows(rows, fmt=args.format, detailed=args.detailed, trials=args.trials)
     if args.output:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -84,6 +84,10 @@
           <strong id="kpi-caught" class="kpi-val">0</strong>
         </div>
         <div class="kpi-card">
+          <span class="kpi-label">Trials (Pass / Fail)</span>
+          <strong id="kpi-trials" class="kpi-val">0 / 0</strong>
+        </div>
+        <div class="kpi-card">
           <span class="kpi-label">Enabled Games</span>
           <strong id="kpi-games" class="kpi-val">0 / 0</strong>
         </div>
@@ -96,6 +100,7 @@
       <!-- Tabs Navigation -->
       <nav class="tab-bar" role="tablist" aria-label="Admin Sections">
         <button class="tab-btn active" data-tab="grades" type="button" role="tab">📊 Gradebook &amp; Export</button>
+        <button class="tab-btn" data-tab="trials" type="button" role="tab">📋 All Trials (Pass/Fail)</button>
         <button class="tab-btn" data-tab="config" type="button" role="tab">🎮 Games &amp; Settings</button>
         <button class="tab-btn" data-tab="students" type="button" role="tab">🧑‍🎓 Students &amp; Recovery</button>
         <button class="tab-btn" data-tab="audit" type="button" role="tab">🛡 Audit Log</button>
@@ -130,6 +135,47 @@
           <table class="data-table" id="grades-table">
             <thead id="grades-thead"></thead>
             <tbody id="grades-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 1B: All Trials (Every Pass & Fail Attempt) -->
+      <section id="tab-trials" class="panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <select id="filter-trial-game" aria-label="Filter Trials by Game">
+              <option value="">All Games</option>
+            </select>
+            <select id="filter-trial-outcome" aria-label="Filter Trials by Outcome">
+              <option value="">All Outcomes</option>
+              <option value="failed">Failed Only</option>
+              <option value="passed">Passed Only</option>
+              <option value="setup_failed">Setup Failed</option>
+              <option value="skipped">Skipped</option>
+            </select>
+            <input id="filter-trial-search" type="search" placeholder="Search trainer, task, project, or error..." />
+          </div>
+          <div class="toolbar-group">
+            <button id="btn-export-trials-csv" class="btn btn-primary" type="button">⬇ Export Trials CSV</button>
+            <button id="btn-export-trials-json" class="btn btn-secondary" type="button">⬇ Export Trials JSON</button>
+          </div>
+        </div>
+        <div class="table-meta" id="trials-meta">Loading trial history...</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Trainer</th>
+                <th>Game / Task</th>
+                <th>Trial #</th>
+                <th>Outcome</th>
+                <th>Mark</th>
+                <th>Duration</th>
+                <th>Error / Report</th>
+              </tr>
+            </thead>
+            <tbody id="trials-tbody"></tbody>
           </table>
         </div>
       </section>

@@ -12,6 +12,7 @@
     activeTab: "grades",
     gradesRows: [],
     gradesDetailed: false,
+    trialsRows: [],
     configData: null,
     students: [],
     auditItems: [],
@@ -202,6 +203,7 @@
     document.getElementById("kpi-projects").textContent = String(c.connected_projects || 0);
     document.getElementById("kpi-locks").textContent = String(c.active_locks || 0);
     document.getElementById("kpi-caught").textContent = String(c.total_caught_marks || 0);
+    document.getElementById("kpi-trials").textContent = `${c.passed_trials || 0} / ${c.failed_trials || 0}`;
     document.getElementById("kpi-games").textContent = `${c.enabled_games || 0} / ${c.total_games || 0}`;
 
     const pills = [];
@@ -289,13 +291,18 @@
 
     thead.innerHTML = `<tr>
       <th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>GCP Project</th>
-      <th>Caught</th><th>XP</th><th>Aces</th><th>Hints</th><th>Avg (s)</th><th>Flags</th>
+      <th>Caught</th><th>XP</th><th>Trials (P/F)</th><th>Aces</th><th>Hints</th><th>Avg (s)</th><th>Flags</th>
     </tr>`;
     tbody.innerHTML = rows.length
       ? rows
           .map((r) => {
             const caughtTxt = r.total_tasks ? `${r.caught_count} / ${r.total_tasks} (${r.completion_pct}%)` : String(r.caught_count);
             const xpTxt = r.max_xp ? `${r.xp_earned} / ${r.max_xp}` : String(r.xp_earned);
+            const pCnt = Number(r.passed_trials || 0);
+            const fCnt = Number(r.failed_trials || 0);
+            const trialsHtml = (pCnt + fCnt) > 0
+              ? `<span class="pill pill-green">${pCnt}P</span> <span class="pill ${fCnt > 0 ? "pill-red" : "pill-muted"}">${fCnt}F</span>`
+              : '<span class="muted-text">0</span>';
             const flagPill = Number(r.anomaly_count || 0) > 0
               ? `<span class="pill pill-red" title="${escapeHtml(r.anomaly_flags)}">⚠ ${r.anomaly_count}</span>`
               : '<span class="muted-text">-</span>';
@@ -306,6 +313,7 @@
               <td class="mono">${escapeHtml(r.gcp_project_id || "-")}</td>
               <td class="mono">${escapeHtml(caughtTxt)}</td>
               <td class="mono"><strong>${escapeHtml(xpTxt)}</strong></td>
+              <td class="mono">${trialsHtml}</td>
               <td class="mono">${escapeHtml(r.first_try_aces)}</td>
               <td class="mono">${escapeHtml(r.hints_used)}</td>
               <td class="mono">${escapeHtml(r.avg_solve_sec || "-")}</td>
@@ -313,7 +321,7 @@
             </tr>`;
           })
           .join("")
-      : '<tr><td colspan="10" class="muted-text">No grade records match the current filter.</td></tr>';
+      : '<tr><td colspan="11" class="muted-text">No grade records match the current filter.</td></tr>';
   }
 
   function csvSafe(val) {
@@ -338,7 +346,7 @@
     const rows = getFilteredGradeRows();
     const cols = state.gradesDetailed
       ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "mark", "full_marks", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
-      : ["trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "score_pct", "first_try_aces", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "last_completed_at"];
+      : ["trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "last_completed_at"];
     const lines = [cols.join(",")];
     for (const r of rows) {
       lines.push(cols.map((c) => csvSafe(r[c])).join(","));
@@ -369,6 +377,93 @@
     const mode = document.getElementById("filter-grade-mode").value;
     triggerDownload(`gcp_rpg_grades_${mode}.json`, JSON.stringify(rows, null, 2) + "\n", "application/json");
     showToast("success", `Exported ${rows.length} rows to JSON.`);
+  }
+
+  // --- Tab 1B: All Trials (Every Pass & Fail Attempt) ---
+  async function loadTrials(refresh = false) {
+    const game = document.getElementById("filter-trial-game").value;
+    const outcome = document.getElementById("filter-trial-outcome").value;
+    const qs = new URLSearchParams({ game, outcome, refresh: String(refresh), limit: "500" });
+    const data = await apiFetch(`/api/admin/trials?${qs.toString()}`);
+    state.trialsRows = Array.isArray(data.rows) ? data.rows : [];
+    const gameSel = document.getElementById("filter-trial-game");
+    const prevVal = gameSel.value;
+    const games = Array.isArray(data.games) ? data.games : [];
+    gameSel.innerHTML = ['<option value="">All Games</option>']
+      .concat(games.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`))
+      .join("");
+    if (games.includes(prevVal)) gameSel.value = prevVal;
+    renderTrialsTable();
+  }
+
+  function getFilteredTrialRows() {
+    const q = (document.getElementById("filter-trial-search").value || "").trim().toLowerCase();
+    return state.trialsRows.filter((r) => {
+      if (!q) return true;
+      return (
+        String(r.trainer_email || "").toLowerCase().includes(q) ||
+        String(r.user_id || "").toLowerCase().includes(q) ||
+        String(r.gcp_project_id || "").toLowerCase().includes(q) ||
+        String(r.task_id || "").toLowerCase().includes(q) ||
+        String(r.error_summary || "").toLowerCase().includes(q)
+      );
+    });
+  }
+
+  function renderTrialsTable() {
+    const rows = getFilteredTrialRows();
+    const pCnt = rows.filter((r) => r.outcome === "passed").length;
+    const fCnt = rows.filter((r) => r.outcome === "failed").length;
+    document.getElementById("trials-meta").textContent =
+      `Showing ${rows.length} trial(s) — ${pCnt} passed, ${fCnt} failed`;
+    const tbody = document.getElementById("trials-tbody");
+    tbody.innerHTML = rows.length
+      ? rows
+          .map((r) => {
+            const pillCls =
+              r.outcome === "passed"
+                ? "pill-green"
+                : r.outcome === "failed"
+                  ? "pill-red"
+                  : r.outcome === "setup_failed"
+                    ? "pill-amber"
+                    : "pill-muted";
+            const reportLink = isSafeHttpUrl(r.report_url)
+              ? `<a class="report-link" href="${escapeHtml(r.report_url)}" target="_blank" rel="noopener noreferrer">View Pytest Report ↗</a>`
+              : "";
+            const errPreview = r.error_summary
+              ? `<div class="session-error">${escapeHtml(String(r.error_summary).slice(0, 320))}</div>`
+              : "";
+            return `<tr>
+              <td class="mono muted-text">${escapeHtml((r.recorded_at || "").slice(0, 19).replace("T", " "))}</td>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
+              <td class="mono"><div>${escapeHtml(r.game)}</div><div class="muted-text">${escapeHtml(r.task_id)}</div></td>
+              <td class="mono">#${escapeHtml(r.trial_number || 0)}</td>
+              <td><span class="pill ${pillCls}">${escapeHtml(r.outcome)}</span>${r.hint_used ? ' <span class="pill pill-amber">-50%</span>' : ""}</td>
+              <td class="mono">${escapeHtml(r.mark_awarded)} / ${escapeHtml(r.full_marks)}</td>
+              <td class="mono">${r.solve_duration_sec !== "" && r.solve_duration_sec != null ? `${escapeHtml(r.solve_duration_sec)}s` : "-"}</td>
+              <td>${reportLink}${errPreview}</td>
+            </tr>`;
+          })
+          .join("")
+      : '<tr><td colspan="8" class="muted-text">No trial attempts match the current filter.</td></tr>';
+  }
+
+  function exportTrialsCsv() {
+    const rows = getFilteredTrialRows();
+    const cols = ["recorded_at", "trainer_email", "user_id", "gcp_project_id", "game", "task_id", "session_id", "trial_number", "outcome", "passed", "phase", "mark_awarded", "full_marks", "hint_used", "solve_duration_sec", "anomaly_flags", "error_summary", "report_object"];
+    const lines = [cols.join(",")];
+    for (const r of rows) lines.push(cols.map((c) => csvSafe(r[c])).join(","));
+    const game = document.getElementById("filter-trial-game").value || "all";
+    const outcome = document.getElementById("filter-trial-outcome").value || "all";
+    triggerDownload(`gcp_rpg_trials_${game}_${outcome}.csv`, lines.join("\n") + "\n", "text/csv;charset=utf-8");
+    showToast("success", `Exported ${rows.length} trial row(s) to CSV.`);
+  }
+
+  function exportTrialsJson() {
+    const rows = getFilteredTrialRows();
+    triggerDownload("gcp_rpg_trials.json", JSON.stringify(rows, null, 2) + "\n", "application/json");
+    showToast("success", `Exported ${rows.length} trial row(s) to JSON.`);
   }
 
   // --- Tab 2: Config & Games ---
@@ -493,6 +588,7 @@
               <td>${lockHtml}</td>
               <td>
                 <div class="action-stack">
+                  <button class="btn btn-sm btn-secondary" data-action="trials" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button">Trials</button>
                   <button class="btn btn-sm btn-secondary" data-action="sessions" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button">Sessions</button>
                   <button class="btn btn-sm btn-warning" data-action="unlock" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button" ${s.gcp_project_id ? "" : "disabled"}>Unlock Project</button>
                   <button class="btn btn-sm btn-warning" data-action="release" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button" ${s.active_lock ? "" : "disabled"}>Release Lock</button>
@@ -506,6 +602,11 @@
   }
 
   async function handleStudentAction(action, uid, email) {
+    if (action === "trials") {
+      document.getElementById("filter-trial-search").value = email && email !== "(unknown)" ? email : uid;
+      await switchTab("trials");
+      return;
+    }
     if (action === "sessions") {
       document.getElementById("modal-sessions-title").textContent = `Recent Sessions — ${email}`;
       document.getElementById("modal-sessions-sub").textContent = `UID: ${uid}`;
@@ -606,7 +707,7 @@
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === tabName);
     });
-    ["grades", "config", "students", "audit"].forEach((name) => {
+    ["grades", "trials", "config", "students", "audit"].forEach((name) => {
       document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tabName);
     });
     await loadAllActive(false);
@@ -616,6 +717,7 @@
     try {
       await loadOverview(refresh);
       if (state.activeTab === "grades") await loadGrades(refresh);
+      else if (state.activeTab === "trials") await loadTrials(refresh);
       else if (state.activeTab === "config") await loadConfig();
       else if (state.activeTab === "students") await loadStudents(refresh);
       else if (state.activeTab === "audit") await loadAudit();
@@ -664,6 +766,12 @@
     document.getElementById("btn-export-csv").addEventListener("click", exportCurrentCsv);
     document.getElementById("btn-export-detailed-csv").addEventListener("click", exportServerDetailedCsv);
     document.getElementById("btn-export-json").addEventListener("click", exportCurrentJson);
+
+    document.getElementById("filter-trial-game").addEventListener("change", () => loadTrials(false));
+    document.getElementById("filter-trial-outcome").addEventListener("change", () => loadTrials(false));
+    document.getElementById("filter-trial-search").addEventListener("input", renderTrialsTable);
+    document.getElementById("btn-export-trials-csv").addEventListener("click", exportTrialsCsv);
+    document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
     document.getElementById("filter-student-search").addEventListener("input", renderStudentsTable);

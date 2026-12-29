@@ -246,3 +246,82 @@ def test_list_identity_users_falls_back_gracefully_on_403() -> None:
         http_json=lambda *a, **k: (403, {"error": "forbidden"}),
     )
     assert users == {}
+
+
+def test_export_grades_trials_mode_tracks_pass_and_fail() -> None:
+    def fake_http(url: str, *, token: str, project_id: str, method: str = "GET", payload=None):
+        if "accounts:batchGet" in url:
+            return 200, {"users": [{"localId": "u1", "email": "alice@example.edu"}]}
+        if "/documents/accounts?" in url:
+            return 200, {
+                "documents": [
+                    {
+                        "name": ".../accounts/u1",
+                        "fields": {"user_id": _fs_str("u1"), "project_id": _fs_str("alice-lab-01")},
+                    }
+                ]
+            }
+        if "/documents/trial_logs?" in url:
+            return 200, {
+                "documents": [
+                    {
+                        "name": ".../trial_logs/t1",
+                        "fields": {
+                            "user_id": _fs_str("u1"),
+                            "game": _fs_str("game01"),
+                            "task_id": _fs_str("01_alpha"),
+                            "session_id": _fs_str("sess-1"),
+                            "trial_number": _fs_int(1),
+                            "outcome": _fs_str("failed"),
+                            "passed": _fs_bool(False),
+                            "phase": _fs_str("check"),
+                            "mark_awarded": _fs_int(0),
+                            "full_marks": _fs_int(20),
+                            "hint_used": _fs_bool(False),
+                            "error_summary": _fs_str("Bucket not found"),
+                            "recorded_at": _fs_str("2026-12-29T01:00:00+00:00"),
+                        },
+                    },
+                    {
+                        "name": ".../trial_logs/t2",
+                        "fields": {
+                            "user_id": _fs_str("u1"),
+                            "game": _fs_str("game01"),
+                            "task_id": _fs_str("01_alpha"),
+                            "session_id": _fs_str("sess-1"),
+                            "trial_number": _fs_int(2),
+                            "outcome": _fs_str("passed"),
+                            "passed": _fs_bool(True),
+                            "phase": _fs_str("check"),
+                            "mark_awarded": _fs_int(20),
+                            "full_marks": _fs_int(20),
+                            "hint_used": _fs_bool(False),
+                            "error_summary": _fs_str(""),
+                            "recorded_at": _fs_str("2026-12-29T01:02:00+00:00"),
+                        },
+                    },
+                ]
+            }
+        return 404, {}
+
+    all_rows = mod.export_grades(
+        project_id="host-proj-1",
+        trials=True,
+        token="fake-tok",
+        http_json=fake_http,
+    )
+    assert len(all_rows) == 2
+    assert [r["outcome"] for r in all_rows] == ["passed", "failed"]
+
+    failed_rows = mod.export_grades(
+        project_id="host-proj-1",
+        trials=True,
+        outcome="failed",
+        token="fake-tok",
+        http_json=fake_http,
+    )
+    assert len(failed_rows) == 1
+    assert failed_rows[0]["error_summary"] == "Bucket not found"
+    csv_out = mod.format_rows(all_rows, fmt="csv", trials=True)
+    assert "trial_number,outcome,passed" in csv_out
+

@@ -332,3 +332,150 @@ def test_admin_grades_export_and_student_recovery_actions(
     assert "unlock_project_change" in actions
     assert "release_active_lock" in actions
     assert "reset_student_marks" in actions
+
+
+def test_admin_tracks_every_failed_and_passed_trial_across_retries_and_exports_csv(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.delenv("ADMIN_EMAILS", raising=False)
+    monkeypatch.delenv("ADMIN_UIDS", raising=False)
+
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        workflow_resumer=lambda _u, _p: None,
+        signed_url_generator=lambda _b, obj: f"https://signed.example/{obj}",
+    )
+    client = TestClient(app)
+    admin_hdr = {"X-Dev-User": "admin-local"}
+    stu1_hdr = {"X-Dev-User": "student-alice"}
+    stu2_hdr = {"X-Dev-User": "student-bob"}
+
+    store.save_trainer_profile("student-alice", {"email": "alice@school.edu"})
+    store.save_trainer_profile("student-bob", {"email": "bob@school.edu"})
+    assert client.post("/api/gcpaccount", headers=stu1_hdr, json={"project_id": "alice-proj-01"}).status_code == 200
+    assert client.post("/api/gcpaccount", headers=stu2_hdr, json={"project_id": "bob-proj-02"}).status_code == 200
+
+    # Alice starts mission, fails Trial #1, fails Trial #2, then passes Trial #3
+    sid1 = client.post(
+        "/api/mission/start",
+        headers=stu1_hdr,
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    ).json()["session"]["session_id"]
+
+    # Initial ready callback (no failure_detail -> NOT a trial log)
+    assert client.post(
+        "/api/mission/callback",
+        json={"session_id": sid1, "callback_url": "http://localhost/cb/0", "status": "ready"},
+    ).status_code == 200
+    assert len(store.list_all_trial_logs()) == 0
+
+    # Trial #1 submit -> fails -> workflow sends retry callback with failure_detail + report_object
+    assert client.post("/api/mission/submit", headers=stu1_hdr, json={"session_id": sid1}).status_code == 200
+    assert client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid1,
+            "callback_url": "http://localhost/cb/1",
+            "status": "ready",
+            "failure_detail": "AssertionError: Bucket missing",
+            "report_object": "reports/s1/188_check_t1.html",
+        },
+    ).status_code == 200
+
+    # Trial #2 submit -> fails -> retry callback
+    assert client.post("/api/mission/submit", headers=stu1_hdr, json={"session_id": sid1}).status_code == 200
+    assert client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid1,
+            "callback_url": "http://localhost/cb/2",
+            "status": "ready",
+            "failure_detail": "AssertionError: Uniform access disabled",
+            "report_object": "reports/s1/188_check_t2.html",
+        },
+    ).status_code == 200
+
+    # Trial #3 submit -> passes -> mission complete
+    assert client.post("/api/mission/submit", headers=stu1_hdr, json={"session_id": sid1}).status_code == 200
+    assert client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": sid1,
+            "passed": True,
+            "report_object": "reports/s1/188_check_t3.html",
+        },
+    ).status_code == 200
+
+    # Bob starts mission, fails Trial #1, then skips
+    sid2 = client.post(
+        "/api/mission/start",
+        headers=stu2_hdr,
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    ).json()["session"]["session_id"]
+    assert client.post(
+        "/api/mission/callback",
+        json={"session_id": sid2, "callback_url": "http://localhost/cb/b0", "status": "ready"},
+    ).status_code == 200
+    assert client.post("/api/mission/submit", headers=stu2_hdr, json={"session_id": sid2}).status_code == 200
+    assert client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid2,
+            "callback_url": "http://localhost/cb/b1",
+            "status": "ready",
+            "failure_detail": "AssertionError: Wrong region",
+            "report_object": "reports/s2/188_check_t1.html",
+        },
+    ).status_code == 200
+    assert client.post(
+        "/api/mission/complete",
+        json={"session_id": sid2, "passed": False, "failed_phase": "skipped"},
+    ).status_code == 200
+
+    # Admin overview reflects 1 passed check + 3 failed checks across both students
+    ov = client.get("/api/admin/overview?refresh=true", headers=admin_hdr).json()
+    assert ov["counts"]["passed_trials"] == 1
+    assert ov["counts"]["failed_trials"] == 3
+    assert ov["counts"]["total_trials"] == 4
+
+    # Admin gradebook includes pass/fail trial stats per student
+    grades = client.get("/api/admin/grades?game=game01&refresh=true", headers=admin_hdr).json()
+    by_email = {r["trainer_email"]: r for r in grades["rows"]}
+    assert by_email["alice@school.edu"]["total_trials"] == 3
+    assert by_email["alice@school.edu"]["passed_trials"] == 1
+    assert by_email["alice@school.edu"]["failed_trials"] == 2
+    assert by_email["alice@school.edu"]["pass_rate_pct"] == 33.3
+    assert by_email["bob@school.edu"]["caught_count"] == 0
+    assert by_email["bob@school.edu"]["failed_trials"] == 1
+
+    # Admin /api/admin/trials lists all 5 events (2 alice fails + 1 alice pass + 1 bob fail + 1 bob skip)
+    all_trials = client.get("/api/admin/trials?refresh=true", headers=admin_hdr).json()
+    assert all_trials["total"] == 5
+    assert all_trials["passed_count"] == 1
+    assert all_trials["failed_count"] == 3
+    # Every report_object gets a signed report_url
+    alice_t1 = next(
+        r for r in all_trials["rows"] if r["trainer_email"] == "alice@school.edu" and r["trial_number"] == 1
+    )
+    assert alice_t1["outcome"] == "failed"
+    assert "Bucket missing" in alice_t1["error_summary"]
+    assert alice_t1["report_url"] == "https://signed.example/reports/s1/188_check_t1.html"
+
+    # Outcome filter works
+    failed_only = client.get("/api/admin/trials?outcome=failed", headers=admin_hdr).json()
+    assert failed_only["count"] == 3
+    assert all(r["outcome"] == "failed" for r in failed_only["rows"])
+
+    # CSV export includes every trial row
+    csv_resp = client.get("/api/admin/trials?format=csv", headers=admin_hdr)
+    assert csv_resp.status_code == 200
+    parsed = list(csv.DictReader(io.StringIO(csv_resp.text)))
+    assert len(parsed) == 5
+    assert {"passed", "failed", "skipped"} == {r["outcome"] for r in parsed}
+
