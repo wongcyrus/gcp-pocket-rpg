@@ -39,7 +39,7 @@ jobs:
           node --check web-game/sound-engine.js
           node --check web-game/local-ai.js
           node --check tests/e2e_admin_check.mjs
-          node --test tests/utils.test.mjs
+          node --test tests/utils.test.mjs tests/sound-engine.test.mjs
 
       - uses: hashicorp/setup-terraform@v3
         with:

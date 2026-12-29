@@ -4559,7 +4559,13 @@ terraform init && terraform apply -auto-approve`;
 
     const unlockAudioOnGesture = () => {
       ensureAudioReady().then((ctxA) => {
-        if (ctxA && ctxA.state === "running" && state.soundMode === "all" && !document.hidden && !soundEngine.isBgmRunning()) {
+        if (
+          ctxA &&
+          ctxA.state === "running" &&
+          state.soundMode === "all" &&
+          soundEngine.isWindowFocused() &&
+          !soundEngine.isBgmRunning()
+        ) {
           startBgm(getDesiredBgmMode());
         }
       });
@@ -4568,15 +4574,20 @@ terraform init && terraform apply -auto-approve`;
     window.addEventListener("keydown", unlockAudioOnGesture, { capture: true, passive: true });
     window.addEventListener("touchstart", unlockAudioOnGesture, { capture: true, passive: true });
 
-    window.addEventListener("blur", clearMovementKeys);
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
+    const syncAudioFocus = () => {
+      if (!soundEngine.isWindowFocused()) {
         clearMovementKeys();
-        stopBgm();
-      } else if (state.soundMode === "all" && soundEngine.isUnlocked()) {
-        startBgm(getDesiredBgmMode());
+        soundEngine.suspendForFocusLoss();
+      } else {
+        soundEngine.resumeOnFocus();
+        if (state.soundMode === "all" && soundEngine.isUnlocked()) {
+          startBgm(getDesiredBgmMode());
+        }
       }
-    });
+    };
+    window.addEventListener("blur", syncAudioFocus);
+    window.addEventListener("focus", syncAudioFocus);
+    document.addEventListener("visibilitychange", syncAudioFocus);
     window.addEventListener("contextmenu", clearMovementKeys);
     window.addEventListener("compositionstart", clearMovementKeys);
     window.addEventListener("pointerdown", clearMovementKeys);

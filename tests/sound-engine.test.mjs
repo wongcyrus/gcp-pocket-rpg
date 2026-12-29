@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSoundEngine } from "../web-game/sound-engine.js";
+
+function installFakeAudioEnv({ hidden = false, focused = true } = {}) {
+  const events = [];
+  const doc = {
+    hidden,
+    hasFocus: () => focused,
+  };
+  class FakeParam {
+    constructor(val = 0) {
+      this.value = val;
+    }
+    setValueAtTime(v) {
+      this.value = v;
+      events.push({ param: v });
+    }
+    linearRampToValueAtTime(v) {
+      this.value = v;
+    }
+    exponentialRampToValueAtTime(v) {
+      this.value = v;
+    }
+    cancelScheduledValues() {}
+  }
+  class FakeNode {
+    constructor() {
+      this.gain = new FakeParam(1);
+      this.frequency = new FakeParam(440);
+      this.Q = new FakeParam(1);
+      this.detune = new FakeParam(0);
+      this.threshold = new FakeParam(-14);
+      this.knee = new FakeParam(18);
+      this.ratio = new FakeParam(6);
+      this.attack = new FakeParam(0.004);
+      this.release = new FakeParam(0.18);
+    }
+    connect() {}
+    start() {
+      events.push({ start: true });
+    }
+    stop() {}
+  }
+  class FakeAudioContext {
+    constructor() {
+      this.state = "suspended";
+      this.currentTime = 0;
+      this.sampleRate = 44100;
+      this.destination = {};
+      this.suspendCalls = 0;
+      this.resumeCalls = 0;
+      FakeAudioContext.last = this;
+    }
+    createDynamicsCompressor() {
+      return new FakeNode();
+    }
+    createGain() {
+      return new FakeNode();
+    }
+    createBiquadFilter() {
+      return new FakeNode();
+    }
+    createOscillator() {
+      return new FakeNode();
+    }
+    createBuffer(_ch, len) {
+      return { getChannelData: () => new Float32Array(len) };
+    }
+    createBufferSource() {
+      return new FakeNode();
+    }
+    async resume() {
+      this.resumeCalls += 1;
+      this.state = "running";
+    }
+    async suspend() {
+      this.suspendCalls += 1;
+      this.state = "suspended";
+    }
+  }
+  globalThis.document = doc;
+  globalThis.window = { AudioContext: FakeAudioContext };
+  return {
+    events,
+    setState({ nextHidden, nextFocused }) {
+      if (nextHidden !== undefined) doc.hidden = nextHidden;
+      if (nextFocused !== undefined) doc.hasFocus = () => nextFocused;
+    },
+    getCtx: () => FakeAudioContext.last,
+  };
+}
+
+test("soundEngine refuses to start audio or play SFX when tab is hidden or window unfocused", async () => {
+  const env = installFakeAudioEnv({ hidden: false, focused: false });
+  const engine = createSoundEngine({ getMode: () => "all" });
+
+  assert.equal(engine.isWindowFocused(), false);
+  assert.equal(await engine.ensureReady(), null);
+  engine.playSfx("ready");
+  engine.startBgm("overworld");
+  assert.equal(engine.isBgmRunning(), false);
+  assert.equal(env.getCtx(), undefined);
+
+  env.setState({ nextHidden: true, nextFocused: true });
+  assert.equal(engine.isWindowFocused(), false);
+  assert.equal(await engine.ensureReady(), null);
+  engine.startBgm("overworld");
+  assert.equal(engine.isBgmRunning(), false);
+});
+
+test("soundEngine suspends immediately on blur and resumes cleanly on focus", async () => {
+  const env = installFakeAudioEnv({ hidden: false, focused: true });
+  const engine = createSoundEngine({ getMode: () => "all" });
+
+  const ctx = await engine.ensureReady();
+  assert.ok(ctx && ctx.state === "running");
+  assert.equal(engine.isUnlocked(), true);
+
+  engine.startBgm("overworld");
+  assert.equal(engine.isBgmRunning(), true);
+
+  // Window loses focus (even while tab stays visible!)
+  env.setState({ nextFocused: false });
+  engine.suspendForFocusLoss();
+  assert.equal(engine.isBgmRunning(), false);
+  assert.equal(ctx.suspendCalls, 1);
+
+  // SFX fired while unfocused must not resume AudioContext
+  const prevResumes = ctx.resumeCalls;
+  engine.playSfx("ready");
+  assert.equal(ctx.resumeCalls, prevResumes);
+
+  // Window regains focus
+  env.setState({ nextFocused: true });
+  engine.resumeOnFocus();
+  assert.equal(ctx.resumeCalls, prevResumes + 1);
+  engine.stopBgm();
+});

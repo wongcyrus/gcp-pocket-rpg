@@ -23,8 +23,14 @@ export function createSoundEngine({
     return getMode() === "mute";
   }
 
+  function isWindowFocused() {
+    if (typeof document === "undefined") return true;
+    if (document.hidden) return false;
+    return typeof document.hasFocus === "function" ? document.hasFocus() : true;
+  }
+
   function isBgmAllowed() {
-    return getMode() === "all" && !document.hidden;
+    return getMode() === "all" && isWindowFocused();
   }
 
   function ensureGraph() {
@@ -72,9 +78,13 @@ export function createSoundEngine({
   }
 
   async function ensureReady() {
+    if (!isWindowFocused()) return null;
     try {
       const c = ensureGraph();
       if (!c) return null;
+      if (masterGain) {
+        masterGain.gain.setValueAtTime(0.88, c.currentTime);
+      }
       if (c.state === "suspended") {
         await c.resume();
       }
@@ -84,6 +94,46 @@ export function createSoundEngine({
       return c;
     } catch {
       return null;
+    }
+  }
+
+  function suspendForFocusLoss() {
+    stopBgm();
+    if (!ctx) return;
+    if (masterGain) {
+      try {
+        masterGain.gain.cancelScheduledValues(ctx.currentTime);
+        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      } catch {
+        // Ignore scheduling errors while suspending
+      }
+    }
+    if (ctx.state === "running" && typeof ctx.suspend === "function") {
+      try {
+        ctx.suspend().catch(() => {});
+      } catch {
+        // Ignore suspend errors in older browsers
+      }
+    }
+  }
+
+  function resumeOnFocus() {
+    if (!isWindowFocused()) return;
+    if (!ctx) return;
+    if (masterGain) {
+      try {
+        masterGain.gain.cancelScheduledValues(ctx.currentTime);
+        masterGain.gain.setValueAtTime(0.88, ctx.currentTime);
+      } catch {
+        // Ignore scheduling errors while resuming
+      }
+    }
+    if (ctx.state === "suspended" && unlocked && !isMuted() && typeof ctx.resume === "function") {
+      try {
+        ctx.resume().catch(() => {});
+      } catch {
+        // Ignore autoplay rejection; next user gesture will unlock
+      }
     }
   }
 
@@ -115,7 +165,7 @@ export function createSoundEngine({
       bus = "sfx",
     } = {}
   ) {
-    if (!ctx || ctx.state !== "running" || !freq) return;
+    if (!ctx || ctx.state !== "running" || !freq || !isWindowFocused()) return;
     const target = bus === "bgm" ? bgmGain : sfxGain;
     if (!target) return;
     const t0 = ctx.currentTime + delay;
@@ -161,7 +211,7 @@ export function createSoundEngine({
       bus = "sfx",
     } = {}
   ) {
-    if (!ctx || ctx.state !== "running" || !noiseBuffer) return;
+    if (!ctx || ctx.state !== "running" || !noiseBuffer || !isWindowFocused()) return;
     const target = bus === "bgm" ? bgmGain : sfxGain;
     if (!target) return;
     const t0 = ctx.currentTime + delay;
@@ -389,9 +439,9 @@ export function createSoundEngine({
   }
 
   function playSfx(type, opts = {}) {
-    if (isMuted()) return;
+    if (isMuted() || !isWindowFocused()) return;
     ensureReady().then((c) => {
-      if (!c || c.state !== "running") return;
+      if (!c || c.state !== "running" || isMuted() || !isWindowFocused()) return;
 
       switch (type) {
         case "encounter": {
@@ -580,6 +630,9 @@ export function createSoundEngine({
     ensureReady,
     isUnlocked: () => unlocked,
     isBgmRunning: () => Boolean(bgmTimer),
+    isWindowFocused,
+    suspendForFocusLoss,
+    resumeOnFocus,
     startBgm,
     stopBgm,
     playSfx,
