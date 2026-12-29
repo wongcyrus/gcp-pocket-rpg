@@ -736,3 +736,83 @@ def test_admin_completion_time_ranking_gcs_trial_logs_forensics_and_xlsx_export(
         ]
 
 
+def test_admin_endpoints_never_expose_student_account_control_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even a legitimate (or compromised) admin must never see fields that can control student GCP/Auth accounts."""
+    client, store = _make_local_app(monkeypatch)
+    admin_hdr = {"X-Dev-User": "admin-local"}
+
+    store.save_trainer_profile("stu-sec", {"email": "victim@school.edu"})
+    store.save_account(
+        "stu-sec",
+        {
+            "project_id": "victim-lab-99",
+            "region": "us-central1",
+            "impersonate_sa": "secret-grader@victim-lab-99.iam.gserviceaccount.com",
+            "verified_permissions": ["resourcemanager.projects.setIamPolicy", "storage.buckets.create"],
+        },
+    )
+    store.save_session(
+        "sess-sec-1",
+        {
+            "user_id": "stu-sec",
+            "game": "game01",
+            "task_id": "188_gcs_baseline_beginner",
+            "target_project_id": "victim-lab-99",
+            "status": "ready",
+            "impersonate_sa": "secret-grader@victim-lab-99.iam.gserviceaccount.com",
+            "callback_url": "https://workflowexecutions.googleapis.com/v1/secret-cb",
+            "workflow_execution": "projects/p/locations/us-central1/workflows/w/executions/e1",
+            "session_json": {"secret_value": "SUPER_SECRET_LAB_TOKEN", "session_seed": "seed-xyz"},
+        },
+    )
+    store.save_trial_log(
+        {
+            "user_id": "stu-sec",
+            "game": "game01",
+            "task_id": "188_gcs_baseline_beginner",
+            "session_id": "sess-sec-1",
+            "trial_number": 1,
+            "outcome": "failed",
+            "passed": False,
+            "phase": "check",
+            "log_object": "tfstate/sess-sec-1/default.tfstate",
+            "report_object": "tfstate/sess-sec-1/default.tfstate",
+        }
+    )
+
+    forbidden_keys = {
+        "impersonate_sa",
+        "verified_permissions",
+        "callback_url",
+        "workflow_execution",
+        "session_json",
+    }
+
+    students_res = client.get("/api/admin/students?refresh=true", headers=admin_hdr).json()
+    for s in students_res["students"]:
+        assert forbidden_keys.isdisjoint(s.keys())
+        assert "secret-grader@" not in str(s)
+
+    unlock_res = client.post("/api/admin/students/stu-sec/unlock-project", headers=admin_hdr).json()
+    assert forbidden_keys.isdisjoint(unlock_res.keys())
+    assert "account" not in unlock_res
+    assert "secret-grader@" not in str(unlock_res)
+
+    sessions_res = client.get("/api/admin/students/stu-sec/sessions", headers=admin_hdr).json()
+    assert sessions_res["count"] == 1
+    for sess in sessions_res["sessions"]:
+        assert forbidden_keys.isdisjoint(sess.keys())
+        assert "SUPER_SECRET_LAB_TOKEN" not in str(sess)
+        assert "secret-grader@" not in str(sess)
+        assert "secret-cb" not in str(sess)
+
+    # tfstate/ paths must NEVER be signed into URLs even if stored in a trial record
+    trials_res = client.get("/api/admin/trials?refresh=true", headers=admin_hdr).json()
+    row = trials_res["rows"][0]
+    assert row["log_url"] is None
+    assert row["report_url"] is None
+
+
+

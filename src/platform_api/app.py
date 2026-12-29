@@ -3180,10 +3180,11 @@ def create_app(
             if hasattr(backing_store, "list_user_sessions")
             else []
         )
-        formatted = [
-            _format_session_response(s, signed_url_generator=signed_url_generator)
-            for s in raw_sessions
-        ]
+        formatted = []
+        for s in raw_sessions:
+            safe_s = _format_session_response(s, signed_url_generator=signed_url_generator)
+            safe_s.pop("session_json", None)
+            formatted.append(safe_s)
         return {"user_id": target_uid, "count": len(formatted), "sessions": formatted}
 
     @app.post("/api/admin/students/{target_uid}/unlock-project")
@@ -3201,7 +3202,11 @@ def create_app(
             target_uid,
             {"previous_project_id": acct.get("project_id")},
         )
-        return {"user_id": target_uid, "unlocked_for_change": True, "account": updated}
+        return {
+            "user_id": target_uid,
+            "unlocked_for_change": True,
+            "project_id": str(updated.get("project_id") or ""),
+        }
 
     @app.post("/api/admin/students/{target_uid}/release-lock")
     def admin_release_student_lock(
