@@ -187,6 +187,54 @@ def _get_target_access_token(impersonate_sa: str | None = None) -> str:
     return token
 
 
+def _get_blocked_projects() -> set[str]:
+    """Return host, sandbox, and explicitly blocked project IDs that students may never target."""
+    blocked: set[str] = set()
+    for var in ("GCP_HOST_PROJECT_ID", "GCP_SANDBOX_PROJECT_ID"):
+        val = os.getenv(var, "").strip().lower()
+        if val:
+            blocked.add(val)
+    extra = os.getenv("BLOCKED_TARGET_PROJECTS", "").strip()
+    for item in extra.split(","):
+        clean = item.strip().lower()
+        if clean:
+            blocked.add(clean)
+    return blocked
+
+
+_HOST_INTERNAL_ENV_KEYS: tuple[str, ...] = (
+    "GCP_HOST_PROJECT_ID",
+    "GCP_HOST_PROJECT_NUMBER",
+    "GCP_HOST_REGION",
+    "GCP_SANDBOX_PROJECT_ID",
+    "BLOCKED_TARGET_PROJECTS",
+    "GAME_PACKS_BUCKET",
+    "GRADER_REPORTS_BUCKET",
+    "PLATFORM_API_URL",
+    "GRADER_WORKER_URL",
+    "GRADER_WORKFLOW_NAME",
+    "GRADER_WORKER_SA_EMAIL",
+    "STORE_MODE",
+    "FIRESTORE_PROJECT",
+    "AUTH_MODE",
+    "EXAM_MODE",
+    "ALLOW_SELF_SIGNUP",
+    "ALLOW_STUDENT_RESET",
+    "ENCOUNTER_TOKEN_SECRET",
+    "FIREBASE_WEB_API_KEY",
+    "FIREBASE_PROJECT_ID",
+    "FIREBASE_AUTH_DOMAIN",
+    "K_SERVICE",
+    "K_REVISION",
+    "K_CONFIGURATION",
+)
+
+_HOST_INTERNAL_ENV_PREFIXES: tuple[str, ...] = (
+    "FIREBASE_",
+    "ENCOUNTER_",
+)
+
+
 def verify_target_project(
     req: VerifyProjectRequest,
     *,
@@ -197,14 +245,14 @@ def verify_target_project(
     safe_project = validate_project_id(req.target_project_id)
     safe_impersonate_sa = validate_service_account(req.impersonate_sa)
 
-    host_project = os.getenv("GCP_HOST_PROJECT_ID", "").strip()
-    if host_project:
-        if safe_project == host_project:
-            raise ValueError("Refusing to verify platform host project as student target")
-        if safe_impersonate_sa and safe_impersonate_sa.lower().endswith(
-            f"@{host_project.lower()}.iam.gserviceaccount.com"
-        ):
-            raise ValueError("Refusing to impersonate host project service account")
+    blocked_projects = _get_blocked_projects()
+    if safe_project.lower() in blocked_projects:
+        raise ValueError("Refusing to verify platform-managed project as student target")
+    if safe_impersonate_sa and any(
+        safe_impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
+        for bp in blocked_projects
+    ):
+        raise ValueError("Refusing to impersonate platform-managed project service account")
 
     try:
         token = (token_getter or _get_target_access_token)(safe_impersonate_sa)
@@ -457,14 +505,14 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
         raise ValueError(f"Invalid target_region: {req.target_region!r}")
     safe_impersonate_sa = validate_service_account(req.impersonate_sa)
 
-    host_project = os.getenv("GCP_HOST_PROJECT_ID", "").strip()
-    if host_project:
-        if safe_project == host_project:
-            raise ValueError("Refusing to run grader against host project")
-        if safe_impersonate_sa and safe_impersonate_sa.lower().endswith(
-            f"@{host_project.lower()}.iam.gserviceaccount.com"
-        ):
-            raise ValueError("Refusing to impersonate host project service account")
+    blocked_projects = _get_blocked_projects()
+    if safe_project.lower() in blocked_projects:
+        raise ValueError("Refusing to run grader against platform-managed project")
+    if safe_impersonate_sa and any(
+        safe_impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
+        for bp in blocked_projects
+    ):
+        raise ValueError("Refusing to impersonate platform-managed project service account")
 
     tmp_base = Path(os.getenv("STATEFUL_TMP_ROOT", tempfile.gettempdir())) / "gcp-pocket-rpg"
     work_dir = (tmp_base / safe_session).resolve()
@@ -499,6 +547,11 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
 
         report_html = work_dir / f"{safe_task}_{req.phase}.html"
         env = os.environ.copy()
+        for internal_key in _HOST_INTERNAL_ENV_KEYS:
+            env.pop(internal_key, None)
+        for key in list(env.keys()):
+            if key.startswith(_HOST_INTERNAL_ENV_PREFIXES):
+                env.pop(key, None)
         env["GCP_TARGET_PROJECT_ID"] = safe_project
         env["GCP_TARGET_REGION"] = safe_region
         env["GCP_GAME_SESSION_SEED"] = session_seed

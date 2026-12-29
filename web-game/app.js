@@ -1473,7 +1473,7 @@ terraform init && terraform apply -auto-approve`;
   // CloudMon Artwork / Sprite Renderer (real downloaded PNGs with SVG fallback)
   function renderCloudMonSvg(mon) {
     const id = getSpriteIdForMon(mon);
-    return `<img class="mon-art-img" src="./assets/artwork/${id}.png" onerror="this.onerror=null;this.src='./assets/monsters/${id}.png';" alt="${escapeHtml(mon.name)}" />`;
+    return `<img class="mon-art-img" src="./assets/artwork/${id}.png" data-fallback-src="./assets/monsters/${id}.png" alt="${escapeHtml(mon.name)}" />`;
   }
 
   // Lightweight safe Markdown renderer
@@ -1481,7 +1481,9 @@ terraform init && terraform apply -auto-approve`;
     return String(str || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function renderMarkdown(md) {
@@ -1871,8 +1873,19 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("battle-mon-name").textContent = getMonDisplayName(mon);
     document.getElementById("battle-cp").textContent = `Lv.${getMonLevel(mon)} · CP ${getMonCp(mon)}`;
     document.getElementById("battle-caught-pill").classList.toggle("hidden", !mon.caught);
-    document.getElementById("battle-mon-sprite").classList.remove("mon-caught-shrink");
-    document.getElementById("battle-mon-sprite").innerHTML = renderCloudMonSvg(mon);
+    const monSpriteContainer = document.getElementById("battle-mon-sprite");
+    monSpriteContainer.classList.remove("mon-caught-shrink");
+    monSpriteContainer.innerHTML = renderCloudMonSvg(mon);
+    const monArtImg = monSpriteContainer.querySelector("img[data-fallback-src]");
+    if (monArtImg) {
+      monArtImg.addEventListener("error", () => {
+        const fallbackSrc = monArtImg.getAttribute("data-fallback-src");
+        if (fallbackSrc && monArtImg.getAttribute("src") !== fallbackSrc) {
+          monArtImg.removeAttribute("data-fallback-src");
+          monArtImg.src = fallbackSrc;
+        }
+      }, { once: true });
+    }
     document.getElementById("battle-cloudball-anim").classList.add("hidden");
     document.getElementById("battle-cloudball-anim").classList.remove("is-catch-throw");
     stopBattleVfx();
@@ -2221,7 +2234,7 @@ terraform init && terraform apply -auto-approve`;
       }
       updateBattleXpUi();
       renderBriefTab();
-      if (!isExamModeActive()) {
+      if (!isExamModeActive() && (!state.activeMon || state.activeMon.discovered === false)) {
         apiFetch(`/api/dex?game=${encodeURIComponent(state.gameId)}`)
           .then((dexRes) => {
             state.dex = dexRes.cloudmons || [];
@@ -2840,25 +2853,45 @@ terraform init && terraform apply -auto-approve`;
       clearInterval(state.statusPollTimer);
       state.statusPollTimer = null;
     }
+    if (state.statusPollVisHandler) {
+      document.removeEventListener("visibilitychange", state.statusPollVisHandler);
+      state.statusPollVisHandler = null;
+    }
   }
 
   function startSessionStatusPolling(sessionId) {
     stopSessionStatusPolling();
     if (!sessionId) return;
-    state.statusPollTimer = setInterval(async () => {
+    let consecutiveErrors = 0;
+    let inFlight = false;
+    const pollOnce = async () => {
+      if (inFlight) return;
       if (!state.activeSession || state.activeSession.session_id !== sessionId) {
         stopSessionStatusPolling();
         return;
       }
+      if (document.hidden) return;
+      inFlight = true;
       try {
         const res = await apiFetch(`/api/mission/status/${encodeURIComponent(sessionId)}`);
+        consecutiveErrors = 0;
         if (res && res.session) {
           handleSessionUpdate(res.session);
         }
       } catch {
-        // Keep polling transiently if network blips
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 8) {
+          stopSessionStatusPolling();
+        }
+      } finally {
+        inFlight = false;
       }
-    }, 2500);
+    };
+    state.statusPollVisHandler = () => {
+      if (!document.hidden) pollOnce();
+    };
+    document.addEventListener("visibilitychange", state.statusPollVisHandler);
+    state.statusPollTimer = setInterval(pollOnce, 4000);
   }
 
   function handleSessionUpdate(sess, { fromResume = false } = {}) {
@@ -3034,7 +3067,7 @@ terraform init && terraform apply -auto-approve`;
       const hintEl = document.getElementById("battle-report-hint");
       if (isSafeHttpUrl(rUrl)) {
         if (hintEl) {
-          hintEl.innerHTML = `Lab ${escapeHtml(failedPhase)} failed. <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener">View Full Pytest Report</a>`;
+          hintEl.innerHTML = `Lab ${escapeHtml(failedPhase)} failed. <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener noreferrer">View Full Pytest Report</a>`;
         }
         showBattleDiagnostic({
           phaseLabel: formatFailedPhase(failedPhase),
@@ -3175,7 +3208,7 @@ terraform init && terraform apply -auto-approve`;
       const hintEl = document.getElementById("battle-report-hint");
       if (isSafeHttpUrl(rUrl)) {
         if (hintEl) {
-          hintEl.innerHTML = `Deflected! <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener">View Full Pytest Report</a> to see what to fix.`;
+          hintEl.innerHTML = `Deflected! <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener noreferrer">View Full Pytest Report</a> to see what to fix.`;
         }
         showBattleDiagnostic({
           phaseLabel: "Check Failed (Counter-Attacked!)",
@@ -3432,7 +3465,7 @@ terraform init && terraform apply -auto-approve`;
             <div class="dex-card-actions">
               ${
                 reportUrl
-                  ? `<a class="report-link" href="${escapeHtml(reportUrl)}" target="_blank" rel="noopener">View Report</a>`
+                  ? `<a class="report-link" href="${escapeHtml(reportUrl)}" target="_blank" rel="noopener noreferrer">View Report</a>`
                   : `<span class="dex-card-meta">${m.caught ? "Caught" : "Wild"}</span>`
               }
               ${

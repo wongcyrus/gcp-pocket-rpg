@@ -136,7 +136,8 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     )
     monkeypatch.setattr(executions_v1, "ExecutionsClient", lambda: mock_client)
 
-    app = create_app(store=MemoryStore())
+    store = MemoryStore()
+    app = create_app(store=store)
     client = TestClient(app)
 
     client.post(
@@ -153,8 +154,13 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     )
     assert res.status_code == 200
     sess = res.json()["session"]
-    assert sess["workflow_execution"].endswith("/executions/exec-123")
-    assert sess["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
+    assert "workflow_execution" not in sess
+    assert "impersonate_sa" not in sess
+    assert "callback_url" not in sess
+    stored = store.get_session(sess["session_id"])
+    assert stored is not None
+    assert stored["workflow_execution"].endswith("/executions/exec-123")
+    assert stored["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
 
     mock_client.workflow_path.assert_called_once_with(
         "host-rpg-proj-01", "us-central1", "grader-state-machine"
@@ -1887,3 +1893,184 @@ def test_list_games_returns_numbered_packs(client: TestClient) -> None:
     counts = {g["game"]: g["task_count"] for g in data["games"]}
     assert counts["game01"] == 4
     assert counts["game02"] == 26
+
+
+def test_security_blocks_sandbox_and_blocked_target_projects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-proj-1111")
+    monkeypatch.setenv("GCP_SANDBOX_PROJECT_ID", "lab-sandbox-2222")
+    monkeypatch.setenv("BLOCKED_TARGET_PROJECTS", "internal-ops-3333, prod-billing-4444")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None)
+    client = TestClient(app)
+
+    for blocked in ("host-proj-1111", "lab-sandbox-2222", "internal-ops-3333", "prod-billing-4444"):
+        res = client.post("/api/gcpaccount", json={"project_id": blocked})
+        assert res.status_code == 403, f"expected 403 for {blocked}, got {res.status_code}"
+
+    # Even if an account record somehow held a blocked project, /api/mission/start refuses it
+    store.save_account(
+        "trainer-demo",
+        {"project_id": "lab-sandbox-2222", "region": "us-central1"},
+    )
+    start_res = client.post(
+        "/api/mission/start",
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    )
+    assert start_res.status_code == 403
+
+
+def test_security_atomic_submit_and_transient_rollback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    attempts = {"count": 0}
+
+    def flaky_resumer(_url: str, _payload: dict) -> None:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise RuntimeError("transient 503")
+
+    store = MemoryStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None, workflow_resumer=flaky_resumer)
+    client = TestClient(app)
+
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start",
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    ).json()["session"]["session_id"]
+
+    client.post(
+        "/api/mission/callback",
+        json={"session_id": sid, "callback_url": "http://localhost/cb/atomic", "status": "ready"},
+    )
+    # Internal fields must not leak via /api/mission/status or /api/mission/active
+    st = client.get(f"/api/mission/status/{sid}").json()
+    assert "callback_url" not in st
+    assert "workflow_execution" not in st
+    assert "impersonate_sa" not in st
+
+    # First submit hits transient 502 -> rolls status back to 'ready'
+    first = client.post("/api/mission/submit", json={"session_id": sid})
+    assert first.status_code == 502
+    assert store.get_session(sid)["status"] == "ready"
+
+    # Second submit succeeds and transitions status to 'checking'
+    second = client.post("/api/mission/submit", json={"session_id": sid})
+    assert second.status_code == 200
+    assert second.json()["status"] == "checking"
+
+    # Third duplicate submit is rejected atomically with 409
+    third = client.post("/api/mission/submit", json={"session_id": sid})
+    assert third.status_code == 409
+
+
+def test_security_mission_start_rejects_unknown_game_and_task(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(tmp_path))
+
+    app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
+    client = TestClient(app)
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+
+    res = client.post(
+        "/api/mission/start",
+        json={"game": "nonexistent-pack", "task_id": "999_fake_task"},
+    )
+    assert res.status_code == 404
+
+
+def test_firestore_read_write_amplification_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "false")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+
+    class CountingStore(MemoryStore):
+        def __init__(self) -> None:
+            super().__init__()
+            self.counts: dict[str, int] = {}
+
+        def _bump(self, name: str) -> None:
+            self.counts[name] = self.counts.get(name, 0) + 1
+
+        def is_hint_used(self, user_id: str, game: str, task_id: str) -> bool:
+            self._bump("is_hint_used")
+            return super().is_hint_used(user_id, game, task_id)
+
+        def list_hints_used(self, user_id: str, game: str) -> set[str]:
+            self._bump("list_hints_used")
+            return super().list_hints_used(user_id, game)
+
+        def get_mark(self, user_id: str, game: str, task_id: str):
+            self._bump("get_mark")
+            return super().get_mark(user_id, game, task_id)
+
+        def list_marks(self, user_id: str):
+            self._bump("list_marks")
+            return super().list_marks(user_id)
+
+        def is_discovered(self, user_id: str, game: str, task_id: str) -> bool:
+            self._bump("is_discovered")
+            return super().is_discovered(user_id, game, task_id)
+
+        def append_session_timeline(self, session_id: str, event: dict):
+            self._bump("append_session_timeline")
+            return super().append_session_timeline(session_id, event)
+
+    store = CountingStore()
+    app = create_app(store=store, workflow_starter=lambda _s: None, workflow_resumer=lambda _u, _p: None)
+    client = TestClient(app)
+
+    # 1. GET /api/dex on 26-task game02 must use 1 batch list_hints_used, NEVER 26 is_hint_used calls
+    dex_res = client.get("/api/dex?game=game02")
+    assert dex_res.status_code == 200
+    assert dex_res.json()["count"] == 26
+    assert store.counts.get("list_hints_used") == 1
+    assert store.counts.get("is_hint_used", 0) == 0
+
+    # 2. GET /api/mission/brief uses O(1) get_mark + is_discovered instead of list_marks scan
+    store.counts.clear()
+    store.mark_discovered("trainer-demo", "game01", "188_gcs_baseline_beginner")
+    brief_res = client.get("/api/mission/brief?game=game01&task_id=188_gcs_baseline_beginner")
+    assert brief_res.status_code == 200
+    assert store.counts.get("get_mark") == 1
+    assert store.counts.get("is_discovered") == 1
+    assert store.counts.get("list_marks", 0) == 0
+
+    # 3. Mission callback + submit + complete fold timeline into primary write (0 extra append_session_timeline calls)
+    monkeypatch.setenv("EXAM_MODE", "true")
+    client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
+    sid = client.post(
+        "/api/mission/start", json={"game": "game01", "task_id": "188_gcs_baseline_beginner"}
+    ).json()["session"]["session_id"]
+    store.counts.clear()
+    assert client.post(
+        "/api/mission/callback",
+        json={"session_id": sid, "callback_url": "http://localhost/cb/1", "status": "ready"},
+    ).status_code == 200
+    assert client.post("/api/mission/submit", json={"session_id": sid}).status_code == 200
+    assert client.post(
+        "/api/mission/complete", json={"session_id": sid, "passed": True}
+    ).status_code == 200
+    assert store.counts.get("append_session_timeline", 0) == 0
+    tl_steps = [e["step"] for e in (store.get_session(sid) or {}).get("timeline", [])]
+    assert tl_steps == ["session_started", "awaiting_player", "check", "completed"]
+

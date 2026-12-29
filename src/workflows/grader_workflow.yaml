@@ -13,7 +13,7 @@ main:
           - target_region: ${default(map.get(input, "target_region"), "us-central1")}
           - impersonate_sa: ${default(map.get(input, "impersonate_sa"), null)}
           - session_json: ${default(map.get(input, "session_json"), null)}
-          - platform_api_url: ${default(map.get(input, "platform_api_url"), "")}
+          - platform_api_url: ${default(sys.get_env("PLATFORM_API_URL"), default(map.get(input, "platform_api_url"), ""))}
           - wait_seconds: ${default(map.get(input, "wait_timeout_seconds"), 7200)}
           - check_passed: false
           - trial_count: 0

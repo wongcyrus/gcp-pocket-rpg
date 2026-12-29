@@ -365,6 +365,26 @@ def _resolve_workflow_caller(
         raise HTTPException(status_code=401, detail="Invalid workflow OIDC token") from exc
 
 
+_MISSING_GAME_CACHE: dict[str, float] = {}
+_GAMES_LIST_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+_SIGNED_URL_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+
+
+def _get_blocked_projects() -> set[str]:
+    """Return host, sandbox, and explicitly blocked project IDs students may never target."""
+    blocked: set[str] = set()
+    for var in ("GCP_HOST_PROJECT_ID", "GCP_SANDBOX_PROJECT_ID"):
+        val = os.getenv(var, "").strip().lower()
+        if val:
+            blocked.add(val)
+    extra = os.getenv("BLOCKED_TARGET_PROJECTS", "").strip()
+    for item in extra.split(","):
+        clean = item.strip().lower()
+        if clean:
+            blocked.add(clean)
+    return blocked
+
+
 def _resolve_game_dir(game: str = "sample") -> Path | None:
     """Resolve the extracted game directory from LOCAL_PACKS_ROOT or GAME_PACKS_BUCKET."""
     safe_game = validate_safe_id(game, "game")
@@ -378,6 +398,11 @@ def _resolve_game_dir(game: str = "sample") -> Path | None:
     if not bucket_name:
         return None
 
+    cache_key = f"{bucket_name}:{safe_game}"
+    neg_until = _MISSING_GAME_CACHE.get(cache_key, 0.0)
+    if neg_until > time.time():
+        return None
+
     cache_dir = Path(tempfile.gettempdir()) / "pocket_rpg_packs" / safe_game
     for candidate in (cache_dir / "tests" / safe_game, cache_dir / safe_game):
         if candidate.is_dir():
@@ -387,7 +412,17 @@ def _resolve_game_dir(game: str = "sample") -> Path | None:
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     zip_path = cache_dir / f"{safe_game}.zip"
-    storage.Client().bucket(bucket_name).blob(f"{safe_game}.zip").download_to_filename(str(zip_path))
+    try:
+        storage.Client().bucket(bucket_name).blob(f"{safe_game}.zip").download_to_filename(
+            str(zip_path)
+        )
+    except Exception as exc:
+        if type(exc).__name__ == "NotFound" or "404" in str(exc):
+            if len(_MISSING_GAME_CACHE) >= 512:
+                _MISSING_GAME_CACHE.clear()
+            _MISSING_GAME_CACHE[cache_key] = time.time() + 60.0
+            return None
+        raise
     with zipfile.ZipFile(zip_path, "r") as zf:
         cache_resolved = cache_dir.resolve()
         for info in zf.infolist():
@@ -437,10 +472,17 @@ def _load_manifest_meta(game_dir: Path, fallback_game: str) -> dict[str, Any]:
 
 
 def _list_available_games() -> list[dict[str, Any]]:
-    """List available task packs from LOCAL_PACKS_ROOT or GAME_PACKS_BUCKET."""
+    """List available task packs from LOCAL_PACKS_ROOT or GAME_PACKS_BUCKET (with short TTL cache)."""
+    local_root = os.getenv("LOCAL_PACKS_ROOT", "").strip()
+    bucket_name = os.getenv("GAME_PACKS_BUCKET", "").strip()
+    cache_key = f"{local_root}|{bucket_name}"
+    if bucket_name and not local_root:
+        cached = _GAMES_LIST_CACHE.get(cache_key)
+        if cached and cached[0] > time.time():
+            return [dict(g) for g in cached[1]]
+
     seen: set[str] = set()
     games: list[dict[str, Any]] = []
-    local_root = os.getenv("LOCAL_PACKS_ROOT", "").strip()
     if local_root and Path(local_root).is_dir():
         for child in sorted(Path(local_root).iterdir()):
             if child.is_dir() and not child.name.startswith("."):
@@ -452,7 +494,6 @@ def _list_available_games() -> list[dict[str, Any]]:
                     seen.add(safe)
                     games.append(_load_manifest_meta(child, safe))
 
-    bucket_name = os.getenv("GAME_PACKS_BUCKET", "").strip()
     if bucket_name:
         try:
             from google.cloud import storage
@@ -480,6 +521,8 @@ def _list_available_games() -> list[dict[str, Any]]:
     if any(re.match(r"^game\d+$", g["game"], re.IGNORECASE) for g in games):
         games = [g for g in games if g["game"] != "sample"]
     games.sort(key=lambda g: (g["order"], g["game"]))
+    if bucket_name and not local_root:
+        _GAMES_LIST_CACHE[cache_key] = (time.time() + 120.0, [dict(g) for g in games])
     return games
 
 
@@ -722,10 +765,16 @@ def _generate_report_signed_url(
     storage_client: Any | None = None,
     expiration_minutes: int = 15,
 ) -> str | None:
-    """Generate a Cloud Storage V4 signed GET URL for a pytest-html report object."""
+    """Generate a cached Cloud Storage V4 signed GET URL for a pytest-html report object."""
     safe_report = _validate_report_object(report_object)
     if not bucket_name or not safe_report:
         return None
+
+    cache_key = (bucket_name, safe_report)
+    if storage_client is None:
+        cached = _SIGNED_URL_CACHE.get(cache_key)
+        if cached and cached[0] > time.time():
+            return cached[1]
 
     from google.cloud import storage
 
@@ -746,7 +795,18 @@ def _generate_report_signed_url(
         sign_kwargs["service_account_email"] = creds.service_account_email
         sign_kwargs["access_token"] = creds.token
 
-    return str(blob.generate_signed_url(**sign_kwargs))
+    signed = str(blob.generate_signed_url(**sign_kwargs))
+    if storage_client is None:
+        if len(_SIGNED_URL_CACHE) >= 2048:
+            now_ts = time.time()
+            stale = [k for k, (exp, _) in _SIGNED_URL_CACHE.items() if exp <= now_ts]
+            for k in stale:
+                _SIGNED_URL_CACHE.pop(k, None)
+            if len(_SIGNED_URL_CACHE) >= 2048:
+                _SIGNED_URL_CACHE.clear()
+        ttl_s = max(60.0, (expiration_minutes - 5) * 60.0)
+        _SIGNED_URL_CACHE[cache_key] = (time.time() + ttl_s, signed)
+    return signed
 
 
 def _env_int(name: str, default: int) -> int:
@@ -845,6 +905,15 @@ def _record_mission_result(
     if passed and solve_duration_sec is not None and solve_duration_sec < 10.0:
         anomaly_flags.append("ultra_fast_solve")
 
+    timeline_list = list(sess.get("timeline") or [])
+    timeline_list.append(
+        {
+            "step": "completed",
+            "status": status,
+            "at": completed_at,
+            "failed_phase": failed_phase,
+        }
+    )
     session_update: dict[str, Any] = {
         **sess,
         "status": status,
@@ -854,6 +923,7 @@ def _record_mission_result(
         "trials_used": trials_used,
         "encounter_source": encounter_source,
         "anomaly_flags": anomaly_flags,
+        "timeline": timeline_list,
     }
     if failed_phase is not None:
         session_update["failed_phase"] = failed_phase
@@ -872,16 +942,6 @@ def _record_mission_result(
     elif status == "skipped":
         _set_user_cooldown(
             backing_store, user_id, "skip", _env_int("MISSION_SKIP_COOLDOWN_SEC", 60)
-        )
-    if hasattr(backing_store, "append_session_timeline"):
-        backing_store.append_session_timeline(
-            sess["session_id"],
-            {
-                "step": "completed",
-                "status": status,
-                "at": completed_at,
-                "failed_phase": failed_phase,
-            },
         )
     return backing_store.save_mark(
         user_id,
@@ -1053,8 +1113,11 @@ def _format_session_response(
     *,
     signed_url_generator: Any | None = None,
 ) -> dict[str, Any]:
-    """Return a backend-authoritative session payload (trials, buddy_hp, check_failed, report_url)."""
+    """Return a sanitized, backend-authoritative session payload (stripping internal workflow fields)."""
     out = dict(sess)
+    # Never expose internal workflow callback URLs, execution ARNs, or SA details to client browsers
+    for private_key in ("callback_url", "workflow_execution", "impersonate_sa"):
+        out.pop(private_key, None)
     max_trials = int(out.get("max_trials") or 4)
     trials_used = max(0, int(out.get("trials_used") or 0))
     out["max_trials"] = max_trials
@@ -1206,9 +1269,11 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        host_project = os.getenv("GCP_HOST_PROJECT_ID", "").strip()
-        if host_project and project_id == host_project:
-            raise HTTPException(status_code=403, detail="Cannot target the platform host project")
+        blocked_projects = _get_blocked_projects()
+        if project_id.lower() in blocked_projects:
+            raise HTTPException(
+                status_code=403, detail="Cannot target a platform-managed project"
+            )
 
         region = (req.region or "us-central1").strip() or "us-central1"
         if not _REGION_RE.fullmatch(region):
@@ -1221,9 +1286,9 @@ def create_app(
         if impersonate_sa:
             local_mode = _get_auth_mode_http() == "local"
             allow_imp = os.getenv("ALLOW_STUDENT_IMPERSONATION", "").strip().lower() == "true"
-            if (not local_mode and not allow_imp) or (
-                host_project
-                and impersonate_sa.lower().endswith(f"@{host_project.lower()}.iam.gserviceaccount.com")
+            if (not local_mode and not allow_imp) or any(
+                impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
+                for bp in blocked_projects
             ):
                 raise HTTPException(
                     status_code=403, detail="Service account impersonation is not permitted"
@@ -1363,6 +1428,11 @@ def create_app(
         caught_ids = {tid for tid, m in marks_by_task.items() if m.get("passed")}
         progression = _compute_progression(catalog, caught_ids)
         discovered_set = backing_store.list_discovered(user_id, game)
+        hints_set = (
+            backing_store.list_hints_used(user_id, game)
+            if hasattr(backing_store, "list_hints_used")
+            else None
+        )
         exam_mode = _is_exam_mode()
 
         for idx, entry in enumerate(catalog, start=1):
@@ -1372,7 +1442,11 @@ def create_app(
             entry["dex_index"] = idx
             entry["caught"] = is_caught
             entry["mark"] = mark_rec.get("mark", 0) if mark_rec else 0
-            entry["hint_used"] = backing_store.is_hint_used(user_id, game, tid)
+            entry["hint_used"] = (
+                (tid in hints_set)
+                if hints_set is not None
+                else backing_store.is_hint_used(user_id, game, tid)
+            )
             if exam_mode:
                 entry["discovered"] = True
             else:
@@ -1402,6 +1476,10 @@ def create_app(
         if scene not in SCENE_REALMS:
             raise HTTPException(status_code=400, detail=f"Invalid scene: {scene!r}")
         now_ts = time.time()
+        if len(spawns_rate_buckets) >= 5000:
+            stale_u = [u for u, ts_list in spawns_rate_buckets.items() if not any(t >= now_ts - 60.0 for t in ts_list)]
+            for u in stale_u:
+                spawns_rate_buckets.pop(u, None)
         recent = [ts for ts in spawns_rate_buckets.get(user_id, []) if ts >= now_ts - 60.0]
         if len(recent) >= 30:
             raise HTTPException(status_code=429, detail="Too many spawn requests")
@@ -1469,16 +1547,18 @@ def create_app(
         acct = backing_store.get_account(user_id)
         if not acct:
             raise HTTPException(status_code=400, detail="Connect a target GCP project first.")
-        host_project = os.getenv("GCP_HOST_PROJECT_ID", "").strip()
-        if host_project and acct.get("project_id") == host_project:
-            raise HTTPException(status_code=403, detail="Cannot target the platform host project")
+        blocked_projects = _get_blocked_projects()
+        if str(acct.get("project_id") or "").lower() in blocked_projects:
+            raise HTTPException(
+                status_code=403, detail="Cannot target a platform-managed project"
+            )
         acct_sa = acct.get("impersonate_sa")
         if acct_sa:
             local_mode = _get_auth_mode_http() == "local"
             allow_imp = os.getenv("ALLOW_STUDENT_IMPERSONATION", "").strip().lower() == "true"
-            if (not local_mode and not allow_imp) or (
-                host_project
-                and str(acct_sa).lower().endswith(f"@{host_project.lower()}.iam.gserviceaccount.com")
+            if (not local_mode and not allow_imp) or any(
+                str(acct_sa).lower().endswith(f"@{bp}.iam.gserviceaccount.com")
+                for bp in blocked_projects
             ):
                 raise HTTPException(
                     status_code=403, detail="Service account impersonation is not permitted"
@@ -1496,8 +1576,11 @@ def create_app(
 
         catalog = _load_dex_catalog(safe_game)
         target_entry = next((item for item in catalog if item["task_id"] == safe_task), None)
-        if catalog and target_entry is None:
-            raise HTTPException(status_code=404, detail=f"Unknown task_id: {safe_task}")
+        packs_configured = bool(
+            os.getenv("LOCAL_PACKS_ROOT", "").strip() or os.getenv("GAME_PACKS_BUCKET", "").strip()
+        )
+        if (catalog or packs_configured) and target_entry is None:
+            raise HTTPException(status_code=404, detail=f"Unknown game or task_id: {safe_game}/{safe_task}")
 
         marks_by_task = {
             m["task_id"]: m for m in backing_store.list_marks(user_id) if m.get("game") == safe_game
@@ -1661,8 +1744,11 @@ def create_app(
                     status_code=502, detail=f"Failed to start Cloud Workflow: {exc}"
                 ) from exc
             if execution_name:
-                session = backing_store.save_session(
-                    session_id, {**session, "workflow_execution": execution_name}
+                session = (
+                    backing_store.update_session(
+                        session_id, {"workflow_execution": execution_name}
+                    )
+                    or {**session, "workflow_execution": execution_name}
                 )
         return {
             "session": _format_session_response(
@@ -1753,13 +1839,18 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         if not _is_exam_mode():
-            marks_by_task = {
-                m["task_id"]: m
-                for m in backing_store.list_marks(user_id)
-                if m.get("game") == safe_game
-            }
-            is_caught = bool(marks_by_task.get(safe_task, {}).get("passed"))
-            is_discovered = safe_task in backing_store.list_discovered(user_id, safe_game)
+            if hasattr(backing_store, "get_mark") and hasattr(backing_store, "is_discovered"):
+                mark_rec = backing_store.get_mark(user_id, safe_game, safe_task)
+                is_caught = bool(mark_rec and mark_rec.get("passed"))
+                is_discovered = backing_store.is_discovered(user_id, safe_game, safe_task)
+            else:
+                marks_by_task = {
+                    m["task_id"]: m
+                    for m in backing_store.list_marks(user_id)
+                    if m.get("game") == safe_game
+                }
+                is_caught = bool(marks_by_task.get(safe_task, {}).get("passed"))
+                is_discovered = safe_task in backing_store.list_discovered(user_id, safe_game)
             if not (is_caught or is_discovered):
                 if not encounter_token:
                     raise HTTPException(
@@ -1867,19 +1958,21 @@ def create_app(
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             if safe_report is not None:
                 patch["report_object"] = safe_report
-        updated = backing_store.update_session(req.session_id, patch)
+        timeline_ev = (
+            {
+                "step": "awaiting_player",
+                "status": "waiting",
+                "trial": int((existing_sess or {}).get("trials_used") or 0) + 1,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+            if req.status == "ready"
+            else None
+        )
+        updated = backing_store.update_session(
+            req.session_id, patch, timeline_event=timeline_ev
+        )
         if updated is None:
             raise HTTPException(status_code=404, detail="Session not found")
-        if req.status == "ready" and hasattr(backing_store, "append_session_timeline"):
-            backing_store.append_session_timeline(
-                req.session_id,
-                {
-                    "step": "awaiting_player",
-                    "status": "waiting",
-                    "trial": int((existing_sess or {}).get("trials_used") or 0) + 1,
-                    "at": datetime.now(timezone.utc).isoformat(),
-                },
-            )
         return {"session_id": req.session_id, "callback_registered": True}
 
     @app.post("/api/mission/submit")
@@ -1903,11 +1996,6 @@ def create_app(
             )
             return {"caught": passed, "mark": mark_rec}
 
-        if sess.get("status") != "ready" or not callback_url:
-            raise HTTPException(
-                status_code=409,
-                detail="Lab setup is still in progress (or ended). Wait until status is 'ready' before checking.",
-            )
         if _should_enforce_rate_limits():
             now_ts = time.time()
             submit_cd = _env_int("MISSION_SUBMIT_COOLDOWN_SEC", 15)
@@ -1922,6 +2010,25 @@ def create_app(
                 )
             rl["last_submit_at"] = now_ts
             _save_rate_state(backing_store, user_id, rl)
+
+        if hasattr(backing_store, "claim_session_for_submit"):
+            try:
+                sess, callback_url = backing_store.claim_session_for_submit(
+                    req.session_id, user_id
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Session not found") from exc
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Lab setup is still in progress (or ended). Wait until status is 'ready' before checking.",
+                ) from exc
+        elif sess.get("status") != "ready" or not callback_url:
+            raise HTTPException(
+                status_code=409,
+                detail="Lab setup is still in progress (or ended). Wait until status is 'ready' before checking.",
+            )
+
         payload = {"session_id": req.session_id, "user_id": user_id, "submitted": True}
         try:
             if workflow_resumer is not None:
@@ -1937,25 +2044,31 @@ def create_app(
                     "failed_phase": "callback_expired",
                     "failure_detail": msg,
                 },
+                timeline_event={
+                    "step": "completed",
+                    "status": "failed",
+                    "failed_phase": "callback_expired",
+                    "at": datetime.now(timezone.utc).isoformat(),
+                },
             )
             if hasattr(backing_store, "release_active_session_lock"):
                 backing_store.release_active_session_lock(user_id, req.session_id)
-            if hasattr(backing_store, "append_session_timeline"):
-                backing_store.append_session_timeline(
-                    req.session_id,
-                    {
-                        "step": "completed",
-                        "status": "failed",
-                        "failed_phase": "callback_expired",
-                        "at": datetime.now(timezone.utc).isoformat(),
-                    },
-                )
             raise HTTPException(status_code=410, detail=msg) from exc
         except Exception as exc:
+            backing_store.update_session(req.session_id, {"status": "ready"})
             raise HTTPException(
                 status_code=502, detail=f"Failed to resume workflow callback: {exc}"
             ) from exc
         new_trials = int(sess.get("trials_used") or 0) + 1
+        timeline_list = list(sess.get("timeline") or [])
+        timeline_list.append(
+            {
+                "step": "check",
+                "status": "running",
+                "trial": new_trials,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
         updated_sess = backing_store.save_session(
             req.session_id,
             {
@@ -1964,21 +2077,9 @@ def create_app(
                 "failure_detail": None,
                 "last_test_log": None,
                 "trials_used": new_trials,
+                "timeline": timeline_list,
             },
         )
-        if hasattr(backing_store, "append_session_timeline"):
-            updated_sess = (
-                backing_store.append_session_timeline(
-                    req.session_id,
-                    {
-                        "step": "check",
-                        "status": "running",
-                        "trial": new_trials,
-                        "at": datetime.now(timezone.utc).isoformat(),
-                    },
-                )
-                or updated_sess
-            )
         return {
             "session_id": req.session_id,
             "status": "checking",

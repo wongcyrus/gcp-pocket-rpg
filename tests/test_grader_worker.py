@@ -488,7 +488,7 @@ def test_grader_worker_rejects_host_project_host_sa_and_invalid_region(
         },
     )
     assert res_host_proj.status_code == 400
-    assert "host project" in res_host_proj.json()["detail"].lower()
+    assert "platform-managed project" in res_host_proj.json()["detail"].lower()
 
     res_host_sa = client.post(
         "/phase",
@@ -504,7 +504,7 @@ def test_grader_worker_rejects_host_project_host_sa_and_invalid_region(
         },
     )
     assert res_host_sa.status_code == 400
-    assert "host project service account" in res_host_sa.json()["detail"].lower()
+    assert "platform-managed project service account" in res_host_sa.json()["detail"].lower()
 
     res_bad_region = client.post(
         "/phase",
@@ -629,4 +629,88 @@ def test_verify_target_project_checks_project_and_iam_roles(
         json={"target_project_id": "platform-host-2026"},
     )
     assert host_res.status_code == 400
-    assert "host project" in host_res.json()["detail"].lower()
+    assert "platform-managed project" in host_res.json()["detail"].lower() or "host project" in host_res.json()["detail"].lower()
+
+
+def test_grader_worker_blocks_sandbox_project_and_scrubs_host_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack_dir = _setup_pack(tmp_path)
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(pack_dir / "tests"))
+    monkeypatch.setenv("STATEFUL_TMP_ROOT", str(tmp_path / "work"))
+    monkeypatch.setenv("STORE_MODE", "memory")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "platform-host-2026")
+    monkeypatch.setenv("GCP_SANDBOX_PROJECT_ID", "platform-sandbox-9999")
+    monkeypatch.setenv("BLOCKED_TARGET_PROJECTS", "ops-internal-7777")
+    monkeypatch.setenv("FIREBASE_WEB_API_KEY", "secret-firebase-key")
+    monkeypatch.setenv("GRADER_REPORTS_BUCKET", "host-reports-bucket")
+    monkeypatch.setenv("GAME_PACKS_BUCKET", "host-packs-bucket")
+    monkeypatch.setenv("PLATFORM_API_URL", "https://platform-api.internal")
+
+    client = TestClient(worker_mod.app)
+
+    for blocked in ("platform-sandbox-9999", "ops-internal-7777"):
+        v_res = client.post("/verify-project", json={"target_project_id": blocked})
+        assert v_res.status_code == 400
+        p_res = client.post(
+            "/phase",
+            json={
+                "session_id": "sess-blocked-1",
+                "user_id": "trainer-1",
+                "game": "sample",
+                "task_id": "001_demo",
+                "phase": "setup",
+                "target_project_id": blocked,
+            },
+        )
+        assert p_res.status_code == 400
+
+    captured_env: dict[str, str] = {}
+
+    class _NoopBlob:
+        def upload_from_filename(self, *_a, **_k) -> None:
+            return None
+
+        def download_to_filename(self, *_a, **_k) -> None:
+            raise FileNotFoundError("no blob")
+
+    class _NoopBucket:
+        def blob(self, _name: str) -> _NoopBlob:
+            return _NoopBlob()
+
+        def list_blobs(self, prefix: str = "") -> list[Any]:
+            return []
+
+    class _NoopStorage:
+        def bucket(self, _name: str) -> _NoopBucket:
+            return _NoopBucket()
+
+    monkeypatch.setattr(worker_mod, "_get_storage_client", lambda: _NoopStorage())
+
+    def fake_run(cmd, *, cwd, env, capture_output, text, timeout):
+        captured_env.update(env)
+        return SimpleNamespace(returncode=0, stdout="1 passed", stderr="")
+
+    monkeypatch.setattr(worker_mod.subprocess, "run", fake_run)
+    ok = client.post(
+        "/phase",
+        json={
+            "session_id": "sess-scrub-1",
+            "user_id": "trainer-1",
+            "game": "sample",
+            "task_id": "001_demo",
+            "phase": "ready",
+            "target_project_id": "student-gcp-sandbox-01",
+        },
+    )
+    assert ok.status_code == 200
+    for forbidden_key in (
+        "FIREBASE_WEB_API_KEY",
+        "GRADER_REPORTS_BUCKET",
+        "GAME_PACKS_BUCKET",
+        "PLATFORM_API_URL",
+        "GCP_SANDBOX_PROJECT_ID",
+        "BLOCKED_TARGET_PROJECTS",
+    ):
+        assert forbidden_key not in captured_env
+

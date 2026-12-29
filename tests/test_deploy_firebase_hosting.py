@@ -109,6 +109,15 @@ def test_deploy_site_rest_flow_and_headers(tmp_path: Path) -> None:
     assert cfg_headers[1]["glob"] == "/*.{html,js,css}"
     assert cfg_headers[1]["headers"]["Cache-Control"] == "no-cache"
     assert cfg_headers[1]["headers"]["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+    csp = cfg_headers[1]["headers"]["Content-Security-Policy"]
+    assert "https://platform-api-abc.a.run.app" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "object-src 'none'" in csp
+    script_directive = next(p for p in csp.split("; ") if p.startswith("script-src "))
+    assert "'unsafe-inline'" not in script_directive
+    assert cfg_headers[2]["glob"] == "/"
+    assert cfg_headers[2]["headers"]["Content-Security-Policy"] == csp
+    assert cfg_headers[2]["headers"]["X-Frame-Options"] == "DENY"
 
     upload_calls = [c for c in calls if "upload-firebasehosting.googleapis.com" in c["url"]]
     assert len(upload_calls) == 2

@@ -111,11 +111,21 @@ class MemoryStore:
     def get_session(self, session_id: str) -> dict[str, Any] | None:
         return self.sessions.get(session_id)
 
-    def update_session(self, session_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+    def update_session(
+        self,
+        session_id: str,
+        patch: dict[str, Any],
+        *,
+        timeline_event: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         existing = self.sessions.get(session_id)
         if existing is None:
             return None
         payload = {**existing, **patch, "session_id": session_id, "updated_at": _utc_now()}
+        if timeline_event is not None:
+            timeline = list(payload.get("timeline") or [])
+            timeline.append(dict(timeline_event))
+            payload["timeline"] = timeline
         self.sessions[session_id] = payload
         return payload
 
@@ -128,6 +138,24 @@ class MemoryStore:
         payload = {**existing, "timeline": timeline, "session_id": session_id, "updated_at": _utc_now()}
         self.sessions[session_id] = payload
         return payload
+
+    def claim_session_for_submit(
+        self, session_id: str, user_id: str
+    ) -> tuple[dict[str, Any], str]:
+        existing = self.sessions.get(session_id)
+        if existing is None or existing.get("user_id") != user_id:
+            raise KeyError("Session not found")
+        cb_url = str(existing.get("callback_url") or "").strip()
+        if existing.get("status") != "ready" or not cb_url:
+            raise ValueError("Session is not ready for submission")
+        payload = {
+            **existing,
+            "status": "checking",
+            "session_id": session_id,
+            "updated_at": _utc_now(),
+        }
+        self.sessions[session_id] = payload
+        return dict(payload), cb_url
 
     def list_active_sessions(
         self, user_id: str, *, max_age_seconds: int = 7200
@@ -219,8 +247,15 @@ class MemoryStore:
     def is_hint_used(self, user_id: str, game: str, task_id: str) -> bool:
         return f"{user_id}#{game}#{task_id}" in self.hints
 
+    def list_hints_used(self, user_id: str, game: str) -> set[str]:
+        prefix = f"{user_id}#{game}#"
+        return {entry[len(prefix) :] for entry in self.hints if entry.startswith(prefix)}
+
     def mark_discovered(self, user_id: str, game: str, task_id: str) -> None:
         self.discovered.add(f"{user_id}#{game}#{task_id}")
+
+    def is_discovered(self, user_id: str, game: str, task_id: str) -> bool:
+        return f"{user_id}#{game}#{task_id}" in self.discovered
 
     def list_discovered(self, user_id: str, game: str) -> set[str]:
         prefix = f"{user_id}#{game}#"
@@ -231,6 +266,9 @@ class MemoryStore:
         payload = {**data, "user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
         self.marks[key] = payload
         return payload
+
+    def get_mark(self, user_id: str, game: str, task_id: str) -> dict[str, Any] | None:
+        return self.marks.get(f"{user_id}#{game}#{task_id}")
 
     def list_marks(self, user_id: str) -> list[dict[str, Any]]:
         return [v for v in self.marks.values() if v.get("user_id") == user_id]
@@ -339,50 +377,96 @@ class FirestoreStore:
         snap = self.db.collection("sessions").document(session_id).get()
         return snap.to_dict() if snap.exists else None
 
-    def update_session(self, session_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
-        snap = self.db.collection("sessions").document(session_id).get()
-        if not snap.exists:
-            return None
-        existing = snap.to_dict() or {}
-        payload = {**existing, **patch, "session_id": session_id, "updated_at": _utc_now()}
-        self.db.collection("sessions").document(session_id).set(payload, merge=True)
-        return payload
-
-    def append_session_timeline(self, session_id: str, event: dict[str, Any]) -> dict[str, Any] | None:
+    def update_session(
+        self,
+        session_id: str,
+        patch: dict[str, Any],
+        *,
+        timeline_event: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         from google.cloud import firestore
 
         doc_ref = self.db.collection("sessions").document(session_id)
         snap = doc_ref.get()
         if not snap.exists:
             return None
-        doc_ref.set(
-            {
-                "timeline": firestore.ArrayUnion([dict(event)]),
-                "updated_at": _utc_now(),
-            },
-            merge=True,
-        )
-        updated = doc_ref.get()
-        return updated.to_dict() if updated.exists else None
+        existing = snap.to_dict() or {}
+        now = _utc_now()
+        write_payload: dict[str, Any] = {**patch, "session_id": session_id, "updated_at": now}
+        if timeline_event is not None:
+            write_payload["timeline"] = firestore.ArrayUnion([dict(timeline_event)])
+        doc_ref.set(write_payload, merge=True)
+        merged = {**existing, **patch, "session_id": session_id, "updated_at": now}
+        if timeline_event is not None:
+            tl = list(existing.get("timeline") or [])
+            tl.append(dict(timeline_event))
+            merged["timeline"] = tl
+        return merged
+
+    def append_session_timeline(self, session_id: str, event: dict[str, Any]) -> dict[str, Any] | None:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("sessions").document(session_id)
+        try:
+            doc_ref.update(
+                {
+                    "timeline": firestore.ArrayUnion([dict(event)]),
+                    "updated_at": _utc_now(),
+                }
+            )
+        except Exception:
+            return None
+        return {"session_id": session_id}
+
+    def claim_session_for_submit(
+        self, session_id: str, user_id: str
+    ) -> tuple[dict[str, Any], str]:
+        from google.cloud import firestore
+
+        doc_ref = self.db.collection("sessions").document(session_id)
+        transaction = self.db.transaction()
+
+        @firestore.transactional
+        def _txn_claim(txn: Any) -> tuple[dict[str, Any], str]:
+            snap = doc_ref.get(transaction=txn)
+            if not snap.exists:
+                raise KeyError("Session not found")
+            existing = snap.to_dict() or {}
+            if existing.get("user_id") != user_id:
+                raise KeyError("Session not found")
+            cb_url = str(existing.get("callback_url") or "").strip()
+            if existing.get("status") != "ready" or not cb_url:
+                raise ValueError("Session is not ready for submission")
+            now = _utc_now()
+            txn.set(doc_ref, {"status": "checking", "updated_at": now}, merge=True)
+            return {**existing, "status": "checking", "session_id": session_id, "updated_at": now}, cb_url
+
+        return _txn_claim(transaction)
 
     def list_active_sessions(
         self, user_id: str, *, max_age_seconds: int = 7200
     ) -> list[dict[str, Any]]:
+        """O(1) active session lookup via active_locks/{user_id} (avoids scanning full session history)."""
+        lock = self.get_active_session_lock(user_id)
+        if not lock or not lock.get("session_id"):
+            return []
+        session_id = str(lock["session_id"])
+        sess = self.get_session(session_id)
+        if not sess or sess.get("user_id") != user_id:
+            self.release_active_session_lock(user_id, session_id)
+            return []
+        if sess.get("status") not in {"setting_up", "ready", "checking", "cleaning_up"}:
+            self.release_active_session_lock(user_id, session_id)
+            return []
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)
-        docs = self.db.collection("sessions").where("user_id", "==", user_id).stream()
-        active: list[dict[str, Any]] = []
-        for doc in docs:
-            sess = doc.to_dict() or {}
-            if sess.get("status") not in {"setting_up", "ready", "checking", "cleaning_up"}:
-                continue
-            try:
-                updated = datetime.fromisoformat(str(sess.get("updated_at", "")))
-                if updated >= cutoff:
-                    active.append(sess)
-            except Exception:
-                active.append(sess)
-        active.sort(key=lambda s: str(s.get("updated_at") or ""), reverse=True)
-        return active
+        try:
+            updated = datetime.fromisoformat(str(sess.get("updated_at", "")))
+            if updated < cutoff:
+                self.release_active_session_lock(user_id, session_id)
+                return []
+        except Exception:
+            pass
+        return [sess]
 
     def count_active_sessions(
         self, user_id: str, *, max_age_seconds: int = 7200
@@ -479,11 +563,24 @@ class FirestoreStore:
         key = f"{user_id}__{game}__{task_id}"
         return bool(self.db.collection("hints_used").document(key).get().exists)
 
+    def list_hints_used(self, user_id: str, game: str) -> set[str]:
+        docs = self.db.collection("hints_used").where("user_id", "==", user_id).stream()
+        out: set[str] = set()
+        for doc in docs:
+            data = doc.to_dict() or {}
+            if data.get("game") == game and data.get("task_id"):
+                out.add(str(data["task_id"]))
+        return out
+
     def mark_discovered(self, user_id: str, game: str, task_id: str) -> None:
         key = f"{user_id}__{game}__{task_id}"
         self.db.collection("discovered").document(key).set(
             {"user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
         )
+
+    def is_discovered(self, user_id: str, game: str, task_id: str) -> bool:
+        key = f"{user_id}__{game}__{task_id}"
+        return bool(self.db.collection("discovered").document(key).get().exists)
 
     def list_discovered(self, user_id: str, game: str) -> set[str]:
         docs = self.db.collection("discovered").where("user_id", "==", user_id).stream()
@@ -499,6 +596,11 @@ class FirestoreStore:
         payload = {**data, "user_id": user_id, "game": game, "task_id": task_id, "updated_at": _utc_now()}
         self.db.collection("marks").document(key).set(payload, merge=True)
         return payload
+
+    def get_mark(self, user_id: str, game: str, task_id: str) -> dict[str, Any] | None:
+        key = f"{user_id}__{game}__{task_id}"
+        snap = self.db.collection("marks").document(key).get()
+        return snap.to_dict() if snap.exists else None
 
     def list_marks(self, user_id: str) -> list[dict[str, Any]]:
         docs = self.db.collection("marks").where("user_id", "==", user_id).stream()

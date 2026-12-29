@@ -147,13 +147,46 @@ python scripts/reset_trainer.py \
   --email "trainer@example.com"
 ```
 
-### 3. Run Tests & Verification
+### 3. Export Class Grades & Player Levels (CSV / JSON / Markdown)
+Instructors can export every trainer's progress, earned XP, derived **Player Level** (`1 + XP // 20`), Trainer Rank, connected/historical GCP project IDs, first-try aces, hints used, and anti-cheat anomaly flags directly from Firestore + Identity Platform (zero `pip` dependencies required):
+
 ```bash
-# Backend, IAM preflight, project history, workflow/cleanup hardening & deployment unit tests (55 tests)
+# Per-game gradebook CSV (game01, game02, game03, ...)
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --packs-dir "../gcp-game-rule-sample/tests" \
+  --format csv \
+  --output "./grades_by_game.csv"
+
+# Single game filter (e.g. game03) as Markdown table
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --game "game03" \
+  --format markdown
+
+# Combined overall score & player level across all games
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --overall \
+  --format csv \
+  --output "./grades_overall.csv"
+
+# Per-task detailed audit log (one row per trainer + game + task)
+python scripts/export_grades.py \
+  --project-id "<HOST_PROJECT_ID>" \
+  --detailed \
+  --format csv \
+  --output "./grades_detailed.csv"
+```
+
+### 4. Run Tests & Verification
+```bash
+# Backend, IAM preflight, project history, workflow/cleanup hardening, grade export & deployment unit tests
 python -m pytest tests -v
 
-# Validate static task-pack manifest (zero duplicate pokemon_id, valid tiers)
-python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/sample" --check
+# Validate static task-pack manifest (zero duplicate pokemon_id within each game, valid tiers)
+python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/game01" --check
+python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/game02" --check
 
 # Terraform formatting & validation
 terraform -chdir=terraform fmt -check -recursive

@@ -131,6 +131,39 @@ def _upload_blob_with_retry(
         raise RuntimeError(f"Upload failed for {sha256_hash} ({status}): {detail}")
 
 
+def build_csp_header(api_base: str) -> str:
+    """Return a strict Content-Security-Policy header scoped to the deployed API origin."""
+    parsed = urllib.parse.urlparse(str(api_base or "").strip())
+    api_origin = (
+        f"{parsed.scheme}://{parsed.netloc}"
+        if parsed.scheme in {"http", "https"} and parsed.netloc
+        else ""
+    )
+    connect_sources = [
+        "'self'",
+        *([api_origin] if api_origin else []),
+        "https://identitytoolkit.googleapis.com",
+        "https://securetoken.googleapis.com",
+        "https://huggingface.co",
+        "https://*.huggingface.co",
+        "https://*.hf.co",
+        "https://cdn.jsdelivr.net",
+    ]
+    directives = [
+        "default-src 'self'",
+        "script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        f"connect-src {' '.join(connect_sources)}",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'none'",
+    ]
+    return "; ".join(directives)
+
+
 def deploy_site(
     *,
     project: str,
@@ -151,6 +184,14 @@ def deploy_site(
     path_to_hash, hash_to_gz = build_manifest(web_dir, api_base)
 
     # 1. Create version with security & caching headers
+    doc_security_headers = {
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Content-Security-Policy": build_csp_header(api_base),
+    }
     version_payload = {
         "config": {
             "headers": [
@@ -163,13 +204,11 @@ def deploy_site(
                 },
                 {
                     "glob": "/*.{html,js,css}",
-                    "headers": {
-                        "Cache-Control": "no-cache",
-                        "X-Content-Type-Options": "nosniff",
-                        "X-Frame-Options": "DENY",
-                        "Referrer-Policy": "strict-origin-when-cross-origin",
-                        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-                    },
+                    "headers": doc_security_headers,
+                },
+                {
+                    "glob": "/",
+                    "headers": doc_security_headers,
                 },
             ]
         }

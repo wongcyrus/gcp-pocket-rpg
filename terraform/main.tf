@@ -409,6 +409,10 @@ resource "google_cloud_run_v2_service" "grader_worker" {
         value = local.host_project_id
       }
       env {
+        name  = "GCP_SANDBOX_PROJECT_ID"
+        value = local.sandbox_project_id
+      }
+      env {
         name  = "GCP_HOST_PROJECT_NUMBER"
         value = var.create_host_project ? google_project.host[0].number : ""
       }
@@ -488,6 +492,10 @@ resource "google_cloud_run_v2_service" "platform_api" {
       env {
         name  = "GCP_HOST_PROJECT_ID"
         value = local.host_project_id
+      }
+      env {
+        name  = "GCP_SANDBOX_PROJECT_ID"
+        value = local.sandbox_project_id
       }
       env {
         name  = "GCP_HOST_PROJECT_NUMBER"

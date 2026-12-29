@@ -10,7 +10,7 @@ param(
     [bool]$CreateHostProject = $true,
     [string]$HostProjectPrefix = "gcp-pocket-host",
     [string]$ExistingHostProjectId = "",
-    [bool]$CreateSandboxProject = $true,
+    [bool]$CreateSandboxProject = $false,
     [string]$SandboxProjectPrefix = "gcp-pocket-lab",
     [string]$OrgId = "",
     [string]$FolderId = "",

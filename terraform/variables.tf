@@ -18,8 +18,8 @@ variable "existing_host_project_id" {
 
 variable "create_sandbox_project" {
   type        = bool
-  default     = true
-  description = "Create a separate isolated random-suffixed GCP sandbox project for student/lab grading."
+  default     = false
+  description = "Optional: create a separate isolated random-suffixed GCP sandbox project for developer/instructor E2E testing (false by default; real students connect their own GCP lab projects)."
 }
 
 variable "sandbox_project_prefix" {

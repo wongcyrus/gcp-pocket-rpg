@@ -1,7 +1,7 @@
 billing_account                    = "000000-000000-000000"
 create_host_project                = true
 host_project_prefix                = "gcp-pocket-host"
-create_sandbox_project             = true
+create_sandbox_project             = false
 sandbox_project_prefix             = "gcp-pocket-lab"
 grant_sandbox_iam_admin            = true
 region                             = "us-central1"
