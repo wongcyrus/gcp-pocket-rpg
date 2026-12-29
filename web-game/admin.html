@@ -118,6 +118,14 @@
               <option value="overall">Overall Cross-Game</option>
               <option value="detailed">Detailed Per-Task</option>
             </select>
+            <select id="filter-grade-time-weight" aria-label="Time-Ranking Bonus Weight" title="Max bonus marks awarded to the 1st student to complete each task">
+              <option value="0.25">Time Bonus: +25% (1st)</option>
+              <option value="0.50">Time Bonus: +50% (1st)</option>
+              <option value="0.30">Time Bonus: +30% (1st)</option>
+              <option value="0.20">Time Bonus: +20% (1st)</option>
+              <option value="0.10">Time Bonus: +10% (1st)</option>
+              <option value="0">Time Bonus: 0% (Off)</option>
+            </select>
             <input id="filter-grade-search" type="search" placeholder="Filter email, UID, or GCP project..." />
             <label class="checkbox-pill">
               <input id="filter-grade-anomalies" type="checkbox" />
@@ -125,9 +133,10 @@
             </label>
           </div>
           <div class="toolbar-group">
-            <button id="btn-export-csv" class="btn btn-primary" type="button">⬇ Export CSV</button>
+            <button id="btn-export-xlsx" class="btn btn-primary" type="button">📊 Export Excel (.xlsx)</button>
+            <button id="btn-export-csv" class="btn btn-secondary" type="button">⬇ CSV</button>
             <button id="btn-export-detailed-csv" class="btn btn-secondary" type="button">⬇ Detailed CSV</button>
-            <button id="btn-export-json" class="btn btn-secondary" type="button">⬇ Export JSON</button>
+            <button id="btn-export-json" class="btn btn-secondary" type="button">⬇ JSON</button>
           </div>
         </div>
         <div class="table-meta" id="grades-meta">Loading gradebook...</div>
@@ -153,11 +162,16 @@
               <option value="setup_failed">Setup Failed</option>
               <option value="skipped">Skipped</option>
             </select>
-            <input id="filter-trial-search" type="search" placeholder="Search trainer, task, project, or error..." />
+            <input id="filter-trial-search" type="search" placeholder="Search trainer, task, project, flag, or error..." />
+            <label class="checkbox-pill">
+              <input id="filter-trial-flagged" type="checkbox" />
+              <span>Forensic Flagged Only</span>
+            </label>
           </div>
           <div class="toolbar-group">
-            <button id="btn-export-trials-csv" class="btn btn-primary" type="button">⬇ Export Trials CSV</button>
-            <button id="btn-export-trials-json" class="btn btn-secondary" type="button">⬇ Export Trials JSON</button>
+            <button id="btn-export-trials-xlsx" class="btn btn-primary" type="button">📊 Export Trials Excel (.xlsx)</button>
+            <button id="btn-export-trials-csv" class="btn btn-secondary" type="button">⬇ Trials CSV</button>
+            <button id="btn-export-trials-json" class="btn btn-secondary" type="button">⬇ Trials JSON</button>
           </div>
         </div>
         <div class="table-meta" id="trials-meta">Loading trial history...</div>
@@ -170,9 +184,9 @@
                 <th>Game / Task</th>
                 <th>Trial #</th>
                 <th>Outcome</th>
-                <th>Mark</th>
-                <th>Duration</th>
-                <th>Error / Report</th>
+                <th>Duration / Telemetry</th>
+                <th>Forensic Flags</th>
+                <th>GCS Pytest Logs</th>
               </tr>
             </thead>
             <tbody id="trials-tbody"></tbody>

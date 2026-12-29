@@ -143,6 +143,15 @@ import { createSoundEngine } from "./sound-engine.js";
     coachSource: "fallback",
     coachLoading: false,
     activeSession: null,
+    battleTelemetry: {
+      briefCopyCount: 0,
+      briefCopyChars: 0,
+      tabSwitches: 0,
+      focusAwayMs: 0,
+      hiddenSinceMs: null,
+      consoleLinkClicks: 0,
+      aiTutorAsks: 0,
+    },
     statusPollTimer: null,
     cooldownUntil: 0,
     cooldownTimer: null,
@@ -1712,6 +1721,39 @@ terraform init && terraform apply -auto-approve`;
     updateStartButtonCooldownUi();
   }
 
+  function resetBattleTelemetry() {
+    state.battleTelemetry = {
+      briefCopyCount: 0,
+      briefCopyChars: 0,
+      tabSwitches: 0,
+      focusAwayMs: 0,
+      hiddenSinceMs: null,
+      consoleLinkClicks: 0,
+      aiTutorAsks: 0,
+    };
+  }
+
+  function flushBattleHiddenTime() {
+    const bt = state.battleTelemetry;
+    if (bt && bt.hiddenSinceMs != null) {
+      bt.focusAwayMs += Math.max(0, Date.now() - bt.hiddenSinceMs);
+      bt.hiddenSinceMs = null;
+    }
+  }
+
+  function getBattleTelemetrySnapshot() {
+    flushBattleHiddenTime();
+    const bt = state.battleTelemetry || {};
+    return {
+      brief_copy_count: Math.min(500, Math.max(0, Number(bt.briefCopyCount) || 0)),
+      brief_copy_chars: Math.min(200000, Math.max(0, Number(bt.briefCopyChars) || 0)),
+      tab_switches: Math.min(1000, Math.max(0, Number(bt.tabSwitches) || 0)),
+      focus_away_sec: Math.min(86400, Math.round(((Number(bt.focusAwayMs) || 0) / 1000) * 10) / 10),
+      console_link_clicks: Math.min(500, Math.max(0, Number(bt.consoleLinkClicks) || 0)),
+      ai_tutor_asks: Math.min(500, Math.max(0, Number(bt.aiTutorAsks) || 0)),
+    };
+  }
+
   // Encounter / Battle Modal (Direct 3-Step GCP Capture Flow)
   async function startEncounter(
     mon,
@@ -1746,6 +1788,9 @@ terraform init && terraform apply -auto-approve`;
     state.activeEncounterToken = encounterToken || mon.encounter_token || null;
     state.activeEncounterSource = encounterSource || "overworld_sprite";
     state.activeSession = reusingActive || null;
+    if (!reusingActive) {
+      resetBattleTelemetry();
+    }
     state.activeTab = "challenge";
     state.activeDiagnostic = null;
     state.pendingCoachAutoKind = "";
@@ -2226,6 +2271,9 @@ terraform init && terraform apply -auto-approve`;
       const q = String(questionText || "").trim();
       if (!q || state.coachLoading || !state.activeMon) return;
       state.coachLoading = true;
+      if (state.battleTelemetry) {
+        state.battleTelemetry.aiTutorAsks += 1;
+      }
       replyBox.textContent = "Thinking with Gemma 4 / AI Tutor...";
       const sess = state.activeSession;
       const failureDetail =
@@ -2711,7 +2759,10 @@ terraform init && terraform apply -auto-approve`;
     try {
       const res = await apiFetch("/api/mission/submit", {
         method: "POST",
-        body: JSON.stringify({ session_id: state.activeSession.session_id }),
+        body: JSON.stringify({
+          session_id: state.activeSession.session_id,
+          telemetry: getBattleTelemetrySnapshot(),
+        }),
       });
       if (res.status === "checking" || res.callback_sent) {
         if (res.session) {
@@ -4793,6 +4844,38 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("btn-skip-mission").addEventListener("click", handleSkipMission);
     const btnSwitchBuddy = document.getElementById("btn-switch-buddy");
     if (btnSwitchBuddy) btnSwitchBuddy.addEventListener("click", openBuddyPicker);
+
+    // Lightweight forensic behavior telemetry (sent only on Throw CloudBall; zero extra Firestore writes)
+    const briefContentEl = document.getElementById("brief-content");
+    if (briefContentEl) {
+      briefContentEl.addEventListener("copy", () => {
+        if (!state.activeMon || !state.battleTelemetry) return;
+        const sel = window.getSelection ? String(window.getSelection() || "") : "";
+        state.battleTelemetry.briefCopyCount += 1;
+        state.battleTelemetry.briefCopyChars += sel.length;
+      });
+    }
+    const consoleLinksEl = document.getElementById("battle-console-links");
+    if (consoleLinksEl) {
+      consoleLinksEl.addEventListener("click", (e) => {
+        if (!state.activeMon || !state.battleTelemetry) return;
+        const link = e.target && e.target.closest ? e.target.closest("a.gcp-console-link") : null;
+        if (link) state.battleTelemetry.consoleLinkClicks += 1;
+      });
+    }
+    document.addEventListener("visibilitychange", () => {
+      const modal = document.getElementById("modal-battle");
+      const battleOpen = Boolean(modal && !modal.classList.contains("hidden") && state.activeMon);
+      if (!state.battleTelemetry) return;
+      if (document.hidden && battleOpen) {
+        state.battleTelemetry.tabSwitches += 1;
+        if (state.battleTelemetry.hiddenSinceMs == null) {
+          state.battleTelemetry.hiddenSinceMs = Date.now();
+        }
+      } else if (!document.hidden) {
+        flushBattleHiddenTime();
+      }
+    });
 
     // Sign Out & Sign In / Opt-In Sign-Up (Firebase Auth / Identity Platform)
     document.getElementById("btn-sign-out").addEventListener("click", signOutTrainer);

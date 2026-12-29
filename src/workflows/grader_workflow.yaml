@@ -21,6 +21,7 @@ main:
           - failed_phase: ""
           - failure_detail: null
           - best_report: null
+          - best_log: null
           - cleanup_passed: false
           - workflow_error: null
 
@@ -75,6 +76,7 @@ main:
                           assign:
                             - failed_phase: "setup"
                             - best_report: ${default(map.get(setup_res.body, "report_object"), null)}
+                            - best_log: ${default(map.get(setup_res.body, "log_object"), null)}
                             - failure_detail: ${default(map.get(setup_res.body, "stdout_tail"), default(map.get(setup_res.body, "summary"), default(map.get(setup_res.body, "error"), "Setup phase returned passed=false")))}
                       - raise_setup_failure:
                           raise: "setup_failed"
@@ -105,6 +107,7 @@ main:
                           assign:
                             - failed_phase: "ready"
                             - best_report: ${default(map.get(ready_res.body, "report_object"), null)}
+                            - best_log: ${default(map.get(ready_res.body, "log_object"), null)}
                             - failure_detail: ${default(map.get(ready_res.body, "stdout_tail"), default(map.get(ready_res.body, "summary"), default(map.get(ready_res.body, "error"), "Ready phase returned passed=false")))}
                       - raise_ready_failure:
                           raise: "ready_failed"
@@ -150,6 +153,7 @@ main:
                   - trial_count: ${trial_count + 1}
                   - check_passed: ${check_res.body.passed}
                   - best_report: ${default(map.get(check_res.body, "report_object"), null)}
+                  - best_log: ${default(map.get(check_res.body, "log_object"), null)}
 
             - check_failed_phase:
                 switch:
@@ -184,6 +188,7 @@ main:
                                         status: "ready"
                                         failure_detail: ${failure_detail}
                                         report_object: ${best_report}
+                                        log_object: ${best_log}
                                     result: register_res
                     next: await_student_submit
         except:
@@ -250,6 +255,7 @@ main:
                       session_id: ${session_id}
                       passed: ${check_passed}
                       report_object: ${best_report}
+                      log_object: ${best_log}
                       failed_phase: ${failed_phase}
                       failure_detail: ${failure_detail}
                       cleanup_passed: ${cleanup_passed}

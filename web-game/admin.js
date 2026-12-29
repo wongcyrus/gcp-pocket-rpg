@@ -217,12 +217,14 @@
   async function loadGrades(refresh = false) {
     const game = document.getElementById("filter-grade-game").value;
     const mode = document.getElementById("filter-grade-mode").value;
+    const timeWeight = document.getElementById("filter-grade-time-weight").value || "0.25";
     const overall = mode === "overall";
     const detailed = mode === "detailed";
     const qs = new URLSearchParams({
       game,
       overall: String(overall),
       detailed: String(detailed),
+      time_bonus_weight: timeWeight,
       refresh: String(refresh),
     });
     const data = await apiFetch(`/api/admin/grades?${qs.toString()}`);
@@ -265,7 +267,7 @@
 
     if (state.gradesDetailed) {
       thead.innerHTML = `<tr>
-        <th>Trainer</th><th>Game</th><th>Task</th><th>Status</th><th>Mark</th>
+        <th>Trainer</th><th>Game</th><th>Task</th><th>Status</th><th>Time Rank</th><th>Base / Bonus / Final</th>
         <th>Hint</th><th>Trials</th><th>Solve (s)</th><th>Flags</th><th>Completed</th>
       </tr>`;
       tbody.innerHTML = rows.length
@@ -276,7 +278,8 @@
                 <td class="mono">${escapeHtml(r.game)}</td>
                 <td class="mono">${escapeHtml(r.task_id)}</td>
                 <td>${r.passed ? '<span class="pill pill-green">Passed</span>' : '<span class="pill pill-red">Failed</span>'}</td>
-                <td class="mono">${escapeHtml(r.mark)} / ${escapeHtml(r.full_marks)}</td>
+                <td class="mono">${r.task_completion_rank ? `#${escapeHtml(r.task_completion_rank)} / ${escapeHtml(r.task_total_passers)}` : "-"}</td>
+                <td class="mono">${escapeHtml(r.mark)} + ${escapeHtml(r.task_time_bonus)} = <strong>${escapeHtml(r.task_final_score)}</strong></td>
                 <td>${r.hint_used ? '<span class="pill pill-amber">-50%</span>' : "No"}</td>
                 <td class="mono">${escapeHtml(r.trials_used)}</td>
                 <td class="mono">${escapeHtml(r.solve_duration_sec)}</td>
@@ -285,19 +288,31 @@
               </tr>`
             )
             .join("")
-        : '<tr><td colspan="10" class="muted-text">No grade records match the current filter.</td></tr>';
+        : '<tr><td colspan="11" class="muted-text">No grade records match the current filter.</td></tr>';
       return;
     }
 
     thead.innerHTML = `<tr>
-      <th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>GCP Project</th>
-      <th>Caught</th><th>XP</th><th>Trials (P/F)</th><th>Aces</th><th>Hints</th><th>Avg (s)</th><th>Flags</th>
+      <th>Rank</th><th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>Caught</th>
+      <th>Base XP</th><th>Time Bonus</th><th>Final Score</th><th>Avg Task Rank</th><th>Trials (P/F)</th><th>Hints</th><th>Flags</th>
     </tr>`;
     tbody.innerHTML = rows.length
       ? rows
           .map((r) => {
+            const rankBadge = r.game_rank === 1
+              ? '<span class="pill pill-amber">🥇 #1</span>'
+              : r.game_rank === 2
+                ? '<span class="pill pill-blue">🥈 #2</span>'
+                : r.game_rank === 3
+                  ? '<span class="pill pill-green">🥉 #3</span>'
+                  : r.game_rank
+                    ? `<span class="mono">#${escapeHtml(r.game_rank)}</span>`
+                    : '<span class="muted-text">-</span>';
             const caughtTxt = r.total_tasks ? `${r.caught_count} / ${r.total_tasks} (${r.completion_pct}%)` : String(r.caught_count);
             const xpTxt = r.max_xp ? `${r.xp_earned} / ${r.max_xp}` : String(r.xp_earned);
+            const avgRankTxt = r.avg_task_rank !== "" && r.avg_task_rank != null
+              ? `#${escapeHtml(r.avg_task_rank)}${Number(r.first_to_complete_count || 0) > 0 ? ` <span class="pill pill-amber">${escapeHtml(r.first_to_complete_count)}&times;1st</span>` : ""}`
+              : '<span class="muted-text">-</span>';
             const pCnt = Number(r.passed_trials || 0);
             const fCnt = Number(r.failed_trials || 0);
             const trialsHtml = (pCnt + fCnt) > 0
@@ -307,21 +322,22 @@
               ? `<span class="pill pill-red" title="${escapeHtml(r.anomaly_flags)}">⚠ ${r.anomaly_count}</span>`
               : '<span class="muted-text">-</span>';
             return `<tr>
-              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.user_id)}</div></td>
+              <td class="mono">${rankBadge}</td>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
               <td class="mono">${escapeHtml(r.game)}</td>
               <td><span class="pill pill-blue">Lv.${escapeHtml(r.player_level)}</span> <span class="muted-text">${escapeHtml(r.trainer_rank)}</span></td>
-              <td class="mono">${escapeHtml(r.gcp_project_id || "-")}</td>
               <td class="mono">${escapeHtml(caughtTxt)}</td>
-              <td class="mono"><strong>${escapeHtml(xpTxt)}</strong></td>
+              <td class="mono">${escapeHtml(xpTxt)}</td>
+              <td class="mono">+${escapeHtml(r.time_bonus_marks || 0)}</td>
+              <td class="mono"><strong>${escapeHtml(r.final_ranked_score || 0)}</strong></td>
+              <td class="mono">${avgRankTxt}</td>
               <td class="mono">${trialsHtml}</td>
-              <td class="mono">${escapeHtml(r.first_try_aces)}</td>
               <td class="mono">${escapeHtml(r.hints_used)}</td>
-              <td class="mono">${escapeHtml(r.avg_solve_sec || "-")}</td>
               <td>${flagPill}</td>
             </tr>`;
           })
           .join("")
-      : '<tr><td colspan="11" class="muted-text">No grade records match the current filter.</td></tr>';
+      : '<tr><td colspan="12" class="muted-text">No grade records match the current filter.</td></tr>';
   }
 
   function csvSafe(val) {
@@ -330,8 +346,22 @@
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   }
 
+  async function apiFetchBlob(path, _retried = false) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (res.status === 401 && !_retried && !isLocalAuth() && state.refreshToken) {
+      const ok = await refreshFirebaseToken();
+      if (ok) return apiFetchBlob(path, true);
+    }
+    if (!res.ok) {
+      throw new Error(`Export failed (${res.status})`);
+    }
+    return res.blob();
+  }
+
   function triggerDownload(filename, content, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
+    const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -342,11 +372,38 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function exportServerXlsx() {
+    const game = document.getElementById("filter-grade-game").value;
+    const mode = document.getElementById("filter-grade-mode").value;
+    const timeWeight = document.getElementById("filter-grade-time-weight").value || "0.25";
+    const email = (document.getElementById("filter-grade-search").value || "").trim();
+    const anomOnly = document.getElementById("filter-grade-anomalies").checked;
+    const qs = new URLSearchParams({
+      game,
+      email,
+      overall: String(mode === "overall"),
+      anomalies_only: String(anomOnly),
+      time_bonus_weight: timeWeight,
+      format: "xlsx",
+    });
+    try {
+      const blob = await apiFetchBlob(`/api/admin/grades?${qs.toString()}`);
+      triggerDownload(
+        `gcp_rpg_gradebook_${mode === "overall" ? "overall" : (game || "all")}.xlsx`,
+        blob,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      showToast("success", "Downloaded 3-sheet Excel workbook (Final Grades, Per-Task Marks, All Trials & Forensics).");
+    } catch (err) {
+      showToast("error", err.message);
+    }
+  }
+
   function exportCurrentCsv() {
     const rows = getFilteredGradeRows();
     const cols = state.gradesDetailed
-      ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "mark", "full_marks", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
-      : ["trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "last_completed_at"];
+      ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "task_completion_rank", "task_total_passers", "mark", "full_marks", "task_time_bonus", "task_final_score", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
+      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
     const lines = [cols.join(",")];
     for (const r of rows) {
       lines.push(cols.map((c) => csvSafe(r[c])).join(","));
@@ -359,7 +416,8 @@
 
   async function exportServerDetailedCsv() {
     const game = document.getElementById("filter-grade-game").value;
-    const qs = new URLSearchParams({ game, detailed: "true", format: "csv" });
+    const timeWeight = document.getElementById("filter-grade-time-weight").value || "0.25";
+    const qs = new URLSearchParams({ game, detailed: "true", time_bonus_weight: timeWeight, format: "csv" });
     const res = await fetch(`${API_BASE}/api/admin/grades?${qs.toString()}`, {
       headers: buildAuthHeaders(),
     });
@@ -383,7 +441,14 @@
   async function loadTrials(refresh = false) {
     const game = document.getElementById("filter-trial-game").value;
     const outcome = document.getElementById("filter-trial-outcome").value;
-    const qs = new URLSearchParams({ game, outcome, refresh: String(refresh), limit: "500" });
+    const flaggedOnly = document.getElementById("filter-trial-flagged").checked;
+    const qs = new URLSearchParams({
+      game,
+      outcome,
+      flagged_only: String(flaggedOnly),
+      refresh: String(refresh),
+      limit: "500",
+    });
     const data = await apiFetch(`/api/admin/trials?${qs.toString()}`);
     state.trialsRows = Array.isArray(data.rows) ? data.rows : [];
     const gameSel = document.getElementById("filter-trial-game");
@@ -405,6 +470,8 @@
         String(r.user_id || "").toLowerCase().includes(q) ||
         String(r.gcp_project_id || "").toLowerCase().includes(q) ||
         String(r.task_id || "").toLowerCase().includes(q) ||
+        String(r.forensic_flags || "").toLowerCase().includes(q) ||
+        String(r.error_signature || "").toLowerCase().includes(q) ||
         String(r.error_summary || "").toLowerCase().includes(q)
       );
     });
@@ -414,8 +481,9 @@
     const rows = getFilteredTrialRows();
     const pCnt = rows.filter((r) => r.outcome === "passed").length;
     const fCnt = rows.filter((r) => r.outcome === "failed").length;
+    const flgCnt = rows.filter((r) => Boolean(r.forensic_flags)).length;
     document.getElementById("trials-meta").textContent =
-      `Showing ${rows.length} trial(s) — ${pCnt} passed, ${fCnt} failed`;
+      `Showing ${rows.length} trial(s) — ${pCnt} passed, ${fCnt} failed, ${flgCnt} forensic-flagged`;
     const tbody = document.getElementById("trials-tbody");
     tbody.innerHTML = rows.length
       ? rows
@@ -428,30 +496,73 @@
                   : r.outcome === "setup_failed"
                     ? "pill-amber"
                     : "pill-muted";
-            const reportLink = isSafeHttpUrl(r.report_url)
-              ? `<a class="report-link" href="${escapeHtml(r.report_url)}" target="_blank" rel="noopener noreferrer">View Pytest Report ↗</a>`
+            const htmlLink = isSafeHttpUrl(r.report_url)
+              ? `<a class="report-link" href="${escapeHtml(r.report_url)}" target="_blank" rel="noopener noreferrer">Pytest HTML ↗</a>`
               : "";
+            const logLink = isSafeHttpUrl(r.log_url)
+              ? `<a class="report-link" href="${escapeHtml(r.log_url)}" target="_blank" rel="noopener noreferrer">Raw .log ↗</a>`
+              : "";
+            const linksRow = [htmlLink, logLink].filter(Boolean).join(" &middot; ");
             const errPreview = r.error_summary
-              ? `<div class="session-error">${escapeHtml(String(r.error_summary).slice(0, 320))}</div>`
+              ? `<div class="muted-text mono">${escapeHtml(String(r.error_summary).slice(0, 180))}</div>`
               : "";
+            const flagsHtml = r.forensic_flags
+              ? String(r.forensic_flags)
+                  .split(";")
+                  .filter(Boolean)
+                  .map((f) => `<span class="pill pill-red">${escapeHtml(f)}</span>`)
+                  .join(" ")
+              : '<span class="muted-text">-</span>';
+            const telBits = [];
+            if (r.solve_duration_sec !== "" && r.solve_duration_sec != null) telBits.push(`⏱ ${r.solve_duration_sec}s`);
+            if (Number(r.brief_copy_chars || 0) > 0) telBits.push(`📋 ${r.brief_copy_chars}ch`);
+            if (Number(r.tab_switches || 0) > 0) telBits.push(`⇄ ${r.tab_switches}`);
+            if (Number(r.console_link_clicks || 0) > 0) telBits.push(`🔗 ${r.console_link_clicks}`);
+            if (Number(r.ai_tutor_asks || 0) > 0) telBits.push(`✨ ${r.ai_tutor_asks}`);
+            const ipMeta = r.client_ip_hash ? `<div class="mono muted-text">IP:${escapeHtml(r.client_ip_hash)}</div>` : "";
             return `<tr>
               <td class="mono muted-text">${escapeHtml((r.recorded_at || "").slice(0, 19).replace("T", " "))}</td>
-              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div>${ipMeta}</td>
               <td class="mono"><div>${escapeHtml(r.game)}</div><div class="muted-text">${escapeHtml(r.task_id)}</div></td>
               <td class="mono">#${escapeHtml(r.trial_number || 0)}</td>
-              <td><span class="pill ${pillCls}">${escapeHtml(r.outcome)}</span>${r.hint_used ? ' <span class="pill pill-amber">-50%</span>' : ""}</td>
-              <td class="mono">${escapeHtml(r.mark_awarded)} / ${escapeHtml(r.full_marks)}</td>
-              <td class="mono">${r.solve_duration_sec !== "" && r.solve_duration_sec != null ? `${escapeHtml(r.solve_duration_sec)}s` : "-"}</td>
-              <td>${reportLink}${errPreview}</td>
+              <td><span class="pill ${pillCls}">${escapeHtml(r.outcome)}</span>${r.hint_used ? ' <span class="pill pill-amber">-50%</span>' : ""}<div class="mono muted-text">${escapeHtml(r.mark_awarded)}/${escapeHtml(r.full_marks)} XP</div></td>
+              <td class="mono muted-text">${escapeHtml(telBits.join(" · ") || "-")}</td>
+              <td>${flagsHtml}${r.error_signature ? `<div class="mono muted-text">sig:${escapeHtml(r.error_signature)}</div>` : ""}</td>
+              <td><div>${linksRow || '<span class="muted-text">-</span>'}</div>${errPreview}</td>
             </tr>`;
           })
           .join("")
       : '<tr><td colspan="8" class="muted-text">No trial attempts match the current filter.</td></tr>';
   }
 
+  async function exportTrialsXlsx() {
+    const game = document.getElementById("filter-trial-game").value;
+    const outcome = document.getElementById("filter-trial-outcome").value;
+    const flaggedOnly = document.getElementById("filter-trial-flagged").checked;
+    const search = (document.getElementById("filter-trial-search").value || "").trim();
+    const qs = new URLSearchParams({
+      game,
+      outcome,
+      search,
+      flagged_only: String(flaggedOnly),
+      format: "xlsx",
+    });
+    try {
+      const blob = await apiFetchBlob(`/api/admin/trials?${qs.toString()}`);
+      triggerDownload(
+        `gcp_rpg_trials_${game || "all"}_${outcome || "all"}.xlsx`,
+        blob,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      showToast("success", "Downloaded forensic trials Excel workbook (.xlsx).");
+    } catch (err) {
+      showToast("error", err.message);
+    }
+  }
+
   function exportTrialsCsv() {
     const rows = getFilteredTrialRows();
-    const cols = ["recorded_at", "trainer_email", "user_id", "gcp_project_id", "game", "task_id", "session_id", "trial_number", "outcome", "passed", "phase", "mark_awarded", "full_marks", "hint_used", "solve_duration_sec", "anomaly_flags", "error_summary", "report_object"];
+    const cols = ["recorded_at", "trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "session_id", "trial_number", "outcome", "passed", "phase", "mark_awarded", "full_marks", "hint_used", "solve_duration_sec", "since_prev_trial_sec", "brief_copy_count", "brief_copy_chars", "tab_switches", "focus_away_sec", "console_link_clicks", "ai_tutor_asks", "client_ip_hash", "user_agent", "error_signature", "forensic_flags", "error_summary", "log_object", "report_object"];
     const lines = [cols.join(",")];
     for (const r of rows) lines.push(cols.map((c) => csvSafe(r[c])).join(","));
     const game = document.getElementById("filter-trial-game").value || "all";
@@ -761,15 +872,19 @@
 
     document.getElementById("filter-grade-game").addEventListener("change", () => loadGrades(false));
     document.getElementById("filter-grade-mode").addEventListener("change", () => loadGrades(false));
+    document.getElementById("filter-grade-time-weight").addEventListener("change", () => loadGrades(false));
     document.getElementById("filter-grade-search").addEventListener("input", renderGradesTable);
     document.getElementById("filter-grade-anomalies").addEventListener("change", renderGradesTable);
+    document.getElementById("btn-export-xlsx").addEventListener("click", exportServerXlsx);
     document.getElementById("btn-export-csv").addEventListener("click", exportCurrentCsv);
     document.getElementById("btn-export-detailed-csv").addEventListener("click", exportServerDetailedCsv);
     document.getElementById("btn-export-json").addEventListener("click", exportCurrentJson);
 
     document.getElementById("filter-trial-game").addEventListener("change", () => loadTrials(false));
     document.getElementById("filter-trial-outcome").addEventListener("change", () => loadTrials(false));
+    document.getElementById("filter-trial-flagged").addEventListener("change", () => loadTrials(false));
     document.getElementById("filter-trial-search").addEventListener("input", renderTrialsTable);
+    document.getElementById("btn-export-trials-xlsx").addEventListener("click", exportTrialsXlsx);
     document.getElementById("btn-export-trials-csv").addEventListener("click", exportTrialsCsv);
     document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 

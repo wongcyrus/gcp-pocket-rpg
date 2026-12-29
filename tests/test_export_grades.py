@@ -325,3 +325,101 @@ def test_export_grades_trials_mode_tracks_pass_and_fail() -> None:
     csv_out = mod.format_rows(all_rows, fmt="csv", trials=True)
     assert "trial_number,outcome,passed" in csv_out
 
+
+def test_export_grades_time_ranking_and_xlsx_workbook(tmp_path: Path) -> None:
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    for tid in ("01_alpha",):
+        tdir = tmp_path / "game01" / tid
+        tdir.mkdir(parents=True)
+        (tdir / "metadata.json").write_text(
+            json.dumps({"difficulty": "beginner", "full_marks": 20}),
+            encoding="utf-8",
+        )
+
+    def fake_http(url: str, *, token: str, project_id: str, method: str = "GET", payload=None):
+        if "accounts:batchGet" in url:
+            return 200, {
+                "users": [
+                    {"localId": "u1", "email": "alice@example.edu"},
+                    {"localId": "u2", "email": "=bob@example.edu"},
+                ]
+            }
+        if "/documents/accounts?" in url:
+            return 200, {"documents": []}
+        if "/documents/project_history?" in url:
+            return 200, {"documents": []}
+        if "/documents/hints_used?" in url:
+            return 200, {"documents": []}
+        if "/documents/trial_logs?" in url:
+            return 200, {"documents": []}
+        if "/documents/marks?" in url:
+            return 200, {
+                "documents": [
+                    {
+                        "name": ".../marks/u1__game01__01_alpha",
+                        "fields": {
+                            "user_id": _fs_str("u1"),
+                            "game": _fs_str("game01"),
+                            "task_id": _fs_str("01_alpha"),
+                            "passed": _fs_bool(True),
+                            "mark": _fs_int(20),
+                            "full_marks": _fs_int(20),
+                            "hint_used": _fs_bool(False),
+                            "trials_used": _fs_int(1),
+                            "completed_at": _fs_str("2026-12-28T09:00:00+00:00"),
+                        },
+                    },
+                    {
+                        "name": ".../marks/u2__game01__01_alpha",
+                        "fields": {
+                            "user_id": _fs_str("u2"),
+                            "game": _fs_str("game01"),
+                            "task_id": _fs_str("01_alpha"),
+                            "passed": _fs_bool(True),
+                            "mark": _fs_int(20),
+                            "full_marks": _fs_int(20),
+                            "hint_used": _fs_bool(False),
+                            "trials_used": _fs_int(1),
+                            "completed_at": _fs_str("2026-12-28T09:10:00+00:00"),
+                        },
+                    },
+                ]
+            }
+        return 404, {}
+
+    rows = mod.export_grades(
+        project_id="host-proj-1",
+        game="game01",
+        time_bonus_weight=0.25,
+        packs_dirs=[tmp_path],
+        token="fake-tok",
+        http_json=fake_http,
+    )
+    assert [r["user_id"] for r in rows] == ["u1", "u2"]
+    assert rows[0]["game_rank"] == 1
+    assert rows[0]["time_bonus_marks"] == 5.0
+    assert rows[0]["final_ranked_score"] == 25.0
+    assert rows[1]["game_rank"] == 2
+    assert rows[1]["time_bonus_marks"] == 0.0
+    assert rows[1]["final_ranked_score"] == 20.0
+
+    xlsx_bytes, count = mod.export_grades_xlsx(
+        project_id="host-proj-1",
+        game="game01",
+        time_bonus_weight=0.25,
+        packs_dirs=[tmp_path],
+        token="fake-tok",
+        http_json=fake_http,
+    )
+    assert count == 2
+    with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as zf:
+        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+        sheet_names = [el.attrib["name"] for el in wb_root.iter() if el.tag.endswith("sheet")]
+        assert sheet_names == ["Final Grades", "Per-Task Marks", "All Trials & Forensics"]
+        s1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert "'=bob@example.edu" in s1
+        assert "<v>25.0</v>" in s1
+
+

@@ -134,6 +134,7 @@ class PhaseResult(BaseModel):
     exit_code: int
     duration_seconds: float
     report_object: str | None = None
+    log_object: str | None = None
     stdout_tail: str = ""
 
 
@@ -480,15 +481,15 @@ def _delete_tfstate_if_configured(session_id: str) -> int:
 
 
 def _upload_report_if_configured(
-    html_path: Path, session_id: str, task_id: str, phase: str
+    html_path: Path, session_id: str, task_id: str, phase: str, *, ts: str | None = None
 ) -> str | None:
     bucket_name = os.getenv("GRADER_REPORTS_BUCKET", "").strip()
     if not bucket_name or not html_path.exists():
         return None
 
     if phase == "check":
-        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-        object_name = f"reports/{session_id}/{task_id}_check_{ts}.html"
+        stamp = ts or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        object_name = f"reports/{session_id}/{task_id}_check_{stamp}.html"
     else:
         object_name = f"reports/{session_id}/{task_id}_{phase}.html"
     client = _get_storage_client()
@@ -496,6 +497,30 @@ def _upload_report_if_configured(
         str(html_path), content_type="text/html"
     )
     return object_name
+
+
+def _upload_log_if_configured(
+    combined_log: str, session_id: str, task_id: str, phase: str, *, ts: str | None = None
+) -> str | None:
+    """Archive full untruncated Pytest stdout+stderr to GCS bucket (never Firestore DB)."""
+    bucket_name = os.getenv("GRADER_REPORTS_BUCKET", "").strip()
+    text = str(combined_log or "").strip()
+    if not bucket_name or not text:
+        return None
+    stamp = ts or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    if phase == "check":
+        object_name = f"reports/{session_id}/{task_id}_check_{stamp}.log"
+    else:
+        object_name = f"reports/{session_id}/{task_id}_{phase}_{stamp}.log"
+    try:
+        client = _get_storage_client()
+        client.bucket(bucket_name).blob(object_name).upload_from_string(
+            text, content_type="text/plain; charset=utf-8"
+        )
+        return object_name
+    except Exception as exc:  # pragma: no cover - best-effort forensic archival
+        logger.warning("Failed to archive Pytest .log for %s phase=%s: %s", session_id, phase, exc)
+        return None
 
 
 def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
@@ -608,8 +633,14 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
         elif req.phase == "cleanup" and passed:
             _delete_tfstate_if_configured(safe_session)
 
-        report_object = _upload_report_if_configured(report_html, safe_session, safe_task, req.phase)
+        artifact_ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
         combined = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+        report_object = _upload_report_if_configured(
+            report_html, safe_session, safe_task, req.phase, ts=artifact_ts
+        )
+        log_object = _upload_log_if_configured(
+            combined, safe_session, safe_task, req.phase, ts=artifact_ts
+        )
 
         if req.phase == "cleanup":
             cleanup_extra = {
@@ -641,6 +672,8 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
             }
             if report_object:
                 extra["report_object"] = report_object
+            if log_object:
+                extra["log_object"] = log_object
             _update_session_status(
                 safe_session,
                 next_status,
@@ -661,6 +694,7 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
             exit_code=proc.returncode,
             duration_seconds=elapsed,
             report_object=report_object,
+            log_object=log_object,
             stdout_tail=combined[-6000:],
         )
     finally:

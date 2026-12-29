@@ -28,8 +28,11 @@ from src.grader_worker.app import validate_project_id, validate_safe_id, validat
 from src.platform_api.grades import (
     build_grade_rows,
     build_trial_rows,
+    compute_error_signature,
+    format_gradebook_xlsx,
     format_rows_csv,
     format_trials_csv,
+    format_trials_xlsx,
 )
 from src.platform_api.store import (
     MemoryStore,
@@ -141,6 +144,7 @@ class MissionSubmitRequest(BaseModel):
     session_id: str
     passed: bool | None = None
     report_object: str | None = None
+    telemetry: dict[str, Any] | None = None
 
 
 class MissionCallbackRequest(BaseModel):
@@ -149,12 +153,14 @@ class MissionCallbackRequest(BaseModel):
     status: str | None = None
     failure_detail: str | None = None
     report_object: str | None = None
+    log_object: str | None = None
 
 
 class MissionCompleteRequest(BaseModel):
     session_id: str
     passed: bool
     report_object: str | None = None
+    log_object: str | None = None
     failed_phase: str | None = None
     failure_detail: str | None = None
     cleanup_passed: bool | None = None
@@ -939,12 +945,110 @@ def _set_user_cooldown(backing_store: Any, user_id: str, kind: str, seconds: int
     _save_rate_state(backing_store, user_id, rl)
 
 
+def _sanitize_client_telemetry(raw: dict[str, Any] | None) -> dict[str, Any]:
+    """Clamp optional client behavior telemetry to safe bounded numbers."""
+    if not isinstance(raw, dict):
+        return {}
+    def _clamp_int(key: str, hi: int = 100000) -> int:
+        try:
+            return max(0, min(hi, int(raw.get(key) or 0)))
+        except (TypeError, ValueError):
+            return 0
+    def _clamp_float(key: str, hi: float = 86400.0) -> float:
+        try:
+            return round(max(0.0, min(hi, float(raw.get(key) or 0.0))), 1)
+        except (TypeError, ValueError):
+            return 0.0
+    return {
+        "brief_copy_count": _clamp_int("brief_copy_count", 500),
+        "brief_copy_chars": _clamp_int("brief_copy_chars", 500000),
+        "tab_switches": _clamp_int("tab_switches", 5000),
+        "focus_away_sec": _clamp_float("focus_away_sec", 86400.0),
+        "console_link_clicks": _clamp_int("console_link_clicks", 500),
+        "ai_tutor_asks": _clamp_int("ai_tutor_asks", 500),
+    }
+
+
+def _extract_client_fingerprint(request: Request) -> tuple[str, str]:
+    """Return privacy-safe (salted_ip_hash_12, user_agent_160) for peer-collusion forensics."""
+    fwd = str(request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    raw_ip = fwd or (request.client.host if request.client else "")
+    ip_hash = ""
+    if raw_ip:
+        salt = (
+            os.getenv("ENCOUNTER_TOKEN_SECRET", "").strip()
+            or os.getenv("GCP_HOST_PROJECT_ID", "").strip()
+            or "pocket-rpg-salt"
+        ).encode("utf-8")
+        ip_hash = hmac.new(salt, raw_ip.encode("utf-8"), hashlib.sha256).hexdigest()[:12]
+    ua = str(request.headers.get("user-agent") or "").strip()[:160]
+    return ip_hash, ua
+
+
+def _compact_error_preview(raw_text: str, max_len: int = 240) -> str:
+    """Extract a concise 1-line error preview for Firestore; full Pytest logs stay in GCS."""
+    raw = str(raw_text or "").strip()
+    if not raw:
+        return ""
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    key = next(
+        (
+            ln
+            for ln in reversed(lines)
+            if any(
+                tok in ln
+                for tok in (
+                    "AssertionError",
+                    "NotFound",
+                    "Forbidden",
+                    "PermissionDenied",
+                    "BadRequest",
+                    "InvalidArgument",
+                    "Error:",
+                    "FAILED ",
+                )
+            )
+        ),
+        lines[-1] if lines else raw,
+    )
+    clean = re.sub(r"\s+", " ", key).strip()
+    return clean[:max_len]
+
+
+def _upload_trial_log_to_gcs(
+    session_id: str,
+    trial_num: int,
+    phase: str,
+    raw_text: str,
+) -> str | None:
+    """Persist full raw Pytest log text in GCS bucket (not Firestore) and return its object path."""
+    text = str(raw_text or "").strip()
+    bucket_name = os.getenv("GRADER_REPORTS_BUCKET", "").strip()
+    if not text or not bucket_name:
+        return None
+    try:
+        from google.cloud import storage
+
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        safe_sess = re.sub(r"[^A-Za-z0-9_-]", "_", str(session_id or "sess"))
+        safe_phase = re.sub(r"[^A-Za-z0-9_-]", "_", str(phase or "check"))
+        obj_name = f"reports/{safe_sess}/trial_t{int(trial_num)}_{safe_phase}_{ts}.log"
+        storage.Client().bucket(bucket_name).blob(obj_name).upload_from_string(
+            text[-65536:], content_type="text/plain; charset=utf-8"
+        )
+        return obj_name
+    except Exception as exc:
+        logger.warning("Failed to archive Pytest trial log to GCS for %s: %s", session_id, exc)
+        return None
+
+
 def _record_mission_result(
     backing_store: Any,
     sess: dict[str, Any],
     *,
     passed: bool,
     report_object: str | None = None,
+    log_object: str | None = None,
     failed_phase: str | None = None,
     failure_detail: str | None = None,
     cleanup_passed: bool | None = None,
@@ -952,9 +1056,11 @@ def _record_mission_result(
     user_id = sess["user_id"]
     hint_used = backing_store.is_hint_used(user_id, sess["game"], sess["task_id"])
     full_marks = 20
+    task_difficulty = "beginner"
     for item in _load_dex_catalog(sess["game"]):
         if item["task_id"] == sess["task_id"]:
             full_marks = int(item["full_marks"])
+            task_difficulty = str(item.get("difficulty") or "beginner").lower()
             break
 
     awarded = (full_marks // 2 if hint_used else full_marks) if passed else 0
@@ -1025,19 +1131,49 @@ def _record_mission_result(
         else:
             outcome = "failed"
             trial_phase = "check"
-        err_text = (
-            str(failure_detail or sess.get("failure_detail") or "")[-1200:]
-            if not passed
-            else ""
+        raw_full_log = str(
+            failure_detail or sess.get("last_test_log") or sess.get("failure_detail") or ""
         )
+        trial_num = max(1, trials_used) if trial_phase == "check" else trials_used
+        resolved_log_object = (
+            log_object
+            or (
+                _validate_report_object(sess.get("log_object"))
+                if sess.get("log_object")
+                else None
+            )
+            or (
+                _upload_trial_log_to_gcs(sess["session_id"], trial_num, trial_phase, raw_full_log)
+                if raw_full_log
+                else None
+            )
+        )
+        err_text = _compact_error_preview(raw_full_log) if not passed else ""
+        since_prev_sec: float | None = None
+        prev_t_ts = sess.get("last_trial_recorded_at")
+        if prev_t_ts:
+            try:
+                since_prev_sec = round(
+                    max(
+                        0.0,
+                        (
+                            datetime.fromisoformat(completed_at)
+                            - datetime.fromisoformat(str(prev_t_ts))
+                        ).total_seconds(),
+                    ),
+                    2,
+                )
+            except Exception:
+                since_prev_sec = None
         backing_store.save_trial_log(
             {
                 "user_id": user_id,
                 "game": sess["game"],
                 "task_id": sess["task_id"],
+                "difficulty": task_difficulty,
                 "session_id": sess["session_id"],
                 "target_project_id": str(sess.get("target_project_id") or ""),
-                "trial_number": max(1, trials_used) if trial_phase == "check" else trials_used,
+                "trial_number": trial_num,
                 "outcome": outcome,
                 "passed": bool(passed),
                 "phase": trial_phase,
@@ -1045,8 +1181,14 @@ def _record_mission_result(
                 "full_marks": full_marks,
                 "hint_used": hint_used,
                 "solve_duration_sec": solve_duration_sec,
+                "since_prev_trial_sec": since_prev_sec,
+                "telemetry": dict(sess.get("last_submit_telemetry") or {}),
+                "client_ip_hash": str(sess.get("last_client_ip_hash") or sess.get("client_ip_hash") or ""),
+                "user_agent": str(sess.get("last_user_agent") or sess.get("user_agent") or ""),
                 "anomaly_flags": anomaly_flags,
+                "error_signature": compute_error_signature(raw_full_log) if not passed else "",
                 "error_summary": err_text,
+                "log_object": resolved_log_object,
                 "report_object": report_object,
                 "encounter_source": encounter_source,
                 "recorded_at": completed_at,
@@ -1235,7 +1377,16 @@ def _format_session_response(
     """Return a sanitized, backend-authoritative session payload (stripping internal workflow fields)."""
     out = dict(sess)
     # Never expose internal workflow callback URLs, execution ARNs, or SA details to client browsers
-    for private_key in ("callback_url", "workflow_execution", "impersonate_sa"):
+    for private_key in (
+        "callback_url",
+        "workflow_execution",
+        "impersonate_sa",
+        "client_ip_hash",
+        "user_agent",
+        "last_client_ip_hash",
+        "last_user_agent",
+        "last_submit_telemetry",
+    ):
         out.pop(private_key, None)
     max_trials = int(out.get("max_trials") or 4)
     trials_used = max(0, int(out.get("trials_used") or 0))
@@ -2026,6 +2177,7 @@ def create_app(
             project_id=acct["project_id"],
             gcp_region=acct["region"],
         )
+        start_ip_hash, start_ua = _extract_client_fingerprint(request)
         session = backing_store.save_session(
             session_id,
             {
@@ -2035,6 +2187,8 @@ def create_app(
                 "target_project_id": acct["project_id"],
                 "target_region": acct["region"],
                 "impersonate_sa": acct.get("impersonate_sa"),
+                "client_ip_hash": start_ip_hash,
+                "user_agent": start_ua,
                 "status": "setting_up",
                 "hint_used": hint_used,
                 "encounter_source": req.encounter_source,
@@ -2290,6 +2444,14 @@ def create_app(
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             if safe_report is not None:
                 patch["report_object"] = safe_report
+        safe_cb_log: str | None = None
+        if req.log_object is not None:
+            try:
+                safe_cb_log = _validate_report_object(req.log_object)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if safe_cb_log is not None:
+                patch["log_object"] = safe_cb_log
         timeline_ev = (
             {
                 "step": "awaiting_player",
@@ -2329,18 +2491,44 @@ def create_app(
                 except Exception:
                     elapsed_sec = None
             full_marks = 20
+            task_difficulty = "beginner"
             for item in _load_dex_catalog(str(updated.get("game") or "sample")):
                 if item["task_id"] == updated.get("task_id"):
                     full_marks = int(item["full_marks"])
+                    task_difficulty = str(item.get("difficulty") or "beginner").lower()
                     break
+            raw_fail_log = str(req.failure_detail)
+            trial_num = max(1, int(updated.get("trials_used") or 1))
+            log_object = (
+                safe_cb_log
+                or _upload_trial_log_to_gcs(req.session_id, trial_num, "check", raw_fail_log)
+            )
+            since_prev_sec: float | None = None
+            prev_t_ts = updated.get("last_trial_recorded_at")
+            if prev_t_ts:
+                try:
+                    since_prev_sec = round(
+                        max(
+                            0.0,
+                            (
+                                datetime.fromisoformat(now_iso)
+                                - datetime.fromisoformat(str(prev_t_ts))
+                            ).total_seconds(),
+                        ),
+                        2,
+                    )
+                except Exception:
+                    since_prev_sec = None
+            backing_store.update_session(req.session_id, {"last_trial_recorded_at": now_iso})
             backing_store.save_trial_log(
                 {
                     "user_id": str(updated.get("user_id") or ""),
                     "game": str(updated.get("game") or ""),
                     "task_id": str(updated.get("task_id") or ""),
+                    "difficulty": task_difficulty,
                     "session_id": req.session_id,
                     "target_project_id": str(updated.get("target_project_id") or ""),
-                    "trial_number": max(1, int(updated.get("trials_used") or 1)),
+                    "trial_number": trial_num,
                     "outcome": "failed",
                     "passed": False,
                     "phase": "check",
@@ -2352,8 +2540,18 @@ def create_app(
                         str(updated.get("task_id") or ""),
                     ),
                     "solve_duration_sec": elapsed_sec,
+                    "since_prev_trial_sec": since_prev_sec,
+                    "telemetry": dict(updated.get("last_submit_telemetry") or {}),
+                    "client_ip_hash": str(
+                        updated.get("last_client_ip_hash") or updated.get("client_ip_hash") or ""
+                    ),
+                    "user_agent": str(
+                        updated.get("last_user_agent") or updated.get("user_agent") or ""
+                    ),
                     "anomaly_flags": [],
-                    "error_summary": str(req.failure_detail)[-1200:],
+                    "error_signature": compute_error_signature(raw_fail_log),
+                    "error_summary": _compact_error_preview(raw_fail_log),
+                    "log_object": log_object,
                     "report_object": patch.get("report_object"),
                     "encounter_source": str(updated.get("encounter_source") or "overworld_sprite"),
                     "recorded_at": now_iso,
@@ -2363,11 +2561,16 @@ def create_app(
 
     @app.post("/api/mission/submit")
     def submit_mission(
-        req: MissionSubmitRequest, user_id: str = Depends(_resolve_user_id)
+        req: MissionSubmitRequest,
+        request: Request,
+        user_id: str = Depends(_resolve_user_id),
     ) -> dict[str, Any]:
         sess = backing_store.get_session(req.session_id)
         if not sess or sess.get("user_id") != user_id:
             raise HTTPException(status_code=404, detail="Session not found")
+
+        submit_ip_hash, submit_ua = _extract_client_fingerprint(request)
+        clean_telemetry = _sanitize_client_telemetry(req.telemetry)
 
         callback_url = sess.get("callback_url")
         if req.passed is not None:
@@ -2376,7 +2579,13 @@ def create_app(
                     status_code=403, detail="Direct score submission is disabled in production"
                 )
             passed = bool(req.passed)
-            updated_sess = {**sess, "trials_used": int(sess.get("trials_used") or 0) + 1}
+            updated_sess = {
+                **sess,
+                "trials_used": int(sess.get("trials_used") or 0) + 1,
+                "last_submit_telemetry": clean_telemetry,
+                "last_client_ip_hash": submit_ip_hash,
+                "last_user_agent": submit_ua,
+            }
             mark_rec = _record_mission_result(
                 backing_store, updated_sess, passed=passed, report_object=req.report_object
             )
@@ -2463,6 +2672,9 @@ def create_app(
                 "failure_detail": None,
                 "last_test_log": None,
                 "trials_used": new_trials,
+                "last_submit_telemetry": clean_telemetry,
+                "last_client_ip_hash": submit_ip_hash,
+                "last_user_agent": submit_ua,
                 "timeline": timeline_list,
             },
         )
@@ -2486,6 +2698,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="Session not found")
         try:
             safe_report = _validate_report_object(req.report_object)
+            safe_log = _validate_report_object(req.log_object)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         mark_rec = _record_mission_result(
@@ -2493,6 +2706,7 @@ def create_app(
             sess,
             passed=req.passed,
             report_object=safe_report,
+            log_object=safe_log,
             failed_phase=req.failed_phase,
             failure_detail=req.failure_detail,
             cleanup_passed=req.cleanup_passed,
@@ -2677,6 +2891,7 @@ def create_app(
         detailed: bool = False,
         anomalies_only: bool = False,
         include_empty: bool = True,
+        time_bonus_weight: float = 0.25,
         refresh: bool = False,
         format: str = "json",
         _admin: dict[str, Any] = Depends(_resolve_admin_user),
@@ -2695,6 +2910,7 @@ def create_app(
             overall=overall,
             detailed=detailed,
             include_empty=include_empty,
+            time_bonus_weight=time_bonus_weight,
         )
         if anomalies_only:
             rows = [
@@ -2702,7 +2918,8 @@ def create_app(
                 for r in rows
                 if (int(r.get("anomaly_count") or 0) > 0) or bool(r.get("anomaly_flags"))
             ]
-        if format.strip().lower() == "csv":
+        fmt_low = format.strip().lower()
+        if fmt_low == "csv":
             csv_body = format_rows_csv(rows, detailed=detailed)
             fname = (
                 f"gcp_rpg_grades_{'detailed' if detailed else ('overall' if overall else (game.strip() or 'all'))}.csv"
@@ -2710,6 +2927,74 @@ def create_app(
             return Response(
                 content=csv_body,
                 media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+            )
+        if fmt_low == "xlsx":
+            summary_rows = (
+                rows
+                if not detailed
+                else build_grade_rows(
+                    users_by_uid=snap["users_by_uid"],
+                    accounts=snap["accounts"],
+                    marks=snap["marks"],
+                    hints_used=snap["hints_used"],
+                    project_history=snap["project_history"],
+                    trial_logs=snap.get("trial_logs") or [],
+                    catalog=snap["catalog"],
+                    game_filter=game.strip(),
+                    email_filter=email.strip(),
+                    overall=overall,
+                    detailed=False,
+                    include_empty=include_empty,
+                    time_bonus_weight=time_bonus_weight,
+                )
+            )
+            detailed_rows = (
+                rows
+                if detailed
+                else build_grade_rows(
+                    users_by_uid=snap["users_by_uid"],
+                    accounts=snap["accounts"],
+                    marks=snap["marks"],
+                    hints_used=snap["hints_used"],
+                    project_history=snap["project_history"],
+                    trial_logs=snap.get("trial_logs") or [],
+                    catalog=snap["catalog"],
+                    game_filter=game.strip(),
+                    email_filter=email.strip(),
+                    overall=False,
+                    detailed=True,
+                    include_empty=include_empty,
+                    time_bonus_weight=time_bonus_weight,
+                )
+            )
+            if anomalies_only:
+                summary_rows = [
+                    r
+                    for r in summary_rows
+                    if (int(r.get("anomaly_count") or 0) > 0) or bool(r.get("anomaly_flags"))
+                ]
+                detailed_rows = [
+                    r for r in detailed_rows if bool(r.get("anomaly_flags"))
+                ]
+            trial_rows = build_trial_rows(
+                users_by_uid=snap["users_by_uid"],
+                accounts=snap["accounts"],
+                trial_logs=snap.get("trial_logs") or [],
+                catalog=snap["catalog"],
+                game_filter=game.strip(),
+                search_filter=email.strip(),
+                flagged_only=anomalies_only,
+            )
+            xlsx_bytes = format_gradebook_xlsx(
+                summary_rows=summary_rows,
+                detailed_rows=detailed_rows,
+                trial_rows=trial_rows,
+            )
+            fname = f"gcp_rpg_gradebook_{'overall' if overall else (game.strip() or 'all')}.xlsx"
+            return Response(
+                content=xlsx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 headers={"Content-Disposition": f'attachment; filename="{fname}"'},
             )
         return {
@@ -2991,6 +3276,7 @@ def create_app(
         outcome: str = "",
         search: str = "",
         user_id: str = "",
+        flagged_only: bool = False,
         limit: int = 500,
         refresh: bool = False,
         format: str = "json",
@@ -3001,13 +3287,16 @@ def create_app(
             users_by_uid=snap["users_by_uid"],
             accounts=snap["accounts"],
             trial_logs=snap.get("trial_logs") or [],
+            catalog=snap["catalog"],
             game_filter=game,
             outcome_filter=outcome,
             search_filter=search,
             user_id_filter=user_id,
+            flagged_only=flagged_only,
         )
         safe_limit = max(1, min(2000, int(limit)))
-        if format.strip().lower() == "csv":
+        fmt_low = format.strip().lower()
+        if fmt_low == "csv":
             csv_body = format_trials_csv(rows)
             fname = f"gcp_rpg_trials_{game.strip() or 'all'}_{outcome.strip() or 'all'}.csv"
             return Response(
@@ -3015,31 +3304,42 @@ def create_app(
                 media_type="text/csv; charset=utf-8",
                 headers={"Content-Disposition": f'attachment; filename="{fname}"'},
             )
+        if fmt_low == "xlsx":
+            xlsx_bytes = format_trials_xlsx(rows)
+            fname = f"gcp_rpg_trials_{game.strip() or 'all'}_{outcome.strip() or 'all'}.xlsx"
+            return Response(
+                content=xlsx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+            )
         sliced = rows[:safe_limit]
         bucket_name = os.getenv("GRADER_REPORTS_BUCKET", "").strip()
         for row in sliced:
-            report_obj = row.get("report_object")
-            report_url: str | None = None
-            if report_obj and (signed_url_generator is not None or bucket_name):
-                try:
-                    safe_report = _validate_report_object(report_obj)
-                    if safe_report is None:
-                        report_url = None
-                    elif signed_url_generator is not None:
-                        report_url = signed_url_generator(bucket_name, safe_report)
-                    else:
-                        report_url = _generate_report_signed_url(safe_report, bucket_name)
-                except Exception as exc:
-                    logger.warning("Failed to sign trial report %s: %s", report_obj, exc)
-                    report_url = None
-            row["report_url"] = report_url
+            for obj_field, url_field in (("report_object", "report_url"), ("log_object", "log_url")):
+                obj_path = row.get(obj_field)
+                signed_u: str | None = None
+                if obj_path and (signed_url_generator is not None or bucket_name):
+                    try:
+                        safe_obj = _validate_report_object(obj_path)
+                        if safe_obj is None:
+                            signed_u = None
+                        elif signed_url_generator is not None:
+                            signed_u = signed_url_generator(bucket_name, safe_obj)
+                        else:
+                            signed_u = _generate_report_signed_url(safe_obj, bucket_name)
+                    except Exception as exc:
+                        logger.warning("Failed to sign GCS object %s: %s", obj_path, exc)
+                        signed_u = None
+                row[url_field] = signed_u
         passed_cnt = sum(1 for r in rows if r.get("outcome") == "passed")
         failed_cnt = sum(1 for r in rows if r.get("outcome") == "failed")
+        flagged_cnt = sum(1 for r in rows if bool(r.get("forensic_flags")))
         return {
             "count": len(sliced),
             "total": len(rows),
             "passed_count": passed_cnt,
             "failed_count": failed_cnt,
+            "flagged_count": flagged_cnt,
             "games": [g["game"] for g in _list_available_games()],
             "rows": sliced,
         }

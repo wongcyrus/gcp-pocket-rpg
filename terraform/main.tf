@@ -201,7 +201,7 @@ resource "google_storage_bucket" "grader_reports" {
 
   lifecycle_rule {
     condition {
-      age = 30
+      age = 180
     }
     action {
       type = "Delete"

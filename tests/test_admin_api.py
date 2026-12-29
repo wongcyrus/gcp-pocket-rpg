@@ -479,3 +479,260 @@ def test_admin_tracks_every_failed_and_passed_trial_across_retries_and_exports_c
     assert len(parsed) == 5
     assert {"passed", "failed", "skipped"} == {r["outcome"] for r in parsed}
 
+
+def test_admin_completion_time_ranking_gcs_trial_logs_forensics_and_xlsx_export(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import xml.etree.ElementTree as ET
+    import zipfile
+    from src.platform_api import app as app_mod
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("EXAM_MODE", "true")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.delenv("ADMIN_EMAILS", raising=False)
+    monkeypatch.delenv("ADMIN_UIDS", raising=False)
+
+    uploaded_logs: list[tuple[str, int, str, str]] = []
+
+    def fake_upload_log(session_id: str, trial_num: int, phase: str, raw_text: str) -> str:
+        uploaded_logs.append((session_id, trial_num, phase, raw_text))
+        return f"reports/{session_id}/trial_t{trial_num}_{phase}_20261229T100000.log"
+
+    monkeypatch.setattr(app_mod, "_upload_trial_log_to_gcs", fake_upload_log)
+
+    store = MemoryStore()
+    app = create_app(
+        store=store,
+        workflow_starter=lambda _s: None,
+        workflow_resumer=lambda _u, _p: None,
+        signed_url_generator=lambda _b, obj: f"https://signed.example/{obj}",
+    )
+    client = TestClient(app)
+    admin_hdr = {"X-Dev-User": "admin-local"}
+    shared_ua = "Mozilla/5.0 SharedLabMachine/1.0"
+    stu1_hdr = {
+        "X-Dev-User": "student-alice",
+        "X-Forwarded-For": "203.0.113.42",
+        "User-Agent": shared_ua,
+    }
+    stu2_hdr = {
+        "X-Dev-User": "student-bob",
+        "X-Forwarded-For": "203.0.113.42",
+        "User-Agent": shared_ua,
+    }
+
+    store.save_trainer_profile("student-alice", {"email": "alice@school.edu"})
+    store.save_trainer_profile("student-bob", {"email": "=bob@school.edu"})
+    assert client.post("/api/gcpaccount", headers=stu1_hdr, json={"project_id": "alice-proj-11"}).status_code == 200
+    assert client.post("/api/gcpaccount", headers=stu2_hdr, json={"project_id": "bob-proj-22"}).status_code == 200
+
+    # Alice starts, fails Trial #1 with a huge raw pytest log (must go to GCS, NOT Firestore!), then passes
+    sid1 = client.post(
+        "/api/mission/start",
+        headers=stu1_hdr,
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    ).json()["session"]["session_id"]
+    assert client.post(
+        "/api/mission/callback",
+        json={"session_id": sid1, "callback_url": "http://localhost/cb/a0", "status": "ready"},
+    ).status_code == 200
+
+    huge_fail_log_a = (
+        "============================= test session starts ==============================\n"
+        + ("DEBUG setup detail line\n" * 80)
+        + "FAILED test_check.py::test_bucket\n"
+        + "AssertionError: Bucket gcp-game-aaaa1111 missing uniform bucket-level access\n"
+    )
+    assert client.post(
+        "/api/mission/submit",
+        headers=stu1_hdr,
+        json={
+            "session_id": sid1,
+            "telemetry": {
+                "brief_copy_count": 2,
+                "brief_copy_chars": 420,
+                "tab_switches": 3,
+                "focus_away_sec": 18.5,
+                "console_link_clicks": 0,
+                "ai_tutor_asks": 1,
+            },
+        },
+    ).status_code == 200
+    assert client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid1,
+            "callback_url": "http://localhost/cb/a1",
+            "status": "ready",
+            "failure_detail": huge_fail_log_a,
+            "report_object": f"reports/{sid1}/188_check_t1.html",
+        },
+    ).status_code == 200
+
+    # Verify full pytest log was uploaded to GCS and NEVER stored as full_test_log in Firestore
+    assert len(uploaded_logs) == 1
+    assert uploaded_logs[0][3] == huge_fail_log_a
+    raw_trial_docs = store.list_all_trial_logs()
+    assert len(raw_trial_docs) == 1
+    assert "full_test_log" not in raw_trial_docs[0]
+    assert len(raw_trial_docs[0]["error_summary"]) <= 240
+    assert raw_trial_docs[0]["log_object"].endswith(".log")
+
+    # Alice passes Trial #2
+    assert client.post(
+        "/api/mission/submit",
+        headers=stu1_hdr,
+        json={
+            "session_id": sid1,
+            "telemetry": {
+                "brief_copy_count": 2,
+                "brief_copy_chars": 420,
+                "tab_switches": 4,
+                "focus_away_sec": 22.0,
+                "console_link_clicks": 0,
+                "ai_tutor_asks": 1,
+            },
+        },
+    ).status_code == 200
+    assert client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": sid1,
+            "passed": True,
+            "report_object": f"reports/{sid1}/188_check_t2.html",
+            "failure_detail": "2 passed in 3.12s",
+        },
+    ).status_code == 200
+
+    # Bob fails with normalized-identical error (different bucket ID) and then passes right after Alice
+    sid2 = client.post(
+        "/api/mission/start",
+        headers=stu2_hdr,
+        json={"game": "game01", "task_id": "188_gcs_baseline_beginner"},
+    ).json()["session"]["session_id"]
+    assert client.post(
+        "/api/mission/callback",
+        json={"session_id": sid2, "callback_url": "http://localhost/cb/b0", "status": "ready"},
+    ).status_code == 200
+    huge_fail_log_b = (
+        "FAILED test_check.py::test_bucket\n"
+        "AssertionError: Bucket gcp-game-zzzz9999 missing uniform bucket-level access\n"
+    )
+    assert client.post("/api/mission/submit", headers=stu2_hdr, json={"session_id": sid2}).status_code == 200
+    assert client.post(
+        "/api/mission/callback",
+        json={
+            "session_id": sid2,
+            "callback_url": "http://localhost/cb/b1",
+            "status": "ready",
+            "failure_detail": huge_fail_log_b,
+            "report_object": f"reports/{sid2}/188_check_t1.html",
+        },
+    ).status_code == 200
+    assert client.post("/api/mission/submit", headers=stu2_hdr, json={"session_id": sid2}).status_code == 200
+    assert client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": sid2,
+            "passed": True,
+            "report_object": f"reports/{sid2}/188_check_t2.html",
+        },
+    ).status_code == 200
+
+    # Ensure Alice's mark timestamp is strictly earlier than Bob's for deterministic rank order
+    m_alice = store.get_mark("student-alice", "game01", "188_gcs_baseline_beginner")
+    m_bob = store.get_mark("student-bob", "game01", "188_gcs_baseline_beginner")
+    store.save_mark(
+        "student-alice",
+        "game01",
+        "188_gcs_baseline_beginner",
+        {**m_alice, "completed_at": "2026-12-29T10:00:00+00:00"},
+    )
+    store.save_mark(
+        "student-bob",
+        "game01",
+        "188_gcs_baseline_beginner",
+        {**m_bob, "completed_at": "2026-12-29T10:00:25+00:00"},
+    )
+
+    # 1. Completion-time ranked marks: both earned 20 base XP, Alice finished 1st -> +5.0 bonus (25.0 vs 20.0)
+    grades = client.get(
+        "/api/admin/grades?game=game01&time_bonus_weight=0.25&refresh=true", headers=admin_hdr
+    ).json()
+    assert [r["trainer_email"] for r in grades["rows"]] == ["alice@school.edu", "=bob@school.edu"]
+    alice_g, bob_g = grades["rows"][0], grades["rows"][1]
+    assert alice_g["game_rank"] == 1
+    assert alice_g["xp_earned"] == 20
+    assert alice_g["time_bonus_marks"] == 5.0
+    assert alice_g["final_ranked_score"] == 25.0
+    assert alice_g["first_to_complete_count"] == 1
+    assert alice_g["avg_task_rank"] == 1.0
+
+    assert bob_g["game_rank"] == 2
+    assert bob_g["xp_earned"] == 20
+    assert bob_g["time_bonus_marks"] == 0.0
+    assert bob_g["final_ranked_score"] == 20.0
+    assert bob_g["avg_task_rank"] == 2.0
+
+    # 2. Forensic trial flags & dual GCS signed URLs (report_url + log_url)
+    trials = client.get("/api/admin/trials?refresh=true", headers=admin_hdr).json()
+    assert trials["total"] == 4
+    alice_pass = next(
+        r for r in trials["rows"] if r["trainer_email"] == "alice@school.edu" and r["outcome"] == "passed"
+    )
+    alice_fail = next(
+        r for r in trials["rows"] if r["trainer_email"] == "alice@school.edu" and r["outcome"] == "failed"
+    )
+    assert "brief_copied_full" in alice_pass["forensic_flags"]
+    assert "burst_peer_pass" in alice_pass["forensic_flags"]
+    assert "same_device_fingerprint" in alice_pass["forensic_flags"]
+    assert "shared_error_signature" in alice_fail["forensic_flags"]
+    assert alice_fail["log_url"].startswith("https://signed.example/reports/")
+    assert alice_fail["log_url"].endswith(".log")
+    assert alice_fail["report_url"].endswith(".html")
+    assert alice_pass["brief_copy_chars"] == 420
+    assert alice_pass["ai_tutor_asks"] == 1
+
+    # 3. Native 3-sheet Excel (.xlsx) gradebook export + single-sheet trials .xlsx export
+    xlsx_resp = client.get(
+        "/api/admin/grades?game=game01&time_bonus_weight=0.25&format=xlsx", headers=admin_hdr
+    )
+    assert xlsx_resp.status_code == 200
+    assert "spreadsheetml.sheet" in xlsx_resp.headers["content-type"]
+    assert ".xlsx" in xlsx_resp.headers["content-disposition"]
+
+    with zipfile.ZipFile(io.BytesIO(xlsx_resp.content)) as zf:
+        names = set(zf.namelist())
+        assert {
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "xl/workbook.xml",
+            "xl/styles.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/worksheets/sheet3.xml",
+        }.issubset(names)
+        # Every XML part parses cleanly
+        for member in names:
+            if member.endswith(".xml") or member.endswith(".rels"):
+                ET.fromstring(zf.read(member))
+        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+        sheet_titles = [el.attrib["name"] for el in wb_root.iter() if el.tag.endswith("sheet")]
+        assert sheet_titles == ["Final Grades", "Per-Task Marks", "All Trials & Forensics"]
+        sheet1_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert "'=bob@school.edu" in sheet1_xml  # Formula injection neutralized!
+        assert '<v>25.0</v>' in sheet1_xml  # Numeric final_ranked_score cell
+
+    trials_xlsx = client.get(
+        "/api/admin/trials?format=xlsx&flagged_only=true", headers=admin_hdr
+    )
+    assert trials_xlsx.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(trials_xlsx.content)) as zf:
+        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+        assert [el.attrib["name"] for el in wb_root.iter() if el.tag.endswith("sheet")] == [
+            "All Trials & Forensics"
+        ]
+
+
