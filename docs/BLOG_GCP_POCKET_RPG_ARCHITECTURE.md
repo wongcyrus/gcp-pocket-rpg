@@ -127,16 +127,8 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 For graded university courses, completion alone isn't always enough—instructors need fair **speed-order ranking**, **full pass/fail audit trails**, and **academic-integrity telemetry** without bloating Firestore costs.
 
-```mermaid
-flowchart LR
-    B["Browser Telemetry<br/>(copy, tabs, links, tutor)"] --> API["platform-api<br/>(Cloud Run)"]
-    GW["grader-worker<br/>(pytest)"] --> GCS["GCS Bucket (180d TTL)<br/>Pytest .html + full .log"]
-    GW --> WF["Cloud Workflows<br/>(report_object + log_object)"]
-    WF --> API
-    API --> FS["Firestore trial_logs<br/>(metadata + 12ch sig ONLY)"]
-    API --> RAM["In-RAM Cross-Student<br/>Forensics & Time Ranking"]
-    RAM --> XLS["/admin.html & CLI<br/>3-Sheet Excel (.xlsx)"]
-```
+![Instructor Admin, Time-Ranked Scoring & GCS-Only Forensic Pipeline — GCP-style architecture diagram](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/diagram_part2_admin_forensics_gcp.jpg)
+<figcaption>Zero raw Pytest logs in Firestore — full `.html` and `.log` artifacts stay in GCS (180d TTL) while time-ranked scoring and cross-student forensic flags run in Cloud Run RAM.</figcaption>
 
 ![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_08_admin_signin.png)
 <figcaption>Fail-closed Instructor Admin Console (`/admin.html`) protected by `ADMIN_EMAILS`, CSP, and `X-Frame-Options: DENY`.</figcaption>
