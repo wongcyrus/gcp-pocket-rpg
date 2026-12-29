@@ -77,12 +77,19 @@ class _FakeQuery:
         self._field = field
         self._op = op
         self._value = value
+        self._limit: int | None = None
+
+    def limit(self, n: int) -> "_FakeQuery":
+        self._limit = int(n)
+        return self
 
     def stream(self) -> list[_FakeSnap]:
         out: list[_FakeSnap] = []
         for doc_id, data in list(self._col._docs.items()):
             if self._op == "==" and data.get(self._field) == self._value:
                 out.append(_FakeSnap(doc_id, data, _FakeDocRef(self._col, doc_id)))
+                if self._limit is not None and len(out) >= self._limit:
+                    break
         return out
 
 
@@ -274,3 +281,49 @@ def test_firestore_store_settings_hints_marks_and_timeline(
 
     audit = store.append_admin_audit({"actor_email": "t@school.edu", "action": "update_config"})
     assert store.list_admin_audit()[0]["id"] == audit["id"]
+
+
+def test_firestore_store_remaining_account_discovery_and_admin_list_helpers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _make_store(monkeypatch)
+
+    # Accounts CRUD & find_account_owner_by_project (both fallback & project_history hit)
+    assert store.get_account("u1") is None
+    assert store.find_account_owner_by_project("proj-x") is None
+    store.save_account("u1", {"project_id": "proj-x", "region": "us-central1"})
+    assert store.get_account("u1")["project_id"] == "proj-x"
+
+    assert store.find_account_owner_by_project("proj-x") == "u1"
+    store.claim_project_history("proj-x", "u1", region="us-central1", active=True)
+    assert store.find_account_owner_by_project("proj-x") == "u1"
+
+    # Admin bulk listings
+    store.save_trainer_profile("u1", {"email": "a@school.edu"})
+    store.save_mark("u1", "game01", "t1", {"passed": True, "mark": 20})
+    store.mark_hint_used("u1", "game01", "t1")
+    store.claim_active_session_lock("u1", "s-1", "t1")
+    store.save_session("s-1", {"user_id": "u1", "status": "ready", "started_at": "2026-12-29T01:00:00+00:00"})
+    store.save_session("s-2", {"user_id": "u1", "status": "caught", "started_at": "2026-12-29T02:00:00+00:00"})
+
+    assert len(store.list_trainer_profiles()) == 1
+    assert len(store.list_all_accounts()) == 1
+    assert len(store.list_all_marks()) == 1
+    assert len(store.list_all_hints_used()) == 1
+    assert len(store.list_all_project_history()) == 1
+    assert len(store.list_all_active_locks()) == 1
+    assert [s["session_id"] for s in store.list_user_sessions("u1", limit=1)] == ["s-2"]
+    assert store.count_active_sessions("u1") == 1
+
+    # Discovered, rate limits, mark lookup, and append_session_timeline
+    store.mark_discovered("u1", "game01", "t1")
+    store.mark_discovered("u1", "game02", "t2")
+    assert store.is_discovered("u1", "game01", "t1") is True
+    assert store.list_discovered("u1", "game01") == {"t1"}
+    assert store.get_mark("u1", "game01", "t1")["mark"] == 20
+    assert store.get_rate_limit_state("u1") == {}
+    store.save_rate_limit_state("u1", {"start_timestamps": [1.0]})
+    assert store.get_rate_limit_state("u1")["start_timestamps"] == [1.0]
+    assert store.append_session_timeline("s-1", {"step": "check"}) == {"session_id": "s-1"}
+    assert store.append_session_timeline("missing", {"step": "check"}) is None
+

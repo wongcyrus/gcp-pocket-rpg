@@ -714,3 +714,115 @@ def test_grader_worker_blocks_sandbox_project_and_scrubs_host_env(
     ):
         assert forbidden_key not in captured_env
 
+
+def test_grader_worker_gcs_pack_zip_slip_upload_report_and_verify_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+
+    # 1. _upload_report_if_configured uses timestamped filename for check phase
+    html_file = tmp_path / "r.html"
+    html_file.write_text("<html>ok</html>", encoding="utf-8")
+    uploaded_objs: list[str] = []
+
+    class _FakeBlob:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def upload_from_filename(self, *_a, **_k) -> None:
+            uploaded_objs.append(self.name)
+
+        def download_to_filename(self, dest: str) -> None:
+            if self.name == "evil.zip":
+                with zipfile.ZipFile(dest, "w") as zf:
+                    zf.writestr("../../escape.txt", "pwned")
+            else:
+                with zipfile.ZipFile(dest, "w") as zf:
+                    zf.writestr("tests/good/001/test_01_setup.py", "# ok")
+
+    class _FakeBucket:
+        def blob(self, name: str) -> _FakeBlob:
+            return _FakeBlob(name)
+
+    class _FakeStorage:
+        def bucket(self, _name: str) -> _FakeBucket:
+            return _FakeBucket()
+
+    monkeypatch.setenv("GRADER_REPORTS_BUCKET", "test-reports")
+    monkeypatch.setattr(worker_mod, "_get_storage_client", lambda: _FakeStorage())
+    obj_check = worker_mod._upload_report_if_configured(html_file, "s1", "t1", "check", ts="20261229T010203")
+    obj_setup = worker_mod._upload_report_if_configured(html_file, "s1", "t1", "setup")
+    assert obj_check == "reports/s1/t1_check_20261229T010203.html"
+    assert obj_setup == "reports/s1/t1_setup.html"
+    assert uploaded_objs == [obj_check, obj_setup]
+
+    # 2. _resolve_pack_root rejects zip-slip traversal paths
+    monkeypatch.delenv("LOCAL_PACKS_ROOT", raising=False)
+    monkeypatch.setenv("GAME_PACKS_BUCKET", "test-packs")
+    import google.cloud.storage as gcs_mod
+
+    monkeypatch.setattr(gcs_mod, "Client", lambda: _FakeStorage())
+    evil_work = tmp_path / "evil_work"
+    evil_work.mkdir(parents=True, exist_ok=True)
+    with pytest.raises(ValueError, match="Unsafe zip path"):
+        worker_mod._resolve_pack_root("evil", evil_work)
+
+    # 3. _resolve_pack_root downloads and unpacks valid zip
+    good_work = tmp_path / "good_work"
+    good_work.mkdir(parents=True, exist_ok=True)
+    extracted = worker_mod._resolve_pack_root("good", good_work)
+    assert (extracted / "tests" / "good" / "001" / "test_01_setup.py").exists()
+
+    # 4. verify_target_project error paths (token failure, non-ACTIVE state, network error)
+    tok_fail = worker_mod.verify_target_project(
+        worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
+        token_getter=lambda _sa: (_ for _ in ()).throw(RuntimeError("no adc")),
+    )
+    assert tok_fail.verified is False
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict[str, Any]) -> None:
+            self.status_code = status_code
+            self._payload = payload
+            self.content = b"{}"
+
+        def json(self) -> dict[str, Any]:
+            return self._payload
+
+    class _FakeHttp:
+        def __init__(self, resp: Any) -> None:
+            self._resp = resp
+
+        def get(self, *_a, **_k):
+            if isinstance(self._resp, Exception):
+                raise self._resp
+            return self._resp
+
+        def post(self, *_a, **_k):
+            return self._resp
+
+    inactive = worker_mod.verify_target_project(
+        worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
+        http_client=_FakeHttp(_FakeResp(200, {"state": "DELETE_REQUESTED"})),
+        token_getter=lambda _sa: "tok",
+    )
+    assert inactive.verified is False
+    assert "DELETE_REQUESTED" in (inactive.error or "")
+
+    http_500 = worker_mod.verify_target_project(
+        worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
+        http_client=_FakeHttp(_FakeResp(500, {})),
+        token_getter=lambda _sa: "tok",
+    )
+    assert http_500.verified is False
+    assert "500" in (http_500.error or "")
+
+    net_err = worker_mod.verify_target_project(
+        worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
+        http_client=_FakeHttp(RuntimeError("connection reset")),
+        token_getter=lambda _sa: "tok",
+    )
+    assert net_err.verified is False
+    assert "network error" in (net_err.error or "").lower()
+
+

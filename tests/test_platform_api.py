@@ -2086,3 +2086,111 @@ def test_firestore_read_write_amplification_guards(
     tl_steps = [e["step"] for e in (store.get_session(sid) or {}).get("timeline", [])]
     assert tl_steps == ["session_started", "awaiting_player", "check", "completed"]
 
+
+def test_verify_worker_oidc_signed_url_cache_and_pack_zip_slip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+    from fastapi import HTTPException
+    from src.platform_api import app as api_mod
+
+    # 1. _verify_target_project_via_worker: 502 on network error, 502 on 500, 502 on invalid JSON, 422 on 400
+    monkeypatch.setenv("GRADER_WORKER_URL", "https://worker.example.run.app")
+    import google.oauth2.id_token as id_tok_mod
+    import httpx
+
+    monkeypatch.setattr(id_tok_mod, "fetch_id_token", lambda _req, _aud: "oidc-tok")
+
+    def raise_net(*_a, **_k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(httpx, "post", raise_net)
+    with pytest.raises(HTTPException) as exc_net:
+        api_mod._verify_target_project_via_worker("student-lab-101")
+    assert exc_net.value.status_code == 502
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: Any, bad_json: bool = False) -> None:
+            self.status_code = status_code
+            self._payload = payload
+            self._bad_json = bad_json
+
+        def json(self):
+            if self._bad_json:
+                raise ValueError("not json")
+            return self._payload
+
+    monkeypatch.setattr(httpx, "post", lambda *_a, **_k: _FakeResp(503, {}))
+    with pytest.raises(HTTPException) as exc_503:
+        api_mod._verify_target_project_via_worker("student-lab-101")
+    assert exc_503.value.status_code == 502
+
+    monkeypatch.setattr(httpx, "post", lambda *_a, **_k: _FakeResp(200, {}, bad_json=True))
+    with pytest.raises(HTTPException) as exc_bad:
+        api_mod._verify_target_project_via_worker("student-lab-101")
+    assert exc_bad.value.status_code == 502
+
+    monkeypatch.setattr(httpx, "post", lambda *_a, **_k: _FakeResp(400, {"detail": "bad proj"}))
+    with pytest.raises(HTTPException) as exc_422:
+        api_mod._verify_target_project_via_worker("student-lab-101")
+    assert exc_422.value.status_code == 422
+
+    monkeypatch.setattr(httpx, "post", lambda *_a, **_k: _FakeResp(200, {"verified": True}))
+    assert api_mod._verify_target_project_via_worker("student-lab-101") == {"verified": True}
+
+    # 2. _generate_report_signed_url caches results and uses SA token signing when sign_bytes absent
+    api_mod._SIGNED_URL_CACHE.clear()
+    calls = {"n": 0}
+
+    class _FakeCreds:
+        service_account_email = "api@proj.iam.gserviceaccount.com"
+        token = "access-tok"
+        valid = True
+
+    class _FakeSignBlob:
+        def generate_signed_url(self, **kwargs):
+            calls["n"] += 1
+            assert kwargs["service_account_email"] == "api@proj.iam.gserviceaccount.com"
+            return f"https://signed.example/call-{calls['n']}"
+
+    class _FakeSignBucket:
+        def blob(self, _obj):
+            return _FakeSignBlob()
+
+    class _FakeSignClient:
+        _credentials = _FakeCreds()
+
+        def bucket(self, _b):
+            return _FakeSignBucket()
+
+    import google.cloud.storage as gcs_mod
+
+    monkeypatch.setattr(gcs_mod, "Client", lambda: _FakeSignClient())
+    u1 = api_mod._generate_report_signed_url("reports/s1/r.html", "bkt-1")
+    u2 = api_mod._generate_report_signed_url("reports/s1/r.html", "bkt-1")
+    assert u1 == u2 == "https://signed.example/call-1"
+    assert calls["n"] == 1
+
+    # 3. _resolve_game_dir rejects zip-slip in GCS pack zip
+    monkeypatch.delenv("LOCAL_PACKS_ROOT", raising=False)
+    monkeypatch.setenv("GAME_PACKS_BUCKET", "bkt-packs")
+    monkeypatch.setattr(api_mod.tempfile, "gettempdir", lambda: str(tmp_path))
+
+    class _EvilZipBlob:
+        def download_to_filename(self, dest: str) -> None:
+            with zipfile.ZipFile(dest, "w") as zf:
+                zf.writestr("../../evil.txt", "nope")
+
+    class _EvilBucket:
+        def blob(self, _name: str):
+            return _EvilZipBlob()
+
+    class _EvilClient:
+        def bucket(self, _name: str):
+            return _EvilBucket()
+
+    monkeypatch.setattr(gcs_mod, "Client", lambda: _EvilClient())
+    with pytest.raises(ValueError, match="Unsafe zip path"):
+        api_mod._resolve_game_dir("evilpack")
+
+
