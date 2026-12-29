@@ -123,6 +123,12 @@ variable "allow_student_reset" {
   description = "Whether students can call POST /api/reset to clear their marks. Disabled (false) by default for course integrity."
 }
 
+variable "admin_emails" {
+  type        = string
+  default     = ""
+  description = "Comma-separated instructor email addresses allowed to access /admin.html and /api/admin/* (empty = fail-closed; can also be updated via CLI on Cloud Run)."
+}
+
 variable "grader_worker_max_instances" {
   type        = number
   default     = 10

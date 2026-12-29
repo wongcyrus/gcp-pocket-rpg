@@ -147,8 +147,21 @@ python scripts/reset_trainer.py \
   --email "trainer@example.com"
 ```
 
-### 3. Export Class Grades & Player Levels (CSV / JSON / Markdown)
-Instructors can export every trainer's progress, earned XP, derived **Player Level** (`1 + XP // 20`), Trainer Rank, connected/historical GCP project IDs, first-try aces, hints used, and anti-cheat anomaly flags directly from Firestore + Identity Platform (zero `pip` dependencies required):
+### 3. Instructor Admin Console (`/admin.html`) & Grade Export
+Authorized instructors can manage the live game from **`https://<site-id>.web.app/admin.html`** (a `🛠 Admin` shortcut also appears in the game HUD only for authorized admins):
+- **Gradebook & Marks Export:** Filter by game (`game01`, `game02`, `game03`, …), overall cross-game, detailed per-task, or anomaly flags; export spreadsheet-safe CSV or JSON in one click.
+- **Enable / Disable Games & Classroom Modes:** Toggle any game pack on/off live, rename titles, switch default game, toggle Exam Mode, allow/disable student reset, or pause new lab submissions (stored in a single 60s-cached Firestore doc `platform_config/settings`).
+- **Student Recovery & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail.
+
+Authorize instructor email(s) via CLI (fail-closed by default — empty `ADMIN_EMAILS` denies all `/api/admin/*` requests with `403`):
+```bash
+gcloud run services update platform-api \
+  --project "<HOST_PROJECT_ID>" \
+  --region "us-central1" \
+  --update-env-vars="ADMIN_EMAILS=teacher1@school.edu,teacher2@school.edu"
+```
+
+Alternatively, instructors can also export every trainer's progress, earned XP, derived **Player Level** (`1 + XP // 20`), Trainer Rank, connected/historical GCP project IDs, first-try aces, hints used, and anti-cheat anomaly flags directly from the CLI (zero `pip` dependencies required):
 
 ```bash
 # Per-game gradebook CSV (game01, game02, game03, ...)

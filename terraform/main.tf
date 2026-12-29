@@ -546,6 +546,10 @@ resource "google_cloud_run_v2_service" "platform_api" {
         value = var.allow_student_reset ? "true" : "false"
       }
       env {
+        name  = "ADMIN_EMAILS"
+        value = var.admin_emails
+      }
+      env {
         name = "ENCOUNTER_TOKEN_SECRET"
         value_source {
           secret_key_ref {
@@ -643,6 +647,13 @@ resource "google_cloud_run_v2_service_iam_member" "platform_api_public_invoker" 
 resource "google_project_iam_member" "platform_api_firestore" {
   project = local.host_project_id
   role    = "roles/datastore.user"
+  member  = "serviceAccount:${google_service_account.platform_api.email}"
+}
+
+# Read-only Identity Platform viewer for Instructor Admin Console gradebook roster
+resource "google_project_iam_member" "platform_api_firebaseauth_viewer" {
+  project = local.host_project_id
+  role    = "roles/firebaseauth.viewer"
   member  = "serviceAccount:${google_service_account.platform_api.email}"
 }
 

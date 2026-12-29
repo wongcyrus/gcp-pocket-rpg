@@ -974,6 +974,8 @@ import {
     sessionStorage.removeItem("gcp_rpg_id_token");
     sessionStorage.removeItem("gcp_rpg_refresh_token");
     sessionStorage.removeItem("gcp_rpg_trainer_email");
+    const adminBtn = document.getElementById("btn-admin-console");
+    if (adminBtn) adminBtn.classList.add("hidden");
     try {
       localStorage.removeItem("gcp_rpg_id_token");
       localStorage.removeItem("gcp_rpg_refresh_token");
@@ -5088,9 +5090,23 @@ terraform init && terraform apply -auto-approve`;
     showDialogue("GAME SWITCHED", `Loaded ${getActiveGameLabel()} (${state.dex.length} CloudMon).`);
   }
 
+  async function refreshAuthProfile() {
+    try {
+      const me = await apiFetch("/api/auth/me");
+      const adminBtn = document.getElementById("btn-admin-console");
+      if (adminBtn) {
+        adminBtn.classList.toggle("hidden", !(me && me.is_admin === true));
+      }
+    } catch {
+      const adminBtn = document.getElementById("btn-admin-console");
+      if (adminBtn) adminBtn.classList.add("hidden");
+    }
+  }
+
   async function bootstrapAuthenticatedSession({ showWelcome = false } = {}) {
     await refreshAvailableGames();
     await Promise.all([
+      refreshAuthProfile(),
       refreshAccountStatus(),
       refreshDexAndMarks(),
       fetchSceneSpawns(state.currentScene),

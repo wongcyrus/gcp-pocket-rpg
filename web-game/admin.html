@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instructor Admin Console — GCP Pocket Monster RPG</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./admin.css" />
+</head>
+<body>
+  <div class="gcp-top-stripe" aria-hidden="true"></div>
+
+  <header class="admin-header">
+    <div class="header-brand">
+      <img src="./assets/gcp-icons/gcp-cloud.svg" class="brand-icon" alt="Google Cloud" />
+      <div>
+        <h1>GCP Pocket RPG &middot; Instructor Admin</h1>
+        <p class="header-sub">Gradebook Export, Game Controls &amp; Student Recovery</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="admin-user-pill" class="user-pill hidden">Not signed in</span>
+      <a href="./index.html" class="btn btn-secondary">← Back to Game</a>
+      <button id="btn-admin-refresh" class="btn btn-secondary hidden" type="button">↻ Refresh</button>
+      <button id="btn-admin-signout" class="btn btn-danger-outline hidden" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Sign-In / Access Gate -->
+    <section id="admin-auth-gate" class="auth-card">
+      <div class="auth-card-head">
+        <img src="./assets/logo.jpg" alt="GCP Pocket Monster RPG" class="auth-logo" />
+        <div>
+          <h2>Instructor Sign-In</h2>
+          <p>Sign in with an account listed in <code>ADMIN_EMAILS</code> on the Platform API.</p>
+        </div>
+      </div>
+
+      <div id="admin-auth-banner" class="banner banner-info">
+        Checking authentication configuration...
+      </div>
+
+      <form id="form-admin-signin" class="auth-form">
+        <div id="field-admin-email" class="field">
+          <label for="input-admin-email">Instructor Email</label>
+          <input id="input-admin-email" type="email" autocomplete="username" placeholder="instructor@school.edu" required />
+        </div>
+        <div id="field-admin-password" class="field">
+          <label for="input-admin-password">Password</label>
+          <input id="input-admin-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        </div>
+        <div id="field-admin-devuser" class="field hidden">
+          <label for="input-admin-devuser">Local Admin User (AUTH_MODE=local)</label>
+          <input id="input-admin-devuser" type="text" value="admin-local" />
+        </div>
+        <button id="btn-admin-signin" type="submit" class="btn btn-primary btn-full">Sign In to Admin Console</button>
+      </form>
+    </section>
+
+    <!-- Main Dashboard (visible only after server-verified is_admin === true) -->
+    <div id="admin-dashboard" class="hidden">
+      <div id="admin-toast" class="banner hidden" role="status" aria-live="polite"></div>
+
+      <!-- KPI Summary Bar -->
+      <section class="kpi-grid" aria-label="Platform Overview">
+        <div class="kpi-card">
+          <span class="kpi-label">Trainers</span>
+          <strong id="kpi-trainers" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Linked GCP Projects</span>
+          <strong id="kpi-projects" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Active Lab Locks</span>
+          <strong id="kpi-locks" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Caught CloudMon</span>
+          <strong id="kpi-caught" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Enabled Games</span>
+          <strong id="kpi-games" class="kpi-val">0 / 0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Classroom Mode</span>
+          <div id="kpi-flags" class="kpi-flags">-</div>
+        </div>
+      </section>
+
+      <!-- Tabs Navigation -->
+      <nav class="tab-bar" role="tablist" aria-label="Admin Sections">
+        <button class="tab-btn active" data-tab="grades" type="button" role="tab">📊 Gradebook &amp; Export</button>
+        <button class="tab-btn" data-tab="config" type="button" role="tab">🎮 Games &amp; Settings</button>
+        <button class="tab-btn" data-tab="students" type="button" role="tab">🧑‍🎓 Students &amp; Recovery</button>
+        <button class="tab-btn" data-tab="audit" type="button" role="tab">🛡 Audit Log</button>
+      </nav>
+
+      <!-- TAB 1: Gradebook & Marks Export -->
+      <section id="tab-grades" class="panel">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <select id="filter-grade-game" aria-label="Filter by Game">
+              <option value="">All Games</option>
+            </select>
+            <select id="filter-grade-mode" aria-label="Gradebook View Mode">
+              <option value="per_game">Per-Game Summary</option>
+              <option value="overall">Overall Cross-Game</option>
+              <option value="detailed">Detailed Per-Task</option>
+            </select>
+            <input id="filter-grade-search" type="search" placeholder="Filter email, UID, or GCP project..." />
+            <label class="checkbox-pill">
+              <input id="filter-grade-anomalies" type="checkbox" />
+              <span>Anomalies Only</span>
+            </label>
+          </div>
+          <div class="toolbar-group">
+            <button id="btn-export-csv" class="btn btn-primary" type="button">⬇ Export CSV</button>
+            <button id="btn-export-detailed-csv" class="btn btn-secondary" type="button">⬇ Detailed CSV</button>
+            <button id="btn-export-json" class="btn btn-secondary" type="button">⬇ Export JSON</button>
+          </div>
+        </div>
+        <div class="table-meta" id="grades-meta">Loading gradebook...</div>
+        <div class="table-wrap">
+          <table class="data-table" id="grades-table">
+            <thead id="grades-thead"></thead>
+            <tbody id="grades-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: Games & Live Runtime Settings -->
+      <section id="tab-config" class="panel hidden">
+        <div class="panel-grid-2">
+          <div class="subcard">
+            <h3>🎮 Game Packs (Enable / Disable &amp; Titles)</h3>
+            <p class="subcard-note">
+              Disabling a game immediately hides it from students and blocks new missions for that pack (existing marks are preserved).
+            </p>
+            <div id="config-games-list" class="games-config-list">Loading game packs...</div>
+          </div>
+
+          <div class="subcard">
+            <h3>⚙ Classroom Runtime Controls</h3>
+            <p class="subcard-note">
+              Stored in a single cached Firestore doc (<code>platform_config/settings</code>, 60s TTL) — applies live without redeploying Cloud Run.
+            </p>
+            <div class="field">
+              <label for="cfg-default-game">Default Game on Sign-In</label>
+              <select id="cfg-default-game"></select>
+            </div>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Exam / Direct Launch Mode</strong>
+                <small>Students open CloudDex directly and launch tasks without overworld walking.</small>
+              </div>
+              <input id="cfg-exam-mode" type="checkbox" />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Allow Student Self-Reset</strong>
+                <small>Lets students clear their own marks via CloudDex Danger Zone (disabled recommended for graded labs).</small>
+              </div>
+              <input id="cfg-allow-reset" type="checkbox" />
+            </label>
+
+            <label class="toggle-row toggle-row-warn">
+              <div>
+                <strong>Pause New Lab Submissions</strong>
+                <small>Freezes <code>/api/mission/start</code> (e.g. when an exam window ends) while keeping CloudDex &amp; Certificates readable.</small>
+              </div>
+              <input id="cfg-submissions-paused" type="checkbox" />
+            </label>
+
+            <div class="save-bar">
+              <span id="cfg-updated-at" class="muted-text"></span>
+              <button id="btn-save-config" class="btn btn-primary" type="button">💾 Save Live Settings</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Students & Incident Recovery -->
+      <section id="tab-students" class="panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <input id="filter-student-search" type="search" placeholder="Search trainer email, UID, or GCP project..." />
+          </div>
+          <div class="table-meta" id="students-meta">0 trainers</div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Trainer</th>
+                <th>Level / XP</th>
+                <th>GCP Project(s)</th>
+                <th>Active Lock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: Audit Log -->
+      <section id="tab-audit" class="panel hidden">
+        <div class="table-meta" id="audit-meta">Recent admin actions</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Admin</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Student Sessions Drawer Modal -->
+  <div id="modal-sessions" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sessions-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="modal-sessions-title">Recent Grading Sessions</h3>
+          <p id="modal-sessions-sub" class="muted-text"></p>
+        </div>
+        <button id="btn-close-sessions" class="btn-icon" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="modal-sessions-body" class="modal-body">Loading...</div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>

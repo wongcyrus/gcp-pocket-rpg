@@ -461,10 +461,16 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "allow_self_signup": False,
         "exam_mode": False,
         "allow_student_reset": False,
+        "submissions_paused": False,
     }
     assert "project_id" not in cfg_local
     me_local = client.get("/api/auth/me").json()
-    assert me_local == {"uid": "trainer-demo", "auth_mode": "local"}
+    assert me_local == {
+        "uid": "trainer-demo",
+        "email": "",
+        "auth_mode": "local",
+        "is_admin": False,
+    }
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
     monkeypatch.setenv("FIREBASE_WEB_API_KEY", "AIzaFakeKeyForTest")
@@ -482,6 +488,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "allow_self_signup": False,
         "exam_mode": False,
         "allow_student_reset": False,
+        "submissions_paused": False,
     }
     assert "project_id" not in cfg_fb
 
@@ -507,7 +514,12 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
     me_fb = client.get(
         "/api/auth/me", headers={"Authorization": "Bearer valid-fb-jwt"}
     ).json()
-    assert me_fb == {"uid": "student-001", "auth_mode": "firebase"}
+    assert me_fb == {
+        "uid": "student-001",
+        "email": "",
+        "auth_mode": "firebase",
+        "is_admin": False,
+    }
 
 
 def test_provision_students_script(tmp_path: Path) -> None:

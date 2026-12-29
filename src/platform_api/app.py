@@ -20,11 +20,12 @@ from urllib.parse import urlparse
 import uuid
 import zipfile
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.grader_worker.app import validate_project_id, validate_safe_id, validate_service_account
+from src.platform_api.grades import build_grade_rows, format_rows_csv
 from src.platform_api.store import (
     MemoryStore,
     ProjectAlreadyClaimedError,
@@ -164,6 +165,25 @@ class ResetMarksRequest(BaseModel):
     confirm: str = Field(default="")
 
 
+class AdminGameSettingUpdate(BaseModel):
+    enabled: bool | None = None
+    title: str | None = None
+
+
+class AdminConfigUpdateRequest(BaseModel):
+    games: dict[str, AdminGameSettingUpdate] | None = None
+    default_game: str | None = None
+    exam_mode: bool | None = None
+    allow_student_reset: bool | None = None
+    submissions_paused: bool | None = None
+
+
+class AdminResetStudentMarksRequest(BaseModel):
+    game: str | None = None
+    clear_account: bool = False
+    confirm: str = Field(default="")
+
+
 def _is_exam_mode() -> bool:
     return os.getenv("EXAM_MODE", "false").strip().lower() == "true"
 
@@ -294,13 +314,44 @@ def _extract_bearer_token(authorization: str | None) -> str:
     return token.strip()
 
 
-def _resolve_user_id(
+def _is_admin_identity(uid: str, email: str, claims: dict[str, Any], auth_mode: str) -> bool:
+    """Fail-closed server-side instructor/admin check via ADMIN_EMAILS, ADMIN_UIDS, or custom claim."""
+    if claims.get("admin") is True:
+        return True
+    admin_emails = {
+        e.strip().lower()
+        for e in os.getenv("ADMIN_EMAILS", "").split(",")
+        if e.strip()
+    }
+    admin_uids = {
+        u.strip()
+        for u in os.getenv("ADMIN_UIDS", "").split(",")
+        if u.strip()
+    }
+    if email and email.lower() in admin_emails:
+        return True
+    if uid and uid in admin_uids:
+        return True
+    if auth_mode == "local" and not admin_emails and not admin_uids:
+        return uid in {"admin-local", "trainer-admin"}
+    return False
+
+
+def _resolve_user_identity(
     authorization: str | None = Header(default=None),
     x_dev_user: str | None = Header(default=None),
-) -> str:
+) -> dict[str, Any]:
     mode = _get_auth_mode_http()
     if mode == "local":
-        return (x_dev_user or "trainer-demo").strip()
+        uid = (x_dev_user or "trainer-demo").strip()
+        email = uid.lower() if "@" in uid else ""
+        return {
+            "uid": uid,
+            "email": email,
+            "claims": {},
+            "auth_mode": mode,
+            "is_admin": _is_admin_identity(uid, email, {}, mode),
+        }
     token = _extract_bearer_token(authorization)
     audience = (
         os.getenv("FIREBASE_PROJECT_ID")
@@ -316,12 +367,35 @@ def _resolve_user_id(
         uid = str(claims.get("uid") or claims.get("user_id") or claims.get("sub") or "").strip()
         if not uid:
             raise ValueError("Missing uid/sub claim in Firebase/Identity Platform token")
-        return uid
+        email = str(claims.get("email") or "").strip().lower()
+        return {
+            "uid": uid,
+            "email": email,
+            "claims": dict(claims),
+            "auth_mode": mode,
+            "is_admin": _is_admin_identity(uid, email, claims, mode),
+        }
     except HTTPException:
         raise
     except Exception as exc:
         logger.warning("Firebase/Identity Platform token verification failed: %s", exc)
         raise HTTPException(status_code=401, detail="Invalid auth token") from exc
+
+
+def _resolve_user_id(
+    ident: dict[str, Any] = Depends(_resolve_user_identity),
+) -> str:
+    return str(ident["uid"])
+
+
+def _resolve_admin_user(
+    ident: dict[str, Any] = Depends(_resolve_user_identity),
+) -> dict[str, Any]:
+    if not ident.get("is_admin"):
+        raise HTTPException(
+            status_code=403, detail="Instructor/Admin privileges required"
+        )
+    return ident
 
 
 def _resolve_workflow_caller(
@@ -1206,9 +1280,167 @@ def create_app(
             CORSMiddleware,
             allow_origins=allowed_origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_methods=["GET", "POST", "PUT", "OPTIONS"],
             allow_headers=allow_headers,
         )
+
+    # Per-app 60s cached runtime settings (single Firestore doc: platform_config/settings)
+    _settings_cache: dict[str, Any] = {"expires_at": 0.0, "data": {}}
+    _profile_email_seen: dict[str, str] = {}
+    _identity_roster_cache: dict[str, Any] = {"expires_at": 0.0, "users": {}}
+    _grades_snapshot_cache: dict[str, Any] = {"expires_at": 0.0, "data": None}
+
+    def _get_runtime_settings(force: bool = False) -> dict[str, Any]:
+        now = time.time()
+        if not force and _settings_cache["expires_at"] > now:
+            return dict(_settings_cache["data"])
+        raw = (
+            backing_store.get_platform_settings()
+            if hasattr(backing_store, "get_platform_settings")
+            else {}
+        )
+        data = dict(raw) if isinstance(raw, dict) else {}
+        _settings_cache["data"] = data
+        _settings_cache["expires_at"] = now + 60.0
+        return dict(data)
+
+    def _invalidate_settings_cache() -> None:
+        _settings_cache["expires_at"] = 0.0
+
+    def _effective_exam_mode() -> bool:
+        s = _get_runtime_settings()
+        if isinstance(s.get("exam_mode"), bool):
+            return bool(s["exam_mode"])
+        return _is_exam_mode()
+
+    def _effective_student_reset_allowed() -> bool:
+        s = _get_runtime_settings()
+        if isinstance(s.get("allow_student_reset"), bool):
+            return bool(s["allow_student_reset"])
+        return _is_student_reset_allowed()
+
+    def _effective_submissions_paused() -> bool:
+        s = _get_runtime_settings()
+        return bool(s.get("submissions_paused") is True)
+
+    def _is_game_enabled(game_id: str) -> bool:
+        s = _get_runtime_settings()
+        g_map = s.get("games") if isinstance(s.get("games"), dict) else {}
+        entry = g_map.get(game_id)
+        if isinstance(entry, dict) and isinstance(entry.get("enabled"), bool):
+            return bool(entry["enabled"])
+        return True
+
+    def _assert_game_enabled(game_id: str) -> None:
+        if not _is_game_enabled(game_id):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Game '{game_id}' is currently disabled by your instructor.",
+            )
+
+    def _fetch_identity_users_readonly(force: bool = False) -> dict[str, dict[str, Any]]:
+        """Best-effort read-only Identity Platform roster merged with trainer_profiles."""
+        now = time.time()
+        users: dict[str, dict[str, Any]] = {}
+        if hasattr(backing_store, "list_trainer_profiles"):
+            for prof in backing_store.list_trainer_profiles():
+                uid = str(prof.get("user_id") or "").strip()
+                if uid:
+                    users[uid] = {
+                        "user_id": uid,
+                        "email": str(prof.get("email") or "").strip().lower(),
+                    }
+        if not force and _identity_roster_cache["expires_at"] > now:
+            for uid, rec in (_identity_roster_cache["users"] or {}).items():
+                users.setdefault(uid, dict(rec))
+                if rec.get("email"):
+                    users[uid]["email"] = rec["email"]
+            return users
+        host_project = (
+            os.getenv("FIREBASE_PROJECT_ID")
+            or os.getenv("IDENTITY_PLATFORM_PROJECT_ID")
+            or os.getenv("GCP_HOST_PROJECT_ID")
+            or ""
+        ).strip()
+        if _get_auth_mode_http() == "firebase" and host_project:
+            try:
+                import google.auth
+                from google.auth.transport.requests import AuthorizedSession
+
+                creds, _ = google.auth.default(
+                    scopes=["https://www.googleapis.com/auth/cloud-platform"]
+                )
+                authed = AuthorizedSession(creds)
+                idp_users: dict[str, dict[str, Any]] = {}
+                page_token = ""
+                while True:
+                    url = (
+                        f"https://identitytoolkit.googleapis.com/v1/projects/{host_project}"
+                        f"/accounts:batchGet?maxResults=500"
+                    )
+                    if page_token:
+                        url += f"&nextPageToken={page_token}"
+                    resp = authed.get(
+                        url,
+                        headers={"X-Goog-User-Project": host_project},
+                        timeout=10,
+                    )
+                    if resp.status_code != 200:
+                        break
+                    body = resp.json() if resp.content else {}
+                    for u in body.get("users") or []:
+                        uid = str(u.get("localId") or "").strip()
+                        if uid:
+                            idp_users[uid] = {
+                                "user_id": uid,
+                                "email": str(u.get("email") or "").strip().lower(),
+                                "disabled": bool(u.get("disabled")),
+                            }
+                    page_token = str(body.get("nextPageToken") or "").strip()
+                    if not page_token:
+                        break
+                _identity_roster_cache["users"] = idp_users
+                _identity_roster_cache["expires_at"] = now + 60.0
+                for uid, rec in idp_users.items():
+                    users.setdefault(uid, dict(rec))
+                    if rec.get("email"):
+                        users[uid]["email"] = rec["email"]
+            except Exception as exc:
+                logger.debug("Read-only Identity Platform roster skipped: %s", exc)
+        return users
+
+    def _build_pack_catalog_for_grades() -> dict[str, dict[str, dict[str, Any]]]:
+        out: dict[str, dict[str, dict[str, Any]]] = {}
+        for g in _list_available_games():
+            gid = g["game"]
+            tasks = _load_dex_catalog(gid)
+            out[gid] = {
+                str(t["task_id"]): {
+                    "task_id": str(t["task_id"]),
+                    "difficulty": str(t.get("difficulty") or "beginner"),
+                    "full_marks": int(t.get("full_marks") or 20),
+                }
+                for t in tasks
+                if t.get("task_id")
+            }
+        return out
+
+    def _get_admin_raw_snapshot(force: bool = False) -> dict[str, Any]:
+        now = time.time()
+        if not force and _grades_snapshot_cache["expires_at"] > now and _grades_snapshot_cache["data"]:
+            return _grades_snapshot_cache["data"]
+        snap = {
+            "users_by_uid": _fetch_identity_users_readonly(force=force),
+            "accounts": backing_store.list_all_accounts() if hasattr(backing_store, "list_all_accounts") else [],
+            "marks": backing_store.list_all_marks() if hasattr(backing_store, "list_all_marks") else [],
+            "hints_used": backing_store.list_all_hints_used() if hasattr(backing_store, "list_all_hints_used") else [],
+            "project_history": backing_store.list_all_project_history() if hasattr(backing_store, "list_all_project_history") else [],
+            "active_locks": backing_store.list_all_active_locks() if hasattr(backing_store, "list_all_active_locks") else [],
+            "catalog": _build_pack_catalog_for_grades(),
+        }
+        _grades_snapshot_cache["data"] = snap
+        _grades_snapshot_cache["expires_at"] = now + 15.0
+        return snap
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -1226,8 +1458,9 @@ def create_app(
         api_key = os.getenv("FIREBASE_WEB_API_KEY", "").strip()
         auth_domain = f"{project_id}.firebaseapp.com" if project_id else ""
         allow_self_signup = os.getenv("ALLOW_SELF_SIGNUP", "false").strip().lower() == "true"
-        exam_mode = _is_exam_mode()
-        allow_student_reset = _is_student_reset_allowed()
+        exam_mode = _effective_exam_mode()
+        allow_student_reset = _effective_student_reset_allowed()
+        submissions_paused = _effective_submissions_paused()
         return {
             "auth_mode": auth_mode,
             "api_key": api_key,
@@ -1235,12 +1468,32 @@ def create_app(
             "allow_self_signup": allow_self_signup,
             "exam_mode": exam_mode,
             "allow_student_reset": allow_student_reset,
+            "submissions_paused": submissions_paused,
         }
 
     @app.get("/api/auth/me")
-    def get_auth_me(user_id: str = Depends(_resolve_user_id)) -> dict[str, str]:
-        auth_mode = _get_auth_mode_http()
-        return {"uid": user_id, "auth_mode": auth_mode}
+    def get_auth_me(ident: dict[str, Any] = Depends(_resolve_user_identity)) -> dict[str, Any]:
+        uid = str(ident["uid"])
+        email = str(ident.get("email") or "").strip().lower()
+        if email and _profile_email_seen.get(uid) != email:
+            _profile_email_seen[uid] = email
+            if hasattr(backing_store, "save_trainer_profile"):
+                try:
+                    existing = (
+                        backing_store.get_trainer_profile(uid)
+                        if hasattr(backing_store, "get_trainer_profile")
+                        else None
+                    )
+                    if not existing or existing.get("email") != email:
+                        backing_store.save_trainer_profile(uid, {"email": email})
+                except Exception as exc:
+                    logger.debug("Trainer profile sync skipped for %s: %s", uid, exc)
+        return {
+            "uid": uid,
+            "email": email,
+            "auth_mode": str(ident["auth_mode"]),
+            "is_admin": bool(ident.get("is_admin")),
+        }
 
     @app.post("/api/gcpaccount")
     def register_gcp_account(
@@ -1407,33 +1660,56 @@ def create_app(
     @app.get("/api/games")
     def list_games(user_id: str = Depends(_resolve_user_id)) -> dict[str, Any]:
         del user_id
-        games = _list_available_games()
+        settings = _get_runtime_settings()
+        g_overrides = settings.get("games") if isinstance(settings.get("games"), dict) else {}
+        visible_games: list[dict[str, Any]] = []
+        for g in _list_available_games():
+            gid = g["game"]
+            ov = g_overrides.get(gid) if isinstance(g_overrides.get(gid), dict) else {}
+            if ov.get("enabled") is False:
+                continue
+            item = dict(g)
+            if isinstance(ov.get("title"), str) and ov["title"].strip():
+                item["title"] = ov["title"].strip()
+            visible_games.append(item)
+        cfg_default = str(settings.get("default_game") or "").strip()
         env_default = os.getenv("DEFAULT_GAME", "game01").strip() or "game01"
-        game_ids = [g["game"] for g in games]
-        default_game = env_default if env_default in game_ids else (game_ids[0] if game_ids else "game01")
-        return {"default_game": default_game, "games": games}
+        game_ids = [g["game"] for g in visible_games]
+        if cfg_default and cfg_default in game_ids:
+            default_game = cfg_default
+        elif env_default in game_ids:
+            default_game = env_default
+        else:
+            default_game = game_ids[0] if game_ids else "game01"
+        return {
+            "default_game": default_game,
+            "games": visible_games,
+            "submissions_paused": _effective_submissions_paused(),
+        }
 
     @app.get("/api/dex")
     def list_cloudmon_dex(
         game: str = "sample", user_id: str = Depends(_resolve_user_id)
     ) -> dict[str, Any]:
         try:
-            catalog = _load_dex_catalog(game)
+            safe_game = validate_safe_id(game, "game")
+            _assert_game_enabled(safe_game)
+            catalog = _load_dex_catalog(safe_game)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         marks_by_task = {
-            m["task_id"]: m for m in backing_store.list_marks(user_id) if m.get("game") == game
+            m["task_id"]: m for m in backing_store.list_marks(user_id) if m.get("game") == safe_game
         }
         caught_ids = {tid for tid, m in marks_by_task.items() if m.get("passed")}
         progression = _compute_progression(catalog, caught_ids)
-        discovered_set = backing_store.list_discovered(user_id, game)
+        discovered_set = backing_store.list_discovered(user_id, safe_game)
         hints_set = (
-            backing_store.list_hints_used(user_id, game)
+            backing_store.list_hints_used(user_id, safe_game)
             if hasattr(backing_store, "list_hints_used")
             else None
         )
-        exam_mode = _is_exam_mode()
+        exam_mode = _effective_exam_mode()
 
         for idx, entry in enumerate(catalog, start=1):
             tid = entry["task_id"]
@@ -1488,6 +1764,7 @@ def create_app(
 
         try:
             safe_game = validate_safe_id(game, "game")
+            _assert_game_enabled(safe_game)
             catalog = _load_dex_catalog(safe_game)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1569,6 +1846,13 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+        _assert_game_enabled(safe_game)
+        if _effective_submissions_paused():
+            raise HTTPException(
+                status_code=403,
+                detail="New lab submissions are currently paused by your instructor.",
+            )
+
         if req.encounter_source not in _ENCOUNTER_SOURCES:
             raise HTTPException(
                 status_code=400, detail=f"Invalid encounter_source: {req.encounter_source!r}"
@@ -1587,7 +1871,7 @@ def create_app(
         }
         caught_ids = {tid for tid, m in marks_by_task.items() if m.get("passed")}
         is_caught = safe_task in caught_ids
-        if not _is_exam_mode():
+        if not _effective_exam_mode():
             if target_entry is not None:
                 progression = _compute_progression(catalog, caught_ids)
                 if not _is_tier_unlocked(progression, target_entry.get("difficulty", "beginner")):
@@ -1838,7 +2122,9 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        if not _is_exam_mode():
+        _assert_game_enabled(safe_game)
+
+        if not _effective_exam_mode():
             if hasattr(backing_store, "get_mark") and hasattr(backing_store, "is_discovered"):
                 mark_rec = backing_store.get_mark(user_id, safe_game, safe_task)
                 is_caught = bool(mark_rec and mark_rec.get("passed"))
@@ -2218,7 +2504,7 @@ def create_app(
     def reset_marks(
         req: ResetMarksRequest, user_id: str = Depends(_resolve_user_id)
     ) -> dict[str, Any]:
-        if not _is_student_reset_allowed():
+        if not _effective_student_reset_allowed():
             raise HTTPException(
                 status_code=403,
                 detail="Student progress reset is disabled by the instructor.",
@@ -2227,6 +2513,378 @@ def create_app(
             raise HTTPException(status_code=400, detail="Full reset requires confirm='RESET'")
         deleted = backing_store.reset_marks(user_id, game=req.game, task_id=req.task_id)
         return {"deleted": deleted}
+
+    # -----------------------------------------------------------------------
+    # Instructor / Admin Console API (Fail-Closed RBAC via _resolve_admin_user)
+    # -----------------------------------------------------------------------
+
+    def _audit_admin(admin: dict[str, Any], action: str, target: str, detail: dict[str, Any]) -> None:
+        if hasattr(backing_store, "append_admin_audit"):
+            backing_store.append_admin_audit(
+                {
+                    "actor_uid": str(admin.get("uid") or ""),
+                    "actor_email": str(admin.get("email") or admin.get("uid") or ""),
+                    "action": action,
+                    "target": target,
+                    "detail": detail,
+                }
+            )
+
+    @app.get("/api/admin/overview")
+    def admin_overview(
+        refresh: bool = False, admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        snap = _get_admin_raw_snapshot(force=refresh)
+        all_games = _list_available_games()
+        enabled_games = [g["game"] for g in all_games if _is_game_enabled(g["game"])]
+        caught_marks = sum(1 for m in snap["marks"] if m.get("passed"))
+        all_uids = (
+            set(snap["users_by_uid"].keys())
+            | {str(a.get("user_id") or "") for a in snap["accounts"] if a.get("user_id")}
+            | {str(m.get("user_id") or "") for m in snap["marks"] if m.get("user_id")}
+        )
+        return {
+            "admin": {"uid": admin["uid"], "email": admin.get("email") or ""},
+            "counts": {
+                "total_trainers": len(all_uids),
+                "connected_projects": sum(1 for a in snap["accounts"] if a.get("project_id")),
+                "active_locks": len(snap["active_locks"]),
+                "total_caught_marks": caught_marks,
+                "total_games": len(all_games),
+                "enabled_games": len(enabled_games),
+            },
+            "flags": {
+                "exam_mode": _effective_exam_mode(),
+                "allow_student_reset": _effective_student_reset_allowed(),
+                "submissions_paused": _effective_submissions_paused(),
+            },
+        }
+
+    @app.get("/api/admin/grades")
+    def admin_grades(
+        game: str = "",
+        email: str = "",
+        overall: bool = False,
+        detailed: bool = False,
+        anomalies_only: bool = False,
+        include_empty: bool = True,
+        refresh: bool = False,
+        format: str = "json",
+        _admin: dict[str, Any] = Depends(_resolve_admin_user),
+    ) -> Any:
+        snap = _get_admin_raw_snapshot(force=refresh)
+        rows = build_grade_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            marks=snap["marks"],
+            hints_used=snap["hints_used"],
+            project_history=snap["project_history"],
+            catalog=snap["catalog"],
+            game_filter=game.strip(),
+            email_filter=email.strip(),
+            overall=overall,
+            detailed=detailed,
+            include_empty=include_empty,
+        )
+        if anomalies_only:
+            rows = [
+                r
+                for r in rows
+                if (int(r.get("anomaly_count") or 0) > 0) or bool(r.get("anomaly_flags"))
+            ]
+        if format.strip().lower() == "csv":
+            csv_body = format_rows_csv(rows, detailed=detailed)
+            fname = (
+                f"gcp_rpg_grades_{'detailed' if detailed else ('overall' if overall else (game.strip() or 'all'))}.csv"
+            )
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+            )
+        return {
+            "count": len(rows),
+            "detailed": detailed,
+            "overall": overall,
+            "games": [g["game"] for g in _list_available_games()],
+            "rows": rows,
+        }
+
+    @app.get("/api/admin/config")
+    def admin_get_config(_admin: dict[str, Any] = Depends(_resolve_admin_user)) -> dict[str, Any]:
+        settings = _get_runtime_settings(force=True)
+        g_overrides = settings.get("games") if isinstance(settings.get("games"), dict) else {}
+        games_out: list[dict[str, Any]] = []
+        for g in _list_available_games():
+            gid = g["game"]
+            ov = g_overrides.get(gid) if isinstance(g_overrides.get(gid), dict) else {}
+            games_out.append(
+                {
+                    "game": gid,
+                    "default_title": g["title"],
+                    "title": (
+                        ov["title"].strip()
+                        if isinstance(ov.get("title"), str) and ov["title"].strip()
+                        else g["title"]
+                    ),
+                    "description": g.get("description") or "",
+                    "task_count": int(g.get("task_count") or 0),
+                    "order": int(g.get("order") or 999),
+                    "enabled": bool(ov.get("enabled", True)),
+                }
+            )
+        cfg_default = str(settings.get("default_game") or "").strip()
+        env_default = os.getenv("DEFAULT_GAME", "game01").strip() or "game01"
+        game_ids = [g["game"] for g in games_out]
+        default_game = (
+            cfg_default
+            if cfg_default in game_ids
+            else (env_default if env_default in game_ids else (game_ids[0] if game_ids else "game01"))
+        )
+        return {
+            "games": games_out,
+            "default_game": default_game,
+            "exam_mode": _effective_exam_mode(),
+            "allow_student_reset": _effective_student_reset_allowed(),
+            "submissions_paused": _effective_submissions_paused(),
+            "updated_at": settings.get("updated_at"),
+        }
+
+    @app.put("/api/admin/config")
+    @app.post("/api/admin/config")
+    def admin_update_config(
+        req: AdminConfigUpdateRequest, admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        current = _get_runtime_settings(force=True)
+        next_settings = dict(current)
+        games_map: dict[str, dict[str, Any]] = (
+            {k: dict(v) for k, v in current["games"].items() if isinstance(v, dict)}
+            if isinstance(current.get("games"), dict)
+            else {}
+        )
+        diff: dict[str, Any] = {}
+
+        if req.games is not None:
+            for raw_gid, patch in req.games.items():
+                try:
+                    gid = validate_safe_id(raw_gid, "game")
+                except ValueError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                entry = dict(games_map.get(gid) or {})
+                if patch.enabled is not None:
+                    entry["enabled"] = bool(patch.enabled)
+                if patch.title is not None:
+                    clean_title = patch.title.strip()[:80]
+                    if clean_title:
+                        entry["title"] = clean_title
+                    else:
+                        entry.pop("title", None)
+                games_map[gid] = entry
+            next_settings["games"] = games_map
+            diff["games"] = {k: v.model_dump(exclude_none=True) for k, v in req.games.items()}
+
+        if req.default_game is not None:
+            try:
+                safe_def = validate_safe_id(req.default_game, "default_game")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            next_settings["default_game"] = safe_def
+            diff["default_game"] = safe_def
+
+        if req.exam_mode is not None:
+            next_settings["exam_mode"] = bool(req.exam_mode)
+            diff["exam_mode"] = bool(req.exam_mode)
+
+        if req.allow_student_reset is not None:
+            next_settings["allow_student_reset"] = bool(req.allow_student_reset)
+            diff["allow_student_reset"] = bool(req.allow_student_reset)
+
+        if req.submissions_paused is not None:
+            next_settings["submissions_paused"] = bool(req.submissions_paused)
+            diff["submissions_paused"] = bool(req.submissions_paused)
+
+        if hasattr(backing_store, "save_platform_settings"):
+            backing_store.save_platform_settings(next_settings)
+        _invalidate_settings_cache()
+        _audit_admin(admin, "update_config", "platform_config/settings", diff)
+        return admin_get_config(_admin=admin)
+
+    @app.get("/api/admin/students")
+    def admin_list_students(
+        refresh: bool = False, _admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        snap = _get_admin_raw_snapshot(force=refresh)
+        acct_by_uid = {
+            str(a.get("user_id") or ""): a for a in snap["accounts"] if a.get("user_id")
+        }
+        lock_by_uid = {
+            str(lk.get("user_id") or ""): lk for lk in snap["active_locks"] if lk.get("user_id")
+        }
+        hist_by_uid: dict[str, list[str]] = {}
+        for h in snap["project_history"]:
+            uid = str(h.get("owner_user_id") or "").strip()
+            pid = str(h.get("project_id") or "").strip()
+            if uid and pid:
+                hist_by_uid.setdefault(uid, [])
+                if pid not in hist_by_uid[uid]:
+                    hist_by_uid[uid].append(pid)
+
+        overall_rows = build_grade_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            marks=snap["marks"],
+            hints_used=snap["hints_used"],
+            project_history=snap["project_history"],
+            catalog=snap["catalog"],
+            overall=True,
+            include_empty=True,
+        )
+        students: list[dict[str, Any]] = []
+        for row in overall_rows:
+            uid = str(row["user_id"])
+            acct = acct_by_uid.get(uid) or {}
+            lock = lock_by_uid.get(uid)
+            students.append(
+                {
+                    "user_id": uid,
+                    "trainer_email": row["trainer_email"],
+                    "gcp_project_id": row["gcp_project_id"],
+                    "region": str(acct.get("region") or ""),
+                    "historical_projects": hist_by_uid.get(uid) or [],
+                    "unlocked_for_change": bool(acct.get("unlocked_for_change") is True),
+                    "active_lock": (
+                        {
+                            "session_id": str(lock.get("session_id") or ""),
+                            "task_id": str(lock.get("task_id") or ""),
+                            "updated_at": str(lock.get("updated_at") or ""),
+                        }
+                        if lock
+                        else None
+                    ),
+                    "player_level": row["player_level"],
+                    "trainer_rank": row["trainer_rank"],
+                    "caught_count": row["caught_count"],
+                    "xp_earned": row["xp_earned"],
+                    "hints_used": row["hints_used"],
+                    "anomaly_count": row["anomaly_count"],
+                    "last_completed_at": row["last_completed_at"],
+                }
+            )
+        return {"count": len(students), "students": students}
+
+    @app.get("/api/admin/students/{target_uid}/sessions")
+    def admin_student_sessions(
+        target_uid: str,
+        limit: int = 10,
+        _admin: dict[str, Any] = Depends(_resolve_admin_user),
+    ) -> dict[str, Any]:
+        safe_limit = max(1, min(30, int(limit)))
+        raw_sessions = (
+            backing_store.list_user_sessions(target_uid, limit=safe_limit)
+            if hasattr(backing_store, "list_user_sessions")
+            else []
+        )
+        formatted = [
+            _format_session_response(s, signed_url_generator=signed_url_generator)
+            for s in raw_sessions
+        ]
+        return {"user_id": target_uid, "count": len(formatted), "sessions": formatted}
+
+    @app.post("/api/admin/students/{target_uid}/unlock-project")
+    def admin_unlock_student_project(
+        target_uid: str, admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        acct = backing_store.get_account(target_uid)
+        if not acct:
+            raise HTTPException(status_code=404, detail="Student has no linked GCP project yet")
+        updated = backing_store.save_account(target_uid, {**acct, "unlocked_for_change": True})
+        _grades_snapshot_cache["expires_at"] = 0.0
+        _audit_admin(
+            admin,
+            "unlock_project_change",
+            target_uid,
+            {"previous_project_id": acct.get("project_id")},
+        )
+        return {"user_id": target_uid, "unlocked_for_change": True, "account": updated}
+
+    @app.post("/api/admin/students/{target_uid}/release-lock")
+    def admin_release_student_lock(
+        target_uid: str, admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        lock = (
+            backing_store.get_active_session_lock(target_uid)
+            if hasattr(backing_store, "get_active_session_lock")
+            else None
+        )
+        released_sid = str((lock or {}).get("session_id") or "")
+        released = (
+            backing_store.release_active_session_lock(target_uid)
+            if hasattr(backing_store, "release_active_session_lock")
+            else False
+        )
+        if released_sid:
+            sess = backing_store.get_session(released_sid)
+            if sess and sess.get("status") in {"setting_up", "ready", "checking", "cleaning_up"}:
+                backing_store.update_session(
+                    released_sid,
+                    {
+                        "status": "failed",
+                        "failed_phase": "admin_released",
+                        "failure_detail": "Session lock forcefully released by instructor.",
+                    },
+                    timeline_event={
+                        "step": "completed",
+                        "status": "failed",
+                        "failed_phase": "admin_released",
+                        "at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+        _grades_snapshot_cache["expires_at"] = 0.0
+        _audit_admin(
+            admin,
+            "release_active_lock",
+            target_uid,
+            {"released": released, "session_id": released_sid},
+        )
+        return {"user_id": target_uid, "released": released, "session_id": released_sid}
+
+    @app.post("/api/admin/students/{target_uid}/reset-marks")
+    def admin_reset_student_marks(
+        target_uid: str,
+        req: AdminResetStudentMarksRequest,
+        admin: dict[str, Any] = Depends(_resolve_admin_user),
+    ) -> dict[str, Any]:
+        if req.confirm != "RESET":
+            raise HTTPException(
+                status_code=400, detail="Admin mark reset requires confirm='RESET'"
+            )
+        safe_game: str | None = None
+        if req.game:
+            try:
+                safe_game = validate_safe_id(req.game, "game")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        deleted = backing_store.reset_marks(target_uid, game=safe_game)
+        _grades_snapshot_cache["expires_at"] = 0.0
+        _audit_admin(
+            admin,
+            "reset_student_marks",
+            target_uid,
+            {"game": safe_game or "ALL", "deleted_marks": deleted},
+        )
+        return {"user_id": target_uid, "game": safe_game or "ALL", "deleted": deleted}
+
+    @app.get("/api/admin/audit")
+    def admin_list_audit(
+        limit: int = 50, _admin: dict[str, Any] = Depends(_resolve_admin_user)
+    ) -> dict[str, Any]:
+        safe_limit = max(1, min(100, int(limit)))
+        items = (
+            backing_store.list_admin_audit(limit=safe_limit)
+            if hasattr(backing_store, "list_admin_audit")
+            else []
+        )
+        return {"count": len(items), "items": items}
 
     @app.api_route("/api/{_rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
     def api_not_found(_rest: str) -> None:

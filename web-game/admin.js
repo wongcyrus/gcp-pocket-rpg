@@ -1,0 +1,712 @@
+(() => {
+  "use strict";
+
+  const API_BASE = (window.POCKET_RPG_API_BASE || "").replace(/\/+$/, "");
+
+  const state = {
+    authConfig: { auth_mode: "firebase", api_key: "" },
+    idToken: sessionStorage.getItem("gcp_rpg_id_token") || "",
+    refreshToken: sessionStorage.getItem("gcp_rpg_refresh_token") || "",
+    email: sessionStorage.getItem("gcp_rpg_trainer_email") || "",
+    devUser: localStorage.getItem("gcp_rpg_admin_dev_user") || "admin-local",
+    activeTab: "grades",
+    gradesRows: [],
+    gradesDetailed: false,
+    configData: null,
+    students: [],
+    auditItems: [],
+  };
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function isSafeHttpUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }
+
+  function isLocalAuth() {
+    return state.authConfig.auth_mode === "local";
+  }
+
+  function setAuthBanner(kind, msg) {
+    const el = document.getElementById("admin-auth-banner");
+    el.className = `banner banner-${kind}`;
+    el.textContent = msg;
+  }
+
+  let toastTimer = null;
+  function showToast(kind, msg) {
+    const el = document.getElementById("admin-toast");
+    el.className = `banner banner-${kind}`;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 5000);
+  }
+
+  async function refreshFirebaseToken() {
+    if (isLocalAuth() || !state.refreshToken || !state.authConfig.api_key) return false;
+    const url = `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(state.authConfig.api_key)}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(state.refreshToken)}`,
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!data.id_token) return false;
+      state.idToken = data.id_token;
+      if (data.refresh_token) state.refreshToken = data.refresh_token;
+      sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
+      sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function buildAuthHeaders(extra = {}) {
+    const headers = { "Content-Type": "application/json", ...extra };
+    if (isLocalAuth()) {
+      if (state.devUser) headers["X-Dev-User"] = state.devUser;
+    } else if (state.idToken) {
+      headers["Authorization"] = `Bearer ${state.idToken}`;
+    }
+    return headers;
+  }
+
+  async function apiFetch(path, options = {}, _retried = false) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: buildAuthHeaders(options.headers || {}),
+    });
+    if (res.status === 401 && !_retried && !isLocalAuth() && state.refreshToken) {
+      const ok = await refreshFirebaseToken();
+      if (ok) return apiFetch(path, options, true);
+    }
+    const text = await res.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { detail: text };
+    }
+    if (!res.ok) {
+      const err = new Error(data.detail || `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function fetchAuthConfig() {
+    const res = await fetch(`${API_BASE}/api/auth/config`);
+    if (!res.ok) throw new Error(`Auth config unavailable (${res.status})`);
+    const data = await res.json();
+    state.authConfig = {
+      auth_mode: data.auth_mode || "firebase",
+      api_key: data.api_key || "",
+    };
+    const local = isLocalAuth();
+    document.getElementById("field-admin-email").classList.toggle("hidden", local);
+    document.getElementById("field-admin-password").classList.toggle("hidden", local);
+    document.getElementById("input-admin-email").required = !local;
+    document.getElementById("input-admin-password").required = !local;
+    document.getElementById("field-admin-devuser").classList.toggle("hidden", !local);
+    document.getElementById("input-admin-devuser").value = state.devUser;
+  }
+
+  async function signInFirebase(email, password) {
+    const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(
+      state.authConfig.api_key
+    )}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error((data.error && data.error.message) || `Sign-in failed (${res.status})`);
+    }
+    state.idToken = data.idToken || "";
+    state.refreshToken = data.refreshToken || "";
+    state.email = data.email || email;
+    sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
+    sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
+    sessionStorage.setItem("gcp_rpg_trainer_email", state.email);
+  }
+
+  function showGate(msg, kind = "info") {
+    document.getElementById("admin-auth-gate").classList.remove("hidden");
+    document.getElementById("admin-dashboard").classList.add("hidden");
+    document.getElementById("admin-user-pill").classList.add("hidden");
+    document.getElementById("btn-admin-refresh").classList.add("hidden");
+    document.getElementById("btn-admin-signout").classList.add("hidden");
+    setAuthBanner(kind, msg);
+  }
+
+  function showDashboard(label) {
+    document.getElementById("admin-auth-gate").classList.add("hidden");
+    document.getElementById("admin-dashboard").classList.remove("hidden");
+    const pill = document.getElementById("admin-user-pill");
+    pill.textContent = `🛠 ${label}`;
+    pill.classList.remove("hidden");
+    document.getElementById("btn-admin-refresh").classList.remove("hidden");
+    document.getElementById("btn-admin-signout").classList.remove("hidden");
+  }
+
+  function signOutAdmin() {
+    state.idToken = "";
+    state.refreshToken = "";
+    state.email = "";
+    sessionStorage.removeItem("gcp_rpg_id_token");
+    sessionStorage.removeItem("gcp_rpg_refresh_token");
+    sessionStorage.removeItem("gcp_rpg_trainer_email");
+    showGate("Signed out. Sign in with an authorized instructor account.", "info");
+  }
+
+  async function verifyAdminAndLoad() {
+    const me = await apiFetch("/api/auth/me");
+    if (!me || !me.is_admin) {
+      showGate(
+        "Access denied (403): this account is not in ADMIN_EMAILS. Sign in with an instructor account.",
+        "error"
+      );
+      return false;
+    }
+    showDashboard(me.email || me.uid || "Admin");
+    await loadAllActive(true);
+    return true;
+  }
+
+  // --- KPI Overview ---
+  async function loadOverview(refresh = false) {
+    const data = await apiFetch(`/api/admin/overview?refresh=${refresh ? "true" : "false"}`);
+    const c = data.counts || {};
+    const f = data.flags || {};
+    document.getElementById("kpi-trainers").textContent = String(c.total_trainers || 0);
+    document.getElementById("kpi-projects").textContent = String(c.connected_projects || 0);
+    document.getElementById("kpi-locks").textContent = String(c.active_locks || 0);
+    document.getElementById("kpi-caught").textContent = String(c.total_caught_marks || 0);
+    document.getElementById("kpi-games").textContent = `${c.enabled_games || 0} / ${c.total_games || 0}`;
+
+    const pills = [];
+    pills.push(f.exam_mode ? '<span class="pill pill-blue">Exam Mode</span>' : '<span class="pill pill-green">RPG Mode</span>');
+    if (f.submissions_paused) pills.push('<span class="pill pill-red">Paused</span>');
+    if (f.allow_student_reset) pills.push('<span class="pill pill-amber">Self-Reset On</span>');
+    document.getElementById("kpi-flags").innerHTML = pills.join(" ");
+  }
+
+  // --- Tab 1: Gradebook ---
+  async function loadGrades(refresh = false) {
+    const game = document.getElementById("filter-grade-game").value;
+    const mode = document.getElementById("filter-grade-mode").value;
+    const overall = mode === "overall";
+    const detailed = mode === "detailed";
+    const qs = new URLSearchParams({
+      game,
+      overall: String(overall),
+      detailed: String(detailed),
+      refresh: String(refresh),
+    });
+    const data = await apiFetch(`/api/admin/grades?${qs.toString()}`);
+    state.gradesRows = Array.isArray(data.rows) ? data.rows : [];
+    state.gradesDetailed = Boolean(data.detailed);
+
+    const gameSel = document.getElementById("filter-grade-game");
+    const prevVal = gameSel.value;
+    const games = Array.isArray(data.games) ? data.games : [];
+    gameSel.innerHTML = ['<option value="">All Games</option>']
+      .concat(games.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`))
+      .join("");
+    if (games.includes(prevVal)) gameSel.value = prevVal;
+
+    renderGradesTable();
+  }
+
+  function getFilteredGradeRows() {
+    const q = (document.getElementById("filter-grade-search").value || "").trim().toLowerCase();
+    const anomOnly = document.getElementById("filter-grade-anomalies").checked;
+    return state.gradesRows.filter((r) => {
+      if (anomOnly && !(Number(r.anomaly_count || 0) > 0 || Boolean(r.anomaly_flags))) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(r.trainer_email || "").toLowerCase().includes(q) ||
+        String(r.user_id || "").toLowerCase().includes(q) ||
+        String(r.gcp_project_id || "").toLowerCase().includes(q) ||
+        String(r.task_id || "").toLowerCase().includes(q)
+      );
+    });
+  }
+
+  function renderGradesTable() {
+    const rows = getFilteredGradeRows();
+    const thead = document.getElementById("grades-thead");
+    const tbody = document.getElementById("grades-tbody");
+    document.getElementById("grades-meta").textContent = `Showing ${rows.length} of ${state.gradesRows.length} rows`;
+
+    if (state.gradesDetailed) {
+      thead.innerHTML = `<tr>
+        <th>Trainer</th><th>Game</th><th>Task</th><th>Status</th><th>Mark</th>
+        <th>Hint</th><th>Trials</th><th>Solve (s)</th><th>Flags</th><th>Completed</th>
+      </tr>`;
+      tbody.innerHTML = rows.length
+        ? rows
+            .map(
+              (r) => `<tr>
+                <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id)}</div></td>
+                <td class="mono">${escapeHtml(r.game)}</td>
+                <td class="mono">${escapeHtml(r.task_id)}</td>
+                <td>${r.passed ? '<span class="pill pill-green">Passed</span>' : '<span class="pill pill-red">Failed</span>'}</td>
+                <td class="mono">${escapeHtml(r.mark)} / ${escapeHtml(r.full_marks)}</td>
+                <td>${r.hint_used ? '<span class="pill pill-amber">-50%</span>' : "No"}</td>
+                <td class="mono">${escapeHtml(r.trials_used)}</td>
+                <td class="mono">${escapeHtml(r.solve_duration_sec)}</td>
+                <td>${r.anomaly_flags ? `<span class="pill pill-red">${escapeHtml(r.anomaly_flags)}</span>` : ""}</td>
+                <td class="mono muted-text">${escapeHtml((r.completed_at || "").slice(0, 19).replace("T", " "))}</td>
+              </tr>`
+            )
+            .join("")
+        : '<tr><td colspan="10" class="muted-text">No grade records match the current filter.</td></tr>';
+      return;
+    }
+
+    thead.innerHTML = `<tr>
+      <th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>GCP Project</th>
+      <th>Caught</th><th>XP</th><th>Aces</th><th>Hints</th><th>Avg (s)</th><th>Flags</th>
+    </tr>`;
+    tbody.innerHTML = rows.length
+      ? rows
+          .map((r) => {
+            const caughtTxt = r.total_tasks ? `${r.caught_count} / ${r.total_tasks} (${r.completion_pct}%)` : String(r.caught_count);
+            const xpTxt = r.max_xp ? `${r.xp_earned} / ${r.max_xp}` : String(r.xp_earned);
+            const flagPill = Number(r.anomaly_count || 0) > 0
+              ? `<span class="pill pill-red" title="${escapeHtml(r.anomaly_flags)}">⚠ ${r.anomaly_count}</span>`
+              : '<span class="muted-text">-</span>';
+            return `<tr>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.user_id)}</div></td>
+              <td class="mono">${escapeHtml(r.game)}</td>
+              <td><span class="pill pill-blue">Lv.${escapeHtml(r.player_level)}</span> <span class="muted-text">${escapeHtml(r.trainer_rank)}</span></td>
+              <td class="mono">${escapeHtml(r.gcp_project_id || "-")}</td>
+              <td class="mono">${escapeHtml(caughtTxt)}</td>
+              <td class="mono"><strong>${escapeHtml(xpTxt)}</strong></td>
+              <td class="mono">${escapeHtml(r.first_try_aces)}</td>
+              <td class="mono">${escapeHtml(r.hints_used)}</td>
+              <td class="mono">${escapeHtml(r.avg_solve_sec || "-")}</td>
+              <td>${flagPill}</td>
+            </tr>`;
+          })
+          .join("")
+      : '<tr><td colspan="10" class="muted-text">No grade records match the current filter.</td></tr>';
+  }
+
+  function csvSafe(val) {
+    const s = String(val == null ? "" : val);
+    const safe = s && ["=", "+", "-", "@", "\t", "\r"].includes(s[0]) ? "'" + s : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  }
+
+  function triggerDownload(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportCurrentCsv() {
+    const rows = getFilteredGradeRows();
+    const cols = state.gradesDetailed
+      ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "mark", "full_marks", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
+      : ["trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "score_pct", "first_try_aces", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "last_completed_at"];
+    const lines = [cols.join(",")];
+    for (const r of rows) {
+      lines.push(cols.map((c) => csvSafe(r[c])).join(","));
+    }
+    const mode = document.getElementById("filter-grade-mode").value;
+    const game = document.getElementById("filter-grade-game").value || "all";
+    triggerDownload(`gcp_rpg_grades_${mode}_${game}.csv`, lines.join("\n") + "\n", "text/csv;charset=utf-8");
+    showToast("success", `Exported ${rows.length} rows to CSV.`);
+  }
+
+  async function exportServerDetailedCsv() {
+    const game = document.getElementById("filter-grade-game").value;
+    const qs = new URLSearchParams({ game, detailed: "true", format: "csv" });
+    const res = await fetch(`${API_BASE}/api/admin/grades?${qs.toString()}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      showToast("error", `Detailed CSV export failed (${res.status})`);
+      return;
+    }
+    const csvText = await res.text();
+    triggerDownload(`gcp_rpg_detailed_${game || "all"}.csv`, csvText, "text/csv;charset=utf-8");
+    showToast("success", "Downloaded detailed per-task CSV.");
+  }
+
+  function exportCurrentJson() {
+    const rows = getFilteredGradeRows();
+    const mode = document.getElementById("filter-grade-mode").value;
+    triggerDownload(`gcp_rpg_grades_${mode}.json`, JSON.stringify(rows, null, 2) + "\n", "application/json");
+    showToast("success", `Exported ${rows.length} rows to JSON.`);
+  }
+
+  // --- Tab 2: Config & Games ---
+  async function loadConfig() {
+    const data = await apiFetch("/api/admin/config");
+    state.configData = data;
+    renderConfigUi();
+  }
+
+  function renderConfigUi() {
+    const cfg = state.configData;
+    if (!cfg) return;
+    const listEl = document.getElementById("config-games-list");
+    const games = Array.isArray(cfg.games) ? cfg.games : [];
+
+    listEl.innerHTML = games.length
+      ? games
+          .map(
+            (g) => `
+          <div class="game-cfg-row" data-game-id="${escapeHtml(g.game)}">
+            <div class="game-cfg-top">
+              <div>
+                <strong class="mono">${escapeHtml(g.game)}</strong>
+                <span class="pill ${g.enabled ? "pill-green" : "pill-red"}">${g.enabled ? "Enabled" : "Disabled"}</span>
+                <span class="muted-text">&middot; ${escapeHtml(g.task_count)} tasks</span>
+              </div>
+              <label class="checkbox-pill">
+                <input type="checkbox" class="cfg-game-enabled" ${g.enabled ? "checked" : ""} />
+                <span>Visible to Students</span>
+              </label>
+            </div>
+            <input type="text" class="cfg-game-title" value="${escapeHtml(g.title)}" placeholder="${escapeHtml(g.default_title)}" maxlength="80" />
+          </div>`
+          )
+          .join("")
+      : '<p class="muted-text">No game packs found.</p>';
+
+    const defSel = document.getElementById("cfg-default-game");
+    defSel.innerHTML = games
+      .map((g) => `<option value="${escapeHtml(g.game)}">${escapeHtml(g.game)} — ${escapeHtml(g.title)}</option>`)
+      .join("");
+    if (games.some((g) => g.game === cfg.default_game)) defSel.value = cfg.default_game;
+
+    document.getElementById("cfg-exam-mode").checked = Boolean(cfg.exam_mode);
+    document.getElementById("cfg-allow-reset").checked = Boolean(cfg.allow_student_reset);
+    document.getElementById("cfg-submissions-paused").checked = Boolean(cfg.submissions_paused);
+    document.getElementById("cfg-updated-at").textContent = cfg.updated_at
+      ? `Last saved: ${String(cfg.updated_at).slice(0, 19).replace("T", " ")} UTC`
+      : "Using environment defaults";
+  }
+
+  async function saveConfig() {
+    const gamesPayload = {};
+    document.querySelectorAll(".game-cfg-row").forEach((row) => {
+      const gid = row.dataset.gameId;
+      if (!gid) return;
+      gamesPayload[gid] = {
+        enabled: row.querySelector(".cfg-game-enabled").checked,
+        title: row.querySelector(".cfg-game-title").value.trim(),
+      };
+    });
+    const payload = {
+      games: gamesPayload,
+      default_game: document.getElementById("cfg-default-game").value || null,
+      exam_mode: document.getElementById("cfg-exam-mode").checked,
+      allow_student_reset: document.getElementById("cfg-allow-reset").checked,
+      submissions_paused: document.getElementById("cfg-submissions-paused").checked,
+    };
+    const btn = document.getElementById("btn-save-config");
+    btn.disabled = true;
+    try {
+      const updated = await apiFetch("/api/admin/config", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      state.configData = updated;
+      renderConfigUi();
+      await loadOverview(false);
+      showToast("success", "Saved live platform settings! Changes take effect immediately.");
+    } catch (err) {
+      showToast("error", `Failed to save settings: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // --- Tab 3: Students ---
+  async function loadStudents(refresh = false) {
+    const data = await apiFetch(`/api/admin/students?refresh=${refresh ? "true" : "false"}`);
+    state.students = Array.isArray(data.students) ? data.students : [];
+    renderStudentsTable();
+  }
+
+  function renderStudentsTable() {
+    const q = (document.getElementById("filter-student-search").value || "").trim().toLowerCase();
+    const list = state.students.filter((s) => {
+      if (!q) return true;
+      return (
+        String(s.trainer_email || "").toLowerCase().includes(q) ||
+        String(s.user_id || "").toLowerCase().includes(q) ||
+        String(s.gcp_project_id || "").toLowerCase().includes(q)
+      );
+    });
+    document.getElementById("students-meta").textContent = `${list.length} trainer(s)`;
+    const tbody = document.getElementById("students-tbody");
+    tbody.innerHTML = list.length
+      ? list
+          .map((s) => {
+            const hist = (s.historical_projects || []).filter((p) => p !== s.gcp_project_id);
+            const projHtml = s.gcp_project_id
+              ? `<div class="mono">${escapeHtml(s.gcp_project_id)} ${
+                  s.unlocked_for_change ? '<span class="pill pill-amber">Unlocked</span>' : ""
+                }</div>${hist.length ? `<div class="mono muted-text">Prev: ${escapeHtml(hist.join(", "))}</div>` : ""}`
+              : '<span class="muted-text">Not linked</span>';
+            const lockHtml = s.active_lock
+              ? `<span class="pill pill-amber">🔒 ${escapeHtml(s.active_lock.task_id || s.active_lock.session_id)}</span>`
+              : '<span class="muted-text">Idle</span>';
+            return `<tr>
+              <td><div>${escapeHtml(s.trainer_email)}</div><div class="mono muted-text">${escapeHtml(s.user_id)}</div></td>
+              <td><span class="pill pill-blue">Lv.${escapeHtml(s.player_level)}</span> <span class="mono">${escapeHtml(s.xp_earned)} XP</span><div class="muted-text">${escapeHtml(s.caught_count)} caught &middot; ${escapeHtml(s.hints_used)} hints</div></td>
+              <td>${projHtml}</td>
+              <td>${lockHtml}</td>
+              <td>
+                <div class="action-stack">
+                  <button class="btn btn-sm btn-secondary" data-action="sessions" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button">Sessions</button>
+                  <button class="btn btn-sm btn-warning" data-action="unlock" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button" ${s.gcp_project_id ? "" : "disabled"}>Unlock Project</button>
+                  <button class="btn btn-sm btn-warning" data-action="release" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button" ${s.active_lock ? "" : "disabled"}>Release Lock</button>
+                  <button class="btn btn-sm btn-danger-outline" data-action="reset" data-uid="${escapeHtml(s.user_id)}" data-email="${escapeHtml(s.trainer_email)}" type="button">Reset Marks</button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("")
+      : '<tr><td colspan="5" class="muted-text">No trainers found.</td></tr>';
+  }
+
+  async function handleStudentAction(action, uid, email) {
+    if (action === "sessions") {
+      document.getElementById("modal-sessions-title").textContent = `Recent Sessions — ${email}`;
+      document.getElementById("modal-sessions-sub").textContent = `UID: ${uid}`;
+      document.getElementById("modal-sessions-body").textContent = "Loading sessions...";
+      document.getElementById("modal-sessions").classList.remove("hidden");
+      try {
+        const data = await apiFetch(`/api/admin/students/${encodeURIComponent(uid)}/sessions?limit=10`);
+        const sessions = data.sessions || [];
+        document.getElementById("modal-sessions-body").innerHTML = sessions.length
+          ? sessions
+              .map((sess) => {
+                const reportLink = isSafeHttpUrl(sess.report_url)
+                  ? `<a class="report-link" href="${escapeHtml(sess.report_url)}" target="_blank" rel="noopener noreferrer">View Pytest Report ↗</a>`
+                  : "";
+                const errBlock = sess.failure_detail
+                  ? `<div class="session-error">${escapeHtml(sess.failure_detail)}</div>`
+                  : "";
+                return `<div class="session-item">
+                  <div class="session-item-top">
+                    <div>
+                      <strong class="mono">${escapeHtml(sess.game)} / ${escapeHtml(sess.task_id)}</strong>
+                      <span class="pill pill-muted">${escapeHtml(sess.status)}</span>
+                      ${sess.failed_phase ? `<span class="pill pill-red">${escapeHtml(sess.failed_phase)}</span>` : ""}
+                    </div>
+                    <div class="mono muted-text">${escapeHtml((sess.started_at || "").slice(0, 19).replace("T", " "))} ${reportLink}</div>
+                  </div>
+                  <div class="muted-text mono">Session: ${escapeHtml(sess.session_id)} &middot; Project: ${escapeHtml(sess.target_project_id || "-")} &middot; Trials: ${escapeHtml(sess.trials_used || 0)}</div>
+                  ${errBlock}
+                </div>`;
+              })
+              .join("")
+          : '<p class="muted-text">No sessions recorded for this trainer yet.</p>';
+      } catch (err) {
+        document.getElementById("modal-sessions-body").textContent = `Failed to load sessions: ${err.message}`;
+      }
+      return;
+    }
+
+    if (action === "unlock") {
+      if (!window.confirm(`Allow ${email} to bind a new GCP project on their next Connect GCP attempt?`)) return;
+      await apiFetch(`/api/admin/students/${encodeURIComponent(uid)}/unlock-project`, { method: "POST" });
+      showToast("success", `Unlocked project binding for ${email}.`);
+      await loadStudents(true);
+      return;
+    }
+
+    if (action === "release") {
+      if (!window.confirm(`Force-release the active lab lock for ${email}?`)) return;
+      await apiFetch(`/api/admin/students/${encodeURIComponent(uid)}/release-lock`, { method: "POST" });
+      showToast("success", `Released active lab lock for ${email}.`);
+      await Promise.all([loadStudents(true), loadOverview(true)]);
+      return;
+    }
+
+    if (action === "reset") {
+      const gameScope = window.prompt(
+        `Reset marks for ${email}.\nLeave blank to reset ALL games, or enter a game ID (e.g. game01, game02, game03):`,
+        ""
+      );
+      if (gameScope === null) return;
+      const typed = window.prompt(`Type RESET to confirm clearing marks for ${email} (${gameScope || "ALL games"}):`);
+      if (typed !== "RESET") {
+        showToast("info", "Reset cancelled.");
+        return;
+      }
+      const res = await apiFetch(`/api/admin/students/${encodeURIComponent(uid)}/reset-marks`, {
+        method: "POST",
+        body: JSON.stringify({ game: gameScope.trim() || null, confirm: "RESET" }),
+      });
+      showToast("success", `Cleared ${res.deleted} mark(s) for ${email} (${res.game}).`);
+      await Promise.all([loadStudents(true), loadOverview(true)]);
+    }
+  }
+
+  // --- Tab 4: Audit Log ---
+  async function loadAudit() {
+    const data = await apiFetch("/api/admin/audit?limit=50");
+    state.auditItems = Array.isArray(data.items) ? data.items : [];
+    document.getElementById("audit-meta").textContent = `${state.auditItems.length} recent admin action(s)`;
+    const tbody = document.getElementById("audit-tbody");
+    tbody.innerHTML = state.auditItems.length
+      ? state.auditItems
+          .map(
+            (a) => `<tr>
+              <td class="mono muted-text">${escapeHtml(String(a.created_at || "").slice(0, 19).replace("T", " "))}</td>
+              <td class="mono">${escapeHtml(a.actor_email || a.actor_uid)}</td>
+              <td><span class="pill pill-blue">${escapeHtml(a.action)}</span></td>
+              <td class="mono">${escapeHtml(a.target)}</td>
+              <td class="mono muted-text">${escapeHtml(JSON.stringify(a.detail || {}))}</td>
+            </tr>`
+          )
+          .join("")
+      : '<tr><td colspan="5" class="muted-text">No admin actions recorded yet.</td></tr>';
+  }
+
+  async function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === tabName);
+    });
+    ["grades", "config", "students", "audit"].forEach((name) => {
+      document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tabName);
+    });
+    await loadAllActive(false);
+  }
+
+  async function loadAllActive(refresh) {
+    try {
+      await loadOverview(refresh);
+      if (state.activeTab === "grades") await loadGrades(refresh);
+      else if (state.activeTab === "config") await loadConfig();
+      else if (state.activeTab === "students") await loadStudents(refresh);
+      else if (state.activeTab === "audit") await loadAudit();
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        showGate(`Session unauthorized (${err.status}): ${err.message}`, "error");
+      } else {
+        showToast("error", err.message);
+      }
+    }
+  }
+
+  function bindEvents() {
+    document.getElementById("form-admin-signin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btn-admin-signin");
+      btn.disabled = true;
+      try {
+        if (isLocalAuth()) {
+          state.devUser = document.getElementById("input-admin-devuser").value.trim() || "admin-local";
+          localStorage.setItem("gcp_rpg_admin_dev_user", state.devUser);
+        } else {
+          const email = document.getElementById("input-admin-email").value.trim();
+          const pw = document.getElementById("input-admin-password").value;
+          setAuthBanner("info", "Signing in...");
+          await signInFirebase(email, pw);
+        }
+        await verifyAdminAndLoad();
+      } catch (err) {
+        setAuthBanner("error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-admin-signout").addEventListener("click", signOutAdmin);
+    document.getElementById("btn-admin-refresh").addEventListener("click", () => loadAllActive(true));
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("filter-grade-game").addEventListener("change", () => loadGrades(false));
+    document.getElementById("filter-grade-mode").addEventListener("change", () => loadGrades(false));
+    document.getElementById("filter-grade-search").addEventListener("input", renderGradesTable);
+    document.getElementById("filter-grade-anomalies").addEventListener("change", renderGradesTable);
+    document.getElementById("btn-export-csv").addEventListener("click", exportCurrentCsv);
+    document.getElementById("btn-export-detailed-csv").addEventListener("click", exportServerDetailedCsv);
+    document.getElementById("btn-export-json").addEventListener("click", exportCurrentJson);
+
+    document.getElementById("btn-save-config").addEventListener("click", saveConfig);
+    document.getElementById("filter-student-search").addEventListener("input", renderStudentsTable);
+    document.getElementById("students-tbody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      try {
+        await handleStudentAction(btn.dataset.action, btn.dataset.uid, btn.dataset.email);
+      } catch (err) {
+        showToast("error", err.message);
+      }
+    });
+
+    document.getElementById("btn-close-sessions").addEventListener("click", () => {
+      document.getElementById("modal-sessions").classList.add("hidden");
+    });
+    document.getElementById("modal-sessions").addEventListener("click", (e) => {
+      if (e.target.id === "modal-sessions") {
+        document.getElementById("modal-sessions").classList.add("hidden");
+      }
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    try {
+      await fetchAuthConfig();
+    } catch (err) {
+      showGate(`Could not reach Platform API: ${err.message}`, "error");
+      return;
+    }
+
+    if (isLocalAuth() || state.idToken) {
+      setAuthBanner("info", "Verifying instructor permissions...");
+      try {
+        await verifyAdminAndLoad();
+        return;
+      } catch {
+        // Fall through to sign-in card
+      }
+    }
+    showGate("Sign in with an instructor account configured in ADMIN_EMAILS.", "info");
+  }
+
+  init();
+})();

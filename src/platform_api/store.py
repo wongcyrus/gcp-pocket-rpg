@@ -45,6 +45,9 @@ class MemoryStore:
     marks: dict[str, dict[str, Any]] = field(default_factory=dict)
     hints: set[str] = field(default_factory=set)
     discovered: set[str] = field(default_factory=set)
+    platform_settings: dict[str, Any] = field(default_factory=dict)
+    trainer_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
 
     def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
@@ -284,6 +287,74 @@ class MemoryStore:
         for k in to_delete:
             del self.marks[k]
         return len(to_delete)
+
+    # --- Admin / Instructor store helpers ---
+
+    def get_platform_settings(self) -> dict[str, Any]:
+        return dict(self.platform_settings)
+
+    def save_platform_settings(self, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**self.platform_settings, **data, "updated_at": _utc_now()}
+        self.platform_settings = payload
+        return dict(payload)
+
+    def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        existing = self.trainer_profiles.get(user_id) or {}
+        payload = {**existing, **data, "user_id": user_id, "updated_at": _utc_now()}
+        self.trainer_profiles[user_id] = payload
+        return dict(payload)
+
+    def get_trainer_profile(self, user_id: str) -> dict[str, Any] | None:
+        rec = self.trainer_profiles.get(user_id)
+        return dict(rec) if rec is not None else None
+
+    def list_trainer_profiles(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.trainer_profiles.values()]
+
+    def list_all_accounts(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.accounts.values()]
+
+    def list_all_marks(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.marks.values()]
+
+    def list_all_hints_used(self) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for entry in self.hints:
+            parts = entry.split("#", 2)
+            if len(parts) == 3:
+                rows.append({"user_id": parts[0], "game": parts[1], "task_id": parts[2]})
+        return rows
+
+    def list_all_project_history(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.project_history.values()]
+
+    def list_all_active_locks(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.active_locks.values()]
+
+    def list_user_sessions(self, user_id: str, *, limit: int = 10) -> list[dict[str, Any]]:
+        rows = [dict(s) for s in self.sessions.values() if s.get("user_id") == user_id]
+        rows.sort(
+            key=lambda s: str(s.get("started_at") or s.get("updated_at") or ""),
+            reverse=True,
+        )
+        return rows[: max(1, int(limit))]
+
+    def append_admin_audit(self, entry: dict[str, Any]) -> dict[str, Any]:
+        record = {
+            **entry,
+            "id": f"audit-{len(self.admin_audit_logs) + 1}",
+            "created_at": _utc_now(),
+        }
+        self.admin_audit_logs.append(record)
+        return dict(record)
+
+    def list_admin_audit(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        rows = sorted(
+            self.admin_audit_logs,
+            key=lambda r: str(r.get("created_at") or ""),
+            reverse=True,
+        )
+        return [dict(r) for r in rows[: max(1, int(limit))]]
 
 
 class FirestoreStore:
@@ -618,6 +689,81 @@ class FirestoreStore:
             doc.reference.delete()
             count += 1
         return count
+
+    # --- Admin / Instructor store helpers ---
+
+    def get_platform_settings(self) -> dict[str, Any]:
+        snap = self.db.collection("platform_config").document("settings").get()
+        return snap.to_dict() if snap.exists else {}
+
+    def save_platform_settings(self, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "updated_at": _utc_now()}
+        self.db.collection("platform_config").document("settings").set(payload, merge=True)
+        return payload
+
+    def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.db.collection("trainer_profiles").document(user_id).set(payload, merge=True)
+        return payload
+
+    def get_trainer_profile(self, user_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("trainer_profiles").document(user_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def list_trainer_profiles(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("trainer_profiles").stream()]
+
+    def list_all_accounts(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for d in self.db.collection("accounts").stream():
+            rec = d.to_dict() or {}
+            rec.setdefault("user_id", d.id)
+            out.append(rec)
+        return out
+
+    def list_all_marks(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("marks").stream()]
+
+    def list_all_hints_used(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("hints_used").stream()]
+
+    def list_all_project_history(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for d in self.db.collection("project_history").stream():
+            rec = d.to_dict() or {}
+            rec.setdefault("project_id", d.id)
+            out.append(rec)
+        return out
+
+    def list_all_active_locks(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for d in self.db.collection("active_locks").stream():
+            rec = d.to_dict() or {}
+            rec.setdefault("user_id", d.id)
+            out.append(rec)
+        return out
+
+    def list_user_sessions(self, user_id: str, *, limit: int = 10) -> list[dict[str, Any]]:
+        docs = self.db.collection("sessions").where("user_id", "==", user_id).stream()
+        rows = [d.to_dict() or {} for d in docs]
+        rows.sort(
+            key=lambda s: str(s.get("started_at") or s.get("updated_at") or ""),
+            reverse=True,
+        )
+        return rows[: max(1, int(limit))]
+
+    def append_admin_audit(self, entry: dict[str, Any]) -> dict[str, Any]:
+        import uuid as _uuid
+
+        doc_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{_uuid.uuid4().hex[:8]}"
+        record = {**entry, "id": doc_id, "created_at": _utc_now()}
+        self.db.collection("admin_audit_logs").document(doc_id).set(record)
+        return record
+
+    def list_admin_audit(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        rows = [d.to_dict() or {} for d in self.db.collection("admin_audit_logs").stream()]
+        rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        return rows[: max(1, int(limit))]
 
 
 def create_store() -> MemoryStore | FirestoreStore:
