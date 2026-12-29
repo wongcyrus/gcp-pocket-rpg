@@ -12,8 +12,18 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gcp-pocket-rpg
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: gcp-pocket-rpg
+
+      - uses: actions/checkout@v4
+        with:
+          repository: wongcyrus/gcp-game-rule-sample
+          path: gcp-game-rule-sample
 
       - uses: actions/setup-python@v5
         with:
@@ -25,6 +35,8 @@ jobs:
           pip install -r requirements.txt pytest-cov
 
       - name: Run pytest with coverage gate (>=85%)
+        env:
+          LOCAL_PACKS_ROOT: ${{ github.workspace }}/gcp-game-rule-sample/tests
         run: pytest tests --cov=src --cov-fail-under=85 --cov-report=term -q
 
       - uses: actions/setup-node@v4

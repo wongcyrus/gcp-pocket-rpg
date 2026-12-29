@@ -21,7 +21,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     started_sessions: list[dict] = []
     app = create_app(
         store=MemoryStore(),
@@ -121,7 +121,7 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
     monkeypatch.setenv("GCP_HOST_REGION", "us-central1")
     monkeypatch.setenv("GRADER_WORKFLOW_NAME", "grader-state-machine")
@@ -186,7 +186,7 @@ def test_callback_storage_send_http_callback_and_complete(
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("WORKFLOW_MODE", "disabled")
 
     posted_callbacks: list[tuple[str, dict]] = []
@@ -268,7 +268,7 @@ def test_marks_v4_signed_url_generation(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GRADER_REPORTS_BUCKET", "rpg-reports-bucket")
 
     mock_blob = MagicMock()
@@ -401,7 +401,7 @@ def test_mission_brief_and_web_game_static_mount(
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     web_dir = tmp_path / "web-game"
     web_dir.mkdir()
@@ -581,7 +581,7 @@ def test_mission_status_polling_endpoint(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     app = create_app(store=store, workflow_starter=lambda _s: None)
@@ -615,7 +615,7 @@ def test_mission_brief_renders_jinja_variables(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
     client = TestClient(app)
@@ -651,7 +651,7 @@ def test_submit_mission_requires_ready_status(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     app = create_app(store=store, workflow_starter=lambda _s: None)
@@ -678,7 +678,7 @@ def test_mission_complete_handles_setup_failure(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     app = create_app(store=store, workflow_starter=lambda _s: None)
@@ -719,7 +719,7 @@ def test_mission_skip_marks_session_skipped(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     app = create_app(store=store, workflow_starter=lambda _s: None)
@@ -761,7 +761,7 @@ def test_failed_trial_callback_shares_log_and_signed_report_url(
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GRADER_REPORTS_BUCKET", "rpg-reports-bucket")
 
     store = MemoryStore()
@@ -807,7 +807,7 @@ def test_security_hardening_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("ALLOW_STUDENT_RESET", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
 
     store = MemoryStore()
@@ -908,7 +908,7 @@ def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
     monkeypatch.setenv("WORKFLOW_CALLER_SA", "gcp-pocket-api@host-rpg-proj-01.iam.gserviceaccount.com")
@@ -1164,7 +1164,7 @@ def test_grader_service_account_exposed_only_when_authenticated(
 def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("EXAM_MODE", raising=False)
 
     store = MemoryStore()
@@ -1199,7 +1199,7 @@ def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.Monkey
 
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("ENCOUNTER_TOKEN_SECRET", "test-encounter-secret-32-chars!!")
     monkeypatch.delenv("EXAM_MODE", raising=False)
 
@@ -1363,7 +1363,7 @@ def test_student_reset_disabled_by_default_and_solve_telemetry(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("ALLOW_STUDENT_RESET", raising=False)
 
     store = MemoryStore()
@@ -1414,7 +1414,7 @@ def test_gcpaccount_live_verification_blocks_saving_on_missing_roles(
 ) -> None:
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     verify_calls: list[tuple[str, str | None]] = []
@@ -1569,7 +1569,7 @@ def test_cloudstarter_places_101_starter_tasks_first(
 ) -> None:
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     app = create_app(store=MemoryStore(), workflow_starter=lambda _s: None)
     client = TestClient(app)
@@ -1625,7 +1625,7 @@ def test_callback_url_accepts_host_project_number_and_renders_session_json(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
     app = create_app(store=store, workflow_starter=lambda _s: None)
@@ -1654,7 +1654,7 @@ def test_active_mission_resume_idempotent_start_and_backend_combat_state(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     started_calls: list[str] = []
     store = MemoryStore()
@@ -1758,7 +1758,7 @@ def test_atomic_session_lock_safe_skip_and_rate_limits(monkeypatch: pytest.Monke
     monkeypatch.setenv("MISSION_SKIP_COOLDOWN_SEC", "60")
     monkeypatch.setenv("MISSION_SUBMIT_COOLDOWN_SEC", "15")
     monkeypatch.setenv("ACCOUNT_VERIFY_MAX_PER_10M", "5")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     resumed_payloads: list[dict[str, Any]] = []
     store = MemoryStore()
@@ -1849,7 +1849,7 @@ def test_stale_callback_404_self_heals_submit_and_skip(monkeypatch: pytest.Monke
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     def _always_404(_url: str, _payload: dict[str, Any]) -> None:
         raise WorkflowCallbackNotFoundError("SendHttpCallback failed (404): no callback registered")
@@ -1913,7 +1913,7 @@ def test_security_blocks_sandbox_and_blocked_target_projects(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-proj-1111")
     monkeypatch.setenv("GCP_SANDBOX_PROJECT_ID", "lab-sandbox-2222")
     monkeypatch.setenv("BLOCKED_TARGET_PROJECTS", "internal-ops-3333, prod-billing-4444")
@@ -1944,7 +1944,7 @@ def test_security_atomic_submit_and_transient_rollback(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     attempts = {"count": 0}
 
@@ -2013,7 +2013,7 @@ def test_firestore_read_write_amplification_guards(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "false")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     class CountingStore(MemoryStore):
         def __init__(self) -> None:

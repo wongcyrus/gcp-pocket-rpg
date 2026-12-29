@@ -21,7 +21,7 @@ def _make_local_app(monkeypatch: pytest.MonkeyPatch, store: MemoryStore | None =
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("ADMIN_EMAILS", raising=False)
     monkeypatch.delenv("ADMIN_UIDS", raising=False)
     backing = store or MemoryStore()
@@ -36,7 +36,7 @@ def test_admin_rbac_is_fail_closed_in_firebase_and_local_modes(
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "rpg-auth-proj")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("ADMIN_EMAILS", raising=False)
     monkeypatch.delenv("ADMIN_UIDS", raising=False)
 
@@ -340,7 +340,7 @@ def test_admin_tracks_every_failed_and_passed_trial_across_retries_and_exports_c
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("ADMIN_EMAILS", raising=False)
     monkeypatch.delenv("ADMIN_UIDS", raising=False)
 
@@ -490,7 +490,7 @@ def test_admin_completion_time_ranking_gcs_trial_logs_forensics_and_xlsx_export(
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
     monkeypatch.setenv("EXAM_MODE", "true")
-    monkeypatch.setenv("LOCAL_PACKS_ROOT", "e:/working/gcp-game-rule-sample/tests")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
     monkeypatch.delenv("ADMIN_EMAILS", raising=False)
     monkeypatch.delenv("ADMIN_UIDS", raising=False)
 
