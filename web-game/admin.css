@@ -603,3 +603,41 @@ a.report-link {
   color: #93c5fd;
   text-decoration: underline;
 }
+
+.pager-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-size-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+}
+
+.pager-size-label select {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+}
+
+.pager-status {
+  padding: 0 8px;
+  font-family: "JetBrains Mono", monospace;
+  color: var(--text);
+}

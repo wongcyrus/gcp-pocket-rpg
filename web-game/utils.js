@@ -37,3 +37,22 @@ export function buildBattleTelemetrySnapshot(bt = {}) {
     ai_tutor_asks: Math.min(500, Math.max(0, Number(bt.aiTutorAsks) || 0)),
   };
 }
+
+export function paginateRows(rows, page = 1, pageSize = 50) {
+  const list = Array.isArray(rows) ? rows : [];
+  const total = list.length;
+  const safeSize = Math.max(1, Math.min(1000, Math.floor(Number(pageSize) || 50)));
+  const totalPages = Math.max(1, Math.ceil(total / safeSize));
+  const safePage = Math.max(1, Math.min(totalPages, Math.floor(Number(page) || 1)));
+  const startIdx = (safePage - 1) * safeSize;
+  const slice = list.slice(startIdx, startIdx + safeSize);
+  return {
+    items: slice,
+    page: safePage,
+    pageSize: safeSize,
+    total,
+    totalPages,
+    start: total === 0 ? 0 : startIdx + 1,
+    end: startIdx + slice.length,
+  };
+}

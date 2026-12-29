@@ -1,3 +1,5 @@
+import { paginateRows } from "./utils.js";
+
 (() => {
   "use strict";
 
@@ -12,11 +14,56 @@
     activeTab: "grades",
     gradesRows: [],
     gradesDetailed: false,
+    gradesPage: 1,
+    gradesPageSize: 50,
     trialsRows: [],
+    trialsPage: 1,
+    trialsPageSize: 50,
     configData: null,
     students: [],
+    studentsPage: 1,
+    studentsPageSize: 50,
     auditItems: [],
   };
+
+  function renderPager(containerId, pageInfo, onPageChange, onPageSizeChange) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (pageInfo.total === 0) {
+      el.innerHTML = '<span class="muted-text">0 records</span>';
+      return;
+    }
+    const sizeOpts = [25, 50, 100, 250]
+      .map(
+        (n) =>
+          `<option value="${n}" ${pageInfo.pageSize === n ? "selected" : ""}>${n}</option>`
+      )
+      .join("");
+    const atFirst = pageInfo.page <= 1;
+    const atLast = pageInfo.page >= pageInfo.totalPages;
+    el.innerHTML = `
+      <span>Showing <strong>${pageInfo.start}–${pageInfo.end}</strong> of <strong>${pageInfo.total}</strong> rows</span>
+      <div class="pager-controls">
+        <label class="pager-size-label">Rows/page <select class="pager-size-select">${sizeOpts}</select></label>
+        <button type="button" class="btn btn-sm btn-secondary" data-page="1" ${atFirst ? "disabled" : ""}>« First</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-page="${pageInfo.page - 1}" ${atFirst ? "disabled" : ""}>‹ Prev</button>
+        <span class="pager-status">Page ${pageInfo.page} / ${pageInfo.totalPages}</span>
+        <button type="button" class="btn btn-sm btn-secondary" data-page="${pageInfo.page + 1}" ${atLast ? "disabled" : ""}>Next ›</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-page="${pageInfo.totalPages}" ${atLast ? "disabled" : ""}>Last »</button>
+      </div>`;
+    el.querySelectorAll("button[data-page]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = Number(btn.dataset.page);
+        if (Number.isFinite(next) && next !== pageInfo.page) onPageChange(next);
+      });
+    });
+    const sel = el.querySelector(".pager-size-select");
+    if (sel) {
+      sel.addEventListener("change", () => {
+        onPageSizeChange(Number(sel.value) || 50);
+      });
+    }
+  }
 
   function escapeHtml(str) {
     return String(str == null ? "" : str)
@@ -230,6 +277,7 @@
     const data = await apiFetch(`/api/admin/grades?${qs.toString()}`);
     state.gradesRows = Array.isArray(data.rows) ? data.rows : [];
     state.gradesDetailed = Boolean(data.detailed);
+    state.gradesPage = 1;
 
     const gameSel = document.getElementById("filter-grade-game");
     const prevVal = gameSel.value;
@@ -260,10 +308,15 @@
   }
 
   function renderGradesTable() {
-    const rows = getFilteredGradeRows();
+    const allRows = getFilteredGradeRows();
+    const pageInfo = paginateRows(allRows, state.gradesPage, state.gradesPageSize);
+    state.gradesPage = pageInfo.page;
+    const rows = pageInfo.items;
     const thead = document.getElementById("grades-thead");
     const tbody = document.getElementById("grades-tbody");
-    document.getElementById("grades-meta").textContent = `Showing ${rows.length} of ${state.gradesRows.length} rows`;
+    document.getElementById("grades-meta").textContent = allRows.length
+      ? `Showing ${pageInfo.start}–${pageInfo.end} of ${allRows.length} matched rows (${state.gradesRows.length} loaded · exports include all matched rows)`
+      : `Showing 0 of ${state.gradesRows.length} rows`;
 
     if (state.gradesDetailed) {
       thead.innerHTML = `<tr>
@@ -289,6 +342,19 @@
             )
             .join("")
         : '<tr><td colspan="11" class="muted-text">No grade records match the current filter.</td></tr>';
+      renderPager(
+        "grades-pager",
+        pageInfo,
+        (next) => {
+          state.gradesPage = next;
+          renderGradesTable();
+        },
+        (nextSize) => {
+          state.gradesPageSize = nextSize;
+          state.gradesPage = 1;
+          renderGradesTable();
+        }
+      );
       return;
     }
 
@@ -338,6 +404,19 @@
           })
           .join("")
       : '<tr><td colspan="12" class="muted-text">No grade records match the current filter.</td></tr>';
+    renderPager(
+      "grades-pager",
+      pageInfo,
+      (next) => {
+        state.gradesPage = next;
+        renderGradesTable();
+      },
+      (nextSize) => {
+        state.gradesPageSize = nextSize;
+        state.gradesPage = 1;
+        renderGradesTable();
+      }
+    );
   }
 
   function csvSafe(val) {
@@ -447,10 +526,11 @@
       outcome,
       flagged_only: String(flaggedOnly),
       refresh: String(refresh),
-      limit: "500",
+      limit: "1000",
     });
     const data = await apiFetch(`/api/admin/trials?${qs.toString()}`);
     state.trialsRows = Array.isArray(data.rows) ? data.rows : [];
+    state.trialsPage = 1;
     const gameSel = document.getElementById("filter-trial-game");
     const prevVal = gameSel.value;
     const games = Array.isArray(data.games) ? data.games : [];
@@ -478,12 +558,16 @@
   }
 
   function renderTrialsTable() {
-    const rows = getFilteredTrialRows();
-    const pCnt = rows.filter((r) => r.outcome === "passed").length;
-    const fCnt = rows.filter((r) => r.outcome === "failed").length;
-    const flgCnt = rows.filter((r) => Boolean(r.forensic_flags)).length;
-    document.getElementById("trials-meta").textContent =
-      `Showing ${rows.length} trial(s) — ${pCnt} passed, ${fCnt} failed, ${flgCnt} forensic-flagged`;
+    const allRows = getFilteredTrialRows();
+    const pageInfo = paginateRows(allRows, state.trialsPage, state.trialsPageSize);
+    state.trialsPage = pageInfo.page;
+    const rows = pageInfo.items;
+    const pCnt = allRows.filter((r) => r.outcome === "passed").length;
+    const fCnt = allRows.filter((r) => r.outcome === "failed").length;
+    const flgCnt = allRows.filter((r) => Boolean(r.forensic_flags)).length;
+    document.getElementById("trials-meta").textContent = allRows.length
+      ? `Showing ${pageInfo.start}–${pageInfo.end} of ${allRows.length} trial(s) — ${pCnt} passed, ${fCnt} failed, ${flgCnt} forensic-flagged`
+      : "Showing 0 trial(s)";
     const tbody = document.getElementById("trials-tbody");
     tbody.innerHTML = rows.length
       ? rows
@@ -533,6 +617,19 @@
           })
           .join("")
       : '<tr><td colspan="8" class="muted-text">No trial attempts match the current filter.</td></tr>';
+    renderPager(
+      "trials-pager",
+      pageInfo,
+      (next) => {
+        state.trialsPage = next;
+        renderTrialsTable();
+      },
+      (nextSize) => {
+        state.trialsPageSize = nextSize;
+        state.trialsPage = 1;
+        renderTrialsTable();
+      }
+    );
   }
 
   async function exportTrialsXlsx() {
@@ -665,12 +762,13 @@
   async function loadStudents(refresh = false) {
     const data = await apiFetch(`/api/admin/students?refresh=${refresh ? "true" : "false"}`);
     state.students = Array.isArray(data.students) ? data.students : [];
+    state.studentsPage = 1;
     renderStudentsTable();
   }
 
   function renderStudentsTable() {
     const q = (document.getElementById("filter-student-search").value || "").trim().toLowerCase();
-    const list = state.students.filter((s) => {
+    const allList = state.students.filter((s) => {
       if (!q) return true;
       return (
         String(s.trainer_email || "").toLowerCase().includes(q) ||
@@ -678,7 +776,12 @@
         String(s.gcp_project_id || "").toLowerCase().includes(q)
       );
     });
-    document.getElementById("students-meta").textContent = `${list.length} trainer(s)`;
+    const pageInfo = paginateRows(allList, state.studentsPage, state.studentsPageSize);
+    state.studentsPage = pageInfo.page;
+    const list = pageInfo.items;
+    document.getElementById("students-meta").textContent = allList.length
+      ? `Showing ${pageInfo.start}–${pageInfo.end} of ${allList.length} trainer(s)`
+      : "0 trainers";
     const tbody = document.getElementById("students-tbody");
     tbody.innerHTML = list.length
       ? list
@@ -710,6 +813,19 @@
           })
           .join("")
       : '<tr><td colspan="5" class="muted-text">No trainers found.</td></tr>';
+    renderPager(
+      "students-pager",
+      pageInfo,
+      (next) => {
+        state.studentsPage = next;
+        renderStudentsTable();
+      },
+      (nextSize) => {
+        state.studentsPageSize = nextSize;
+        state.studentsPage = 1;
+        renderStudentsTable();
+      }
+    );
   }
 
   async function handleStudentAction(action, uid, email) {
@@ -873,8 +989,14 @@
     document.getElementById("filter-grade-game").addEventListener("change", () => loadGrades(false));
     document.getElementById("filter-grade-mode").addEventListener("change", () => loadGrades(false));
     document.getElementById("filter-grade-time-weight").addEventListener("change", () => loadGrades(false));
-    document.getElementById("filter-grade-search").addEventListener("input", renderGradesTable);
-    document.getElementById("filter-grade-anomalies").addEventListener("change", renderGradesTable);
+    document.getElementById("filter-grade-search").addEventListener("input", () => {
+      state.gradesPage = 1;
+      renderGradesTable();
+    });
+    document.getElementById("filter-grade-anomalies").addEventListener("change", () => {
+      state.gradesPage = 1;
+      renderGradesTable();
+    });
     document.getElementById("btn-export-xlsx").addEventListener("click", exportServerXlsx);
     document.getElementById("btn-export-csv").addEventListener("click", exportCurrentCsv);
     document.getElementById("btn-export-detailed-csv").addEventListener("click", exportServerDetailedCsv);
@@ -883,13 +1005,19 @@
     document.getElementById("filter-trial-game").addEventListener("change", () => loadTrials(false));
     document.getElementById("filter-trial-outcome").addEventListener("change", () => loadTrials(false));
     document.getElementById("filter-trial-flagged").addEventListener("change", () => loadTrials(false));
-    document.getElementById("filter-trial-search").addEventListener("input", renderTrialsTable);
+    document.getElementById("filter-trial-search").addEventListener("input", () => {
+      state.trialsPage = 1;
+      renderTrialsTable();
+    });
     document.getElementById("btn-export-trials-xlsx").addEventListener("click", exportTrialsXlsx);
     document.getElementById("btn-export-trials-csv").addEventListener("click", exportTrialsCsv);
     document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
-    document.getElementById("filter-student-search").addEventListener("input", renderStudentsTable);
+    document.getElementById("filter-student-search").addEventListener("input", () => {
+      state.studentsPage = 1;
+      renderStudentsTable();
+    });
     document.getElementById("students-tbody").addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-action]");
       if (!btn) return;
