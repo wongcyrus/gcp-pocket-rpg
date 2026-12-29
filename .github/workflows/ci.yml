@@ -31,13 +31,15 @@ jobs:
         with:
           node-version: "20"
 
-      - name: JS syntax checks
+      - name: JS syntax & unit tests
         run: |
+          node --check web-game/utils.js
           node --check web-game/app.js
           node --check web-game/admin.js
           node --check web-game/sound-engine.js
           node --check web-game/local-ai.js
           node --check tests/e2e_admin_check.mjs
+          node --test tests/utils.test.mjs
 
       - uses: hashicorp/setup-terraform@v3
         with:

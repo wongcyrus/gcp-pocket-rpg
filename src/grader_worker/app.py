@@ -15,6 +15,7 @@ import time
 from typing import Any, Literal
 import zipfile
 
+from src.common.pack_zip import safe_extract_zip
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -398,13 +399,7 @@ def _resolve_pack_root(game: str, work_dir: Path) -> Path:
     blob.download_to_filename(str(zip_path))
 
     extract_dir = work_dir / "pack"
-    extract_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        for info in zf.infolist():
-            target = (extract_dir / info.filename).resolve()
-            if not target.is_relative_to(extract_dir.resolve()):
-                raise ValueError(f"Unsafe zip path: {info.filename}")
-        zf.extractall(extract_dir)
+    safe_extract_zip(zip_path, extract_dir)
     return extract_dir
 
 
