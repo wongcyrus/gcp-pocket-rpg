@@ -1904,6 +1904,12 @@ const SPRITE = Object.freeze({
   scout: "./assets/firered/characters/scout.png",
   nurse: "./assets/firered/characters/nurse.png",
   hiker: "./assets/firered/characters/hiker.png",
+  studentCyan: "./assets/firered/characters/student_cyan.png",
+  studentAmber: "./assets/firered/characters/student_amber.png",
+  studentRose: "./assets/firered/characters/student_rose.png",
+  studentEmerald: "./assets/firered/characters/student_emerald.png",
+  studentIndigo: "./assets/firered/characters/student_indigo.png",
+  studentCoral: "./assets/firered/characters/student_coral.png",
 });
 
 const CAMPUS_LIFE_DATA = {
@@ -2423,13 +2429,176 @@ const CAMPUS_PROPS_DATA = {
   ],
 };
 
+// ===========================================================================
+// Lively Hong Kong College Student NPC Population (`STUDENT_NPCS_DATA`, +107 students!)
+//   - Unified 112x78 floors: +10–12 students each across plazas, bridges & major rooms
+//   - IVE LW3 (harbor): +5 students (incl. WorldSkills Cloud trainees in LW332!)
+//   - IVE 4/F–6M/F & M/F wings: +2 students each (+14)
+//   - All 22 standalone HKDI tower pillars (2C/2D, 3A–6D, 10A–10D): +1 studio student each (+22)
+//   - Strictly lighthearted Hong Kong campus life, design & GCP study chat (ZERO politics!)
+// ===========================================================================
+const STUDENT_NPCS_DATA = {
+  cloudstarter: [
+    { name: "STUDENT CHLOE (IT114115)", sprite: SPRITE.studentCyan, col: 66, row: 29, dialogue: "我係 IT114115 同學！落堂梗係嚟 B002 Pacific Coffee 飲杯凍美式，順便溫習 Cloud Run 同 Load Balancing！" },
+    { name: "STUDENT JAYDEN (HKDI)", sprite: SPRITE.studentAmber, col: 70, row: 29, dialogue: "喺 Pacific Coffee 傾完設計概念，陣間行去 D001 Gallery 睇畢業展模型！" },
+    { name: "STUDENT WING (HKIIT)", sprite: SPRITE.studentIndigo, col: 102, row: 48, dialogue: "Food+ 個招牌焗豬扒飯真係唔錯！食飽我就搭 IVE 電梯上 3/F LW332 練 Kubernetes lab！" },
+    { name: "STUDENT YAN (Fashion)", sprite: SPRITE.studentRose, col: 19, row: 48, dialogue: "D001 HKDI Gallery 嘅建築模型好震撼，特別係『飄浮白紙』嘅空中懸浮設計！" },
+    { name: "STUDENT MARCUS (HKDI)", sprite: SPRITE.studentAmber, col: 11, row: 35, dialogue: "朝早由調景嶺站 A2 出口行過嚟只係兩分鐘，設計大道吹住海風好精神！" },
+    { name: "STUDENT SUKI (Media)", sprite: SPRITE.studentCoral, col: 33, row: 38, dialogue: "喺設計大道畫速寫最正，四座玻璃塔樓 A/B/C/D 就像四個獨立嘅 GCP Availability Zones！" },
+    { name: "STUDENT BEN (IT114115)", sprite: SPRITE.studentCyan, col: 52, row: 36, dialogue: "同學你好！我啱啱喺設計大道個 GCP Console Kiosk 挑戰完 Cloud Armor 題目，攞咗 Bonus XP！" },
+    { name: "STUDENT IVY (Music)", sprite: SPRITE.studentRose, col: 38, row: 14, dialogue: "A004 VTC 綜藝館今日有音樂會綵排，音響環迴立體聲超正！" },
+    { name: "STUDENT RYAN (Media)", sprite: SPRITE.studentCoral, col: 56, row: 8, dialogue: "B004 多媒體娛樂工作室嘅舞台燈控台超專業，入面仲可以開 360° 實景參觀！" },
+    { name: "STUDENT KEVIN (HKIIT)", sprite: SPRITE.studentEmerald, col: 88, row: 28, dialogue: "我係 Year 1 新生，頭先喺 LW003 上完 Cloud Architecture 導論，準備搭天梯上去 7/F LRC！" },
+    { name: "STUDENT TINA (HKDI)", sprite: SPRITE.studentAmber, col: 21, row: 36, dialogue: "準備搭 60 米空中天梯由 G/F 上 1/F 再直飛 7/F！聽師兄講一氣呵成唔低頭就會零當機 deploy！" },
+    { name: "STUDENT LEO (IVE)", sprite: SPRITE.studentIndigo, col: 78, row: 35, dialogue: "地面廣場無天橋但係超級開揚，行兩步就由 HKDI 過咗去 IVE 李惠利東翼！" },
+  ],
+
+  route1: [
+    { name: "STUDENT MIKI (Digital)", sprite: SPRITE.studentCoral, col: 35, row: 24, dialogue: "喺 A112 Apple Shop 試用最新 Mac Studio 剪 4K 片，順便測試 Cloud Run API！" },
+    { name: "STUDENT ALEX (Sports)", sprite: SPRITE.studentEmerald, col: 66, row: 26, dialogue: "做完 B115–116 健身熱身就去打籃球！運動同寫 code 一樣要保持好節奏。" },
+    { name: "STUDENT HANNAH (Swim)", sprite: SPRITE.studentCyan, col: 26, row: 63, dialogue: "D114 室內泳池係我哋游泳隊訓練場地！記得泳池喺北翼較低平台層連接過嚟。" },
+    { name: "STUDENT DEREK (Hoops)", sprite: SPRITE.studentAmber, col: 42, row: 68, dialogue: "C112 室內籃球場三對三開波啦！一陣打完去 1/F 連接天橋過 LW113 搵實習資料。" },
+    { name: "STUDENT KEN (Hoops)", sprite: SPRITE.studentCoral, col: 58, row: 65, dialogue: "呢邊個籃球架同木地板好似 NBA 訓練館咁，投中三分球特別有成功感！" },
+    { name: "STUDENT FIONA (IT114115)", sprite: SPRITE.studentIndigo, col: 76, row: 46, dialogue: "行過 1/F 連接天橋直入 LW113 職業發展中心！條橋嘅數據光點好似 Pub/Sub 同 Eventarc 串流咁！" },
+    { name: "STUDENT SAM (Career)", sprite: SPRITE.studentCyan, col: 88, row: 56, dialogue: "喺 LW113 改完履歷表，打算今個暑假申請 Google Cloud 實習生！" },
+    { name: "STUDENT GRACE (HKDI)", sprite: SPRITE.studentRose, col: 4, row: 58, dialogue: "經西南天橋去都會駅食完午飯返嚟，準備搭天梯第二段直上七樓圖書館！" },
+    { name: "STUDENT OWEN (Design)", sprite: SPRITE.studentAmber, col: 56, row: 9, dialogue: "B114 工作室光線好充足，我哋小組正喺度畫緊 Serverless 架構流程圖。" },
+    { name: "STUDENT ZOE (IVE)", sprite: SPRITE.studentEmerald, col: 88, row: 12, dialogue: "LW110 上堂嗰陣老師教咗 Cloud Storage Lifecycle Rules，幫我哋慳返一大筆雲端開支！" },
+  ],
+
+  floor_2f: [
+    { name: "STUDENT NOAH (Audio)", sprite: SPRITE.studentCoral, col: 10, row: 11, dialogue: "喺 A216 錄完播客配音，隔離 A217 仲可以做混音後期！" },
+    { name: "STUDENT CLARA (Ceramic)", sprite: SPRITE.studentRose, col: 28, row: 30, dialogue: "A220 設計工作坊空間超大，做完模型仲可以擺出走廊展示。" },
+    { name: "STUDENT ETHAN (Product)", sprite: SPRITE.studentAmber, col: 56, row: 11, dialogue: "B217 同 B218 嘅產品設計課超好玩，啱啱過完 2/F 天橋同 IVE 工程同學跨科合作！" },
+    { name: "STUDENT MAY (Sketch)", sprite: SPRITE.studentRose, col: 26, row: 5, dialogue: "二樓北面露天長廊風景好開揚，拎住速寫簿畫建築線條最寫意！" },
+    { name: "STUDENT TIM (Photo)", sprite: SPRITE.studentAmber, col: 43, row: 5, dialogue: "呢度係全校最受歡迎嘅打卡長廊之一，陽光打落玻璃幕牆超靚！" },
+    { name: "STUDENT ANSON (IT114115)", sprite: SPRITE.studentCyan, col: 70, row: 31, dialogue: "2/F 連接天橋就好似 VPC Network Peering，將 hkdi-vpc 同 ive-lwl-vpc 私密打通！" },
+    { name: "STUDENT CINDY (IVE)", sprite: SPRITE.studentIndigo, col: 82, row: 18, dialogue: "LW215 實驗室啱啱做完 Cloud NAT 私有子網出口實驗，零公網 IP 一樣安全更新！" },
+    { name: "STUDENT VICTOR (Eng)", sprite: SPRITE.studentEmerald, col: 101, row: 16, dialogue: "喺 LW217 同 LW218 做完電路模擬，陣間落 G/F Food+ 飲杯凍檸茶。" },
+    { name: "STUDENT BELLA (Optics)", sprite: SPRITE.studentCyan, col: 101, row: 28, dialogue: "LW219 呢邊好靜好啱溫書，留意二樓 2C 同 2D 係獨立柱要返 1/F 先轉到座！" },
+    { name: "STUDENT MAX (Workshop)", sprite: SPRITE.studentEmerald, col: 80, row: 55, dialogue: "LW221 南翼工場機床齊全，我哋整緊機械臂原型同 IoT 數據感測器！" },
+  ],
+
+  forest: [
+    { name: "STUDENT SOPHIE (LRC)", sprite: SPRITE.studentRose, col: 41, row: 60, dialogue: "D724 LRC 學習資源中心係全校最舒服嘅溫書聖地！我正喺度啃緊 BigQuery Partitioning 筆記。" },
+    { name: "STUDENT DANIEL (IT114115)", sprite: SPRITE.studentCyan, col: 46, row: 60, dialogue: "同組員喺 D724 LRC 準備 GCP Associate Cloud Engineer 模擬試，一齊加油！" },
+    { name: "STUDENT RACHEL (Design)", sprite: SPRITE.studentAmber, col: 41, row: 65, dialogue: "LRC 藏書勁多設計年鑑同建築畫冊，趕畢業作品必嚟搵靈感！" },
+    { name: "STUDENT AARON (Arch)", sprite: SPRITE.studentAmber, col: 22, row: 7, dialogue: "A701 北翼設計室好寬敞，窗外仲望到整個將軍澳海灣！" },
+    { name: "STUDENT VIVIAN (Arch)", sprite: SPRITE.studentRose, col: 32, row: 22, dialogue: "A707 中央工作室俾採光天井包圍住，自然光線令色準睇得好清楚。" },
+    { name: "STUDENT LUCAS (Graphic)", sprite: SPRITE.studentCoral, col: 48, row: 7, dialogue: "B708 北翼大房做海報排版一流，行出去仲有 B 座獨立電梯核心筒！" },
+    { name: "STUDENT MANDY (Design)", sprite: SPRITE.studentAmber, col: 55, row: 28, dialogue: "B712 設計室出面直通 7/F 天橋，行兩步就可以過去睇珠寶系同學做鑄造！" },
+    { name: "STUDENT TONY (Media)", sprite: SPRITE.studentCoral, col: 58, row: 52, dialogue: "C715–C719 位於 C 座中東核心，旁邊仲有東翼 C714a 工作室！" },
+    { name: "STUDENT ELSA (Jewellery)", sprite: SPRITE.studentRose, col: 85, row: 26, dialogue: "LW776 同 LW777 珠寶工場做緊 3D 打印戒指模，精細到連微米都睇到！" },
+    { name: "STUDENT GARY (Jewellery)", sprite: SPRITE.studentEmerald, col: 102, row: 50, dialogue: "LW781 工場嘅手工鑲嵌技術要練好耐，不過成品閃閃發光超有滿足感！" },
+    { name: "STUDENT HELEN (IT114115)", sprite: SPRITE.studentIndigo, col: 37, row: 33, dialogue: "啱啱搭完 60 米天梯第二段上到 7/F！一路睇住中庭天井升上嚟好似坐太空電梯！" },
+    { name: "STUDENT RAY (Security)", sprite: SPRITE.studentCyan, col: 25, row: 69, dialogue: "喺 D723 LRC 閱讀區溫習 Secret Manager 同 Cloud KMS，數據安全係七樓重點主題！" },
+  ],
+
+  ridge: [
+    { name: "STUDENT ALVIN (IT114115)", sprite: SPRITE.studentCyan, col: 83, row: 16, dialogue: "LW887 導修室啱啱開完 Cloud Monitoring 同 SLO Burn Rate 小組匯報！" },
+    { name: "STUDENT CHERRY (IT114115)", sprite: SPRITE.studentIndigo, col: 93, row: 24, dialogue: "LW886 呢排 2×3 導修格設計好整齊，我哋班同學成日約喺度做 Terraform 同 GKE Lab！" },
+    { name: "STUDENT FELIX (HKIIT)", sprite: SPRITE.studentCyan, col: 104, row: 15, dialogue: "LW892 課室啲電腦連住雲端實驗環境，部署微服務加 Cloud Trace 幾分鐘就搞掂！" },
+    { name: "STUDENT NICOLE (HKIIT)", sprite: SPRITE.studentIndigo, col: 104, row: 29, dialogue: "LW894 啱啱上完 SRE 故障演練堂，出面走廊仲有 SRE Monitor Kiosk 可以做測驗！" },
+    { name: "STUDENT KELVIN (FYP)", sprite: SPRITE.studentEmerald, col: 91, row: 54, dialogue: "嚟 LW897 搵導師傾畢業專題 (FYP) — 我做緊基於 Gemma 4 同 Vertex AI 嘅校園助手！" },
+    { name: "STUDENT CARMEN (VR)", sprite: SPRITE.studentCoral, col: 55, row: 59, dialogue: "C822 互動媒體工作室嘅 3×3 大電視牆同 360° VR 相機超型，記住試下 3D 實景參觀！" },
+    { name: "STUDENT ERIC (Anim)", sprite: SPRITE.studentCoral, col: 42, row: 16, dialogue: "B815 同 B816 動畫室日日都有同學渲染 3D 角色，全靠隔離 B817 伺服器房撐住！" },
+    { name: "STUDENT OSCAR (SRE)", sprite: SPRITE.studentCyan, col: 36, row: 26, dialogue: "企喺 B817 中央伺服器房出面聽到冷氣聲就好安心，記得仲有 B818 FM200 氣體滅火系統！" },
+    { name: "STUDENT WENDY (Draw)", sprite: SPRITE.studentAmber, col: 26, row: 7, dialogue: "A802 同 A809 繪圖室光線充足，八樓成層嘅中庭天井設計令空氣好流通！" },
+    { name: "STUDENT JOEY (Draw)", sprite: SPRITE.studentRose, col: 24, row: 22, dialogue: "喺 A809 畫緊建築透視圖，出面就係 A 座電梯核心筒，去邊層都咁方便！" },
+    { name: "STUDENT KATE (Fashion)", sprite: SPRITE.studentRose, col: 20, row: 52, dialogue: "D827 設計室連住 D829 時裝檔案庫，好多高年級師姐都會嚟參考歷史布料！" },
+    { name: "STUDENT BRIAN (Image)", sprite: SPRITE.studentAmber, col: 41, row: 47, dialogue: "D830–D833 造型及形象設計室成日有作品拍攝，創意火花滿滿！" },
+  ],
+
+  sanctuary: [
+    { name: "STUDENT DENNIS (Tennis)", sprite: SPRITE.studentEmerald, col: 88, row: 14, dialogue: "LW998 天台網球場北半場發球！行邊線繞過中間球網就可以過嚟切磋一局！" },
+    { name: "STUDENT AMY (Tennis)", sprite: SPRITE.studentRose, col: 93, row: 26, dialogue: "九樓天台打網球吹住微風好爽呀，打完波直接去隔離 BBQ 場開餐！" },
+    { name: "STUDENT JASON (BBQ)", sprite: SPRITE.studentCoral, col: 102, row: 27, dialogue: "我哋學會今晚喺 9/F BBQ 場搞迎新燒烤！蜜糖雞翼同燒棉花糖係必食項目！" },
+    { name: "STUDENT VIVIAN (BBQ)", sprite: SPRITE.studentAmber, col: 102, row: 17, dialogue: "喺九樓天台一邊燒烤一邊睇日落，真係 IVE 李惠利最正嘅隱藏福利！" },
+    { name: "STUDENT SAMMY (Lawn)", sprite: SPRITE.studentCyan, col: 34, row: 35, dialogue: "九樓空中草坪最啱攞部手提電腦坐低 chill 住溫習 Vertex AI 同 Cloud Spanner！" },
+    { name: "STUDENT KAREN (Lawn)", sprite: SPRITE.studentRose, col: 50, row: 35, dialogue: "由九樓望落三個大天窗可以望到下面嘅 8/F 同 7/F 空中平台，建築感滿分！" },
+    { name: "STUDENT HUGO (Sunset)", sprite: SPRITE.studentIndigo, col: 76, row: 33, dialogue: "企喺全校最高嘅 9/F 連接天橋睇夕陽超治癒！留意李惠利止於九樓，10/F 只有 HKDI 四座頂層！" },
+    { name: "STUDENT LILY (A9F)", sprite: SPRITE.studentAmber, col: 25, row: 16, dialogue: "A9F 天台大樓空間好寬闊，搭 A 座升降機再上一層仲可以探訪獨立頂層 10A！" },
+    { name: "STUDENT PETER (LC)", sprite: SPRITE.studentCyan, col: 55, row: 15, dialogue: "B940 語文中心設喺九樓天台，上完英文演講課出嚟行下花園特別醒神！" },
+    { name: "STUDENT FIONA (PID)", sprite: SPRITE.studentCoral, col: 55, row: 60, dialogue: "C936 產品及室內設計系同對面 D938 時裝系對稱排喺天台兩側，超有秩序感！" },
+  ],
+
+  harbor: [
+    { name: "STUDENT KEVIN (LW332)", sprite: SPRITE.studentCyan, col: 44, row: 24, dialogue: "我係世界技能大賽雲端運算培訓同學！喺 LW332 寶藍色工作站日日練 GKE、VPC 同自動化部署！" },
+    { name: "STUDENT STEPHANIE (LW332)", sprite: SPRITE.studentIndigo, col: 49, row: 24, dialogue: "LW332 雲端創新應用中心啲伺服器機櫃同網絡設備齊晒，仲可以開 360° 實景帶朋友參觀！" },
+    { name: "STUDENT MARTIN (HKIIT)", sprite: SPRITE.studentCyan, col: 46, row: 41, dialogue: "嚟 LW333 HKIIT 辦公室交完專題報告，準備上去 8/F HKIIT 總部繼續寫程式！" },
+    { name: "STUDENT PAUL (IT114115)", sprite: SPRITE.studentEmerald, col: 31, row: 19, dialogue: "LW324 電腦室啱啱做完 Cloud Build CI/CD pipeline 實驗，一 push 就自動測試部署！" },
+    { name: "STUDENT JOYCE (IT114115)", sprite: SPRITE.studentRose, col: 45, row: 7, dialogue: "LW329 電腦室全排雙螢幕，一邊睇 GCP Console 一邊打 gcloud 指令超順手！" },
+  ],
+
+  lw4: [
+    { name: "STUDENT CALVIN (Eng)", sprite: SPRITE.studentEmerald, col: 31, row: 28, dialogue: "LW435 模擬辦公室同 LW436 力學實驗室我都上過堂，實戰經驗十足！" },
+    { name: "STUDENT DORIS (BA)", sprite: SPRITE.studentRose, col: 45, row: 17, dialogue: "喺 LW439 銷售實習室做完商業簡報，我哋仲用 BigQuery 分析模擬銷售數據！" },
+  ],
+
+  lw5: [
+    { name: "STUDENT HENRY (CAE)", sprite: SPRITE.studentEmerald, col: 31, row: 29, dialogue: "喺 LW543 同 LW544 機械工場做完 CNC 加工，精密度高到可以砌航拍機零件！" },
+    { name: "STUDENT GLORIA (Print)", sprite: SPRITE.studentCoral, col: 45, row: 17, dialogue: "上完 LW549 課室再落去 LW552 印刷室拎自己設計嘅絲印帆布袋！" },
+  ],
+
+  lw6: [
+    { name: "STUDENT TERRY (Optics)", sprite: SPRITE.studentCyan, col: 31, row: 21, dialogue: "LW655 電光實驗室用激光做光學干涉實驗超有趣，好似科幻電影咁！" },
+    { name: "STUDENT CRYSTAL (Optics)", sprite: SPRITE.studentRose, col: 45, row: 13, dialogue: "LW659 課室啱啱學完鏡片折射設計，陣間去 LW663 應用光學室實習驗配！" },
+  ],
+
+  lw6m: [
+    { name: "STUDENT SIMON (Watch)", sprite: SPRITE.studentAmber, col: 31, row: 27, dialogue: "喺 LW6M65 鐘錶中心砌機械錶機芯好考定力，就好似 Cloud Spanner TrueTime 咁講究精準計時！" },
+    { name: "STUDENT NATALIE (EMT)", sprite: SPRITE.studentIndigo, col: 45, row: 24, dialogue: "6M/F 係李惠利獨有嘅閣樓層，搭電梯上一層就到 7/F 天橋連返去 HKDI 啦！" },
+  ],
+
+  floor_mf_b: [
+    { name: "STUDENT RICKY (Media)", sprite: SPRITE.studentCoral, col: 50, row: 27, dialogue: "BM06 多媒體製作室 1 做緊短片調色，B 座閣樓環境好靜好專心！" },
+    { name: "STUDENT ANNA (HKDI)", sprite: SPRITE.studentRose, col: 37, row: 19, dialogue: "嚟 BM08 辦完學生文件，留意 A 座電梯係唔停 M/F 㗎！" },
+  ],
+
+  floor_mf_cd: [
+    { name: "STUDENT GORDON (Startup)", sprite: SPRITE.studentCyan, col: 41, row: 31, dialogue: "我哋學生初創團隊進駐咗 DM11 企業中心，正喺度用 Cloud Run 同 Firestore 砌 MVP！" },
+    { name: "STUDENT EVELYN (Design)", sprite: SPRITE.studentAmber, col: 33, row: 38, dialogue: "DM11 企業中心經常邀請業界導師嚟指導創業計劃書，收穫超豐富！" },
+  ],
+
+  floor_mf_ive: [
+    { name: "STUDENT KENNETH (IVE)", sprite: SPRITE.studentIndigo, col: 31, row: 34, dialogue: "喺 LWM09k 基礎設計室交完功課，落樓就係 LW001–LW003 演講廳！" },
+    { name: "STUDENT QUEENA (IVE)", sprite: SPRITE.studentRose, col: 44, row: 19, dialogue: "頭先喺 LWM08 會議室參加完跨系交流會，識到好多 HKDI 同 HKIIT 新朋友！" },
+  ],
+
+  // All 22 Standalone HKDI Tower Pillars (2C/2D, 3A–6D, 10A–10D) — 1 studio student each!
+  f2_c: [{ name: "STUDENT JACKY (Wood)", sprite: SPRITE.studentAmber, col: 36, row: 29, dialogue: "歡迎嚟到 C213 木工工場！打磨緊實木傢俬模型，陣間搭 C 座電梯上 3C 繼續整原型。" }],
+  f2_d: [{ name: "STUDENT PHOEBE (Knit)", sprite: SPRITE.studentRose, col: 34, row: 28, dialogue: "D215 針織工場有好多部電腦橫織機，自己寫針織花紋程式織冷衫超好玩！" }],
+  f3_a: [{ name: "STUDENT DYLAN (Audio)", sprite: SPRITE.studentCoral, col: 34, row: 35, dialogue: "A329 母帶室隔音好到連針跌落地都聽到，我哋正喺度做電影配樂混音！" }],
+  f3_b: [{ name: "STUDENT JESSICA (Web)", sprite: SPRITE.studentCyan, col: 30, row: 25, dialogue: "B320 多媒體網頁室上完前端同 Cloud Run 部署堂，B 座獨立柱好似專屬實驗室！" }],
+  f3_c: [{ name: "STUDENT MATTHEW (Proto)", sprite: SPRITE.studentEmerald, col: 36, row: 22, dialogue: "C316 快速原型工場部 3D 打印機印緊我哋組嘅智慧校園模型！" }],
+  f3_d: [{ name: "STUDENT CANDY (Fashion)", sprite: SPRITE.studentRose, col: 29, row: 28, dialogue: "D318 時裝科技室結合數碼印花同立體剪裁，出面仲有 D317 紙樣工場。" }],
+  f4_a: [{ name: "STUDENT CHRIS (Audio)", sprite: SPRITE.studentCoral, col: 33, row: 24, dialogue: "A430 數碼音訊室成排專業調音台，隔離 A432 仲可以拍定格動畫！" }],
+  f4_b: [{ name: "STUDENT HEIDI (Ad)", sprite: SPRITE.studentAmber, col: 34, row: 25, dialogue: "B421 多媒體廣告室成層都係我哋嘅創意基地，正喺度腦震盪宣傳片劇本！" }],
+  f4_c: [{ name: "STUDENT LARRY (Spray)", sprite: SPRITE.studentEmerald, col: 36, row: 29, dialogue: "C418 噴漆工場抽風系統好勁，幫工業設計模型噴完金屬漆效果超像真！" }],
+  f4_d: [{ name: "STUDENT TIFFANY (Fashion)", sprite: SPRITE.studentRose, col: 29, row: 28, dialogue: "D420 時裝科技 2 整緊畢業騷晚裝，記得四樓四座柱各自獨立要搭電梯上落！" }],
+  f5_a: [{ name: "STUDENT RAYMOND (Studio)", sprite: SPRITE.studentAmber, col: 45, row: 24, dialogue: "A536 大設計室空間好闊落，成班同學攤晒大畫紙一齊做評圖 (Crit)！" }],
+  f5_b: [{ name: "STUDENT SHARON (Digital)", sprite: SPRITE.studentCyan, col: 34, row: 25, dialogue: "B523 數碼室做緊互動裝置同 Apigee API 串接，將設計同雲端融合埋一齊！" }],
+  f5_c: [{ name: "STUDENT IVAN (Product)", sprite: SPRITE.studentEmerald, col: 36, row: 22, dialogue: "C520 產品設計室同下面 C522 室內設計室都擺滿咗歷屆師兄姐嘅精選模型！" }],
+  f5_d: [{ name: "STUDENT MEGAN (Fashion)", sprite: SPRITE.studentRose, col: 29, row: 28, dialogue: "D523 時裝室對面就係 D521 形象室，化完妝試完衫就可以直接影造型照！" }],
+  f6_a: [{ name: "STUDENT KENJI (Studio)", sprite: SPRITE.studentAmber, col: 33, row: 24, dialogue: "A638 設計室再搭電梯上一層就係 7/F 空中懸浮平台同 LRC 圖書館！" }],
+  f6_b: [{ name: "STUDENT TRACY (Studio)", sprite: SPRITE.studentIndigo, col: 30, row: 25, dialogue: "B627 工作室好安靜，啱啱溫完 Cloud NAT 同 VPC 防火牆規則！" }],
+  f6_c: [{ name: "STUDENT VINCENT (Studio)", sprite: SPRITE.studentEmerald, col: 36, row: 29, dialogue: "C623 設計室景觀好開揚，準備拎住模型上去七樓空中平台集合！" }],
+  f6_d: [{ name: "STUDENT SANDY (Fashion)", sprite: SPRITE.studentRose, col: 34, row: 28, dialogue: "D624–625 係 D 座六樓全層大型工作室，上一層直接出到 7/F D724 圖書館！" }],
+  f10_a: [{ name: "STUDENT ARTHUR (10A)", sprite: SPRITE.studentAmber, col: 40, row: 24, dialogue: "你竟然搭到上 A10F 頂層大樓！十樓四座大樓各自獨立，景觀係全校最開揚！" }],
+  f10_b: [{ name: "STUDENT BERNICE (DFS)", sprite: SPRITE.studentCyan, col: 30, row: 25, dialogue: "B1041 係設計基礎學系 (DFS) 頂層！好多 HKDI 學生第一年都係喺呢度起步。" }],
+  f10_c: [{ name: "STUDENT CONNIE (CDM)", sprite: SPRITE.studentCoral, col: 36, row: 21, dialogue: "C1038 傳意設計及數碼媒體系 (CDM) 頂層辦公室，我哋啱啱交完互動媒體專題！" }],
+  f10_d: [{ name: "STUDENT GABRIEL (10D)", sprite: SPRITE.studentIndigo, col: 30, row: 28, dialogue: "D1039 會議室係 HKDI 十樓最高峰之一，記得落返 9/F 天台先可以行過隔離座或者 IVE！" }],
+};
+
 // Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` + `props` onto all 36 scenes
 // (112x78 for the 6 unified full-campus floors; 76x54 for the 30 independent single-tower/wing floors).
 for (const [sid, sc] of Object.entries(SCENES)) {
   sc.rows = sc.grid.length;
   sc.cols = sc.grid[0]?.length || SCENE_COLS;
   const life = CAMPUS_LIFE_DATA[sid];
-  sc.npcs = life ? life.npcs : [];
+  const baseNpcs = life ? life.npcs : [];
+  const students = STUDENT_NPCS_DATA[sid] || [];
+  sc.npcs = [...baseNpcs, ...students];
   sc.itemPickups = life ? life.itemPickups : [];
   sc.props = CAMPUS_PROPS_DATA[sid] || [];
 }

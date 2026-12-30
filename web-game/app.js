@@ -1407,6 +1407,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       "./assets/firered/characters/scout.png",
       "./assets/firered/characters/nurse.png",
       "./assets/firered/characters/hiker.png",
+      "./assets/firered/characters/student_cyan.png",
+      "./assets/firered/characters/student_amber.png",
+      "./assets/firered/characters/student_rose.png",
+      "./assets/firered/characters/student_emerald.png",
+      "./assets/firered/characters/student_indigo.png",
+      "./assets/firered/characters/student_coral.png",
       "./assets/gcp-icons/gcp-cloud.svg",
       "./assets/gcp-icons/gemma.svg",
       "./assets/gcp-icons/run.svg",
@@ -5078,6 +5084,24 @@ terraform init && terraform apply -auto-approve`;
     };
     if (directRoles[upper]) return directRoles[upper];
     if (npc && npc.role) return String(npc.role);
+    if (upper.startsWith("STUDENT")) {
+      const deptMatch = raw.match(/\(([^)]+)\)/);
+      const dept = deptMatch ? deptMatch[1].trim() : "";
+      if (/it114115|hkiit|lw332|cloud|worldskills|fyp|cyber|ai|data|swe|se/i.test(dept || raw)) {
+        return dept
+          ? `HKIIT Cloud & Computing Student (${dept}) at IVE (Lee Wai Lee)`
+          : "HKIIT Cloud Student at IVE (Lee Wai Lee)";
+      }
+      if (/hkdi|fashion|design|graphic|arch|product|jewel|anim|media|vr|film|photo|music|audio|interior|draw|studio|art/i.test(dept || raw)) {
+        return dept
+          ? `HKDI Design Student (${dept}) at Hong Kong Design Institute`
+          : "HKDI Design Student at Hong Kong Design Institute";
+      }
+      if (dept) {
+        return `HKDI & IVE (Lee Wai Lee) Student (${dept})`;
+      }
+      return "HKDI & IVE (Lee Wai Lee) Campus Student";
+    }
     const cleaned = raw.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
     return cleaned ? `${cleaned} at HKDI & IVE (Lee Wai Lee)` : "HKDI & IVE (Lee Wai Lee) Campus Member";
   }
@@ -5118,10 +5142,10 @@ terraform init && terraform apply -auto-approve`;
     const name = String((npc && npc.name) || "");
     if (NPC_SPEAKER_ICONS[name]) return NPC_SPEAKER_ICONS[name];
     const lower = name.toLowerCase();
-    if (/hkiit|cloud|dev|ai|principal/i.test(lower)) return "./assets/gcp-icons/gemma.svg";
-    if (/server|run|stage|audio|media/i.test(lower)) return "./assets/gcp-icons/run.svg";
-    if (/librarian|archive|data|curator/i.test(lower)) return "./assets/gcp-icons/bigquery.svg";
-    if (/security|fso|info|mtr|guide/i.test(lower)) return "./assets/gcp-icons/vpc.svg";
+    if (/it114115|hkiit|lw332|worldskills|cloud|dev|ai|principal/i.test(lower)) return "./assets/gcp-icons/gemma.svg";
+    if (/server|run|stage|audio|media|vr|anim|film|music/i.test(lower)) return "./assets/gcp-icons/run.svg";
+    if (/librarian|archive|data|curator|lrc|study|bigquery/i.test(lower)) return "./assets/gcp-icons/bigquery.svg";
+    if (/security|fso|info|mtr|guide|commuter|bridge|escalator/i.test(lower)) return "./assets/gcp-icons/vpc.svg";
     return "./assets/gcp-icons/gcp-cloud.svg";
   }
 
@@ -5489,12 +5513,24 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  const NPC_ROAM_DIRS = [
+    { dir: "up", dc: 0, dr: -1 },
+    { dir: "down", dc: 0, dr: 1 },
+    { dir: "left", dc: -1, dr: 0 },
+    { dir: "right", dc: 1, dr: 0 },
+  ];
+
   function updateNpcs() {
     const now = Date.now();
     const sc = getScene();
-    const stops = getActiveCloudStops();
     const activeNpcs = getActiveNpcs();
-    const activePickups = getActiveItemPickups(sc);
+    if (activeNpcs.length === 0) return;
+
+    // Lazy-compute collision sets only on frames where at least one NPC is picking a new step
+    let stops = null;
+    let activePickups = null;
+    let activeLoreEggs = null;
+    let landmarks = null;
     const isDoorBottleneck = (c, r) => {
       const up = sc.grid[r - 1]?.[c];
       const dn = sc.grid[r + 1]?.[c];
@@ -5526,13 +5562,7 @@ terraform init && terraform apply -auto-approve`;
       }
 
       if (now < npc.nextMoveAt) continue;
-      const dirs = [
-        { dir: "up", dc: 0, dr: -1 },
-        { dir: "down", dc: 0, dr: 1 },
-        { dir: "left", dc: -1, dr: 0 },
-        { dir: "right", dc: 1, dr: 0 },
-      ];
-      const choice = dirs[Math.floor(Math.random() * dirs.length)];
+      const choice = NPC_ROAM_DIRS[Math.floor(Math.random() * NPC_ROAM_DIRS.length)];
       const nc = npc.col + choice.dc;
       const nr = npc.row + choice.dr;
       npc.dir = choice.dir;
@@ -5545,8 +5575,17 @@ terraform init && terraform apply -auto-approve`;
       if (nc === state.player.col && nr === state.player.row) continue;
       if (sc.spawn && nc === sc.spawn.col && nr === sc.spawn.row) continue;
       if (sc.iveSpawn && nc === sc.iveSpawn.col && nr === sc.iveSpawn.row) continue;
+
+      if (!stops) {
+        stops = getActiveCloudStops();
+        activePickups = getActiveItemPickups(sc);
+        activeLoreEggs = getActiveLoreEggs(sc);
+        landmarks = sc.gcpLandmarks || [];
+      }
       if (stops.some((s) => s.col === nc && s.row === nr)) continue;
       if (activePickups.some((it) => it.col === nc && it.row === nr)) continue;
+      if (activeLoreEggs.some((eg) => eg.col === nc && eg.row === nr)) continue;
+      if (landmarks.some((lm) => lm.col === nc && lm.row === nr)) continue;
       if (activeNpcs.some((o) => o !== npc && ((o.col === nc && o.row === nr) || (o.targetCol === nc && o.targetRow === nr)))) continue;
 
       npc.targetCol = nc;

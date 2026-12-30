@@ -681,9 +681,12 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
 test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickups[] are walkable, BFS-reachable, non-overlapping, unique, and never block 1-tile doorways", () => {
   const unifiedIds = ["cloudstarter", "route1", "floor_2f", "forest", "ridge", "sanctuary"];
   const iveAndMfIds = ["harbor", "lw4", "lw5", "lw6", "lw6m", "floor_mf_b", "floor_mf_cd", "floor_mf_ive"];
+  const pillarIds = SCENE_ORDER.filter((id) => /^f(2|3|4|5|6|10)_/.test(id));
+  const forbiddenDialoguePattern = /小台灣|小台湾|國民黨|国民党|KMT|2019|反修例|抗爭|抗争|示威|protest|riot|CCTV|墜樓|坠楼|tragedy|政治|politic|社會事件|社会事件|陳彥霖|陈彦霖/i;
   const validKinds = new Set(["cloud_balls", "bonus_xp", "coffee"]);
   const globalItemIds = new Set();
   let totalExtraNpcs = 0;
+  let totalStudentNpcs = 0;
   let totalPickups = 0;
 
   const isDoorwayOrBottleneck = (sc, c, r) => {
@@ -712,12 +715,16 @@ test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickup
     assert.ok(Array.isArray(sc.itemPickups), `${sid}: sc.itemPickups must be an array`);
 
     if (unifiedIds.includes(sid)) {
-      assert.ok(sc.npcs.length >= 6 && sc.npcs.length <= 9, `${sid}: expected 6–9 extra NPCs, got ${sc.npcs.length}`);
+      assert.ok(sc.npcs.length >= 16 && sc.npcs.length <= 24, `${sid}: expected 16–24 extra NPCs (staff + students), got ${sc.npcs.length}`);
       assert.ok(sc.itemPickups.length >= 10 && sc.itemPickups.length <= 14, `${sid}: expected 10–14 itemPickups, got ${sc.itemPickups.length}`);
     }
     if (iveAndMfIds.includes(sid)) {
-      assert.ok(sc.npcs.length >= 2 && sc.npcs.length <= 3, `${sid}: expected 2–3 extra NPCs, got ${sc.npcs.length}`);
+      const minIveNpcs = sid === "harbor" ? 8 : 4;
+      assert.ok(sc.npcs.length >= minIveNpcs && sc.npcs.length <= 10, `${sid}: expected ${minIveNpcs}–10 extra NPCs, got ${sc.npcs.length}`);
       assert.ok(sc.itemPickups.length >= 3 && sc.itemPickups.length <= 4, `${sid}: expected 3–4 itemPickups, got ${sc.itemPickups.length}`);
+    }
+    if (pillarIds.includes(sid)) {
+      assert.ok(sc.npcs.length >= 1, `${sid}: expected >= 1 student NPC in HKDI pillar tower, got ${sc.npcs.length}`);
     }
 
     const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
@@ -748,6 +755,8 @@ test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickup
       assert.ok(!reserved.has(k), `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) overlaps spawn/iveSpawn/cloudStop/landmark/gate`);
       assert.ok(!occupied.has(k), `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) overlaps another NPC`);
       assert.equal(isDoorwayOrBottleneck(sc, npc.col, npc.row), false, `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) sits in a 1-tile bottleneck or room doorway!`);
+      assert.equal(forbiddenDialoguePattern.test(`${npc.name} ${npc.dialogue || ""}`), false, `${sid}: NPC '${npc.name}' contains forbidden political/social-incident term!`);
+      if (/^STUDENT /i.test(npc.name || "")) totalStudentNpcs++;
       occupied.add(k);
     }
 
@@ -771,7 +780,8 @@ test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickup
     }
   }
 
-  assert.ok(totalExtraNpcs >= 55, `expected >= 55 extra campus NPCs, got ${totalExtraNpcs}`);
+  assert.ok(totalExtraNpcs >= 150, `expected >= 150 extra campus NPCs (staff + students), got ${totalExtraNpcs}`);
+  assert.ok(totalStudentNpcs >= 95, `expected >= 95 student NPCs across 36 scenes, got ${totalStudentNpcs}`);
   assert.ok(totalPickups >= 90, `expected >= 90 collectible campus itemPickups, got ${totalPickups}`);
 });
 
