@@ -1,5 +1,8 @@
-// 6-scene, inland, Gate-connected Pokémon FireRed RPG world
-// Each scene is 50 cols x 38 rows (2400 x 1824 px at TILE_SIZE = 48) -> 11,400 total tiles.
+// HKDI & IVE (Lee Wai Lee) Campus — 6-scene bilingual (EN/TC) RPG world
+// Architectural layout inspired by Coldefy & Associés' "Floating White Sheet" (飄浮的白紙):
+//   West: HKDI 4 Towers (A / B / C / D) around the central plaza & iconic Sky Escalator (天梯)
+//   East: IVE (Lee Wai Lee) Wing (LW*) connected by skybridges (天橋)
+// Each scene is 50 cols x 38 rows (2400 x 1824 px at TILE_SIZE = 48).
 
 export const SCENE_COLS = 50;
 export const SCENE_ROWS = 38;
@@ -7,7 +10,6 @@ export const TILE_SIZE = 48;
 
 function createBaseGrid() {
   const g = Array.from({ length: SCENE_ROWS }, () => Array(SCENE_COLS).fill("."));
-  // Dense 2-tile inland tree border (no surrounding sea!)
   for (let r = 0; r < SCENE_ROWS; r++) {
     for (let c = 0; c < SCENE_COLS; c++) {
       if (r === 0 || r === SCENE_ROWS - 1 || c === 0 || c === SCENE_COLS - 1) {
@@ -26,6 +28,39 @@ function fillRect(g, c1, r1, c2, r2, ch) {
   }
 }
 
+// Shared campus spine: 4-Tower HKDI courtyards + Design Boulevard + East IVE (LWL) Skybridges
+function stampCampusSpine(g, { withGrass = true, withPool = false } = {}) {
+  // West Design Boulevard (設計大道) connecting Towers A/B (north) & D/C (south)
+  fillRect(g, 17, 3, 20, 34, ":");
+  fillRect(g, 5, 17, 46, 20, ":");
+  // East IVE (Lee Wai Lee) Wing spine (李惠利大樓走廊)
+  fillRect(g, 38, 4, 41, 33, ":");
+  // Skybridge plazas linking HKDI Towers B/C to IVE (LWL)
+  fillRect(g, 31, 10, 38, 12, ":");
+  fillRect(g, 31, 25, 38, 27, ":");
+
+  // Subtle decorative landscaping & planters
+  fillRect(g, 13, 15, 15, 16, "F");
+  fillRect(g, 22, 22, 25, 23, "F");
+  fillRect(g, 14, 29, 16, 29, "f");
+  fillRect(g, 22, 8, 26, 8, "f");
+  g[16][21] = "s";
+  g[21][16] = "s";
+
+  if (withPool) {
+    // 1/F Swimming Pool (D114 游泳池)
+    fillRect(g, 5, 26, 12, 32, "W");
+  }
+
+  if (withGrass) {
+    // Courtyard lawns / study alcoves (encounter tall grass)
+    fillRect(g, 5, 22, 12, 25, "t");
+    fillRect(g, 23, 28, 32, 32, "t");
+    fillRect(g, 23, 5, 32, 9, "t");
+    fillRect(g, 43, 22, 47, 29, "t");
+  }
+}
+
 function finalizeGrid(g, gates) {
   for (const gate of gates) {
     for (let r = gate.row; r < gate.row + gate.h; r++) {
@@ -39,345 +74,286 @@ function finalizeGrid(g, gates) {
   return g.map((row) => row.join(""));
 }
 
-// 1. CloudStarter Town
-function buildCloudStarter() {
+// 1. G/F Plaza · 地下廣場 (Starter Hub + MTR A2 + Express Sky Escalator)
+function buildCampusGF() {
   const g = createBaseGrid();
-  // Main crossroads
-  fillRect(g, 23, 2, 26, 33, ":");
-  fillRect(g, 10, 18, 48, 20, ":");
-  fillRect(g, 10, 12, 12, 20, ":");
-  fillRect(g, 36, 12, 38, 20, ":");
-
-  // Decorative flowers & fences
-  fillRect(g, 15, 22, 19, 24, "F");
-  fillRect(g, 30, 22, 34, 24, "F");
-  fillRect(g, 14, 29, 21, 29, "f");
-  fillRect(g, 28, 29, 35, 29, "f");
-  g[17][22] = "s";
-  g[21][27] = "s";
-
-  // Small interior garden pond
-  fillRect(g, 6, 26, 10, 30, "W");
-
-  // Some tall grass at north edge near Route 1
-  fillRect(g, 16, 4, 21, 8, "t");
-  fillRect(g, 28, 4, 33, 8, "t");
+  stampCampusSpine(g);
+  // Central Plaza welcome flowers (中央廣場)
+  fillRect(g, 14, 21, 16, 23, "F");
+  fillRect(g, 22, 14, 26, 16, "F");
+  // Sloping podium lawn near King Ling Rd / MTR Exit A2
+  fillRect(g, 4, 4, 9, 10, "t");
 
   const buildings = [
-    { img: "house", col: 9, row: 7, wCols: 5, hRows: 5, label: "Player House", gcpIcon: "compute" },
-    { img: "center", col: 21, row: 11, wCols: 4, hRows: 5, label: "CloudCenter", gcpIcon: "gcp-cloud" },
-    { img: "house", col: 35, row: 7, wCols: 5, hRows: 5, label: "Prof. Cloud's Lab", gcpIcon: "gemma" },
+    { img: "house", col: 7, row: 7, wCols: 5, hRows: 5, label: "Tower A · A004 Auditorium 綜藝館", gcpIcon: "gcp-cloud" },
+    { img: "center", col: 21, row: 10, wCols: 4, hRows: 5, label: "Tower B · B002 Cafeteria 飯堂", gcpIcon: "iam" },
+    { img: "mart", col: 7, row: 26, wCols: 4, hRows: 5, label: "Tower D · D001 HKDI Gallery 展館", gcpIcon: "gemma" },
+    { img: "house", col: 39, row: 6, wCols: 5, hRows: 5, label: "IVE LWL · LW007 Food+ 餐廳", gcpIcon: "workflows" },
   ];
 
   const gates = [
-    { col: 23, row: 1, w: 4, h: 1, targetScene: "route1", targetCol: 24, targetRow: 35, label: "▲ TO ROUTE 1" },
-    { col: 48, row: 18, w: 1, h: 3, targetScene: "harbor", targetCol: 2, targetRow: 19, label: "► TO STORAGE HARBOR" },
+    { col: 17, row: 1, w: 4, h: 1, targetScene: "route1", targetCol: 18, targetRow: 35, label: "▲ 1–2/F STUDIOS · 一至二樓" },
+    { col: 48, row: 17, w: 1, h: 4, targetScene: "harbor", targetCol: 2, targetRow: 18, label: "► 3–4/F LABS · 三至四樓" },
+    { col: 23, row: 1, w: 4, h: 1, targetScene: "forest", targetCol: 24, targetRow: 35, label: "▲ 天梯 ESCALATOR · 7/F LRC" },
   ];
 
   return {
     id: "cloudstarter",
-    name: "CloudStarter Town",
-    badgeName: "Cloud Badge",
+    name: "G/F Plaza · 地下廣場",
+    badgeName: "Campus Badge 校園徽章",
     accent: "#38bdf8",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 24, row: 21 },
-    cloudStop: { id: "stop-cloudstarter", name: "CloudStarter Stop", col: 27, row: 20 },
+    spawn: { col: 19, row: 21 },
+    cloudStop: { id: "stop-cloudstarter", name: "Food+ / Cafeteria Stop 飯堂補給站", col: 26, row: 19 },
     gcpLandmarks: [
-      { id: "lm-console", col: 19, row: 17, svc: "gcp-cloud", label: "Cloud Console", note: "Cloud Console & Project IAM: Every mission runs in your isolated GCP project with least-privilege service accounts." },
-      { id: "lm-iam", col: 30, row: 17, svc: "iam", label: "Cloud IAM", note: "Cloud IAM: Grant roles at the narrowest resource scope (service, bucket, or secret) rather than project-wide Editor." },
-      { id: "lm-gemma", col: 35, row: 14, svc: "gemma", label: "Gemma 4 AI", note: "Gemma 4 On-Device LiteRT: Runs inside WebGPU in your browser for zero-XP-penalty GCP coaching and battle callouts." },
-      { id: "lm-workflows", col: 19, row: 23, svc: "workflows", label: "Workflows", note: "Cloud Workflows: Orchestrates Terraform setup, readiness checks, pytest grading, and automatic lab cleanup." },
+      { id: "lm-mtr", col: 12, row: 18, svc: "gcp-cloud", label: "MTR TKL Exit A2 · 調景嶺站", note: "Tiu Keng Leng MTR Exit A2 (調景嶺站 A2 出口): Footbridge leads straight into the HKDI & IVE (LWL) Design Boulevard." },
+      { id: "lm-gallery", col: 12, row: 28, svc: "gemma", label: "D001 HKDI Gallery · 知專展館", note: "HKDI Gallery & d-mart (D001–D002): Public contemporary design exhibition space at the base of Tower D." },
+      { id: "lm-escalator", col: 24, row: 12, svc: "workflows", label: "Sky Escalator · 天梯 (1–7/F)", note: "Iconic 51–60m outdoor diagonal Sky Escalator (全港最長室外天梯): Express link from G/F Plaza to 7/F LRC, like Cloud Workflows orchestrating each phase!" },
+      { id: "lm-lw007", col: 36, row: 18, svc: "iam", label: "LW007 Food+ & M/F Admin", note: "IVE (Lee Wai Lee) Ground Wing (LW001–LW007 & M/F): Lecture Theatre, First Aid, Secretariat, and Food+ café." },
     ],
     npc: {
       name: "PROF. CLOUD",
       sprite: "./assets/firered/characters/prof.png",
-      col: 22,
-      row: 20,
+      col: 18,
+      row: 19,
       dialogue:
-        "Welcome to CloudStarter Town! Connect your GCP Project, then head North to Route 1 or East to Storage Harbor to purify all CloudMon!",
+        "Welcome to HKDI & IVE (Lee Wai Lee) · 歡迎來到知專及李惠利校園! Connect your GCP Project, then take the Sky Escalator (天梯) to 7/F LRC or explore 1–2/F Studios!",
     },
   };
 }
 
-// 2. Route 1: Compute Meadow
-function buildRoute1() {
+// 2. 1–2/F Studios · 一至二樓 (Student Life, Pool, Basketball, Apple Shop)
+function buildCampus1F2F() {
   const g = createBaseGrid();
-  fillRect(g, 23, 2, 26, 36, ":");
-  fillRect(g, 12, 16, 38, 19, ":");
+  stampCampusSpine(g, { withGrass: true, withPool: true });
 
-  // Lush tall grass clearings
-  fillRect(g, 6, 6, 18, 13, "t");
-  fillRect(g, 31, 6, 43, 13, "t");
-  fillRect(g, 6, 22, 18, 31, "t");
-  fillRect(g, 31, 22, 43, 31, "t");
+  const buildings = [
+    { img: "mart", col: 8, row: 6, wCols: 4, hRows: 5, label: "Tower A · A112 Apple Shop 蘋果中心", gcpIcon: "compute" },
+    { img: "center", col: 22, row: 10, wCols: 4, hRows: 5, label: "Tower B · B115 Fitness 健身室", gcpIcon: "run" },
+    { img: "house", col: 28, row: 25, wCols: 5, hRows: 5, label: "Tower C · C112 Basketball 籃球場", gcpIcon: "pubsub" },
+    { img: "house", col: 40, row: 7, wCols: 5, hRows: 5, label: "IVE LWL · LW113 Career 發展中心", gcpIcon: "scheduler" },
+  ];
 
-  // Tree clusters & flowers
-  fillRect(g, 20, 10, 21, 14, "T");
-  fillRect(g, 28, 22, 29, 27, "T");
-  fillRect(g, 14, 20, 18, 21, "F");
-  fillRect(g, 31, 20, 35, 21, "F");
-  g[33][22] = "s";
-  g[4][27] = "s";
-
-  const buildings = [];
   const gates = [
-    { col: 23, row: 36, w: 4, h: 1, targetScene: "cloudstarter", targetCol: 24, targetRow: 2, label: "▼ TO CLOUDSTARTER" },
-    { col: 23, row: 1, w: 4, h: 1, targetScene: "forest", targetCol: 24, targetRow: 35, label: "▲ TO IAM FOREST" },
+    { col: 17, row: 36, w: 4, h: 1, targetScene: "cloudstarter", targetCol: 19, targetRow: 3, label: "▼ G/F PLAZA · 地下廣場" },
+    { col: 17, row: 1, w: 4, h: 1, targetScene: "harbor", targetCol: 19, targetRow: 35, label: "▲ 3–4/F LABS · 三至四樓" },
+    { col: 48, row: 17, w: 1, h: 4, targetScene: "forest", targetCol: 2, targetRow: 18, label: "► 5–7/F LRC · 五至七樓" },
   ];
 
   return {
     id: "route1",
-    name: "Compute Meadow",
-    badgeName: "Compute Badge",
+    name: "1–2/F Studios · 一至二樓",
+    badgeName: "Studio Badge 設計徽章",
     accent: "#22c55e",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 24, row: 28 },
-    cloudStop: { id: "stop-route1", name: "Compute Meadow Stop", col: 27, row: 18 },
+    spawn: { col: 19, row: 20 },
+    cloudStop: { id: "stop-route1", name: "A111 SAO Stop 學生事務補給站", col: 15, row: 18 },
     gcpLandmarks: [
-      { id: "lm-compute", col: 21, row: 20, svc: "compute", label: "Compute Engine", note: "Compute Engine: Configure shielded VMs, startup metadata, and service accounts cleanly without public SSH exposure." },
-      { id: "lm-pubsub", col: 28, row: 15, svc: "pubsub", label: "Pub/Sub", note: "Cloud Pub/Sub: Decouple event producers and subscribers with topics, subscriptions, ack deadlines, and dead-letter topics." },
-      { id: "lm-functions", col: 21, row: 15, svc: "functions", label: "Cloud Functions", note: "Cloud Functions: Event-driven serverless compute triggered by HTTP, Pub/Sub, or Cloud Storage events." },
-      { id: "lm-eventarc", col: 28, row: 20, svc: "eventarc", label: "Eventarc", note: "Eventarc: Routes CloudEvents from GCP audit logs and Pub/Sub directly to Cloud Run services." },
-      { id: "lm-scheduler", col: 21, row: 26, svc: "scheduler", label: "Scheduler", note: "Cloud Scheduler: Managed cron jobs that invoke Cloud Run or Pub/Sub targets using OIDC authentication." },
+      { id: "lm-sao", col: 13, row: 12, svc: "compute", label: "A111 Student Affairs · 學生事務處", note: "A111 SAO & A112 Apple Shop (Computer Service Centre): Campus hub for student life, devices, and starter compute labs." },
+      { id: "lm-pool", col: 13, row: 28, svc: "pubsub", label: "D114 Swimming Pool · 游泳池", note: "D114 Indoor Swimming Pool & D215 Knitwear Workshop: Flows smoothly like async Pub/Sub event streams." },
+      { id: "lm-bball", col: 26, row: 28, svc: "run", label: "C112 Basketball Court · 籃球場", note: "C112 Basketball Court & C213 Wood Workshop: High-energy arena mirroring serverless Cloud Run autoscaling." },
+      { id: "lm-lw113", col: 37, row: 12, svc: "scheduler", label: "LW113–221 IVE Wing · 李惠利翼", note: "LW113 Career Dev Centre, LW214 Optical Shop & LW216 Ceramic/Kiln Workshop." },
     ],
     npc: {
       name: "RANGER MEI",
-      sprite: "./assets/firered/characters/scout.png",
-      col: 22,
-      row: 18,
+      sprite: "./assets/firered/characters/ranger.png",
+      col: 21,
+      row: 19,
       dialogue:
-        "Route 1 (Compute Meadow) is teeming with Pub/Sub & Compute CloudMon! Step into the tall grass or battle roaming sprites.",
+        "1–2/F Studios · 一至二樓 is packed with Pub/Sub & Compute CloudMon! Pass A112 Apple Shop, D114 Pool, and head up to 3–4/F Labs!",
     },
   };
 }
 
-// 3. Storage Harbor (Inland lakeside city)
-function buildHarbor() {
+// 3. 3–4/F Labs · 三至四樓 (Digital Studios, Computer Labs, MIT Office LW333)
+function buildCampus3F4F() {
   const g = createBaseGrid();
-  fillRect(g, 2, 18, 42, 20, ":");
-  fillRect(g, 23, 2, 26, 31, ":");
-  fillRect(g, 12, 12, 36, 13, ":");
-
-  // Interior lakeside pond (inland, NOT surrounding ocean!)
-  fillRect(g, 30, 23, 44, 33, "W");
-  fillRect(g, 28, 25, 29, 31, ":"); // lakeside boardwalk
-  fillRect(g, 10, 24, 17, 31, "t");
-  fillRect(g, 8, 5, 16, 10, "F");
-  g[17][22] = "s";
+  stampCampusSpine(g);
 
   const buildings = [
-    { img: "center", col: 11, row: 6, wCols: 4, hRows: 5, label: "Harbor CloudCenter", gcpIcon: "gcp-cloud" },
-    { img: "mart", col: 30, row: 6, wCols: 4, hRows: 5, label: "Storage Mart", gcpIcon: "storage" },
-    { img: "house", col: 18, row: 23, wCols: 5, hRows: 5, label: "VPC Guild", gcpIcon: "vpc" },
+    { img: "house", col: 7, row: 6, wCols: 5, hRows: 5, label: "Tower A · A327 Media / A433 Lab", gcpIcon: "storage" },
+    { img: "center", col: 22, row: 10, wCols: 4, hRows: 5, label: "Tower B · B320 Web Lab 網頁室", gcpIcon: "vpc" },
+    { img: "mart", col: 28, row: 25, wCols: 4, hRows: 5, label: "Tower C · C316 Rapid Proto 快速原型", gcpIcon: "artifactregistry" },
+    { img: "house", col: 40, row: 7, wCols: 5, hRows: 5, label: "IVE LWL · LW322–333 MIT 電腦室", gcpIcon: "nat" },
   ];
 
   const gates = [
-    { col: 1, row: 18, w: 1, h: 3, targetScene: "cloudstarter", targetCol: 47, targetRow: 19, label: "◄ TO CLOUDSTARTER" },
-    { col: 23, row: 1, w: 4, h: 1, targetScene: "ridge", targetCol: 24, targetRow: 35, label: "▲ TO GKE RIDGE" },
+    { col: 1, row: 17, w: 1, h: 4, targetScene: "cloudstarter", targetCol: 46, targetRow: 18, label: "◄ G/F PLAZA · 地下廣場" },
+    { col: 17, row: 36, w: 4, h: 1, targetScene: "route1", targetCol: 19, targetRow: 3, label: "▼ 1–2/F STUDIOS · 一至二樓" },
+    { col: 17, row: 1, w: 4, h: 1, targetScene: "ridge", targetCol: 19, targetRow: 35, label: "▲ 8/F SERVER & MIT · 八樓" },
+    { col: 48, row: 17, w: 1, h: 4, targetScene: "forest", targetCol: 2, targetRow: 18, label: "► 5–7/F LRC · 五至七樓" },
   ];
 
   return {
     id: "harbor",
-    name: "Storage Harbor",
-    badgeName: "Bucket Badge",
-    accent: "#f59e0b",
+    name: "3–4/F Labs · 三至四樓",
+    badgeName: "Lab Badge 實驗徽章",
+    accent: "#0ea5e9",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 16, row: 19 },
-    cloudStop: { id: "stop-harbor", name: "Storage Harbor Stop", col: 27, row: 19 },
+    spawn: { col: 19, row: 19 },
+    cloudStop: { id: "stop-harbor", name: "B320 Web Lab Stop 網頁室補給站", col: 26, row: 18 },
     gcpLandmarks: [
-      { id: "lm-storage", col: 28, row: 15, svc: "storage", label: "Cloud Storage", note: "Cloud Storage: Enforce uniform bucket-level access, public access prevention, and lifecycle rules." },
-      { id: "lm-vpc", col: 15, row: 21, svc: "vpc", label: "VPC Network", note: "VPC Network: Segment subnets with custom IP ranges, Private Google Access, and least-privilege firewall rules." },
-      { id: "lm-nat", col: 21, row: 15, svc: "nat", label: "Cloud NAT", note: "Cloud NAT: Allows private VPC instances without external IPs to reach the internet safely for package updates." },
-      { id: "lm-lb", col: 28, row: 22, svc: "loadbalancing", label: "Load Balancer", note: "Cloud Load Balancing: Global HTTP(S) routing with health checks, backend services, and URL maps." },
-      { id: "lm-cdn", col: 15, row: 15, svc: "cdn", label: "Cloud CDN", note: "Cloud CDN: Caches static bucket and backend responses at Google's global edge for low latency." },
+      { id: "lm-a433", col: 13, row: 12, svc: "storage", label: "A327/A433 Labs · 互動媒體及電腦室", note: "Interactive Media Lab (A327), Digital Audio/Music Studios (A321–329, A430–432), and Computer Lab (A433)." },
+      { id: "lm-b320", col: 25, row: 16, svc: "vpc", label: "B320 Multimedia Web Lab · 多媒體室", note: "Tower B (B319–320, B421): Web networking, VPC routing, firewall rules, and Cloud NAT challenges." },
+      { id: "lm-c316", col: 26, row: 28, svc: "artifactregistry", label: "C316/D317 Workshops · 原型及時裝", note: "Rapid Prototyping (C316), Plastic/Spray Workshops (C317, C418), and Fashion Tech Labs (D317–318, D419–420)." },
+      { id: "lm-lw333", col: 37, row: 12, svc: "nat", label: "LW322–333 Computer Lab & MIT", note: "IVE LWL 3–4/F: Computer Labs (LW322–332), MIT Staff Office (LW333), and BA Dept (LW441–442)." },
     ],
     npc: {
       name: "ENGINEER KAI",
-      sprite: "./assets/firered/characters/rival.png",
-      col: 22,
-      row: 19,
+      sprite: "./assets/firered/characters/worker.png",
+      col: 21,
+      row: 20,
       dialogue:
-        "Welcome to Storage Harbor! Our inland lake powers GCS Bucket & VPC CloudMon. Head North to reach GKE Ridge!",
+        "3–4/F Labs · 三至四樓 connects Tower A/B/C/D studios with IVE MIT Labs (LW322–333)! Great spot for Storage & VPC missions!",
     },
   };
 }
 
-// 4. IAM Forest (Dense Viridian-style forest maze)
-function buildForest() {
+// 4. 5–7/F LRC · 五至七樓 (Trades, Optics, Watch Tech, D724 Learning Resources Centre)
+function buildCampus5F7F() {
   const g = createBaseGrid();
-  // Dense forest tree blocks
-  fillRect(g, 4, 4, 45, 33, "T");
-  // Carve winding forest clearings & trails
-  fillRect(g, 23, 18, 26, 36, ":");
-  fillRect(g, 8, 8, 18, 15, ".");
-  fillRect(g, 30, 8, 42, 15, ".");
-  fillRect(g, 8, 22, 18, 30, ".");
-  fillRect(g, 30, 22, 42, 30, ".");
-  fillRect(g, 14, 15, 36, 17, ":");
-  fillRect(g, 14, 24, 36, 26, ":");
-  fillRect(g, 26, 18, 48, 20, ":");
+  stampCampusSpine(g);
 
-  // Tall grass in clearings
-  fillRect(g, 9, 9, 16, 13, "t");
-  fillRect(g, 32, 9, 40, 13, "t");
-  fillRect(g, 9, 24, 16, 29, "t");
-  fillRect(g, 32, 24, 40, 29, "t");
-  fillRect(g, 20, 5, 28, 10, "t");
-  g[33][22] = "s";
+  const buildings = [
+    { img: "center", col: 10, row: 25, wCols: 5, hRows: 5, label: "Tower D · D724 LRC 學習資源中心", gcpIcon: "bigquery" },
+    { img: "house", col: 7, row: 6, wCols: 5, hRows: 5, label: "Tower A · A701–707 Studios 設計室", gcpIcon: "firestore" },
+    { img: "mart", col: 22, row: 10, wCols: 4, hRows: 5, label: "Tower B · B708–712 / C714–720", gcpIcon: "iam" },
+    { img: "house", col: 40, row: 7, wCols: 5, hRows: 5, label: "IVE LWL · LW663 Optics / LW779", gcpIcon: "pubsub" },
+  ];
 
-  const buildings = [];
   const gates = [
-    { col: 23, row: 36, w: 4, h: 1, targetScene: "route1", targetCol: 24, targetRow: 2, label: "▼ TO ROUTE 1" },
-    { col: 48, row: 18, w: 1, h: 3, targetScene: "ridge", targetCol: 2, targetRow: 19, label: "► TO GKE RIDGE" },
+    { col: 23, row: 36, w: 4, h: 1, targetScene: "cloudstarter", targetCol: 24, targetRow: 3, label: "▼ 天梯 ESCALATOR · G/F PLAZA" },
+    { col: 1, row: 17, w: 1, h: 4, targetScene: "harbor", targetCol: 46, targetRow: 18, label: "◄ 3–4/F LABS · 三至四樓" },
+    { col: 48, row: 17, w: 1, h: 4, targetScene: "ridge", targetCol: 2, targetRow: 18, label: "► 8/F SERVER & MIT · 八樓" },
   ];
 
   return {
     id: "forest",
-    name: "IAM Forest",
-    badgeName: "IAM Badge",
-    accent: "#60a5fa",
+    name: "5–7/F LRC · 五至七樓",
+    badgeName: "LRC Badge 資源徽章",
+    accent: "#14b8a6",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 24, row: 29 },
-    cloudStop: { id: "stop-forest", name: "IAM Forest Stop", col: 24, row: 19 },
+    spawn: { col: 19, row: 20 },
+    cloudStop: { id: "stop-forest", name: "D724 LRC Stop 學習資源補給站", col: 16, row: 24 },
     gcpLandmarks: [
-      { id: "lm-iam-f", col: 21, row: 19, svc: "iam", label: "Cloud IAM", note: "IAM Conditions & Custom Roles: Bind permissions tightly using resource conditions and dedicated service accounts." },
-      { id: "lm-bq", col: 19, row: 13, svc: "bigquery", label: "BigQuery", note: "BigQuery: Serverless petabyte-scale warehouse — optimize with partitioned/clustered tables and authorized views." },
-      { id: "lm-fs", col: 29, row: 13, svc: "firestore", label: "Firestore", note: "Cloud Firestore: Serverless NoSQL document database — lock down rules and index composite queries." },
-      { id: "lm-sql", col: 19, row: 27, svc: "sql", label: "Cloud SQL", note: "Cloud SQL: Managed PostgreSQL/MySQL — prefer Private IP, SSL enforcement, and IAM database authentication." },
-      { id: "lm-kms", col: 29, row: 27, svc: "kms", label: "Cloud KMS", note: "Cloud KMS: Manage Customer-Managed Encryption Keys (CMEK) with automatic key rotation." },
+      { id: "lm-lrc", col: 16, row: 27, svc: "bigquery", label: "D724 LRC · 學習資源中心", note: "Floating Sky Platform (空中平台) sea-view library — query knowledge here like BigQuery analytics & Firestore indexes!" },
+      { id: "lm-lw663", col: 36, row: 12, svc: "iam", label: "LW545–663 Engineering & Optics", note: "IVE LWL 5–6/F: CAE/Machine Workshops (LW543–545), Applied Optics Lab (LW663), CAD/CAM (LW654), Optical Fab (LW657)." },
+      { id: "lm-watch", col: 36, row: 24, svc: "firestore", label: "LW6M66 Watch & LW779 Jewellery", note: "IVE LWL 6M–7/F: Watch Tech Workshop (LW6M66), EMT Office (LW6M74–75), and Jewellery Casting/RP (LW776–782)." },
     ],
     npc: {
       name: "MINER LEO",
-      sprite: "./assets/firered/characters/hiker.png",
-      col: 26,
-      row: 18,
+      sprite: "./assets/firered/characters/engineer.png",
+      col: 21,
+      row: 19,
       dialogue:
-        "IAM Forest is a maze of BigQuery, Firestore, and IAM CloudMon! Head East through the woods to GKE Ridge.",
+        "Welcome to the Floating Platform (5–7/F LRC · 空中平台)! Check D724 LRC for BigQuery, Firestore & IAM CloudMon, then cross East to 8/F Server & MIT!",
     },
   };
 }
 
-// 5. GKE Ridge
-function buildRidge() {
+// 5. 8/F Server & MIT · 八樓 (Central Server Room B817, FM 200 B818, MIT HQ LW896-897)
+function buildCampus8F() {
   const g = createBaseGrid();
-  fillRect(g, 23, 2, 26, 36, ":");
-  fillRect(g, 2, 18, 42, 20, ":");
-  fillRect(g, 10, 10, 40, 12, ":");
-
-  // Tall grass plateaus & fences
-  fillRect(g, 6, 4, 18, 9, "t");
-  fillRect(g, 31, 4, 43, 9, "t");
-  fillRect(g, 6, 23, 18, 32, "t");
-  fillRect(g, 31, 23, 43, 32, "t");
-  fillRect(g, 14, 14, 20, 14, "f");
-  fillRect(g, 29, 14, 35, 14, "f");
-  g[17][22] = "s";
+  stampCampusSpine(g);
 
   const buildings = [
-    { img: "house", col: 36, row: 13, wCols: 5, hRows: 5, label: "Cluster Gym", gcpIcon: "gke" },
+    { img: "center", col: 21, row: 10, wCols: 5, hRows: 5, label: "Tower B · B817 Server Room 伺服器房", gcpIcon: "run" },
+    { img: "house", col: 7, row: 6, wCols: 5, hRows: 5, label: "Tower A · A801–810 Design 設計室", gcpIcon: "gke" },
+    { img: "mart", col: 7, row: 25, wCols: 5, hRows: 5, label: "Tower D · D829 Fashion Archive 檔案庫", gcpIcon: "secrets" },
+    { img: "house", col: 39, row: 7, wCols: 6, hRows: 5, label: "IVE LWL · LW896–897 MIT HQ", gcpIcon: "bigquery" },
   ];
 
   const gates = [
-    { col: 23, row: 36, w: 4, h: 1, targetScene: "harbor", targetCol: 24, targetRow: 2, label: "▼ TO STORAGE HARBOR" },
-    { col: 1, row: 18, w: 1, h: 3, targetScene: "forest", targetCol: 47, targetRow: 19, label: "◄ TO IAM FOREST" },
-    { col: 23, row: 1, w: 4, h: 1, targetScene: "sanctuary", targetCol: 24, targetRow: 35, label: "▲ TO GEMINI SANCTUARY" },
+    { col: 17, row: 36, w: 4, h: 1, targetScene: "harbor", targetCol: 19, targetRow: 3, label: "▼ 3–4/F LABS · 三至四樓" },
+    { col: 1, row: 17, w: 1, h: 4, targetScene: "forest", targetCol: 46, targetRow: 18, label: "◄ 5–7/F LRC · 五至七樓" },
+    { col: 17, row: 1, w: 4, h: 1, targetScene: "sanctuary", targetCol: 19, targetRow: 35, label: "▲ 9–10/F ROOF · 天台球場" },
   ];
 
   return {
     id: "ridge",
-    name: "GKE Ridge",
-    badgeName: "Cluster Badge",
-    accent: "#a855f7",
+    name: "8/F Server & MIT · 八樓",
+    badgeName: "MIT Badge 科技徽章",
+    accent: "#6366f1",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 24, row: 22 },
-    cloudStop: { id: "stop-ridge", name: "GKE Ridge Stop", col: 27, row: 19 },
+    spawn: { col: 19, row: 20 },
+    cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 27, row: 18 },
     gcpLandmarks: [
-      { id: "lm-gke", col: 33, row: 18, svc: "gke", label: "GKE Cluster", note: "Google Kubernetes Engine: Use Autopilot/Workload Identity so pods authenticate to GCP without static JSON keys." },
-      { id: "lm-run", col: 21, row: 15, svc: "run", label: "Cloud Run", note: "Cloud Run: Serverless containers with per-service IAM, ingress controls, and Secret Manager bindings." },
-      { id: "lm-sec", col: 28, row: 15, svc: "secretmanager", label: "Secret Mgr", note: "Secret Manager: Store API keys and DB credentials encrypted at rest with versioned access control." },
-      { id: "lm-ar", col: 21, row: 22, svc: "artifactregistry", label: "Artifact Reg", note: "Artifact Registry: Private Docker and language package repositories with vulnerability scanning." },
-      { id: "lm-cb", col: 28, row: 22, svc: "cloudbuild", label: "Cloud Build", note: "Cloud Build: Serverless CI/CD pipelines building container images with least-privilege build service accounts." },
+      { id: "lm-b817", col: 23, row: 16, svc: "run", label: "B817 Central Server · 中央伺服器房", note: "Central Server Room (B817) & FM 200 Cylinder Room (B818): Heart of campus IT — Cloud Run, GKE & security!" },
+      { id: "lm-mit-hq", col: 36, row: 12, svc: "gke", label: "LW896–897 MIT Dept HQ · 資訊科技系", note: "Department of Multimedia & Internet Technology (MIT) Staff HQ (LW896–897) & classrooms (LW883–895)." },
+      { id: "lm-d829", col: 13, row: 27, svc: "secrets", label: "D829 Fashion Archive · 時裝檔案庫", note: "D829 Fashion Archive, D830 Gallery & C819 HKDI Principal/PID Offices." },
     ],
     npc: {
       name: "LEADER SORA",
       sprite: "./assets/firered/characters/leader.png",
-      col: 22,
+      col: 21,
       row: 19,
       dialogue:
-        "I'm Gym Leader Sora of GKE Ridge! Purify Cloud Run & Secret Manager CloudMon here, then climb North to Gemini Sanctuary!",
+        "You reached 8/F Server & MIT (B817 中央伺服器房 · LW896 MIT)! Purify Cloud Run & Secret Manager CloudMon here, then climb to the 9–10/F Rooftop Arena!",
     },
   };
 }
 
-// 6. Gemini Sanctuary (Endgame League Plaza)
-function buildSanctuary() {
+// 6. 9–10/F Roof · 天台球場 (Tennis Court LW998, BBQ Area, Conf D1039 — Final Boss Arena)
+function buildCampus9F10F() {
   const g = createBaseGrid();
-  fillRect(g, 23, 14, 26, 36, ":");
-  fillRect(g, 12, 16, 37, 19, ":");
-  fillRect(g, 16, 22, 33, 25, "F");
-
-  // Sanctuary shrines (tall grass)
-  fillRect(g, 5, 5, 13, 13, "t");
-  fillRect(g, 36, 5, 44, 13, "t");
-  fillRect(g, 5, 24, 13, 32, "t");
-  fillRect(g, 36, 24, 44, 32, "t");
-  g[28][22] = "s";
+  stampCampusSpine(g);
+  // Highlight rooftop BBQ & Tennis Court plaza (LW998 網球場及燒烤場)
+  fillRect(g, 38, 12, 46, 22, "F");
 
   const buildings = [
-    { img: "center", col: 14, row: 8, wCols: 4, hRows: 5, label: "League CloudCenter", gcpIcon: "gcp-cloud" },
-    { img: "house", col: 22, row: 6, wCols: 5, hRows: 5, label: "Gemini Hall", gcpIcon: "gemma" },
-    { img: "mart", col: 32, row: 8, wCols: 4, hRows: 5, label: "League Mart", gcpIcon: "artifactregistry" },
+    { img: "center", col: 21, row: 8, wCols: 5, hRows: 5, label: "Tower D · D1039 HKDI Conf. 會議室", gcpIcon: "agentplatform" },
+    { img: "house", col: 7, row: 7, wCols: 5, hRows: 5, label: "Tower B/C · B1041 DFS / C1038 CDM", gcpIcon: "monitoring" },
+    { img: "mart", col: 7, row: 25, wCols: 5, hRows: 5, label: "9/F · C936 PID / D938 FID", gcpIcon: "logging" },
+    { img: "house", col: 39, row: 6, wCols: 6, hRows: 5, label: "IVE LWL · LW998 Tennis 網球場", gcpIcon: "gemma" },
   ];
 
   const gates = [
-    { col: 23, row: 36, w: 4, h: 1, targetScene: "ridge", targetCol: 24, targetRow: 2, label: "▼ TO GKE RIDGE" },
+    { col: 17, row: 36, w: 4, h: 1, targetScene: "ridge", targetCol: 19, targetRow: 3, label: "▼ 8/F SERVER & MIT · 八樓" },
   ];
 
   return {
     id: "sanctuary",
-    name: "Gemini Sanctuary",
-    badgeName: "Gemini Badge",
+    name: "9–10/F Roof · 天台球場",
+    badgeName: "Summit Badge 巔峰徽章",
     accent: "#f43f5e",
     grid: finalizeGrid(g, gates),
     buildings,
     gates,
-    spawn: { col: 24, row: 26 },
-    cloudStop: { id: "stop-sanctuary", name: "Gemini Sanctuary Stop", col: 27, row: 18 },
+    spawn: { col: 19, row: 21 },
+    cloudStop: { id: "stop-sanctuary", name: "LW999 Common Room Stop 休息室補給", col: 27, row: 18 },
     gcpLandmarks: [
-      { id: "lm-agentplatform", col: 21, row: 15, svc: "agentplatform", label: "Agent Platform", note: "Gemini Enterprise Agent Platform: Unified platform to build, deploy, and govern Gemini/Gemma AI agents and models." },
-      { id: "lm-mon", col: 28, row: 15, svc: "monitoring", label: "Monitoring", note: "Cloud Monitoring: Track golden signals with uptime checks, custom metrics, and alerting policies." },
-      { id: "lm-log", col: 19, row: 21, svc: "logging", label: "Cloud Logging", note: "Cloud Logging: Route audit and application logs via sinks to BigQuery or Cloud Storage." },
-      { id: "lm-trace", col: 29, row: 21, svc: "trace", label: "Cloud Trace", note: "Cloud Trace: Distributed latency profiling across Cloud Run, Pub/Sub, and backend microservices." },
-      { id: "lm-armor", col: 27, row: 26, svc: "armor", label: "Cloud Armor", note: "Cloud Armor: Edge WAF and DDoS protection policies attached to global external Load Balancers." },
+      { id: "lm-lw998", col: 36, row: 12, svc: "agentplatform", label: "LW998 Tennis & BBQ · 網球場及燒烤場", note: "IVE LWL 9/F Rooftop Tennis Court & BBQ Area (LW998–999): The ultimate HKDI/LWL boss arena!" },
+      { id: "lm-d1039", col: 23, row: 14, svc: "monitoring", label: "D1039 HKDI Conference · 會議室", note: "10/F HKDI Conference Room (D1039): Executive view over Tseung Kwan O — master Cloud Monitoring & Logging here!" },
+      { id: "lm-depts", col: 13, row: 12, svc: "logging", label: "9–10/F Depts · 各學系辦公室", note: "Language Centre (B940), PID (C936), FID (D938), DFS (B1041), and CDM (C1038)." },
     ],
     npc: {
       name: "SUMMIT SAGE",
       sprite: "./assets/firered/characters/nurse.png",
-      col: 22,
-      row: 18,
+      col: 21,
+      row: 19,
       dialogue:
-        "Welcome to Gemini Sanctuary, the GCP League summit! Master Cloud Monitoring & Logging to claim the final Gemini Badge!",
+        "Welcome to the 9–10/F Rooftop Summit (LW998 網球場 · D1039 會議室)! Conquer Cloud Monitoring & Logging to claim the final Summit Badge!",
     },
   };
 }
 
 export const SCENES = {
-  cloudstarter: buildCloudStarter(),
-  route1: buildRoute1(),
-  harbor: buildHarbor(),
-  forest: buildForest(),
-  ridge: buildRidge(),
-  sanctuary: buildSanctuary(),
+  cloudstarter: buildCampusGF(),
+  route1: buildCampus1F2F(),
+  harbor: buildCampus3F4F(),
+  forest: buildCampus5F7F(),
+  ridge: buildCampus8F(),
+  sanctuary: buildCampus9F10F(),
 };
 
 export const SCENE_ORDER = ["cloudstarter", "route1", "harbor", "forest", "ridge", "sanctuary"];

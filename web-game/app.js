@@ -134,7 +134,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     })(),
     audioCtx: null,
     currentScene: "cloudstarter",
-    currentZone: "CloudStarter Town",
+    currentZone: "G/F Plaza · 地下廣場",
     activeMon: null,
     activeBrief: null,
     activeTab: "challenge",
@@ -3378,7 +3378,7 @@ terraform init && terraform apply -auto-approve`;
     grid.innerHTML = filtered
       .map((m) => {
         const isMystery = !examActive && m.discovered === false;
-        const zName = REALM_TO_ZONE[m.realm] || "Compute Meadow";
+        const zName = REALM_TO_ZONE[m.realm] || "1–2/F Studios · 一至二樓";
         const svcPills = (m.services || [])
           .map((s) => {
             const info = getServiceInfo(s);
@@ -3541,7 +3541,7 @@ terraform init && terraform apply -auto-approve`;
   function getPreGenNpcReply(npc, userText, scene, activeMon) {
     const q = String(userText || "").toLowerCase();
     const who = (npc && npc.name) || "PROF. CLOUD";
-    const sceneName = (scene && scene.name) || "CloudStarter Town";
+    const sceneName = (scene && scene.name) || "G/F Plaza · 地下廣場";
 
     if (q.includes("gate") || q.includes("route") || q.includes("where") || q.includes("go")) {
       const gateList = (scene && scene.gates ? scene.gates.map((g) => g.label).join(", ") : "") || "the glowing route gates";
@@ -3577,12 +3577,12 @@ terraform init && terraform apply -auto-approve`;
     }
 
     const byRole = {
-      "PROF. CLOUD": `You're in ${sceneName}. Connect your GCP project, battle roaming CloudMon, and solve real GCP tasks to earn all 6 Region Badges!`,
-      "RANGER MEI": `Compute Meadow is full of Pub/Sub & Compute CloudMon. Spin the CloudStop nearby if you need extra CloudBalls!`,
-      "ENGINEER KAI": `Storage Harbor tests VPC networking and Cloud Storage. Check the Nearby Radar to track the closest uncaught CloudMon!`,
-      "MINER LEO": `IAM Forest hides BigQuery, Firestore, and IAM CloudMon. Read the Challenge Brief carefully before throwing a CloudBall!`,
-      "LEADER SORA": `At GKE Ridge, Cloud Run & Secret Manager CloudMon await. Purify one to claim the Cluster Badge!`,
-      "SUMMIT SAGE": `Welcome to Gemini Sanctuary! Cloud Monitoring & Logging challenges here will earn your final Gemini Badge.`,
+      "PROF. CLOUD": `You're in ${sceneName}. Connect your GCP project, battle roaming CloudMon across HKDI & IVE (LWL), and earn all 6 Campus Badges!`,
+      "RANGER MEI": `1–2/F Studios (一至二樓) is full of Pub/Sub & Compute CloudMon. Spin the CloudStop near A111 SAO for extra CloudBalls!`,
+      "ENGINEER KAI": `3–4/F Labs (三至四樓) links Tower A/B/C/D with IVE MIT Labs (LW322–333). Check the Nearby Radar for closest CloudMon!`,
+      "MINER LEO": `5–7/F LRC (五至七樓空中平台) hides BigQuery, Firestore, and IAM CloudMon around D724 LRC & LW663 Optics!`,
+      "LEADER SORA": `At 8/F Server & MIT (B817 中央伺服器房 · LW896 MIT), Cloud Run & Secret Manager CloudMon await!`,
+      "SUMMIT SAGE": `Welcome to 9–10/F Roof (LW998 網球場 · D1039 會議室)! Conquer Cloud Monitoring & Logging for the Summit Badge.`,
     };
     return `${who}: ${byRole[who] || `Explore ${sceneName}, spin CloudStops for CloudBalls, and solve GCP missions to catch every CloudMon!`}`;
   }

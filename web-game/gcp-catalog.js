@@ -449,33 +449,33 @@ export function getServiceIconPath(svcKey) {
 export const SCENE_GCP_META = Object.freeze({
   cloudstarter: {
     icon: "./assets/gcp-icons/gcp-cloud.svg",
-    gcpZone: "us-central1-a",
-    gcpServicesLabel: "Cloud Lab · IAM · Gemma 4",
+    gcpZone: "HKDI & IVE (LWL) · G/F",
+    gcpServicesLabel: "A004 綜藝館 · D001 展館 · LW007 Food+ · 天梯",
   },
   route1: {
     icon: "./assets/gcp-icons/run.svg",
-    gcpZone: "us-central1-b",
-    gcpServicesLabel: "Cloud Run · Compute · Scheduler",
+    gcpZone: "HKDI & IVE (LWL) · 1–2/F",
+    gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · LW113",
   },
   harbor: {
     icon: "./assets/gcp-icons/storage.svg",
-    gcpZone: "us-central1-c",
-    gcpServicesLabel: "Cloud Storage · VPC · Cloud NAT",
+    gcpZone: "HKDI & IVE (LWL) · 3–4/F",
+    gcpServicesLabel: "A327 互動媒體 · B320 Web · LW322–333 MIT",
   },
   forest: {
     icon: "./assets/gcp-icons/iam.svg",
-    gcpZone: "us-central1-d",
-    gcpServicesLabel: "IAM · Pub/Sub · Secret Manager",
+    gcpZone: "HKDI & IVE (LWL) · 5–7/F",
+    gcpServicesLabel: "LW663 光學 · LW6M66 鐘錶 · D724 LRC 學習資源中心",
   },
   ridge: {
     icon: "./assets/gcp-icons/gke.svg",
-    gcpZone: "us-central1-e",
-    gcpServicesLabel: "GKE · BigQuery · Cloud SQL",
+    gcpZone: "HKDI & IVE (LWL) · 8/F",
+    gcpServicesLabel: "B817 中央伺服器房 · B818 FM200 · LW896 MIT 系",
   },
   sanctuary: {
     icon: "./assets/gcp-icons/gemma.svg",
-    gcpZone: "us-central1-f",
-    gcpServicesLabel: "Gemini Agent Platform · Monitoring · Logging",
+    gcpZone: "HKDI & IVE (LWL) · 9–10/F",
+    gcpServicesLabel: "LW998 網球場及燒烤場 · D1039 會議室 · 各學系",
   },
 });
 
