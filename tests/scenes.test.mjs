@@ -378,8 +378,12 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
       }
     }
 
-    // 2. Every room has intact perimeter walls (>=60% solid walls, and zero completely open sides)
+    // 2. Every room has realistic minimum walkable interior (>=3x3) & intact perimeter walls (>=60% solid, zero erased sides)
     for (const rm of rooms) {
+      assert.ok(
+        rm.wCols >= 3 && rm.hRows >= 3,
+        `${sid}: room '${rm.code}' interior ${rm.wCols}x${rm.hRows} is too small (must be >= 3x3)`
+      );
       const c1 = rm.col - 1;
       const c2 = rm.col + rm.wCols;
       const r1 = rm.row - 1;

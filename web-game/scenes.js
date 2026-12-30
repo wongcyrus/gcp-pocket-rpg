@@ -1463,7 +1463,7 @@ function buildCampus7F() {
     { col: 39, row: 12, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "ridge", targetCol: 39, targetRow: 14, label: SHAFT_LIFT_LABELS.B },
     { col: 38, row: 31, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "ridge", targetCol: 38, targetRow: 33, label: SHAFT_LIFT_LABELS.C },
     { col: 21, row: 32, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "south", targetScene: "ridge", targetCol: 21, targetRow: 34, label: SHAFT_LIFT_LABELS.D },
-    { col: 67, row: 24, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
+    { col: 67, row: 24, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 31, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -1555,28 +1555,31 @@ function buildCampus8F() {
   });
   addRoom(g, rooms, { c1: 10, r1: 46, c2: 48, r2: 50, tower: "C", code: "C819", title: "HKDI Principal & Staff Office 院長及教職員", style: "office", gcpIcon: "run", doors: [{ c1: 25, r1: 46, c2: 30, r2: 46 }] });
 
-  // --- 8/F Link-Bridge + IVE (LWL) 8/F HKIIT Wing: individual LW883–LW897 + LW896a/b ---
-  stampRoom(g, 54, 4, 73, 48, ":", [{ c1: 54, r1: 27, c2: 54, r2: 29 }]);
-  fillRect(g, 49, 27, 54, 29, "K");
-  addRoom(g, rooms, { c1: 55, r1: 5, c2: 63, r2: 8, tower: "L", code: "LW889", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 6, c2: 63, r2: 7 }] });
-  addRoom(g, rooms, { c1: 55, r1: 8, c2: 63, r2: 11, tower: "L", code: "LW888", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 9, c2: 63, r2: 9 }] });
-  addRoom(g, rooms, { c1: 55, r1: 11, c2: 63, r2: 14, tower: "L", code: "LW887", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 12, c2: 63, r2: 12 }] });
-  addRoom(g, rooms, { c1: 55, r1: 14, c2: 63, r2: 17, tower: "L", code: "LW886", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 15, c2: 63, r2: 15 }] });
-  addRoom(g, rooms, { c1: 55, r1: 17, c2: 63, r2: 20, tower: "L", code: "LW885", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 18, c2: 63, r2: 18 }] });
-  addRoom(g, rooms, { c1: 55, r1: 20, c2: 63, r2: 23, tower: "L", code: "LW884", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 21, c2: 63, r2: 21 }] });
-  addRoom(g, rooms, { c1: 55, r1: 23, c2: 63, r2: 26, tower: "L", code: "LW883", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 24, c2: 63, r2: 24 }] });
-  addRoom(g, rooms, { c1: 55, r1: 34, c2: 63, r2: 47, tower: "L", code: "LW897", title: "HKIIT Staff", style: "server", gcpIcon: "gke", doors: [{ c1: 63, r1: 39, c2: 63, r2: 41 }] });
+  // --- 8/F Link-Bridge + IVE (LWL) 8/F HKIIT Wing: Real PDF 2x3 Tutorial Grid (LW883–888) below LW889 ---
+  stampRoom(g, 53, 3, 74, 51, ":", [{ c1: 53, r1: 27, c2: 53, r2: 29 }]);
+  fillRect(g, 49, 27, 53, 29, "K");
+  // Top-West Drawing Studio: LW889 (9x4 interior)
+  addRoom(g, rooms, { c1: 54, r1: 4, c2: 64, r2: 9, tower: "L", code: "LW889", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 64, r1: 6, c2: 64, r2: 7 }] });
+  // Real 2-Column x 3-Row Tutorial Room Grid (inner hallway col 59 connecting south into 8/F Bridge/Lobby!)
+  addRoom(g, rooms, { c1: 54, r1: 9, c2: 58, r2: 15, tower: "L", code: "LW887", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 58, r1: 11, c2: 58, r2: 13 }] });
+  addRoom(g, rooms, { c1: 54, r1: 15, c2: 58, r2: 21, tower: "L", code: "LW885", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 58, r1: 17, c2: 58, r2: 19 }] });
+  addRoom(g, rooms, { c1: 54, r1: 21, c2: 58, r2: 26, tower: "L", code: "LW883", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 58, r1: 23, c2: 58, r2: 24 }] });
+  addRoom(g, rooms, { c1: 60, r1: 9, c2: 64, r2: 15, tower: "L", code: "LW888", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 64, r1: 11, c2: 64, r2: 13 }] });
+  addRoom(g, rooms, { c1: 60, r1: 15, c2: 64, r2: 21, tower: "L", code: "LW886", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 64, r1: 17, c2: 64, r2: 19 }] });
+  addRoom(g, rooms, { c1: 60, r1: 21, c2: 64, r2: 26, tower: "L", code: "LW884", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 64, r1: 23, c2: 64, r2: 24 }] });
+  addRoom(g, rooms, { c1: 54, r1: 34, c2: 64, r2: 49, tower: "L", code: "LW897", title: "HKIIT Staff", style: "server", gcpIcon: "gke", doors: [{ c1: 64, r1: 40, c2: 64, r2: 42 }] });
 
-  addRoom(g, rooms, { c1: 65, r1: 5, c2: 72, r2: 10, tower: "L", code: "LW891", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 65, r1: 7, c2: 65, r2: 8 }] });
-  addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 14, tower: "L", code: "LW892", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 12, c2: 65, r2: 12 }] });
-  addRoom(g, rooms, { c1: 65, r1: 14, c2: 72, r2: 18, tower: "L", code: "LW893", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 16, c2: 65, r2: 16 }] });
-  addRoom(g, rooms, { c1: 65, r1: 18, c2: 72, r2: 22, tower: "L", code: "LW894", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 20, c2: 65, r2: 20 }] });
-  addRoom(g, rooms, { c1: 65, r1: 22, c2: 72, r2: 27, tower: "L", code: "LW895", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 24, c2: 65, r2: 25 }] });
-  addRoom(g, rooms, { c1: 65, r1: 34, c2: 72, r2: 39, tower: "L", code: "LW896", title: "HKIIT HQ 資訊科技學院", style: "server", gcpIcon: "gke", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 37 }] });
-  addRoom(g, rooms, { c1: 65, r1: 39, c2: 72, r2: 43, tower: "L", code: "LW896a", title: "Head HKIIT 系主任", style: "office", gcpIcon: "gke", doors: [{ c1: 65, r1: 40, c2: 65, r2: 41 }] });
-  addRoom(g, rooms, { c1: 65, r1: 43, c2: 72, r2: 47, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 65, r1: 44, c2: 65, r2: 45 }] });
+  // East Classroom Column (main corridor cols 65..66)
+  addRoom(g, rooms, { c1: 67, r1: 4, c2: 73, r2: 9, tower: "L", code: "LW891", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 67, r1: 6, c2: 67, r2: 7 }] });
+  addRoom(g, rooms, { c1: 67, r1: 9, c2: 73, r2: 14, tower: "L", code: "LW892", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 67, r1: 11, c2: 67, r2: 12 }] });
+  addRoom(g, rooms, { c1: 67, r1: 14, c2: 73, r2: 19, tower: "L", code: "LW893", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 67, r1: 16, c2: 67, r2: 17 }] });
+  addRoom(g, rooms, { c1: 67, r1: 19, c2: 73, r2: 24, tower: "L", code: "LW894", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 67, r1: 21, c2: 67, r2: 22 }] });
+  addRoom(g, rooms, { c1: 67, r1: 24, c2: 73, r2: 28, tower: "L", code: "LW895", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 67, r1: 25, c2: 67, r2: 26 }] });
+  addRoom(g, rooms, { c1: 67, r1: 34, c2: 73, r2: 40, tower: "L", code: "LW896", title: "HKIIT HQ 資訊科技學院", style: "server", gcpIcon: "gke", studyZone: true, doors: [{ c1: 67, r1: 36, c2: 67, r2: 38 }] });
+  addRoom(g, rooms, { c1: 67, r1: 40, c2: 73, r2: 45, tower: "L", code: "LW896a", title: "Head HKIIT 系主任", style: "office", gcpIcon: "gke", doors: [{ c1: 67, r1: 42, c2: 67, r2: 43 }] });
+  addRoom(g, rooms, { c1: 67, r1: 45, c2: 73, r2: 50, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 67, r1: 47, c2: 67, r2: 48 }] });
 
-  // Structural 3D-aligned lift-core north walls for Shafts B, C & D (Shaft A flush against A809 row 16; Shaft LW flush against LW895 row 27)
+  // Structural 3D-aligned lift-core north walls for Shafts B, C & D (Shaft A flush against A809 row 16; Shaft LW flush against LW895 row 28)
   fillRect(g, 39, 11, 40, 11, "="); // Shaft B core wall
   fillRect(g, 38, 30, 39, 30, "="); // Shaft C core wall
   fillRect(g, 21, 31, 22, 31, "="); // Shaft D core wall
@@ -1587,26 +1590,26 @@ function buildCampus8F() {
     { col: 39, row: 12, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 39, targetRow: 18, label: SHAFT_LIFT_LABELS.B },
     { col: 38, row: 31, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "sanctuary", targetCol: 38, targetRow: 32, label: SHAFT_LIFT_LABELS.C },
     { col: 21, row: 32, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "south", targetScene: "sanctuary", targetCol: 22, targetRow: 34, label: SHAFT_LIFT_LABELS.D },
-    { col: 67, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "sanctuary", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
+    { col: 67, row: 29, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "sanctuary", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
-    id: "ridge", building: "BOTH", iveSplitCol: 53,
+    id: "ridge", building: "BOTH", iveSplitCol: 52,
     hkdiShafts: ["A", "B", "C", "D"], iveShafts: ["LW"], pillarShaft: "ALL",
     name: "8/F Tabletop · 八樓空中平台", floorCode: "8/F",
     badgeName: "HKIIT Badge 科技徽章", accent: "#6366f1", courtType: null,
     buildingHeaders: [
       { col: 2, wCols: 47, text: "HKDI 8/F TABLETOP · 八樓 (A801–810 · B812–818 SERVER · C819–822 · D823–833)" },
-      { col: 54, wCols: 20, text: "IVE 8/F HKIIT (LW883–897)" },
+      { col: 53, wCols: 22, text: "IVE 8/F HKIIT (LW883–897)" },
     ],
-    bridgeLabels: [{ col: 51.5, row: 28, text: "8/F LINK BRIDGE\n八樓連接天橋" }],
+    bridgeLabels: [{ col: 51, row: 28, text: "8/F LINK BRIDGE\n八樓連接天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 34, row: 25 },
-    iveSpawn: { col: 67, row: 30 },
+    iveSpawn: { col: 67, row: 31 },
     cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 39, row: 23 },
     gcpLandmarks: [
       { id: "lm-b817", col: 25, row: 20, svc: "run", label: "B817 Server & B818 FM200", note: "HKDI Tower B Central Server Room (B817) & FM 200 Room (B818)." },
-      { id: "lm-mit-hq", col: 64, row: 32, svc: "gke", label: "LW896–897 HKIIT HQ · 香港資訊科技學院", note: "IVE LWL 8/F HKIIT Staff HQ across the 8/F Link-Bridge." },
+      { id: "lm-mit-hq", col: 65, row: 32, svc: "gke", label: "LW896–897 HKIIT HQ · 香港資訊科技學院", note: "IVE LWL 8/F HKIIT Staff HQ across the 8/F Link-Bridge." },
       { id: "lm-d829", col: 21, row: 44, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive & C819 HKDI Principal." },
       {
         id: "lm-c822", col: 44, row: 40, roomCode: "C822", svc: "pubsub",
@@ -1666,7 +1669,7 @@ function buildCampus9F() {
     { col: 39, row: 16, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f10_b", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.B },
     { col: 20, row: 34, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "east", targetScene: "f10_d", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.D },
     { col: 38, row: 33, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "north", targetScene: "f10_c", targetCol: 44, targetRow: 11, label: SHAFT_LIFT_LABELS.C },
-    { col: 67, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
+    { col: 67, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 31, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -1802,7 +1805,7 @@ export const CROSS_BUILDING_LINKS = Object.freeze([
   { id: "bridge-1f", type: "bridge", sceneId: "route1", floor: "1/F", splitCol: 53, label: "1/F Link-Bridge · 一樓天橋 (往 LW113)", elevationNote: "Connects HKDI 1/F C/D upper podium (beside C110) directly into IVE 1/F LW113" },
   { id: "bridge-2f", type: "bridge", sceneId: "floor_2f", floor: "2/F", splitCol: 47, label: "2/F Link-Bridge · 二樓天橋", elevationNote: "Connects HKDI 2/F North Deck (2A+2B) East of Tower B to IVE 2/F LW2" },
   { id: "bridge-7f", type: "bridge", sceneId: "forest", floor: "7/F", splitCol: 53, label: "7/F Link-Bridge · 七樓天橋", elevationNote: "Connects HKDI 7/F Tabletop East of B712/C715 to IVE 7/F Jewellery Wing" },
-  { id: "bridge-8f", type: "bridge", sceneId: "ridge", floor: "8/F", splitCol: 53, label: "8/F Link-Bridge · 八樓天橋", elevationNote: "Connects HKDI 8/F Tabletop to IVE 8/F HKIIT Wing" },
+  { id: "bridge-8f", type: "bridge", sceneId: "ridge", floor: "8/F", splitCol: 52, label: "8/F Link-Bridge · 八樓天橋", elevationNote: "Connects HKDI 8/F Tabletop to IVE 8/F HKIIT Wing" },
   { id: "bridge-9f", type: "bridge", sceneId: "sanctuary", floor: "9/F", splitCol: 53, label: "9/F Link-Bridge · 九樓天橋", elevationNote: "Connects HKDI 9/F Rooftop Terrace to IVE 9/F LW998 Tennis Court & BBQ" },
 ]);
 

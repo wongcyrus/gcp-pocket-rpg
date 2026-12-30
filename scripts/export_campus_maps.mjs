@@ -826,15 +826,18 @@ function syncMirrorDir(srcDir, dstDir) {
     }
   }
   for (const f of fs.readdirSync(srcDir)) {
-    fs.copyFileSync(path.join(srcDir, f), path.join(dstDir, f));
+    const sp = path.join(srcDir, f);
+    if (fs.statSync(sp).isFile()) {
+      fs.copyFileSync(sp, path.join(dstDir, f));
+    }
   }
 }
 
 function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  // Remove stale PNGs from previous runs so directory stays 100% deterministic
+  // Remove stale blueprint PNGs from previous runs (preserve OVERVIEW_SOURCE_VS_GAME_OVERLAY.png)
   for (const f of fs.readdirSync(OUT_DIR)) {
-    if (f.endsWith(".png")) {
+    if (f.endsWith(".png") && f !== "OVERVIEW_SOURCE_VS_GAME_OVERLAY.png") {
       fs.unlinkSync(path.join(OUT_DIR, f));
     }
   }

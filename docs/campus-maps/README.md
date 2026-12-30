@@ -29,7 +29,7 @@ Deterministic offline architectural blueprints exported directly from [`web-game
 | #02 | HKDI + IVE (Unified) | **1/F** | 1/F Podium · 一樓平台 | `route1` | HKDI: `A,B,C,D` / IVE: `LW` (split col 53) | 16 | [02_UNIFIED_1F_route1.png](./02_UNIFIED_1F_route1.png) |
 | #03 | HKDI + IVE (Unified) | **2A↔2B↔LW2** | 2/F 2A·2B ↔ LW2 · 二樓北平台及李惠利 | `floor_2f` | HKDI: `A,B` / IVE: `LW` (split col 47) | 15 | [03_UNIFIED_2F_floor_2f.png](./03_UNIFIED_2F_floor_2f.png) |
 | #04 | HKDI + IVE (Unified) | **7/F** | 7/F Tabletop · 七樓空中平台 | `forest` | HKDI: `A,B,C,D` / IVE: `LW` (split col 53) | 28 | [04_UNIFIED_7F_forest.png](./04_UNIFIED_7F_forest.png) |
-| #05 | HKDI + IVE (Unified) | **8/F** | 8/F Tabletop · 八樓空中平台 | `ridge` | HKDI: `A,B,C,D` / IVE: `LW` (split col 53) | 45 | [05_UNIFIED_8F_ridge.png](./05_UNIFIED_8F_ridge.png) |
+| #05 | HKDI + IVE (Unified) | **8/F** | 8/F Tabletop · 八樓空中平台 | `ridge` | HKDI: `A,B,C,D` / IVE: `LW` (split col 52) | 45 | [05_UNIFIED_8F_ridge.png](./05_UNIFIED_8F_ridge.png) |
 | #06 | HKDI + IVE (Unified) | **9/F** | 9/F Roof · 九樓天台球場 | `sanctuary` | HKDI: `A,B,C,D` / IVE: `LW` (split col 53) | 7 | [06_UNIFIED_9F_sanctuary.png](./06_UNIFIED_9F_sanctuary.png) |
 | #07 | HKDI | **M/F (B)** | M/F Tower B · B座閣樓 | `floor_mf_b` | `B` | 4 | [07_HKDI_MFB_floor_mf_b.png](./07_HKDI_MFB_floor_mf_b.png) |
 | #08 | HKDI | **M/F (CD)** | M/F Tower C·D · 南翼閣樓 | `floor_mf_cd` | `C,D` | 1 | [08_HKDI_MFCD_floor_mf_cd.png](./08_HKDI_MFCD_floor_mf_cd.png) |
