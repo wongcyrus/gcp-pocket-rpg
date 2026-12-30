@@ -621,6 +621,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       E: "#06b6d4",   // Iconic Sky Escalator (天梯)
       W: "#0284c7",   // D114 Swimming Pool
       Q: sc.courtType === "tennis" ? "#0d9488" : "#ea580c", // Tennis / Basketball Court
+      N: "#0d9488",   // Solid Tennis Net (LW998)
+      P: "#b45309",   // Solid Prop Obstacle (9/F BBQ Grill)
       t: "#22c55e",   // Encounter lawn / lab zone
       G: "#f43f5e",   // Floor transfer gate / lift
     };
@@ -637,7 +639,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function isWalkableInScene(sc, col, row) {
     if (col < 0 || col >= SCENE_COLS || row < 0 || row >= SCENE_ROWS) return false;
     const ch = sc.grid[row][col];
-    if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s") return false;
+    if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s" || ch === "N" || ch === "P") return false;
     for (const b of sc.buildings || []) {
       if (col >= b.col && col < b.col + b.wCols && row >= b.row && row < b.row + b.hRows) {
         return false;
@@ -4374,22 +4376,64 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "=") {
-      // Clean 2.5D HKDI Coldefy white concrete & glass curtain wall
-      if (drawCampusTileImg("wall_hkdi", dx, dy, c, r, true)) {
-        ctx.strokeStyle = "rgba(30, 41, 59, 0.32)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
-        return;
+      // Unmistakable 2.5D HKDI Coldefy architectural wall with crisp cornice, base trim & doorway jambs
+      const isSolidWall = (rr, cc) => {
+        const t = sc.grid[rr] && sc.grid[rr][cc];
+        return t === "=" || t === "#";
+      };
+      const upWall = isSolidWall(r - 1, c);
+      const dnWall = isSolidWall(r + 1, c);
+      const ltWall = isSolidWall(r, c - 1);
+      const rtWall = isSolidWall(r, c + 1);
+
+      if (!drawCampusTileImg("wall_hkdi", dx, dy, c, r, true)) {
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(dx, dy, S, S);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(dx + 2, dy + 2, S - 4, S - 10);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(dx + 2, dy + S - 8, S - 4, 6);
       }
-      ctx.fillStyle = "#64748b";
+      // Subtle cool-slate contrast tint so white walls pop sharply against bright terrazzo/plaza floors
+      ctx.fillStyle = "rgba(15, 23, 42, 0.12)";
       ctx.fillRect(dx, dy, S, S);
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(dx + 2, dy + 2, S - 4, S - 10);
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(dx + 2, dy + S - 8, S - 4, 6);
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      // Crisp top architectural parapet bevel & dark cornice outline on exposed wall edges
+      if (!upWall) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, dy, S, 3);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.fillRect(dx, dy + 3, S, 2);
+      }
+      if (!dnWall) {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(dx, dy + S - 3, S, 3);
+      }
+      if (!ltWall) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, dy, 3, S);
+        // Architectural doorway jamb trim when wall terminates horizontally into an open doorway
+        if (rtWall && !upWall && !dnWall) {
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(dx, dy + 4, 2, S - 8);
+        }
+      }
+      if (!rtWall) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx + S - 3, dy, 3, S);
+        if (ltWall && !upWall && !dnWall) {
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(dx + S - 2, dy + 4, 2, S - 8);
+        }
+      }
+      // Vertical doorway jamb trim when a N-S wall terminates into a doorway
+      if (!dnWall && upWall && !ltWall && !rtWall) {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(dx + 4, dy + S - 2, S - 8, 2);
+      }
+      if (!upWall && dnWall && !ltWall && !rtWall) {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(dx + 4, dy, S - 8, 2);
+      }
       return;
     }
 
@@ -4412,8 +4456,8 @@ terraform init && terraform apply -auto-approve`;
       return;
     }
 
-    if (ch === ":" || ch === "G") {
-      // Polished terrazzo Design Boulevard / interior corridor
+    if (ch === ":" || ch === "G" || ch === "P") {
+      // Polished terrazzo Design Boulevard / interior corridor (also base floor under solid prop tiles "P")
       if (drawCampusTileImg("floor_corridor", dx, dy, c, r)) {
         return;
       }
@@ -4498,9 +4542,9 @@ terraform init && terraform apply -auto-approve`;
       return;
     }
 
-    if (ch === "Q") {
-      // Sports Court: C112 Basketball (hardwood, cols 26..45, rows 44..48) or LW998 Rooftop Tennis (cols 57..64, rows 8..22)
-      const isTennis = sc.courtType === "tennis";
+    if (ch === "Q" || ch === "N") {
+      // Sports Court: C112 Basketball (hardwood, cols 26..45, rows 44..48) or LW998 Rooftop Tennis (cols 57..64, rows 8..22, solid net "N" on row 15)
+      const isTennis = sc.courtType === "tennis" || ch === "N";
       ctx.fillStyle = isTennis ? "#0f766e" : "#c2783c";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
@@ -4634,6 +4678,7 @@ terraform init && terraform apply -auto-approve`;
       const roomCodeUpper = String(rm.code || "").toUpperCase();
       const isLW332 = roomCodeUpper === "LW332";
       const isB004 = roomCodeUpper === "B004";
+      const isB002 = roomCodeUpper === "B002";
       const isC822 = roomCodeUpper === "C822";
 
       ctx.save();
@@ -4642,9 +4687,11 @@ terraform init && terraform apply -auto-approve`;
         const roomTileName =
           rm.style === "lab" || rm.style === "server" || rm.style === "workshop"
             ? "floor_lab"
-            : rm.style === "gallery" || rm.style === "cafe"
-              ? "floor_corridor"
-              : "floor_studio";
+            : isB002
+              ? "floor_studio"
+              : rm.style === "gallery" || rm.style === "cafe"
+                ? "floor_corridor"
+                : "floor_studio";
         ctx.save();
         ctx.beginPath();
         ctx.rect(rx + 2, ry + 2, rw - 4, rh - 4);
@@ -4666,8 +4713,8 @@ terraform init && terraform apply -auto-approve`;
           ctx.globalAlpha = 1;
         } else {
           // Subtle tower color wash so Tower A/B/C/D/IVE identity stays crystal clear over textured tiles
-          ctx.fillStyle = isLW332 ? "#0f3bff" : isB004 ? "#0f172a" : isC822 ? "#1e293b" : st.fill;
-          ctx.globalAlpha = isLW332 ? 0.24 : isB004 ? 0.68 : isC822 ? 0.36 : 0.24;
+          ctx.fillStyle = isLW332 ? "#0f3bff" : isB004 ? "#0f172a" : isB002 ? "#78350f" : isC822 ? "#1e293b" : st.fill;
+          ctx.globalAlpha = isLW332 ? 0.24 : isB004 ? 0.68 : isB002 ? 0.16 : isC822 ? 0.36 : 0.24;
           ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
           ctx.globalAlpha = 1;
         }
@@ -4765,7 +4812,32 @@ terraform init && terraform apply -auto-approve`;
           }
         } else if (rm.style === "cafe") {
           if (labelBlob.includes("bbq") || labelBlob.includes("燒烤")) {
-            placeGrid("bbq_grill", 110, 104, 84, 78, 2, 3, 0);
+            // Compact human-scaled BBQ grills locked tile-for-tile onto solid "P" obstacle tiles (clear 3-tile walkway around!)
+            let drewSolidGrill = false;
+            for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
+              for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
+                if (sc.grid[rr] && sc.grid[rr][cc] === "P") {
+                  drawCampusProp("bbq_grill", (cc + 0.5) * TILE_SIZE, (rr + 0.5) * TILE_SIZE, 50, 46);
+                  drewSolidGrill = true;
+                }
+              }
+            }
+            if (!drewSolidGrill) {
+              drawCampusProp("bbq_grill", 70.5 * TILE_SIZE, 14.5 * TILE_SIZE, 50, 46);
+              drawCampusProp("bbq_grill", 70.5 * TILE_SIZE, 19.5 * TILE_SIZE, 50, 46);
+            }
+          } else if (isB002 || /pacific coffee|太平洋咖啡/.test(labelBlob)) {
+            // B002 Pacific Coffee: warm espresso counter bar with signature crimson awning, lounge sofa & cozy cafe tables
+            const topOff = ih >= 150 ? 64 : 0;
+            if (topOff > 0) {
+              ctx.fillStyle = "rgba(185, 28, 28, 0.85)";
+              ctx.fillRect(ix + 6, iy + 2, Math.min(180, iw * 0.42), 5);
+              drawCampusProp("reception_desk", ix + Math.min(92, iw * 0.22), iy + 32, 128, 62);
+              if (iw >= 320) {
+                drawCampusProp("sofa", ix + iw - 74, iy + 36, 108, 72);
+              }
+            }
+            placeGrid("cafe_table", 116, 98, 92, 82, 4, 2, topOff);
           } else {
             const topOff = ih >= 165 ? 64 : 0;
             if (topOff > 0) {
@@ -4975,10 +5047,10 @@ terraform init && terraform apply -auto-approve`;
           drawCampusProp("basketball_hoop", (rm.col + 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, true);
           drawCampusProp("basketball_hoop", (rm.col + rm.wCols - 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, false);
         } else if (roomCodeUpper === "LW998") {
-          // Rooftop tournament tennis net + umpire high chair spanning center court
-          const netCx = (rm.col + rm.wCols / 2 + 0.15) * TILE_SIZE;
-          const netCy = (rm.row + rm.hRows / 2 + 0.2) * TILE_SIZE;
-          drawCampusProp("tennis_net", netCx, netCy, Math.min(360, rw - 24), 132, true, false);
+          // Rooftop tournament tennis net + umpire high chair aligned tile-for-tile with solid "N" net row (cols 58..63, row 15), leaving col 57 & 64 sidelines walkable
+          const netCx = 61.15 * TILE_SIZE;
+          const netCy = 15.45 * TILE_SIZE;
+          drawCampusProp("tennis_net", netCx, netCy, 286, 110, true, false);
         }
         ctx.restore();
       }
@@ -5015,7 +5087,7 @@ terraform init && terraform apply -auto-approve`;
       ctx.stroke();
 
       // Thin 3px left tower-color accent bar
-      ctx.fillStyle = isLW332 ? "#00b8e6" : st.border;
+      ctx.fillStyle = isLW332 ? "#00b8e6" : isB002 ? "#dc2626" : st.border;
       ctx.beginPath();
       ctx.roundRect(pillX + 1, pillY + 2, 3, pillH - 4, 2);
       ctx.fill();
@@ -5109,9 +5181,9 @@ terraform init && terraform apply -auto-approve`;
       // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth
       placeProp("hkdi_green_umbrella", 17.6, 24.0, 96, 94);
       placeProp("hkdi_campus_board", 24.2, 24.4, 54, 96);
-      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard
-      placeProp("hkdi_digital_wall", 37.2, 23.6, 66, 92);
-      placeProp("hkdi_digital_wall", 45.0, 23.6, 66, 92);
+      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of col 36 hallway, B002 door & Tower B lift)
+      placeProp("hkdi_digital_wall", 38.2, 23.6, 66, 92);
+      placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
       placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
       // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
       for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
@@ -5119,33 +5191,32 @@ terraform init && terraform apply -auto-approve`;
       }
       placeProp("hkdi_hedge_tree", 51.4, 9.6, 74, 98);
       placeProp("hkdi_hedge_tree", 51.4, 43.4, 74, 98);
-      // HK 3-color recycling benches in open courtyard & central Design Boulevard
+      // HK 3-color recycling benches in open courtyard & Design Boulevard
       placeProp("corridor_bench", 51.4, 18.2, 92, 68);
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
-      placeProp("corridor_bench", 40.8, 24.2, 92, 68);
-      placeProp("corridor_bench", 40.8, 28.0, 92, 68);
+      placeProp("corridor_bench", 41.5, 28.2, 92, 68);
     } else if (sc.id === "route1") {
       // 1/F Podium: SW Metro Town/MTR footbridge arch, podium stairs & umbrella by Sky Escalator, campus map kiosk & corridor benches
-      placeProp("hkdi_footbridge_arch", 4.8, 25.5, 118, 118);
+      placeProp("hkdi_footbridge_arch", 4.8, 26.2, 118, 118);
       placeProp("hkdi_podium_stairs", 15.6, 25.5, 112, 112);
       placeProp("hkdi_green_umbrella", 10.6, 22.8, 94, 92);
-      placeProp("hkdi_campus_board", 33.5, 23.2, 54, 96);
-      placeProp("corridor_bench", 38.5, 23.2, 92, 68);
-      placeProp("corridor_bench", 44.5, 23.2, 92, 68);
+      placeProp("hkdi_campus_board", 30.2, 22.2, 54, 96);
+      placeProp("corridor_bench", 38.8, 23.2, 92, 68);
+      placeProp("corridor_bench", 38.8, 26.8, 92, 68);
     } else if (sc.id === "forest") {
-      // 7/F Tabletop corridor bench
-      placeProp("corridor_bench", 42.5, 24.5, 92, 68);
+      // 7/F Tabletop corridor bench (clear of Tower C lift at 43,22)
+      placeProp("corridor_bench", 38.5, 24.5, 92, 68);
     } else if (sc.id === "ridge") {
       // 8/F Tabletop corridor bench
       placeProp("corridor_bench", 18.5, 25.0, 92, 68);
     } else if (sc.id === "sanctuary") {
-      // 9/F Roof Garden trees & rooftop benches
-      for (const [c, r] of [[8.5, 8.5], [17.5, 8.5], [8.5, 16.5], [17.5, 16.5], [5.0, 32.5], [5.0, 42.5], [57.5, 36.5], [57.5, 43.0]]) {
-        placeProp("plaza_tree", c, r, 94, 104);
+      // 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938!)
+      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 8.5], [27.2, 15.0], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
+        placeProp("plaza_tree", c, r, 86, 96);
       }
-      placeProp("corridor_bench", 13.0, 12.5, 92, 68);
-      placeProp("corridor_bench", 13.0, 20.5, 92, 68);
-      placeProp("corridor_bench", 57.5, 30.0, 92, 68);
+      placeProp("corridor_bench", 27.2, 11.8, 90, 66);
+      placeProp("corridor_bench", 27.2, 41.0, 90, 66);
+      placeProp("corridor_bench", 57.5, 30.0, 90, 66);
     }
   }
 
@@ -5172,22 +5243,34 @@ terraform init && terraform apply -auto-approve`;
     // 1. Authentic HKDI & IVE (Lee Wai Lee) architectural floorplan tiles
     for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
-        drawCampusTile(sc.grid[r][c], c, r, sc);
+        const ch = sc.grid[r][c];
+        drawCampusTile(ch, c, r, sc);
+        // Cast crisp 2.5D drop-shadow onto walkable floor tiles directly south of an architectural "=" wall
+        if (ch !== "=" && ch !== "#" && r > 0 && sc.grid[r - 1][c] === "=") {
+          const sx = c * TILE_SIZE;
+          const sy = r * TILE_SIZE;
+          const grad = ctx.createLinearGradient(sx, sy, sx, sy + 10);
+          grad.addColorStop(0, "rgba(15, 23, 42, 0.28)");
+          grad.addColorStop(1, "rgba(15, 23, 42, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(sx, sy, TILE_SIZE, 10);
+        }
       }
     }
 
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
 
-    // 3. Floor Transfer Portals (Freestanding Transparent Pixel-Art Lifts 電梯 & Sky Escalator 天梯)
+    // 3. Floor Transfer Portals (Freestanding Transparent Sky Escalator 天梯 & Wall-Recessed Lift Doors 電梯)
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
       const gw = gate.w * TILE_SIZE;
       const gh = gate.h * TILE_SIZE;
       const isEsc = /天梯|escalator/i.test(gate.label || "");
+      const isLift = !isEsc && /lift|電梯|升降機/i.test(gate.label || "");
 
-      // Draw freestanding transparent Escalator or Elevator Doors directly on the floor (no blue box/border behind them!)
+      // Draw freestanding transparent Escalator or Lift Doors ONLY on matching portal types (no blue box/border behind them!)
       if (isEsc) {
         drawCampusProp(
           "escalator",
@@ -5197,34 +5280,34 @@ terraform init && terraform apply -auto-approve`;
           184,
           true
         );
-      } else {
+      } else if (isLift) {
         drawCampusProp(
           "elevator_doors",
           gx + gw / 2,
           gy + gh / 2 - 4,
-          Math.max(gw - 4, 108),
-          Math.max(gh - 4, 92),
+          Math.min(gw - 4, 112),
+          Math.min(gh - 4, 88),
           true
         );
       }
 
       const lx = gx + gw / 2;
-      const ly = gy + gh + 10;
+      const ly = gy + gh + 8;
       const targetMeta = SCENE_GCP_META[gate.targetScene];
       const gIcon = targetMeta ? getImg(targetMeta.icon) : null;
-      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.font = "bold 10px Inter, sans-serif";
       const labelW = ctx.measureText(gate.label).width;
-      const bannerW = Math.max(136, labelW + (gIcon ? 28 : 14));
-      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      const bannerW = Math.max(108, labelW + (gIcon ? 24 : 14));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
       ctx.beginPath();
-      ctx.roundRect(lx - bannerW / 2, ly - 10, bannerW, 19, 5);
+      ctx.roundRect(lx - bannerW / 2, ly - 9, bannerW, 17, 5);
       ctx.fill();
       if (gIcon) {
-        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 14, 14);
+        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 7, 13, 13);
       }
       ctx.textAlign = "center";
       ctx.fillStyle = "#7dd3fc";
-      ctx.fillText(gate.label, lx + (gIcon ? 7 : 0), ly + 3);
+      ctx.fillText(gate.label, lx + (gIcon ? 6 : 0), ly + 3);
     }
 
     // 4. CloudStops & Roaming Wild CloudMon / Bosses

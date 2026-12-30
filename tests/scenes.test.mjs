@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, canLiftReachScene } from "../web-game/scenes.js";
 
-const BLOCKED = new Set(["#", "=", "T", "W", "f", "s"]);
+const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
 function isWalkable(sc, c, r) {
   if (c < 0 || c >= SCENE_COLS || r < 0 || r >= SCENE_ROWS) return false;
@@ -209,5 +209,107 @@ test("vertical lift shaft rules strictly forbid jumping horizontally between ind
     assert.equal(canLiftReachScene(hub, "f3_c"), true);
     assert.equal(canLiftReachScene(hub, "f3_d"), true);
     assert.equal(canLiftReachScene(hub, "harbor"), true);
+  }
+});
+
+test("all 228 rooms have intact 4-sided walls, zero overlaps, wall-recessed lift cores, and solid 9/F tennis net", () => {
+  const isWall = (ch) => ch === "=" || ch === "#";
+  let totalRooms = 0;
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const g = sc.grid;
+    const rooms = sc.rooms || [];
+    totalRooms += rooms.length;
+
+    // 1. Zero overlapping room interiors
+    for (let i = 0; i < rooms.length; i++) {
+      const a = rooms[i];
+      for (let j = i + 1; j < rooms.length; j++) {
+        const b = rooms[j];
+        const ox = Math.min(a.col + a.wCols, b.col + b.wCols) - Math.max(a.col, b.col);
+        const oy = Math.min(a.row + a.hRows, b.row + b.hRows) - Math.max(a.row, b.row);
+        assert.ok(
+          !(ox > 0 && oy > 0),
+          `${sid}: room '${a.code}' overlaps interior of room '${b.code}'`
+        );
+      }
+    }
+
+    // 2. Every room has intact perimeter walls (>=60% solid walls, and zero completely open sides)
+    for (const rm of rooms) {
+      const c1 = rm.col - 1;
+      const c2 = rm.col + rm.wCols;
+      const r1 = rm.row - 1;
+      const r2 = rm.row + rm.hRows;
+      let perimWalls = 0;
+      const perimTotal = 2 * (c2 - c1 + 1 + (r2 - r1 + 1)) - 4;
+      for (let c = c1; c <= c2; c++) {
+        if (isWall(g[r1]?.[c])) perimWalls++;
+        if (isWall(g[r2]?.[c])) perimWalls++;
+      }
+      for (let r = r1 + 1; r < r2; r++) {
+        if (isWall(g[r]?.[c1])) perimWalls++;
+        if (isWall(g[r]?.[c2])) perimWalls++;
+      }
+      let nInner = 0, sInner = 0, wInner = 0, eInner = 0;
+      for (let c = c1 + 1; c < c2; c++) {
+        if (isWall(g[r1]?.[c])) nInner++;
+        if (isWall(g[r2]?.[c])) sInner++;
+      }
+      for (let r = r1 + 1; r < r2; r++) {
+        if (isWall(g[r]?.[c1])) wInner++;
+        if (isWall(g[r]?.[c2])) eInner++;
+      }
+      const ratio = perimWalls / perimTotal;
+      assert.ok(
+        ratio >= 0.6,
+        `${sid}: room '${rm.code}' perimeter wall ratio ${(ratio * 100).toFixed(1)}% < 60%`
+      );
+      if (rm.wCols >= 3) {
+        assert.ok(nInner > 0, `${sid}: room '${rm.code}' north wall is completely erased!`);
+        assert.ok(sInner > 0, `${sid}: room '${rm.code}' south wall is completely erased!`);
+      }
+      if (rm.hRows >= 3) {
+        assert.ok(wInner > 0, `${sid}: room '${rm.code}' west wall is completely erased!`);
+        assert.ok(eInner > 0, `${sid}: room '${rm.code}' east wall is completely erased!`);
+      }
+    }
+
+    // 3. Every non-escalator Lift gate sits flush against solid north wall tiles (= or #)
+    for (const gate of sc.gates || []) {
+      if (/ESCALATOR|天梯/i.test(gate.label || "")) continue;
+      for (let c = gate.col; c < gate.col + gate.w; c++) {
+        assert.ok(
+          isWall(g[gate.row - 1]?.[c]),
+          `${sid}: lift gate '${gate.label}' at (${gate.col},${gate.row}) is not flush against a north wall at col ${c}`
+        );
+      }
+    }
+  }
+
+  assert.equal(totalRooms, 228, `expected 228 rooms across 31 scenes, got ${totalRooms}`);
+
+  // 4. 9/F & 10/F have all 4 symmetric corner tower blocks (A, B, C, D)
+  assert.ok(SCENES.sanctuary.rooms.some((r) => r.code === "A9F" && r.tower === "A"), "9/F must include Tower A (A9F)");
+  assert.ok(SCENES.floor_10f.rooms.some((r) => r.code === "A10F" && r.tower === "A"), "10/F must include Tower A (A10F)");
+
+  // 5. 9/F LW998 Tennis Court has solid net 'N' on row 15 cols 58..63, and both halves stay reachable via sidelines
+  const sc9 = SCENES.sanctuary;
+  for (let c = 58; c <= 63; c++) {
+    assert.equal(sc9.grid[15][c], "N", `9/F LW998 tennis net missing solid 'N' at (${c},15)`);
+    assert.equal(isWalkable(sc9, c, 15), false, `9/F LW998 tennis net at (${c},15) must block walking`);
+  }
+  const seen9 = reachableFrom(sc9, sc9.spawn.col, sc9.spawn.row);
+  assert.ok(seen9.has("60,10"), "9/F LW998 north court half must be reachable around the net");
+  assert.ok(seen9.has("60,20"), "9/F LW998 south court half must be reachable");
+
+  // 6. 9/F BBQ area has 2 solid 'P' BBQ grill obstacles at (70,14) & (70,19) with wide walkway around them
+  for (const [c, r] of [[70, 14], [70, 19]]) {
+    assert.equal(sc9.grid[r][c], "P", `9/F BBQ missing solid 'P' grill at (${c},${r})`);
+    assert.equal(isWalkable(sc9, c, r), false, `9/F BBQ grill at (${c},${r}) must block walking`);
+  }
+  for (const [c, r] of [[68, 14], [68, 19], [69, 12], [71, 16]]) {
+    assert.ok(seen9.has(`${c},${r}`), `9/F BBQ walkway (${c},${r}) must be reachable around grills`);
   }
 });

@@ -476,8 +476,8 @@ export const SCENE_GCP_META = Object.freeze({
   lw6m: { icon: "./assets/gcp-icons/firestore.svg", gcpZone: "IVE (LWL) · 6M/F (獨立閣樓)", gcpServicesLabel: "LW6M66 鐘錶技術 · LW6M74–75 EMT" },
   forest: { icon: "./assets/gcp-icons/iam.svg", gcpZone: "HKDI & IVE (LWL) · 7/F Tabletop", gcpServicesLabel: "D724 LRC 學習資源中心 · 天梯 · LW779 珠寶 · 7/F 天橋" },
   ridge: { icon: "./assets/gcp-icons/gke.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · 8/F Tabletop", gcpServicesLabel: "B817 中央伺服器房 · C822 互動媒體 · LW896 MIT · 8/F 天橋" },
-  sanctuary: { icon: "./assets/gcp-icons/gemma.svg", gcpZone: "HKDI & IVE (LWL) · 9/F Roof", gcpServicesLabel: "LW998 網球場及燒烤場 · B940/C936/D938 · 9/F 天橋" },
-  floor_10f: { icon: "./assets/gcp-icons/vertexai.svg", gcpZone: "HKDI · 10/F Top (IVE止於9/F)", gcpServicesLabel: "B1041 DFS · C1038 CDM · D1039 會議室" },
+  sanctuary: { icon: "./assets/gcp-icons/gemma.svg", gcpZone: "HKDI & IVE (LWL) · 9/F Roof", gcpServicesLabel: "LW998 網球場及燒烤場 · A9F/B940/C936/D938 · 9/F 天橋" },
+  floor_10f: { icon: "./assets/gcp-icons/vertexai.svg", gcpZone: "HKDI · 10/F Top (IVE止於9/F)", gcpServicesLabel: "A10F 頂層 · B1041 DFS · C1038 CDM · D1039 會議室" },
 });
 
 export function getServiceInfo(svcKey) {
