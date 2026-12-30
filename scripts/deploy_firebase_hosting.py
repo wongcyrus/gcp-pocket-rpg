@@ -157,6 +157,7 @@ def build_csp_header(api_base: str) -> str:
         "img-src 'self' data: blob:",
         f"connect-src {' '.join(connect_sources)}",
         "worker-src 'self' blob:",
+        "frame-src 'self' https://hkiit.edu.hk",
         "object-src 'none'",
         "base-uri 'self'",
         "frame-ancestors 'none'",
