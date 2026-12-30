@@ -1158,36 +1158,6 @@ html, body {
   border: 1px solid rgba(192, 132, 252, 0.6);
 }
 
-.npc-quick-chips {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow: hidden;
-  gap: 6px;
-  margin-top: 5px;
-}
-
-.npc-quick-chip {
-  background: rgba(30, 41, 59, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  color: #bae6fd;
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 50%;
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.npc-quick-chip:hover {
-  background: rgba(14, 165, 233, 0.26);
-  border-color: #38bdf8;
-  color: #f8fafc;
-}
-
 #input-npc-chat:focus {
   outline: none;
   border-color: #38bdf8;

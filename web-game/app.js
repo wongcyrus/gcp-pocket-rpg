@@ -37,7 +37,6 @@ import {
   getPickupGcpConcept,
   getQuizForProp,
   getLandmarkGcpCard,
-  getNpcGcpMeta,
 } from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
@@ -4652,43 +4651,6 @@ terraform init && terraform apply -auto-approve`;
     logEl.scrollTop = logEl.scrollHeight;
   }
 
-  function renderNpcQuickChips(npc) {
-    const chipsEl = document.getElementById("npc-quick-chips");
-    if (!chipsEl) return;
-    if (!npc) {
-      chipsEl.classList.add("hidden");
-      chipsEl.innerHTML = "";
-      return;
-    }
-    const sc = getScene();
-    const meta = getNpcGcpMeta(npc, sc ? sc.id : "cloudstarter");
-    const dom = sc ? FLOOR_GCP_DOMAINS[sc.id] : null;
-    const shortDomain = dom ? dom.domain.split("(")[0].trim() : "GCP";
-    const chips = [
-      {
-        label: "Floor GCP tip",
-        prompt: (meta && meta.quickPrompts && meta.quickPrompts[0]) || `Explain ${shortDomain} on this floor`,
-      },
-      {
-        label: "Quiz me",
-        prompt: (meta && meta.quickPrompts && meta.quickPrompts[1]) || `Quiz me on ${shortDomain}`,
-      },
-    ];
-    chipsEl.innerHTML = chips
-      .map((c) => `<button type="button" class="npc-quick-chip" data-quick-prompt="${escapeHtml(c.prompt)}">${escapeHtml(c.label)}</button>`)
-      .join("");
-    chipsEl.querySelectorAll("[data-quick-prompt]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const q = btn.dataset.quickPrompt || "";
-        if (!q) return;
-        const inp = document.getElementById("input-npc-chat");
-        if (inp) inp.value = q;
-        submitNpcChatMessage(q);
-      });
-    });
-    chipsEl.classList.remove("hidden");
-  }
-
   async function submitNpcChatMessage(rawMsg) {
     const npc = state.chattingNpc;
     const inp = document.getElementById("input-npc-chat");
@@ -4761,7 +4723,6 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("btn-close-npc-chat").classList.remove("hidden");
     updateWebAiBadge(localAi.getStatus());
     renderNpcChatLog();
-    renderNpcQuickChips(npc);
     const inp = document.getElementById("input-npc-chat");
     if (inp) {
       inp.placeholder = `Ask ${npc.name}...`;
@@ -4781,8 +4742,6 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("webai-status").classList.add("hidden");
     const logEl = document.getElementById("npc-chat-log");
     if (logEl) logEl.classList.add("hidden");
-    const chipsEl = document.getElementById("npc-quick-chips");
-    if (chipsEl) chipsEl.classList.add("hidden");
     const inp = document.getElementById("input-npc-chat");
     if (document.activeElement === inp) inp.blur();
     if (!isAnyModalOpen() && canvas) canvas.focus({ preventScroll: true });
