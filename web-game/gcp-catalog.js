@@ -449,7 +449,10 @@ export function getServiceIconPath(svcKey) {
 export const SCENE_GCP_META = Object.freeze({
   cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) · G/F", gcpServicesLabel: "A004 綜藝館 · D001 展館 · LW007 Food+ · 無天橋" },
   route1: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI & IVE (LWL) · 1/F", gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋" },
-  floor_2f: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI & IVE (LWL) · 2/F", gcpServicesLabel: "A216 音樂 · B217 VFX · LW216 陶藝 · 2/F 天橋" },
+  f2_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 2/F (獨立四方柱)", gcpServicesLabel: "A216 環迴聲 · A217 錄音 · A219–220 音樂" },
+  f2_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 2/F (獨立四方柱)", gcpServicesLabel: "B217 數碼特效 VFX · B218 放映室" },
+  floor_2f: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "2C ↔ LW2 (二樓天橋連接)", gcpServicesLabel: "C213 木工 ↔ 2/F 天橋 ↔ LW214 光學 · LW216 陶藝" },
+  f2_d: { icon: "./assets/gcp-icons/secretmanager.svg", gcpZone: "HKDI Tower D · 2/F (獨立四方柱)", gcpServicesLabel: "D215 針織工場" },
   f3_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 3/F (獨立塔樓)", gcpServicesLabel: "A321–329 音訊 · A327 互動媒體室" },
   f3_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 3/F (獨立塔樓)", gcpServicesLabel: "B319 數碼娛樂 · B320 多媒體網頁室" },
   f3_c: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "HKDI Tower C · 3/F (獨立塔樓)", gcpServicesLabel: "C316 快速原型 · C317 塑膠工場" },

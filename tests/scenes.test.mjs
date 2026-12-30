@@ -32,8 +32,8 @@ function reachableFrom(sc, startCol, startRow) {
   return seen;
 }
 
-test("all 28 HKDI & IVE (LWL) single-floor scenes have valid 50x38 grids, full BFS reachability, and ZERO gates/walkables touching # air", () => {
-  assert.equal(SCENE_ORDER.length, 28);
+test("all 31 HKDI & IVE (LWL) single-floor scenes (incl. 2A/2B/2C↔LW2/2D & 3A–6D/LW3–LW6M) have valid grids, full BFS reachability, and ZERO air gates", () => {
+  assert.equal(SCENE_ORDER.length, 31);
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(sc, `Missing scene ${sid}`);
