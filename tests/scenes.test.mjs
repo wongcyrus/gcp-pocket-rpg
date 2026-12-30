@@ -32,8 +32,8 @@ function reachableFrom(sc, startCol, startRow) {
   return seen;
 }
 
-test("all 6 HKDI & IVE (LWL) campus scenes have valid 50x38 grids and full BFS reachability", () => {
-  assert.equal(SCENE_ORDER.length, 6);
+test("all 10 HKDI & IVE (LWL) campus scenes (incl. 3-6A/B/C/D & LW) have valid 50x38 grids and full BFS reachability", () => {
+  assert.equal(SCENE_ORDER.length, 10);
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(sc, `Missing scene ${sid}`);

@@ -455,12 +455,32 @@ export const SCENE_GCP_META = Object.freeze({
   route1: {
     icon: "./assets/gcp-icons/run.svg",
     gcpZone: "HKDI & IVE (LWL) · 1/F Podium",
-    gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · LW113",
+    gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋",
+  },
+  tower_a: {
+    icon: "./assets/gcp-icons/pubsub.svg",
+    gcpZone: "HKDI Tower A · 3–6/F (獨立塔樓)",
+    gcpServicesLabel: "A327 互動媒體 · A433 電腦室 · A535–641",
+  },
+  tower_b: {
+    icon: "./assets/gcp-icons/vpc.svg",
+    gcpZone: "HKDI Tower B · 3–6/F (獨立塔樓)",
+    gcpServicesLabel: "B320 多媒體網頁室 · B421 廣告 · B523–627",
+  },
+  tower_c: {
+    icon: "./assets/gcp-icons/artifactregistry.svg",
+    gcpZone: "HKDI Tower C · 3–6/F (獨立塔樓)",
+    gcpServicesLabel: "C316 快速原型 · C317/C418 工場 · C520–623",
+  },
+  tower_d: {
+    icon: "./assets/gcp-icons/secretmanager.svg",
+    gcpZone: "HKDI Tower D · 3–6/F (獨立塔樓)",
+    gcpServicesLabel: "D317 紙樣 · D318/D420 時裝科技 · D521–625",
   },
   harbor: {
     icon: "./assets/gcp-icons/storage.svg",
-    gcpZone: "IVE (LWL) · 3–4/F (HKDI Legs Isolated)",
-    gcpServicesLabel: "LW322–333 MIT 電腦室 · LW435–442 BA · 獨立塔樓",
+    gcpZone: "IVE (LWL) · 3–6M/F (獨立大樓)",
+    gcpServicesLabel: "LW322–333 MIT · LW441 BA · LW545 CAE · LW663 光學 · 鐘錶",
   },
   forest: {
     icon: "./assets/gcp-icons/iam.svg",

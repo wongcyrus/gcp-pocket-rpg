@@ -22,6 +22,7 @@ import {
   TILE_SIZE,
   SCENES,
   SCENE_ORDER,
+  BADGE_SCENE_ORDER,
 } from "./scenes.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
@@ -1205,8 +1206,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   async function fetchSceneSpawns(sceneId = state.currentScene) {
     try {
+      const apiScene = (SCENES[sceneId] && SCENES[sceneId].apiScene) || sceneId;
       const res = await apiFetch(
-        `/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(sceneId)}`
+        `/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(apiScene)}`
       );
       if (state.currentScene !== sceneId) return;
       state.sceneSpawns = res.spawns || [];
@@ -1249,7 +1251,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         caughtScenes.add(REALM_TO_SCENE[mon.realm] || "route1");
       }
     }
-    return SCENE_ORDER.map((sid, idx) => {
+    return BADGE_SCENE_ORDER.map((sid, idx) => {
       const sc = SCENES[sid];
       const meta = SCENE_GCP_META[sid];
       return {
