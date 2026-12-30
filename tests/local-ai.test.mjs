@@ -244,7 +244,7 @@ test("worker-backed local AI runs init, progress, off-thread generate, cancel on
   assert.equal(workerInstances.length, 1);
   const w = workerInstances[0];
   assert.match(w.url, /local-ai-worker\.js$/);
-  assert.deepEqual(w.opts, { type: "module" });
+  assert.equal(w.opts, undefined, "Classic Worker must omit { type: 'module' } so @litertjs/wasm-utils importScripts() works");
   assert.ok(statuses.some((s) => s.status === "loading" && s.progress === 0.42));
   assert.equal(ai.getStatus().status, "ready");
 

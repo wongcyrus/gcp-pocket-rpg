@@ -79,7 +79,9 @@ export function createLocalAiManager({
     return new Promise((resolveInit, rejectInit) => {
       let worker = null;
       try {
-        worker = new WorkerCtor(new URL("./local-ai-worker.js", import.meta.url), { type: "module" });
+        // Use a Classic Worker (no { type: "module" }) because @litertjs/wasm-utils calls importScripts()
+        // to load litertlm_wasm_internal.js, while Classic Workers still support dynamic await import().
+        worker = new WorkerCtor(new URL("./local-ai-worker.js", import.meta.url));
       } catch (ctorErr) {
         const err = new Error(`Worker construct failed: ${ctorErr?.message || ctorErr}`);
         err.workerCtorFailed = true;
