@@ -601,13 +601,16 @@ function buildCampus1F() {
   addRoom(g, rooms, { c1: 24, r1: 41, c2: 47, r2: 50, tower: "C", code: "C112", title: "Basketball Court 籃球場", style: "court", gcpIcon: "run", doors: [{ c1: 27, r1: 41, c2: 31, r2: 41 }] });
   fillRect(g, 26, 44, 45, 48, "Q"); // Real Basketball Court inside C112!
 
-  // --- Lowered 1/F Link-Bridge (rows 28..30, aligned with C110) + IVE (LWL) 1/F ---
-  stampRoom(g, 54, 3, 73, 50, ":", [{ c1: 54, r1: 28, c2: 54, r2: 30 }]);
-  fillRect(g, 48, 28, 54, 30, "K");
+  // --- Lowered 1/F Link-Bridge (rows 30..32, beside C110 below 2/F stairs) -> DIRECTLY into IVE LW113 ---
+  stampRoom(g, 54, 3, 73, 50, ":", [{ c1: 54, r1: 30, c2: 54, r2: 32 }]);
+  fillRect(g, 48, 30, 54, 32, "K");
   addRoom(g, rooms, { c1: 55, r1: 4, c2: 63, r2: 21, tower: "L", code: "LW110", title: "Foundation 基礎設計", style: "studio", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 63, r1: 12, c2: 63, r2: 15 }] });
   addRoom(g, rooms, { c1: 65, r1: 4, c2: 72, r2: 10, tower: "L", code: "LW111", title: "Design Studio", style: "studio", gcpIcon: "storage", doors: [{ c1: 65, r1: 6, c2: 65, r2: 8 }] });
   addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 22, tower: "L", code: "LW112", title: "Design Studio", style: "studio", gcpIcon: "vpc", doors: [{ c1: 65, r1: 14, c2: 65, r2: 17 }] });
-  addRoom(g, rooms, { c1: 56, r1: 31, c2: 72, r2: 48, tower: "L", code: "LW113", title: "Career Dev 發展中心", style: "office", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 62, r1: 31, c2: 66, r2: 31 }] });
+  addRoom(g, rooms, {
+    c1: 55, r1: 29, c2: 72, r2: 48, tower: "L", code: "LW113", title: "Career Dev 發展中心", style: "office", gcpIcon: "scheduler", studyZone: true,
+    doors: [{ c1: 55, r1: 30, c2: 55, r2: 32 }, { c1: 63, r1: 29, c2: 66, r2: 29 }],
+  });
 
   // Structural 3D-aligned lift-core north walls for Shafts A, C & D (Shaft B flush against B114/B113 row 11; Shaft LW flush against LW112 row 22)
   fillRect(g, 11, 13, 16, 13, "="); // Shaft A core wall
@@ -653,7 +656,7 @@ function buildCampus1F() {
       { col: 28, row: 22.8, text: "AB 北翼平台較低\n(LOWER DECK · 通D114泳池)" },
       { col: 36, row: 29.2, text: "CD 南翼平台較高\n(UPPER DECK · 接DM11/天橋)" },
       { col: 4, row: 38.5, text: "← TO SHOPPING MALL\n往都會駅商場 / 港鐵站" },
-      { col: 51, row: 29, text: "1/F LINK BRIDGE\nC/D高台天橋 → IVE 1/F" },
+      { col: 51, row: 31, text: "1/F LINK BRIDGE\n往 LW113" },
     ],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 11, row: 25 },
@@ -663,7 +666,7 @@ function buildCampus1F() {
       { id: "lm-sao", col: 19, row: 21, svc: "compute", label: "A112 Apple Shop · 蘋果中心", note: "A/B North Lower Deck (北翼平台較低): A111 SAO, A111c Student Union & A112 Apple Shop." },
       { id: "lm-pool", col: 14, row: 42, svc: "pubsub", label: "D114 Swimming Pool · 游泳池", note: "D114 Swimming Pool (connected from lower A/B side), D112 QA Lab & D113 Accessories Studio." },
       { id: "lm-bball", col: 29, row: 42, svc: "run", label: "C112 Basketball Court · 籃球場", note: "C/D South Upper Deck (南翼平台較高): C112 Basketball Court, C111 Metal Workshop, DM11 lift & 1/F IVE Bridge." },
-      { id: "lm-lw113", col: 60, row: 29, svc: "scheduler", label: "LW110–113 · 1/F 連接天橋", note: "IVE (LWL) 1/F across the 1/F Link-Bridge from C/D upper podium beside C110." },
+      { id: "lm-lw113", col: 60, row: 31, svc: "scheduler", label: "1/F LINK BRIDGE · 往 LW113", note: "1/F Link-Bridge from C/D upper podium enters directly into LW113 Career Development Centre, connecting north to IVE 1/F Lifts & LW110–112." },
     ],
     npc: {
       name: "RANGER MEI", sprite: "./assets/firered/characters/scout.png", col: 29, row: 31,
@@ -1771,7 +1774,7 @@ export const CANONICAL_SHAFTS = Object.freeze({
 //   G/F Open Courtyard (no bridge) + 1/F, 2/F, 7/F, 8/F, 9/F Link-Bridges
 export const CROSS_BUILDING_LINKS = Object.freeze([
   { id: "gf-plaza", type: "courtyard", sceneId: "cloudstarter", floor: "G/F", splitCol: 53, label: "G/F Open Courtyard · 地面廣場 (無天橋)", elevationNote: "Open-air ground plaza between HKDI & IVE (LWL)" },
-  { id: "bridge-1f", type: "bridge", sceneId: "route1", floor: "1/F", splitCol: 53, label: "1/F Link-Bridge · 一樓天橋", elevationNote: "Connects HKDI 1/F C/D upper podium (C110/Basketball Court) to IVE 1/F between LW112 & LW113" },
+  { id: "bridge-1f", type: "bridge", sceneId: "route1", floor: "1/F", splitCol: 53, label: "1/F Link-Bridge · 一樓天橋 (往 LW113)", elevationNote: "Connects HKDI 1/F C/D upper podium (beside C110) directly into IVE 1/F LW113" },
   { id: "bridge-2f", type: "bridge", sceneId: "floor_2f", floor: "2/F", splitCol: 47, label: "2/F Link-Bridge · 二樓天橋", elevationNote: "Connects HKDI 2/F North Deck (2A+2B) East of Tower B to IVE 2/F LW2" },
   { id: "bridge-7f", type: "bridge", sceneId: "forest", floor: "7/F", splitCol: 53, label: "7/F Link-Bridge · 七樓天橋", elevationNote: "Connects HKDI 7/F Tabletop East of B712/C715 to IVE 7/F Jewellery Wing" },
   { id: "bridge-8f", type: "bridge", sceneId: "ridge", floor: "8/F", splitCol: 53, label: "8/F Link-Bridge · 八樓天橋", elevationNote: "Connects HKDI 8/F Tabletop to IVE 8/F MIT Wing" },
