@@ -1344,7 +1344,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return;
     }
     if (scGridChar(p.row, p.col) === "t") {
-      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary" || sc.id === "ive_gf" || sc.id === "ive_9f";
       el.textContent = isOutdoor
         ? "[Space] Scan Campus Lawn · 搜尋草地"
         : "[Space] Scan Lab Zone · 掃描實驗區";
@@ -4126,8 +4126,8 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
-  function teleportToZone(zoneName) {
-    const sid = SCENE_ORDER.find((id) => SCENES[id].name === zoneName);
+  function teleportToZone(zoneName, sceneId = null) {
+    const sid = (sceneId && SCENES[sceneId] ? sceneId : null) || SCENE_ORDER.find((id) => SCENES[id].name === zoneName);
     if (!sid) return;
     switchScene(sid);
   }
@@ -4568,56 +4568,56 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "Q" || ch === "N") {
-      // Sports Court: C112 Basketball (hardwood, cols 26..45, rows 44..48) or LW998 Rooftop Tennis (cols 57..64, rows 8..22, solid net "N" on row 15)
+      // Sports Court: C112 Basketball (hardwood) or LW998 Rooftop Tennis (tournament blue-green, solid net "N") — perimeter lines derived dynamically from neighbors!
       const isTennis = sc.courtType === "tennis" || ch === "N";
+      const isCourtTile = (rr, cc) => {
+        const t = sc.grid[rr] && sc.grid[rr][cc];
+        return t === "Q" || t === "N";
+      };
       ctx.fillStyle = isTennis ? "#0f766e" : "#c2783c";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
       ctx.lineWidth = 2;
-      if (isTennis) {
-        if (c === 57 || c === 64) {
-          ctx.beginPath();
-          ctx.moveTo(c === 57 ? dx + 4 : dx + S - 4, dy);
-          ctx.lineTo(c === 57 ? dx + 4 : dx + S - 4, dy + S);
-          ctx.stroke();
-        }
-        if (r === 8 || r === 22) {
-          ctx.beginPath();
-          ctx.moveTo(dx, r === 8 ? dy + 4 : dy + S - 4);
-          ctx.lineTo(dx + S, r === 8 ? dy + 4 : dy + S - 4);
-          ctx.stroke();
-        }
-        if (r === 15) {
-          // Center service line under the rooftop tennis net
-          ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
-          ctx.fillRect(dx, dy + S / 2 - 1.5, S, 3);
-        }
-      } else {
-        if (r === 44 || r === 48) {
-          ctx.beginPath();
-          ctx.moveTo(dx, r === 44 ? dy + 4 : dy + S - 4);
-          ctx.lineTo(dx + S, r === 44 ? dy + 4 : dy + S - 4);
-          ctx.stroke();
-        }
-        if (c === 26 || c === 45) {
-          ctx.beginPath();
-          ctx.moveTo(c === 26 ? dx + 4 : dx + S - 4, dy);
-          ctx.lineTo(c === 26 ? dx + 4 : dx + S - 4, dy + S);
-          ctx.stroke();
-        }
-        if (c === 35) {
-          ctx.beginPath();
-          ctx.moveTo(dx + S - 1, dy);
-          ctx.lineTo(dx + S - 1, dy + S);
-          ctx.stroke();
-        }
+      if (!isCourtTile(r, c - 1)) {
+        ctx.beginPath();
+        ctx.moveTo(dx + 4, dy);
+        ctx.lineTo(dx + 4, dy + S);
+        ctx.stroke();
+      }
+      if (!isCourtTile(r, c + 1)) {
+        ctx.beginPath();
+        ctx.moveTo(dx + S - 4, dy);
+        ctx.lineTo(dx + S - 4, dy + S);
+        ctx.stroke();
+      }
+      if (!isCourtTile(r - 1, c)) {
+        ctx.beginPath();
+        ctx.moveTo(dx, dy + 4);
+        ctx.lineTo(dx + S, dy + 4);
+        ctx.stroke();
+      }
+      if (!isCourtTile(r + 1, c)) {
+        ctx.beginPath();
+        ctx.moveTo(dx, dy + S - 4);
+        ctx.lineTo(dx + S, dy + S - 4);
+        ctx.stroke();
+      }
+      if (isTennis && ch === "N") {
+        // Center service/net line under the solid tennis net
+        ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
+        ctx.fillRect(dx, dy + S / 2 - 1.5, S, 3);
+      } else if (!isTennis && c === 35) {
+        ctx.beginPath();
+        ctx.moveTo(dx + S - 1, dy);
+        ctx.lineTo(dx + S - 1, dy + S);
+        ctx.stroke();
       }
       return;
     }
 
     if (ch === "t") {
       // Encounter Zone: landscaped green campus lawn (outdoor) / glowing anti-static tech-lab floor (indoor)
-      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary" || sc.id === "ive_gf" || sc.id === "ive_9f";
       if (drawCampusTileImg(isOutdoor ? "floor_lawn" : "floor_lab", dx, dy, c, r)) {
         if (!isOutdoor) {
           ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
@@ -5080,10 +5080,29 @@ terraform init && terraform apply -auto-approve`;
           drawCampusProp("basketball_hoop", (rm.col + 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, true);
           drawCampusProp("basketball_hoop", (rm.col + rm.wCols - 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, false);
         } else if (roomCodeUpper === "LW998") {
-          // Rooftop tournament tennis net + umpire high chair aligned tile-for-tile with solid "N" net row (cols 58..63, row 15), leaving col 57 & 64 sidelines walkable
-          const netCx = 61.15 * TILE_SIZE;
-          const netCy = 15.45 * TILE_SIZE;
-          drawCampusProp("tennis_net", netCx, netCy, 286, 110, true, false);
+          // Rooftop tournament tennis net + umpire high chair dynamically locked tile-for-tile to solid "N" net tiles inside LW998!
+          let minNC = Infinity;
+          let maxNC = -Infinity;
+          let netRow = -1;
+          for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
+            for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
+              if (sc.grid[rr] && sc.grid[rr][cc] === "N") {
+                minNC = Math.min(minNC, cc);
+                maxNC = Math.max(maxNC, cc);
+                netRow = rr;
+              }
+            }
+          }
+          if (netRow >= 0 && maxNC >= minNC) {
+            const spanPx = (maxNC - minNC + 1) * TILE_SIZE;
+            const netCx = ((minNC + maxNC + 1) / 2 + 0.12) * TILE_SIZE;
+            const netCy = (netRow + 0.45) * TILE_SIZE;
+            drawCampusProp("tennis_net", netCx, netCy, Math.min(rw - 24, spanPx + 24), Math.min(132, Math.round(spanPx * 0.42)), true, false);
+          } else {
+            const netCx = (rm.col + rm.wCols / 2 + 0.12) * TILE_SIZE;
+            const netCy = (rm.row + rm.hRows / 2) * TILE_SIZE;
+            drawCampusProp("tennis_net", netCx, netCy, Math.min(320, rw - 24), 120, true, false);
+          }
         }
         ctx.restore();
       }
@@ -5213,12 +5232,11 @@ terraform init && terraform apply -auto-approve`;
       // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 11..13)
       placeProp("hkdi_green_umbrella", 22.2, 24.0, 96, 94);
       placeProp("hkdi_campus_board", 25.4, 24.4, 54, 96);
-      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of col 36 hallway, B002 door & Tower B lift)
-      placeProp("hkdi_digital_wall", 38.2, 23.6, 66, 92);
+      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of doorways, lifts & East Courtyard portal)
       placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
       placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
-      // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
-      for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
+      // Open-air ground courtyard trees & box-hedge planters (cols 49..53, clear of East Courtyard portal to IVE)
+      for (const r of [6.2, 13.0, 40.0, 47.0]) {
         placeProp("plaza_tree", 51.4, r, 90, 100);
       }
       placeProp("hkdi_hedge_tree", 51.4, 9.6, 74, 98);
@@ -5228,26 +5246,36 @@ terraform init && terraform apply -auto-approve`;
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
       placeProp("corridor_bench", 41.5, 28.2, 92, 68);
     } else if (sc.id === "route1") {
-      // 1/F Podium & Elevated Bridges: every prop strictly anchored on grey walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
+      // HKDI 1/F Podium & Elevated Bridges: every prop strictly anchored on grey walkable South Podium / SW Shopping Mall bridge (ZERO in white # atrium void!)
       placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
       placeProp("hkdi_podium_stairs", 28.8, 35.6, 100, 100);
       placeProp("hkdi_campus_board", 25.4, 30.4, 52, 90);
       placeProp("corridor_bench", 28.8, 39.2, 88, 64);
-      placeProp("corridor_bench", 59.0, 25.0, 88, 64);
     } else if (sc.id === "forest") {
-      // 7/F Tabletop corridor bench (clear of Tower C lift at 43,22)
+      // HKDI 7/F Tabletop corridor bench (clear of Tower C lift & lightwells)
       placeProp("corridor_bench", 38.5, 24.5, 92, 68);
     } else if (sc.id === "ridge") {
-      // 8/F Tabletop corridor bench (clear of new central lightwell voids #)
+      // HKDI 8/F Tabletop corridor bench (clear of central lightwell voids #)
       placeProp("corridor_bench", 42.5, 25.5, 92, 68);
     } else if (sc.id === "sanctuary") {
-      // 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938 and north/south skylight voids!)
-      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
+      // HKDI 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938 and north/south skylight voids!)
+      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5]]) {
         placeProp("plaza_tree", c, r, 86, 96);
       }
       placeProp("corridor_bench", 27.2, 20.5, 90, 66);
       placeProp("corridor_bench", 27.2, 41.0, 90, 66);
-      placeProp("corridor_bench", 57.5, 30.0, 90, 66);
+    } else if (sc.id === "ive_gf") {
+      // IVE (Lee Wai Lee) G/F West Courtyard trees & recycling benches
+      placeProp("plaza_tree", 7.5, 16.0, 90, 100);
+      placeProp("plaza_tree", 7.5, 36.0, 90, 100);
+      placeProp("corridor_bench", 11.5, 21.5, 88, 64);
+    } else if (sc.id === "ive_9f") {
+      // IVE (Lee Wai Lee) 9/F Rooftop Terrace trees & seating on spacious SW open terrace (clear of LW998, BBQ & LW999)
+      placeProp("plaza_tree", 23.5, 36.0, 86, 96);
+      placeProp("plaza_tree", 23.5, 44.0, 86, 96);
+      placeProp("plaza_tree", 31.5, 40.0, 86, 96);
+      placeProp("corridor_bench", 28.0, 28.5, 88, 64);
+      placeProp("corridor_bench", 31.5, 45.0, 88, 64);
     }
   }
 
@@ -5421,17 +5449,91 @@ terraform init && terraform apply -auto-approve`;
       );
     }
 
+    const drawBridgePortal = (gx, gy, gw, gh, goEast) => {
+      const anim = state.reducedMotion ? 0 : (state.tick * 0.08) % (Math.PI * 2);
+      const glow = 0.22 + (Math.sin(anim) + 1) * 0.12;
+      ctx.save();
+      // Translucent cyan skybridge deck shimmer (NO elevator doors!)
+      const grad = ctx.createLinearGradient(gx, gy, gx + gw, gy);
+      grad.addColorStop(0, goEast ? `rgba(14, 165, 233, ${glow * 0.5})` : `rgba(56, 189, 248, ${glow})`);
+      grad.addColorStop(1, goEast ? `rgba(56, 189, 248, ${glow})` : `rgba(14, 165, 233, ${glow * 0.5})`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(gx + 2, gy + 2, gw - 4, gh - 4, 8);
+      ctx.fill();
+      // Glass skybridge arch rails along top & bottom
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(gx + 4, gy + 3, gw - 8, 3);
+      ctx.fillRect(gx + 4, gy + gh - 6, gw - 8, 3);
+      ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
+      ctx.fillRect(gx + 4, gy + 6, gw - 8, 1.5);
+      // Glowing directional chevrons pointing across the Link-Bridge
+      const cy = gy + gh / 2;
+      const dir = goEast ? 1 : -1;
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let i = -1; i <= 1; i++) {
+        const cx = gx + gw / 2 + i * 16;
+        ctx.beginPath();
+        ctx.moveTo(cx - dir * 6, cy - 8);
+        ctx.lineTo(cx + dir * 4, cy);
+        ctx.lineTo(cx - dir * 6, cy + 8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const drawCourtyardPortal = (gx, gy, gw, gh, goEast) => {
+      ctx.save();
+      // Open-air outdoor campus plaza crosswalk threshold (NO bridge & NO elevator doors!)
+      ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
+      ctx.beginPath();
+      ctx.roundRect(gx + 3, gy + 3, gw - 6, gh - 6, 8);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.strokeRect(gx + 4, gy + 4, gw - 8, gh - 8);
+      ctx.setLineDash([]);
+      // Subtle outdoor wayfinding monolith tucked cleanly at top edge + crisp directional arrow
+      drawCampusProp("hkdi_black_monolith", gx + (goEast ? gw - 16 : 16), gy + 10, 38, 54, true);
+      const cy = gy + gh / 2 + 4;
+      const cx = gx + gw / 2;
+      const dir = goEast ? 1 : -1;
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * 14, cy);
+      ctx.lineTo(cx + dir * 12, cy);
+      ctx.moveTo(cx + dir * 4, cy - 8);
+      ctx.lineTo(cx + dir * 12, cy);
+      ctx.lineTo(cx + dir * 4, cy + 8);
+      ctx.stroke();
+      ctx.restore();
+    };
+
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
       const gw = gate.w * TILE_SIZE;
       const gh = gate.h * TILE_SIZE;
-      const isEsc = /天梯|escalator/i.test(gate.label || "");
-      const isLift = !isEsc && /lift|電梯|升降機/i.test(gate.label || "");
-      const isStairs = !isEsc && !isLift && /stair|樓梯/i.test(gate.label || "");
+      const gType = gate.gateType || "";
+      const isEsc = gType === "escalator" || /天梯|escalator/i.test(gate.label || "");
+      const isBridge = !isEsc && (gType === "bridge" || /天橋|bridge/i.test(gate.label || ""));
+      const isCourtyard = !isEsc && !isBridge && (gType === "courtyard" || /廣場|courtyard/i.test(gate.label || ""));
+      const isStairs = !isEsc && !isBridge && !isCourtyard && (gType === "stairs" || /stair|樓梯/i.test(gate.label || ""));
+      const isLift = !isEsc && !isBridge && !isCourtyard && !isStairs && (gType === "lift" || /lift|電梯|升降機/i.test(gate.label || ""));
 
       if (isLift) {
         drawTwinElevatorBank(gx, gy, gw, gh);
+      } else if (isBridge) {
+        drawBridgePortal(gx, gy, gw, gh, gate.col > SCENE_COLS / 2);
+      } else if (isCourtyard) {
+        drawCourtyardPortal(gx, gy, gw, gh, gate.col > SCENE_COLS / 2);
       } else if (isStairs) {
         drawCampusProp(
           "hkdi_podium_stairs",
@@ -5977,7 +6079,7 @@ terraform init && terraform apply -auto-approve`;
     }
 
     document.querySelectorAll(".zone-chip[data-zone]").forEach((chip) => {
-      chip.addEventListener("click", () => teleportToZone(chip.dataset.zone));
+      chip.addEventListener("click", () => teleportToZone(chip.dataset.zone, chip.dataset.scene || null));
     });
 
     function renderCampusLiftModal() {
@@ -5987,7 +6089,32 @@ terraform init && terraform apply -auto-approve`;
       if (noticeEl) {
         noticeEl.textContent = getLiftShaftNotice(state.currentScene);
       }
+      const renderLinkCell = (linkType) => {
+        if (linkType === "bridge") {
+          return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (請行天橋過對面大樓)">🌉</div>`;
+        }
+        if (linkType === "courtyard") {
+          return `<div class="lift-link-cell lift-link-courtyard" title="地面露天廣場貫通 HKDI ↔ IVE (無天橋)">🚶</div>`;
+        }
+        return `<div class="lift-link-cell lift-link-gap" title="兩座大樓此層不相通">—</div>`;
+      };
       body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
+        if (row.span === "dual") {
+          const hkdiCur = state.currentScene === row.hkdiSceneId;
+          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId);
+          const iveCur = state.currentScene === row.iveSceneId;
+          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId);
+          const hkdiTip = hkdiOk ? row.hkdiLabel : "你現正位於 IVE 李惠利大樓 — 請行地面廣場或天橋過 HKDI 再搭電梯";
+          const iveTip = iveOk ? row.iveLabel : "你現正位於 HKDI 大樓 — 請行地面廣場或天橋過 IVE 李惠利再搭電梯";
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${escapeHtml(hkdiTip)}">
+              <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
+            </button>
+            ${renderLinkCell(row.linkType)}
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" title="${escapeHtml(iveTip)}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
+          </div>`;
+        }
         if (row.span === "full") {
           const isCur = state.currentScene === row.sceneId;
           const ok = canLiftReachScene(state.currentScene, row.sceneId);
@@ -6001,17 +6128,6 @@ terraform init && terraform apply -auto-approve`;
             </button>
           </div>`;
         }
-        if (row.span === "hkdi") {
-          const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId);
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
-              <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
-            </button>
-            <div class="lift-void-cell">IVE ends 9/F</div>
-          </div>`;
-        }
         if (row.span === "hkdi_towers") {
           const cols = ["A", "B", "C", "D"].map((k) => {
             const sid = row.cells[k];
@@ -6022,14 +6138,14 @@ terraform init && terraform apply -auto-approve`;
             const label = sc ? sc.floorCode : `10${k}`;
             const tip = ok
               ? (sc ? sc.name : sid)
-              : `10/F 各座獨立天台 — 請先搭升降機去 9/F 或本柱再上 10${k}`;
+              : `10/F 各座獨立天台 — 請先在 HKDI 9/F 或本柱轉搭 10${k} 電梯`;
             return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
           }).join("");
-          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
+          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}${renderLinkCell(null)}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
         }
         if (row.span === "mf_towers") {
           const mfLabels = { B: "BM06–09", C: "DM11", D: "DM11", LW: "LWM08–09" };
-          const cols = ["A", "B", "C", "D", "LW"].map((k) => {
+          const hkdiCols = ["A", "B", "C", "D"].map((k) => {
             const sid = row.cells[k];
             if (!sid) {
               return `<div class="lift-void-cell" title="Tower A 升降機不停 M/F 閣樓">No M/F</div>`;
@@ -6041,10 +6157,28 @@ terraform init && terraform apply -auto-approve`;
             const label = mfLabels[k] || (sc ? sc.floorCode : sid);
             const tip = ok
               ? (sc ? sc.name : sid)
-              : `M/F 三區不相通 — 請先搭本柱升降機去 G/F 或 1/F 再轉柱`;
+              : `M/F 各區不相通 — 請先搭同座升降機至 G/F 或 1/F 再轉`;
             return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
           }).join("");
-          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}</div>`;
+          const lwSid = row.cells.LW;
+          const lwSc = SCENES[lwSid];
+          const lwCur = state.currentScene === lwSid;
+          const lwOk = canLiftReachScene(state.currentScene, lwSid);
+          const lwLabel = mfLabels.LW;
+          const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯";
+          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
+        }
+        if (row.span === "hkdi") {
+          const isCur = state.currentScene === row.sceneId;
+          const ok = canLiftReachScene(state.currentScene, row.sceneId);
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
+              <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
+            </button>
+            ${renderLinkCell(null)}
+            <div class="lift-void-cell">IVE ends 9/F</div>
+          </div>`;
         }
         if (row.span === "split") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
@@ -6056,6 +6190,7 @@ terraform init && terraform apply -auto-approve`;
             <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
               <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
             </button>
+            ${renderLinkCell(null)}
             <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
           </div>`;
         }
@@ -6065,10 +6200,11 @@ terraform init && terraform apply -auto-approve`;
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "IVE (LWL) 6M/F" : "獨立柱唔相通 — 請先落 G/F、1/F 或上 7/F–9/F 過李惠利"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
+            ${renderLinkCell(null)}
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
           </div>`;
         }
-        const cols = ["A", "B", "C", "D", "LW"].map((k) => {
+        const hkdiCols = ["A", "B", "C", "D"].map((k) => {
           const sid = row.cells[k];
           if (!sid) {
             return `<div class="lift-void-cell">—</div>`;
@@ -6077,20 +6213,19 @@ terraform init && terraform apply -auto-approve`;
           const isCur = state.currentScene === sid;
           const ok = canLiftReachScene(state.currentScene, sid);
           const cls = `lift-btn-${k.toLowerCase()}`;
-          const label =
-            sid === "floor_2f"
-              ? k === "LW"
-                ? "LW2↔2B"
-                : `2${k}↔LW2`
-              : sc
-                ? sc.floorCode
-                : sid;
+          const label = sid === "floor_2f" ? `2${k}·北平台` : sc ? sc.floorCode : sid;
           const tip = ok
             ? (sc ? sc.name : sid)
-            : `唔可以直接跳柱 — 請先搭本柱升降機去 G/F、1/F 或 7/F–9/F 再轉柱`;
+            : `唔可以直接跳柱或跨大樓 — 請先搭本座升降機至大平台或行天橋`;
           return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
         }).join("");
-        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}</div>`;
+        const lwSid = row.cells.LW;
+        const lwSc = SCENES[lwSid];
+        const lwCur = state.currentScene === lwSid;
+        const lwOk = canLiftReachScene(state.currentScene, lwSid);
+        const lwLabel = lwSc ? lwSc.floorCode : lwSid;
+        const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯";
+        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
       }).join("");
 
       body.querySelectorAll("[data-lift-scene]:not([disabled])").forEach((btn) => {
