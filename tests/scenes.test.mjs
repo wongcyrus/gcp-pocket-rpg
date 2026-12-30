@@ -138,7 +138,7 @@ test("all scene NPC sprites and GCP icons reference existing files on disk (zero
   ]) {
     for (const m of appSrc.matchAll(re)) spriteRefs.add(m[1]);
   }
-  assert.ok(spriteRefs.size >= 40, `expected >=40 campus sprite references in app.js, got ${spriteRefs.size}`);
+  assert.ok(spriteRefs.size >= 52, `expected >=52 campus sprite references in app.js, got ${spriteRefs.size}`);
   for (const name of spriteRefs) {
     const spritePath = path.join(webRoot, "assets", "campus-sprites", `${name}.png`);
     assert.ok(fs.existsSync(spritePath), `missing campus prop sprite ${name}.png referenced by app.js`);

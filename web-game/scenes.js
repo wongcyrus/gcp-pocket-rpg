@@ -325,16 +325,32 @@ function buildCampusGF() {
   fillRect(g, 31, 42, 32, 51, ":");
 
   // --- IVE (Lee Wai Lee) Ground Wing (East): LW001–LW007 ---
-  stampRoom(g, 54, 3, 73, 50, ":", [{ c1: 54, r1: 24, c2: 54, r2: 28 }, { c1: 54, r1: 11, c2: 54, r2: 13 }, { c1: 54, r1: 39, c2: 54, r2: 41 }]);
-  addRoom(g, rooms, { c1: 55, r1: 4, c2: 67, r2: 10, tower: "L", code: "LW001", title: "Lecture Theatre 1", style: "lecture", gcpIcon: "gcp-cloud", doors: [{ c1: 67, r1: 6, c2: 67, r2: 8 }] });
-  addRoom(g, rooms, { c1: 55, r1: 10, c2: 67, r2: 16, tower: "L", code: "LW002", title: "Lecture Theatre 2", style: "lecture", gcpIcon: "iam", doors: [{ c1: 67, r1: 12, c2: 67, r2: 14 }] });
-  addRoom(g, rooms, { c1: 55, r1: 16, c2: 67, r2: 22, tower: "L", code: "LW003", title: "Lecture Theatre 3", style: "lecture", gcpIcon: "compute", doors: [{ c1: 67, r1: 18, c2: 67, r2: 20 }] });
+  stampRoom(g, 54, 3, 73, 50, ":", [
+    { c1: 54, r1: 6, c2: 54, r2: 8 },
+    { c1: 54, r1: 12, c2: 54, r2: 14 },
+    { c1: 54, r1: 18, c2: 54, r2: 20 },
+    { c1: 54, r1: 24, c2: 54, r2: 26 },
+    { c1: 54, r1: 45, c2: 54, r2: 47 },
+  ]);
+  addRoom(g, rooms, {
+    c1: 57, r1: 4, c2: 69, r2: 10, tower: "L", code: "LW001", title: "Lecture Theatre 1", style: "lecture", gcpIcon: "gcp-cloud",
+    doors: [{ c1: 57, r1: 6, c2: 57, r2: 8 }, { c1: 69, r1: 6, c2: 69, r2: 8 }],
+  });
+  addRoom(g, rooms, {
+    c1: 57, r1: 10, c2: 69, r2: 16, tower: "L", code: "LW002", title: "Lecture Theatre 2", style: "lecture", gcpIcon: "iam",
+    doors: [{ c1: 57, r1: 12, c2: 57, r2: 14 }, { c1: 69, r1: 12, c2: 69, r2: 14 }],
+  });
+  addRoom(g, rooms, {
+    c1: 57, r1: 16, c2: 69, r2: 22, tower: "L", code: "LW003", title: "Lecture Theatre 3", style: "lecture", gcpIcon: "compute",
+    doors: [{ c1: 57, r1: 18, c2: 57, r2: 20 }, { c1: 69, r1: 18, c2: 69, r2: 20 }, { c1: 62, r1: 22, c2: 64, r2: 22 }],
+  });
   addRoom(g, rooms, { c1: 55, r1: 27, c2: 65, r2: 36, tower: "L", code: "LW004", title: "Campus Secretariat 秘書處", style: "office", gcpIcon: "iam", doors: [{ c1: 59, r1: 27, c2: 61, r2: 27 }] });
   addRoom(g, rooms, { c1: 55, r1: 36, c2: 65, r2: 43, tower: "L", code: "LW005", title: "First Aid 急救室", style: "office", gcpIcon: "monitoring", doors: [{ c1: 59, r1: 43, c2: 61, r2: 43 }] });
   addRoom(g, rooms, { c1: 65, r1: 27, c2: 72, r2: 49, tower: "L", code: "LW007", title: "Food+ 餐廳", style: "cafe", gcpIcon: "gcp-cloud", studyZone: true, doors: [{ c1: 65, r1: 44, c2: 65, r2: 47 }, { c1: 67, r1: 27, c2: 70, r2: 27 }] });
-  fillRect(g, 68, 4, 72, 26, ":");
+  fillRect(g, 55, 4, 56, 26, ":");
+  fillRect(g, 70, 4, 72, 26, ":");
   fillRect(g, 55, 23, 72, 26, ":");
-  fillRect(g, 55, 44, 65, 49, ":");
+  fillRect(g, 55, 44, 64, 49, ":");
 
   // Diagonal 60m Sky Escalator across central concourse (G/F -> 1/F & 7/F)
   stampDiagonalEscalator(g, 8, 28, 23, 23);

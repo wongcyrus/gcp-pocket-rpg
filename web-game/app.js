@@ -4468,41 +4468,13 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "E") {
-      // Iconic HKDI 60m Glass-and-Steel Sky Escalator (室外天梯) — bright metallic steps + cyan glass balustrades + animated chevrons
-      const anim = state.reducedMotion ? 0 : (state.tick * 0.55) % 12;
-      // Brushed steel escalator deck (NOT a dark shadow!)
-      ctx.fillStyle = "#e2e8f0";
+      // Clean seamless campus floor under the freestanding transparent Sky Escalator sprite (zero ground stripes!)
+      const escFloor = sc.id === "cloudstarter" ? "floor_plaza" : "floor_corridor";
+      if (drawCampusTileImg(escFloor, dx, dy, c, r)) {
+        return;
+      }
+      ctx.fillStyle = sc.id === "cloudstarter" ? "#cbd5e1" : "#e2e8f0";
       ctx.fillRect(dx, dy, S, S);
-      // Translucent cyan glass side balustrades + brushed aluminum trim
-      ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
-      ctx.fillRect(dx, dy, S, 7);
-      ctx.fillRect(dx, dy + S - 7, S, 7);
-      ctx.fillStyle = "#0284c7";
-      ctx.fillRect(dx, dy, S, 2.5);
-      ctx.fillRect(dx, dy + S - 2.5, S, 2.5);
-      // Warm architectural handrail LED strip
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillRect(dx, dy + 6, S, 1.5);
-      ctx.fillRect(dx, dy + S - 7.5, S, 1.5);
-      // Animated brushed-steel escalator treads moving diagonally up-right
-      ctx.fillStyle = "#94a3b8";
-      for (let off = -12; off < S + 12; off += 12) {
-        const xStep = dx + ((off + anim + 72) % S);
-        ctx.fillRect(xStep, dy + 9, 4, S - 18);
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(xStep + 4, dy + 9, 2, S - 18);
-        ctx.fillStyle = "#94a3b8";
-      }
-      // Subtle glowing directional chevron (↗) on alternating tiles
-      if ((c + r) % 2 === 0) {
-        ctx.strokeStyle = "rgba(2, 132, 199, 0.72)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(dx + S * 0.34, dy + S * 0.62);
-        ctx.lineTo(dx + S * 0.54, dy + S * 0.5);
-        ctx.lineTo(dx + S * 0.34, dy + S * 0.38);
-        ctx.stroke();
-      }
       return;
     }
 
@@ -4615,6 +4587,10 @@ terraform init && terraform apply -auto-approve`;
     "lw332_blue_pod", "lw332_banner", "lw332_cloud_logo",
     "basketball_hoop", "pool_props", "tennis_net",
     "b004_stage_console", "c822_videowall",
+    "tower_letter_a", "tower_letter_b", "tower_letter_c", "tower_letter_d",
+    "hkdi_black_monolith", "hkdi_footbridge_arch", "hkdi_digital_wall",
+    "hkdi_campus_board", "hkdi_green_umbrella", "hkdi_hedge_tree",
+    "pool_lifeguard_fence", "hkdi_podium_stairs",
   ];
   for (const propName of CAMPUS_PROP_NAMES) {
     getImg(`./assets/campus-sprites/${propName}.png`);
@@ -4708,14 +4684,7 @@ terraform init && terraform apply -auto-approve`;
           }
         }
         ctx.restore();
-        // Soft subtle top interior wall drop-shadow for 2.5D RPG depth
-        ctx.fillStyle = isLW332 ? "rgba(3, 105, 161, 0.22)" : "rgba(15, 23, 42, 0.09)";
-        ctx.fillRect(rx + 2, ry + headerH + 2, rw - 4, 7);
       }
-
-      ctx.strokeStyle = isLW332 ? "#0284c7" : st.border;
-      ctx.lineWidth = isLW332 ? 3 : compact ? 1.8 : 2.4;
-      ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
 
       const ix = rx + 10;
       const iy = ry + headerH + 10;
@@ -4987,10 +4956,12 @@ terraform init && terraform apply -auto-approve`;
         ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
         ctx.clip();
         if (roomCodeUpper === "D114") {
-          drawCampusProp("pool_props", (rm.col + 0.65) * TILE_SIZE, (rm.row + 4.4) * TILE_SIZE, 68, 62);
-          drawCampusProp("pool_props", (rm.col + rm.wCols - 0.65) * TILE_SIZE, (rm.row + 4.4) * TILE_SIZE, 68, 62, true, true);
-          drawCampusProp("pool_props", (rm.col + 3.6) * TILE_SIZE, (rm.row + 1.45) * TILE_SIZE, 74, 64);
-          drawCampusProp("pool_props", (rm.col + rm.wCols - 3.6) * TILE_SIZE, (rm.row + 1.45) * TILE_SIZE, 74, 64);
+          drawCampusProp("pool_lifeguard_fence", (rm.col + 1.35) * TILE_SIZE, (rm.row + 1.65) * TILE_SIZE, 82, 86);
+          drawCampusProp("pool_lifeguard_fence", (rm.col + rm.wCols - 1.35) * TILE_SIZE, (rm.row + 1.65) * TILE_SIZE, 82, 86, true, true);
+          drawCampusProp("pool_props", (rm.col + 0.65) * TILE_SIZE, (rm.row + 4.8) * TILE_SIZE, 66, 60);
+          drawCampusProp("pool_props", (rm.col + rm.wCols - 0.65) * TILE_SIZE, (rm.row + 4.8) * TILE_SIZE, 66, 60, true, true);
+          drawCampusProp("pool_props", (rm.col + 4.2) * TILE_SIZE, (rm.row + 1.5) * TILE_SIZE, 72, 62);
+          drawCampusProp("pool_props", (rm.col + rm.wCols - 4.2) * TILE_SIZE, (rm.row + 1.5) * TILE_SIZE, 72, 62);
         } else if (roomCodeUpper === "C112") {
           // Center court circle overlay on hardwood floor
           const courtCx = (rm.col + rm.wCols / 2) * TILE_SIZE;
@@ -5012,37 +4983,64 @@ terraform init && terraform apply -auto-approve`;
         ctx.restore();
       }
 
-      // Top architectural room plaque ribbon with exact Room Code + Title
-      ctx.fillStyle = isLW332 ? "#0369a1" : st.badge;
-      ctx.fillRect(rx + 2, ry + 2, rw - 4, headerH);
+      // Sleek compact HKDI architectural doorplate pill anchored in top-left interior corner (NEVER spans across doorways!)
       const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
-      if (bIcon) {
-        ctx.drawImage(bIcon, rx + 7, ry + 5, 18, 18);
-      }
       const hasRoom3dTour = Boolean(rm.tour3dUrl && isSafeHttpUrl(rm.tour3dUrl));
-      const tourBadgeW = hasRoom3dTour ? (compact ? 42 : 54) : 0;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = compact ? "bold 10.5px Inter, sans-serif" : "bold 12px Inter, sans-serif";
-      ctx.textAlign = "left";
+      const pillH = compact ? 18 : 22;
+      const pillX = rx + 6;
+      const pillY = ry + 5;
       const headerText = compact && !rm.title ? rm.code : rm.title ? `${rm.code} · ${rm.title}` : rm.code;
-      ctx.fillText(
-        headerText,
-        rx + (bIcon ? 30 : 7),
-        ry + (compact ? 15 : 19),
-        Math.max(24, rw - (bIcon ? 36 : 14) - tourBadgeW)
-      );
-      if (hasRoom3dTour && rw >= 110) {
-        const bx = rx + rw - tourBadgeW - 4;
-        const by = ry + 4;
-        const bh = headerH - 4;
-        ctx.fillStyle = "rgba(14, 165, 233, 0.95)";
+      ctx.font = compact ? "bold 10px Inter, sans-serif" : "bold 11.5px Inter, sans-serif";
+      const textW = Math.ceil(ctx.measureText(headerText).width);
+      const iconW = bIcon ? 18 : 0;
+      const tourW = hasRoom3dTour && rw >= 110 ? (compact ? 38 : 46) : 0;
+      const maxPillW = Math.max(44, rw - 12);
+      const pillW = Math.min(textW + iconW + tourW + 20, maxPillW);
+
+      // Soft drop shadow + frosted matte-dark charcoal pill
+      ctx.save();
+      ctx.shadowColor = "rgba(2, 6, 23, 0.36)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = isLW332 ? "rgba(56, 189, 248, 0.55)" : "rgba(255, 255, 255, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+      ctx.stroke();
+
+      // Thin 3px left tower-color accent bar
+      ctx.fillStyle = isLW332 ? "#00b8e6" : st.border;
+      ctx.beginPath();
+      ctx.roundRect(pillX + 1, pillY + 2, 3, pillH - 4, 2);
+      ctx.fill();
+
+      if (bIcon && pillW >= 68) {
+        ctx.drawImage(bIcon, pillX + 8, pillY + (pillH - 14) / 2, 14, 14);
+      }
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "left";
+      const textStartX = pillX + (bIcon && pillW >= 68 ? 26 : 9);
+      const availTextW = Math.max(20, pillW - (textStartX - pillX) - (tourW ? tourW + 6 : 6));
+      ctx.fillText(headerText, textStartX, pillY + (compact ? 12.5 : 15), availTextW);
+
+      if (tourW > 0) {
+        const bx = pillX + pillW - tourW - 3;
+        const by = pillY + 3;
+        const bh = pillH - 6;
+        ctx.fillStyle = "rgba(14, 165, 233, 0.96)";
         ctx.beginPath();
-        ctx.roundRect(bx, by, tourBadgeW, bh, 4);
+        ctx.roundRect(bx, by, tourW, bh, 4);
         ctx.fill();
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = compact ? "bold 9px Inter, sans-serif" : "bold 10px Inter, sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = compact ? "bold 8.5px Inter, sans-serif" : "bold 9.5px Inter, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("🔭 3D", bx + tourBadgeW / 2, by + bh - (compact ? 3.5 : 5));
+        ctx.fillText("🔭 3D", bx + tourW / 2, by + bh - (compact ? 2.5 : 3.5));
       }
       ctx.restore();
     }
@@ -5100,20 +5098,38 @@ terraform init && terraform apply -auto-approve`;
       drawCampusProp(name, col * TILE_SIZE, row * TILE_SIZE, maxW, maxH, withShadow);
     };
     if (sc.id === "cloudstarter") {
-      // G/F Plaza: Tiu Keng Leng MTR Exit A2 canopy, central HKDI atrium scale model, courtyard trees & HK 3-color recycling benches
+      // G/F Plaza: MTR Exit A2 canopy, King Ling Rd monoliths, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
       placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
-      placeProp("hkdi_sculpture", 35.5, 25.6, 94, 94);
-      // Open-air ground courtyard trees (cols 49..53)
-      for (const r of [6.5, 13.0, 32.0, 40.0, 47.0]) {
-        placeProp("plaza_tree", 51.4, r, 92, 102);
+      placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
+      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D
+      placeProp("tower_letter_a", 13.0, 23.6, 58, 82);
+      placeProp("tower_letter_b", 31.2, 23.6, 58, 82);
+      placeProp("tower_letter_c", 31.2, 28.4, 58, 82);
+      placeProp("tower_letter_d", 14.2, 28.6, 58, 82);
+      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth
+      placeProp("hkdi_green_umbrella", 17.6, 24.0, 96, 94);
+      placeProp("hkdi_campus_board", 24.2, 24.4, 54, 96);
+      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard
+      placeProp("hkdi_digital_wall", 37.2, 23.6, 66, 92);
+      placeProp("hkdi_digital_wall", 45.0, 23.6, 66, 92);
+      placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
+      // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
+      for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
+        placeProp("plaza_tree", 51.4, r, 90, 100);
       }
+      placeProp("hkdi_hedge_tree", 51.4, 9.6, 74, 98);
+      placeProp("hkdi_hedge_tree", 51.4, 43.4, 74, 98);
       // HK 3-color recycling benches in open courtyard & central Design Boulevard
       placeProp("corridor_bench", 51.4, 18.2, 92, 68);
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
-      placeProp("corridor_bench", 40.2, 24.2, 92, 68);
-      placeProp("corridor_bench", 40.2, 28.0, 92, 68);
+      placeProp("corridor_bench", 40.8, 24.2, 92, 68);
+      placeProp("corridor_bench", 40.8, 28.0, 92, 68);
     } else if (sc.id === "route1") {
-      // 1/F Podium corridor recycling benches
+      // 1/F Podium: SW Metro Town/MTR footbridge arch, podium stairs & umbrella by Sky Escalator, campus map kiosk & corridor benches
+      placeProp("hkdi_footbridge_arch", 4.8, 25.5, 118, 118);
+      placeProp("hkdi_podium_stairs", 15.6, 25.5, 112, 112);
+      placeProp("hkdi_green_umbrella", 10.6, 22.8, 94, 92);
+      placeProp("hkdi_campus_board", 33.5, 23.2, 54, 96);
       placeProp("corridor_bench", 38.5, 23.2, 92, 68);
       placeProp("corridor_bench", 44.5, 23.2, 92, 68);
     } else if (sc.id === "forest") {
@@ -5163,8 +5179,7 @@ terraform init && terraform apply -auto-approve`;
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
 
-    // 3. Floor Transfer Portals (Handcrafted Pixel-Art Lifts 電梯 & Sky Escalator 天梯)
-    const pulse = (Math.sin(state.tick * 0.08) + 1) * 0.5;
+    // 3. Floor Transfer Portals (Freestanding Transparent Pixel-Art Lifts 電梯 & Sky Escalator 天梯)
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
@@ -5172,39 +5187,38 @@ terraform init && terraform apply -auto-approve`;
       const gh = gate.h * TILE_SIZE;
       const isEsc = /天梯|escalator/i.test(gate.label || "");
 
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.14 + pulse * 0.14})`;
-      ctx.fillRect(gx, gy, gw, gh);
-      ctx.strokeStyle = "#0284c7";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
-
-      // Draw handcrafted pixel-art Escalator or Elevator Doors right on the portal!
-      drawCampusProp(
-        isEsc ? "escalator" : "elevator_doors",
-        gx + gw / 2,
-        gy + gh / 2 - 4,
-        gw - 6,
-        gh - 6,
-        false
-      );
-
-      // 4-color Google Cloud accent bar along top edge
-      const barColors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
-      const segW = gw / 4;
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = barColors[i];
-        ctx.fillRect(gx + i * segW, gy, segW, 3);
+      // Draw freestanding transparent Escalator or Elevator Doors directly on the floor (no blue box/border behind them!)
+      if (isEsc) {
+        drawCampusProp(
+          "escalator",
+          gx + gw / 2 - 18,
+          gy + gh / 2 - 8,
+          196,
+          184,
+          true
+        );
+      } else {
+        drawCampusProp(
+          "elevator_doors",
+          gx + gw / 2,
+          gy + gh / 2 - 4,
+          Math.max(gw - 4, 108),
+          Math.max(gh - 4, 92),
+          true
+        );
       }
 
       const lx = gx + gw / 2;
-      const ly = gy + gh + 8;
+      const ly = gy + gh + 10;
       const targetMeta = SCENE_GCP_META[gate.targetScene];
       const gIcon = targetMeta ? getImg(targetMeta.icon) : null;
       ctx.font = "bold 11px Inter, sans-serif";
       const labelW = ctx.measureText(gate.label).width;
       const bannerW = Math.max(136, labelW + (gIcon ? 28 : 14));
       ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 19);
+      ctx.beginPath();
+      ctx.roundRect(lx - bannerW / 2, ly - 10, bannerW, 19, 5);
+      ctx.fill();
       if (gIcon) {
         ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 14, 14);
       }
@@ -5352,16 +5366,16 @@ terraform init && terraform apply -auto-approve`;
       const lmImg = getImg(getServiceIconPath(lm.svc));
 
       ctx.save();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
       ctx.beginPath();
-      ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = svcInfo.color;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       if (lmImg) {
-        ctx.drawImage(lmImg, lx - 12, ly - 12, 24, 24);
+        ctx.drawImage(lmImg, lx - 9, ly - 9, 18, 18);
       }
 
       if (lm.tour3dUrl && isSafeHttpUrl(lm.tour3dUrl)) {
@@ -5370,24 +5384,26 @@ terraform init && terraform apply -auto-approve`;
         const bw = ctx.measureText(badgeText).width + 10;
         ctx.fillStyle = "rgba(2, 132, 199, 0.96)";
         ctx.beginPath();
-        ctx.roundRect(lx - bw / 2, ly - 30, bw, 13, 6);
+        ctx.roundRect(lx - bw / 2, ly - 27, bw, 13, 6);
         ctx.fill();
         ctx.strokeStyle = "#7dd3fc";
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = "#ffffff";
         ctx.textAlign = "center";
-        ctx.fillText(badgeText, lx, ly - 20.5);
+        ctx.fillText(badgeText, lx, ly - 17.5);
       }
 
       const lbl = lm.label.toUpperCase();
-      ctx.font = "bold 9px Inter, sans-serif";
+      ctx.font = "bold 8.5px Inter, sans-serif";
       const tw = ctx.measureText(lbl).width + 10;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-      ctx.fillRect(lx - tw / 2, ly + 15, tw, 12);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.beginPath();
+      ctx.roundRect(lx - tw / 2, ly + 13, tw, 13, 4);
+      ctx.fill();
       ctx.fillStyle = "#e2e8f0";
       ctx.textAlign = "center";
-      ctx.fillText(lbl, lx, ly + 24);
+      ctx.fillText(lbl, lx, ly + 22);
       ctx.restore();
     }
 
