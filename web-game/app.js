@@ -5261,7 +5261,115 @@ terraform init && terraform apply -auto-approve`;
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
 
-    // 3. Floor Transfer Portals (Freestanding Transparent Sky Escalator 天梯 & Wall-Recessed Lift Doors 電梯)
+    // 3. Floor Transfer Portals (Freestanding Transparent Sky Escalator 天梯 & Twin Paired Wall-Recessed Elevator Banks 兩部電梯一對)
+    const drawTwinElevatorBank = (gx, gy, gw, gh) => {
+      const bankW = Math.min(Math.max(gw - 4, 128), 168);
+      const bankH = Math.min(Math.max(gh - 6, 74), 86);
+      const bx = Math.round(gx + (gw - bankW) / 2);
+      const by = Math.round(gy + (gh - bankH) / 2 - 2);
+      const pillarW = 12;
+      const padX = 4;
+      const topLintelH = 7;
+      const carW = Math.floor((bankW - padX * 2 - pillarW) / 2);
+      const carH = bankH - topLintelH - 3;
+
+      ctx.save();
+      // Subtle floor threshold shadow directly under the recessed twin elevator bank
+      ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+      ctx.fillRect(bx + 2, by + bankH - 1, bankW - 4, 5);
+
+      // Crisp HKDI/IVE architectural white wall recess housing (ZERO blue box!)
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(bx, by, bankW, bankH);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bankW - 1, bankH - 1);
+      // Top cornice bevel line
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(bx + 1, by + 1, bankW - 2, topLintelH - 2);
+
+      // Two recessed brushed-steel elevator doors side-by-side (left car + right car)
+      const leftCarX = bx + padX;
+      const rightCarX = bx + padX + carW + pillarW;
+      const carY = by + topLintelH;
+      const elevImg = getImg("./assets/campus-sprites/elevator_doors.png");
+      for (const cxPos of [leftCarX, rightCarX]) {
+        // Dark recessed alcove frame behind each brushed-steel door
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(cxPos - 1, carY - 1, carW + 2, carH + 2);
+        if (elevImg) {
+          ctx.drawImage(elevImg, cxPos, carY, carW, carH);
+        } else {
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(cxPos, carY, carW, carH);
+          ctx.fillStyle = "#475569";
+          ctx.fillRect(cxPos + carW / 2 - 0.5, carY, 1, carH);
+        }
+        // Crisp glowing mini floor LED indicator strip centered above each door
+        const ledW = Math.min(20, carW - 16);
+        const ledX = Math.round(cxPos + (carW - ledW) / 2);
+        const ledY = by + 2;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(ledX, ledY, ledW, 4);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(ledX + 2, ledY + 1, Math.max(4, ledW / 2 - 3), 2);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(ledX + ledW - 6, ledY + 1, 4, 2);
+      }
+
+      // Slim central white architectural dividing pillar between the twin elevators
+      const midX = bx + padX + carW + pillarW / 2;
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(bx + padX + carW + 1, carY, pillarW - 2, carH);
+      // Signature HK red round fire alarm bell near top of central pillar
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.arc(midX, carY + 10, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#7f1d1d";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.fillStyle = "#fecaca";
+      ctx.beginPath();
+      ctx.arc(midX - 1, carY + 9, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Amber/yellow fire strobe beacon just below the bell
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(midX - 2.5, carY + 17, 5, 4);
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(midX - 2.5, carY + 17, 5, 4);
+      // Dual brushed-steel call-button plate at waist height
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(midX - 3, carY + Math.floor(carH * 0.56), 6, 12);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(midX - 3, carY + Math.floor(carH * 0.56), 6, 12);
+      ctx.fillStyle = "#0ea5e9";
+      ctx.fillRect(midX - 1, carY + Math.floor(carH * 0.56) + 2.5, 2, 2);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(midX - 1, carY + Math.floor(carH * 0.56) + 7.5, 2, 2);
+      ctx.restore();
+    };
+
+    // Draw one unified freestanding transparent Sky Escalator across clustered escalator gates (so paired Up/Down escalator portals never double-draw!)
+    const escGates = (sc.gates || []).filter((g) => /天梯|escalator/i.test(g.label || ""));
+    if (escGates.length > 0) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const eg of escGates) {
+        minX = Math.min(minX, eg.col * TILE_SIZE);
+        maxX = Math.max(maxX, (eg.col + eg.w) * TILE_SIZE);
+        minY = Math.min(minY, eg.row * TILE_SIZE);
+        maxY = Math.max(maxY, (eg.row + eg.h) * TILE_SIZE);
+      }
+      const escCx = (minX + maxX) / 2 - (escGates.length === 1 ? 18 : 0);
+      const escCy = (minY + maxY) / 2 - 8;
+      drawCampusProp("escalator", escCx, escCy, escGates.length > 1 ? 216 : 196, escGates.length > 1 ? 196 : 184, true);
+    }
+
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
@@ -5270,25 +5378,8 @@ terraform init && terraform apply -auto-approve`;
       const isEsc = /天梯|escalator/i.test(gate.label || "");
       const isLift = !isEsc && /lift|電梯|升降機/i.test(gate.label || "");
 
-      // Draw freestanding transparent Escalator or Lift Doors ONLY on matching portal types (no blue box/border behind them!)
-      if (isEsc) {
-        drawCampusProp(
-          "escalator",
-          gx + gw / 2 - 18,
-          gy + gh / 2 - 8,
-          196,
-          184,
-          true
-        );
-      } else if (isLift) {
-        drawCampusProp(
-          "elevator_doors",
-          gx + gw / 2,
-          gy + gh / 2 - 4,
-          Math.min(gw - 4, 112),
-          Math.min(gh - 4, 88),
-          true
-        );
+      if (isLift) {
+        drawTwinElevatorBank(gx, gy, gw, gh);
       }
 
       const lx = gx + gw / 2;

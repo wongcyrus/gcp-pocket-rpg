@@ -464,9 +464,11 @@ function buildCampus1F() {
     { col: 44, row: 29, w: 3, h: 2, targetScene: "floor_2f", targetCol: 18, targetRow: 18, label: "▲ LIFT C · 2C↔LW2" },
     // Tower D east/NE lift core (flush against D112 east core wall row 32)
     { col: 24, row: 33, w: 3, h: 2, targetScene: "f2_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 2D" },
+    { col: 18, row: 23, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 24, targetRow: 25, label: "↙ 天梯 · G/F 地下" },
     { col: 22, row: 23, w: 3, h: 2, targetScene: "forest", targetCol: 28, targetRow: 24, label: "↗ 天梯 · 7/F LRC" },
-    // IVE central-south lift core (flush against LW112 south wall row 21)
-    { col: 67, row: 22, w: 3, h: 2, targetScene: "floor_2f", targetCol: 60, targetRow: 34, label: "▲ IVE LIFT · LW2" },
+    // IVE 1/F twin lift core (flush against LW112 south wall row 21)
+    { col: 65, row: 22, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
+    { col: 69, row: 22, w: 3, h: 2, targetScene: "floor_2f", targetCol: 60, targetRow: 34, label: "▲ IVE LIFT · LW2" },
   ];
 
   return {
@@ -1225,7 +1227,8 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 65, r1: 31, c2: 72, r2: 44, tower: "L", code: "LW781", title: "Jewellery", style: "workshop", gcpIcon: "iam", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 39 }] });
 
   const gates = [
-    { col: 28, row: 25, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 26, targetRow: 26, label: "↙ 天梯 ESCALATOR · G/F" },
+    { col: 24, row: 25, w: 3, h: 2, targetScene: "route1", targetCol: 23, targetRow: 25, label: "↙ 天梯 · 1/F 一樓平台" },
+    { col: 28, row: 25, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 24, targetRow: 25, label: "↙ 天梯 · G/F 地下廣場" },
     // Tower A lift core (flush against A707 south wall row 18, beside A705/A706/A707)
     { col: 13, row: 19, w: 3, h: 2, targetScene: "f6_a", targetCol: 25, targetRow: 25, label: "▼ LIFT A · 6A" },
     // Tower B NE lift core (flush against B708 south wall row 7, above B712)
@@ -1410,10 +1413,16 @@ function buildCampus9F() {
   g[19][70] = "P";
   addRoom(g, rooms, { c1: 62, r1: 33, c2: 72, r2: 45, tower: "L", code: "LW999", title: "Staff Common Rm", style: "office", gcpIcon: "gemma", studyZone: true, doors: [{ c1: 62, r1: 38, c2: 62, r2: 41 }] });
 
+  // IVE 9/F structural twin lift core wall (flush against east wall col 73, above LW999)
+  fillRect(g, 64, 29, 72, 29, "=");
+
   const gates = [
     // Tower B east/south lift core (flush against B940 south wall row 18)
     { col: 33, row: 19, w: 3, h: 2, targetScene: "ridge", targetCol: 41, targetRow: 10, label: "▼ HKDI LIFT · 8/F 八樓平台" },
     { col: 42, row: 19, w: 3, h: 2, targetScene: "floor_10f", targetCol: 40, targetRow: 23, label: "▲ HKDI LIFT · 10/F 十樓" },
+    // IVE 9/F twin lift core (flush against south-east structural core wall row 29)
+    { col: 65, row: 30, w: 3, h: 2, targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▼ IVE LIFT · 8/F 八樓" },
+    { col: 69, row: 30, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
   ];
 
   return {
