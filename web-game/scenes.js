@@ -2167,7 +2167,233 @@ const CAMPUS_LIFE_DATA = {
   },
 };
 
-// Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` onto all 36 scenes
+// ===========================================================================
+// Audited Campus Exterior & Corridor Props (`sc.props[]`)
+//   - Exact integer tile coordinates `(col, row)` rendered at `(col + 0.5) * TILE_SIZE`
+//   - `solid: true` blocks movement/BFS/roaming; `solid: false` ONLY for walk-under archways
+//   - STRICT REALISM RULES:
+//       * Every indoor (`!outdoor`) prop sits flush against a solid `=` wall (ZERO mid-corridor vending machines!)
+//       * Zero solid props overlap or sit adjacent to doorways, gates, lift landings, spawns, NPCs, or itemPickups
+//       * All 256 rooms, gates, landmarks, 96 NPCs & 101 itemPickups remain 100% BFS-reachable WITH solid props blocking!
+// ===========================================================================
+const CAMPUS_PROPS_DATA = {
+  cloudstarter: [
+    // Outdoor Design Boulevard & MTR Exit A2 (rows 34..35 north edge & row 41 south edge; rows 36..40 wide open!)
+    { name: "mtr_exit_a2", col: 6, row: 34, maxW: 138, maxH: 124, solid: true, outdoor: true },
+    { name: "hkdi_black_monolith", col: 4, row: 41, maxW: 74, maxH: 104, solid: true, outdoor: true },
+    { name: "tower_letter_a", col: 13, row: 34, maxW: 62, maxH: 86, solid: true, outdoor: true },
+    { name: "tower_letter_b", col: 56, row: 34, maxW: 60, maxH: 84, solid: true, outdoor: true },
+    { name: "tower_letter_c", col: 57, row: 41, maxW: 60, maxH: 84, solid: true, outdoor: true },
+    { name: "tower_letter_d", col: 26, row: 41, maxW: 60, maxH: 84, solid: true, outdoor: true },
+    { name: "hkdi_green_umbrella", col: 26, row: 35, maxW: 98, maxH: 96, solid: true, outdoor: true },
+    { name: "hkdi_campus_board", col: 31, row: 35, maxW: 56, maxH: 98, solid: true, outdoor: true },
+    { name: "hkdi_digital_wall", col: 49, row: 41, maxW: 68, maxH: 94, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 64, row: 41, maxW: 94, maxH: 70, solid: true, outdoor: true },
+    { name: "hkdi_hedge_tree", col: 69, row: 41, maxW: 76, maxH: 100, solid: true, outdoor: true },
+    // Open-air Ground Courtyard trees & benches (col 76 center strip; cols 74..75 & 78..79 wide open!)
+    { name: "plaza_tree", col: 76, row: 8, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    { name: "hkdi_hedge_tree", col: 76, row: 13, maxW: 76, maxH: 100, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 76, row: 17, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 76, row: 23, maxW: 94, maxH: 70, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 76, row: 29, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 76, row: 48, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 76, row: 53, maxW: 94, maxH: 70, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 76, row: 58, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    { name: "hkdi_hedge_tree", col: 76, row: 63, maxW: 76, maxH: 100, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 76, row: 68, maxW: 92, maxH: 102, solid: true, outdoor: true },
+    // Indoor wall-hugging foyer & lobby amenities (every one flush against `=`)
+    { name: "info_kiosk", col: 35, row: 32, maxW: 56, maxH: 86, solid: true },
+    { name: "info_kiosk", col: 85, row: 35, maxW: 56, maxH: 86, solid: true },
+    { name: "recycle_bin", col: 72, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 98, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "water_dispenser", col: 16, row: 11, maxW: 54, maxH: 74, solid: true },
+    { name: "water_dispenser", col: 103, row: 31, maxW: 54, maxH: 74, solid: true },
+    { name: "vending", col: 62, row: 19, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 108, row: 40, maxW: 58, maxH: 78, solid: true },
+    { name: "student_easel", col: 31, row: 45, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 62, row: 54, maxW: 60, maxH: 80, solid: true },
+    { name: "study_pod", col: 53, row: 14, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 42, row: 42, maxW: 76, maxH: 72, solid: true },
+    { name: "plant", col: 16, row: 30, maxW: 48, maxH: 62, solid: true },
+    { name: "plant", col: 61, row: 47, maxW: 48, maxH: 62, solid: true },
+  ],
+
+  route1: [
+    // Walk-under SW Shopping Mall footbridge archway
+    { name: "hkdi_footbridge_arch", col: 5, row: 53, maxW: 120, maxH: 120, solid: false, outdoor: true },
+    // Indoor wall-hugging podium & foyer amenities (ZERO decorative stairs, ZERO mid-corridor props!)
+    { name: "hkdi_campus_board", col: 45, row: 43, maxW: 56, maxH: 94, solid: true },
+    { name: "info_kiosk", col: 50, row: 43, maxW: 56, maxH: 86, solid: true },
+    { name: "info_kiosk", col: 89, row: 32, maxW: 56, maxH: 86, solid: true },
+    { name: "corridor_bench", col: 48, row: 59, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 83, row: 32, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 63, row: 60, maxW: 90, maxH: 66, solid: true },
+    { name: "water_dispenser", col: 49, row: 18, maxW: 54, maxH: 74, solid: true },
+    { name: "water_dispenser", col: 17, row: 45, maxW: 54, maxH: 74, solid: true },
+    { name: "vending", col: 55, row: 43, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 107, row: 35, maxW: 58, maxH: 78, solid: true },
+    { name: "recycle_bin", col: 22, row: 12, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 85, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "study_pod", col: 65, row: 18, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 91, row: 42, maxW: 76, maxH: 72, solid: true },
+    { name: "student_easel", col: 13, row: 29, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 23, row: 58, maxW: 60, maxH: 80, solid: true },
+    { name: "plant", col: 47, row: 4, maxW: 48, maxH: 62, solid: true },
+    { name: "plant", col: 30, row: 54, maxW: 48, maxH: 62, solid: true },
+  ],
+
+  floor_2f: [
+    // Outdoor 2/F North Rooftop Promenade (rows 4..6)
+    { name: "plaza_tree", col: 20, row: 4, maxW: 86, maxH: 96, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 46, row: 4, maxW: 86, maxH: 96, solid: true, outdoor: true },
+    { name: "student_easel", col: 30, row: 6, maxW: 60, maxH: 80, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 54, row: 4, maxW: 90, maxH: 66, solid: true, outdoor: true },
+    // Indoor wall-hugging 2A/2B & IVE LW2 foyer amenities
+    { name: "hkdi_sculpture", col: 46, row: 38, maxW: 86, maxH: 96, solid: true },
+    { name: "info_kiosk", col: 38, row: 38, maxW: 56, maxH: 86, solid: true },
+    { name: "study_pod", col: 21, row: 21, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 61, row: 22, maxW: 76, maxH: 72, solid: true },
+    { name: "water_dispenser", col: 8, row: 24, maxW: 54, maxH: 74, solid: true },
+    { name: "recycle_bin", col: 54, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "student_easel", col: 12, row: 36, maxW: 60, maxH: 80, solid: true },
+    { name: "hkdi_digital_wall", col: 64, row: 27, maxW: 64, maxH: 88, solid: true },
+    { name: "corridor_bench", col: 78, row: 30, maxW: 90, maxH: 66, solid: true },
+    { name: "vending", col: 108, row: 41, maxW: 58, maxH: 78, solid: true },
+    { name: "water_dispenser", col: 94, row: 13, maxW: 54, maxH: 74, solid: true },
+    { name: "recycle_bin", col: 88, row: 48, maxW: 68, maxH: 56, solid: true },
+    { name: "plant", col: 91, row: 69, maxW: 48, maxH: 62, solid: true },
+  ],
+
+  forest: [
+    // 7/F Tabletop — 100% indoor wall-hugging against blank room & Tower Core walls (ZERO mid-corridor obstacles!)
+    { name: "corridor_bench", col: 72, row: 11, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 56, row: 32, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 40, row: 49, maxW: 90, maxH: 66, solid: true },
+    { name: "info_kiosk", col: 52, row: 22, maxW: 56, maxH: 86, solid: true },
+    { name: "info_kiosk", col: 89, row: 31, maxW: 56, maxH: 86, solid: true },
+    { name: "study_pod", col: 64, row: 24, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 35, row: 55, maxW: 76, maxH: 72, solid: true },
+    { name: "student_easel", col: 12, row: 19, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 36, row: 22, maxW: 60, maxH: 80, solid: true },
+    { name: "water_dispenser", col: 25, row: 29, maxW: 54, maxH: 74, solid: true },
+    { name: "water_dispenser", col: 94, row: 22, maxW: 54, maxH: 74, solid: true },
+    { name: "recycle_bin", col: 8, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 91, row: 44, maxW: 68, maxH: 56, solid: true },
+    { name: "vending", col: 63, row: 40, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 107, row: 38, maxW: 58, maxH: 78, solid: true },
+    { name: "sofa", col: 50, row: 49, maxW: 82, maxH: 62, solid: true },
+    { name: "plant", col: 65, row: 39, maxW: 48, maxH: 62, solid: true },
+    { name: "plant", col: 105, row: 44, maxW: 48, maxH: 62, solid: true },
+  ],
+
+  ridge: [
+    // 8/F Tabletop — 100% indoor wall-hugging against blank room & Tower Core walls (ZERO mid-corridor obstacles!)
+    { name: "corridor_bench", col: 69, row: 11, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 18, row: 64, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 54, row: 64, maxW: 90, maxH: 66, solid: true },
+    { name: "corridor_bench", col: 87, row: 36, maxW: 90, maxH: 66, solid: true },
+    { name: "info_kiosk", col: 53, row: 23, maxW: 56, maxH: 86, solid: true },
+    { name: "info_kiosk", col: 83, row: 46, maxW: 56, maxH: 86, solid: true },
+    { name: "study_pod", col: 60, row: 11, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 36, row: 21, maxW: 76, maxH: 72, solid: true },
+    { name: "study_pod", col: 99, row: 11, maxW: 76, maxH: 72, solid: true },
+    { name: "student_easel", col: 12, row: 18, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 12, row: 49, maxW: 60, maxH: 80, solid: true },
+    { name: "water_dispenser", col: 21, row: 28, maxW: 54, maxH: 74, solid: true },
+    { name: "water_dispenser", col: 99, row: 28, maxW: 54, maxH: 74, solid: true },
+    { name: "recycle_bin", col: 12, row: 39, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 93, row: 46, maxW: 68, maxH: 56, solid: true },
+    { name: "vending", col: 65, row: 51, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 108, row: 42, maxW: 58, maxH: 78, solid: true },
+    { name: "sofa", col: 54, row: 40, maxW: 82, maxH: 62, solid: true },
+    { name: "hkdi_digital_wall", col: 46, row: 66, maxW: 64, maxH: 88, solid: true },
+    { name: "plant", col: 65, row: 59, maxW: 48, maxH: 62, solid: true },
+    { name: "plant", col: 106, row: 46, maxW: 48, maxH: 62, solid: true },
+  ],
+
+  sanctuary: [
+    // Outdoor 9/F Roof Garden trees, benches, sculpture & cafe tables
+    { name: "plaza_tree", col: 6, row: 12, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 6, row: 22, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 6, row: 52, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 6, row: 63, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 40, row: 8, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 40, row: 54, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 40, row: 65, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 85, row: 52, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "plaza_tree", col: 85, row: 62, maxW: 88, maxH: 98, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 40, row: 29, maxW: 92, maxH: 68, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 40, row: 59, maxW: 92, maxH: 68, solid: true, outdoor: true },
+    { name: "corridor_bench", col: 85, row: 44, maxW: 92, maxH: 68, solid: true, outdoor: true },
+    { name: "hkdi_sculpture", col: 37, row: 5, maxW: 86, maxH: 96, solid: true, outdoor: true },
+    { name: "student_easel", col: 29, row: 5, maxW: 60, maxH: 80, solid: true, outdoor: true },
+    { name: "cafe_table", col: 53, row: 25, maxW: 72, maxH: 64, solid: true, outdoor: true },
+    { name: "cafe_table", col: 20, row: 28, maxW: 72, maxH: 64, solid: true, outdoor: true },
+    // Wall-hugging pavilion & IVE terrace amenities
+    { name: "info_kiosk", col: 32, row: 24, maxW: 56, maxH: 86, solid: true },
+    { name: "info_kiosk", col: 93, row: 47, maxW: 56, maxH: 86, solid: true },
+    { name: "water_dispenser", col: 100, row: 9, maxW: 54, maxH: 74, solid: true },
+    { name: "recycle_bin", col: 73, row: 25, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 84, row: 34, maxW: 68, maxH: 56, solid: true },
+    { name: "vending", col: 65, row: 50, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 108, row: 42, maxW: 58, maxH: 78, solid: true },
+  ],
+
+  // Independent IVE Wings & M/F Zones: ZERO mid-corridor `col 38` line — strictly wall-hugging!
+  harbor: [
+    { name: "info_kiosk", col: 38, row: 5, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 10, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 16, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 44, row: 29, maxW: 54, maxH: 74, solid: true },
+    { name: "plant", col: 44, row: 31, maxW: 46, maxH: 58, solid: true },
+  ],
+  lw4: [
+    { name: "info_kiosk", col: 38, row: 5, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 12, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 21, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 37, row: 26, maxW: 54, maxH: 74, solid: true },
+  ],
+  lw5: [
+    { name: "info_kiosk", col: 38, row: 5, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 12, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 25, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 44, row: 31, maxW: 54, maxH: 74, solid: true },
+  ],
+  lw6: [
+    { name: "info_kiosk", col: 38, row: 5, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 11, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 16, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 44, row: 33, maxW: 54, maxH: 74, solid: true },
+  ],
+  lw6m: [
+    { name: "info_kiosk", col: 38, row: 5, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 13, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 21, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 37, row: 26, maxW: 54, maxH: 74, solid: true },
+  ],
+  floor_mf_b: [
+    { name: "info_kiosk", col: 40, row: 10, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 35, row: 10, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 46, row: 11, maxW: 64, maxH: 52, solid: true },
+    { name: "plant", col: 35, row: 12, maxW: 46, maxH: 58, solid: true },
+  ],
+  floor_mf_cd: [
+    { name: "info_kiosk", col: 27, row: 17, maxW: 54, maxH: 82, solid: true },
+    { name: "study_pod", col: 48, row: 17, maxW: 70, maxH: 66, solid: true },
+    { name: "water_dispenser", col: 21, row: 22, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 51, row: 27, maxW: 64, maxH: 52, solid: true },
+    { name: "corridor_bench", col: 21, row: 35, maxW: 86, maxH: 62, solid: true },
+    { name: "student_easel", col: 51, row: 37, maxW: 58, maxH: 76, solid: true },
+  ],
+  floor_mf_ive: [
+    { name: "info_kiosk", col: 38, row: 7, maxW: 54, maxH: 82, solid: true },
+    { name: "water_dispenser", col: 37, row: 11, maxW: 50, maxH: 70, solid: true },
+    { name: "recycle_bin", col: 39, row: 20, maxW: 64, maxH: 52, solid: true },
+    { name: "vending", col: 37, row: 22, maxW: 54, maxH: 74, solid: true },
+  ],
+};
+
+// Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` + `props` onto all 36 scenes
 // (112x78 for the 6 unified full-campus floors; 76x54 for the 30 independent single-tower/wing floors).
 for (const [sid, sc] of Object.entries(SCENES)) {
   sc.rows = sc.grid.length;
@@ -2175,6 +2401,7 @@ for (const [sid, sc] of Object.entries(SCENES)) {
   const life = CAMPUS_LIFE_DATA[sid];
   sc.npcs = life ? life.npcs : [];
   sc.itemPickups = life ? life.itemPickups : [];
+  sc.props = CAMPUS_PROPS_DATA[sid] || [];
 }
 
 export const SCENE_ORDER = Object.keys(SCENES);

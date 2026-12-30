@@ -823,12 +823,28 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     minimapTerrainCanvas = mm;
   }
 
+  function getSolidPropKeys(sc) {
+    if (!sc) return null;
+    if (!sc._solidPropKeys) {
+      const keys = new Set();
+      for (const p of sc.props || []) {
+        if (p && p.solid !== false && Number.isInteger(p.col) && Number.isInteger(p.row)) {
+          keys.add(`${p.col},${p.row}`);
+        }
+      }
+      sc._solidPropKeys = keys;
+    }
+    return sc._solidPropKeys;
+  }
+
   function isWalkableInScene(sc, col, row) {
     const scCols = getSceneCols(sc);
     const scRows = getSceneRows(sc);
     if (col < 0 || col >= scCols || row < 0 || row >= scRows) return false;
     const ch = sc.grid[row][col];
     if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s" || ch === "N" || ch === "P") return false;
+    const solidProps = getSolidPropKeys(sc);
+    if (solidProps && solidProps.has(`${col},${row}`)) return false;
     for (const b of sc.buildings || []) {
       if (col >= b.col && col < b.col + b.wCols && row >= b.row && row < b.row + b.hRows) {
         return false;
@@ -5871,186 +5887,17 @@ terraform init && terraform apply -auto-approve`;
   }
 
   function drawCampusExteriorProps(sc) {
-    const placeProp = (name, col, row, maxW, maxH, withShadow = true) => {
-      drawCampusProp(name, col * TILE_SIZE, row * TILE_SIZE, maxW, maxH, withShadow);
-    };
-    if (sc.id === "cloudstarter") {
-      // G/F Plaza (112x78): MTR Exit A2 canopy, King Ling Rd monolith, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees, benches & campus-life amenities
-      placeProp("mtr_exit_a2", 6.5, 34.4, 138, 124);
-      placeProp("hkdi_black_monolith", 4.5, 40.6, 74, 104);
-      // Iconic giant 3D white standing Tower Letters aligned right at Entrance A, Entrance B, Entrance C, and Entrance D!
-      placeProp("tower_letter_a", 13.5, 34.2, 62, 86);
-      placeProp("tower_letter_b", 56.5, 34.2, 60, 84);
-      placeProp("tower_letter_c", 57.5, 41.2, 60, 84);
-      placeProp("tower_letter_d", 26.5, 41.2, 60, 84);
-      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 16..18 and spawn at 39,37)
-      placeProp("hkdi_green_umbrella", 26.5, 35.0, 98, 96);
-      placeProp("hkdi_campus_board", 31.5, 35.2, 56, 98);
-      // Illuminated HKDI digital fashion/design showcases, bench & hedge planters along Design Boulevard
-      placeProp("hkdi_digital_wall", 49.5, 40.8, 68, 94);
-      placeProp("corridor_bench", 64.5, 40.8, 94, 70);
-      placeProp("hkdi_hedge_tree", 69.5, 40.8, 76, 100);
-      // Campus-life amenities along HKDI & IVE G/F foyers
-      placeProp("info_kiosk", 40.5, 32.5, 56, 86);
-      placeProp("info_kiosk", 88.5, 42.5, 56, 86);
-      placeProp("recycle_bin", 67.5, 33.5, 68, 56);
-      placeProp("recycle_bin", 102.5, 42.5, 68, 56);
-      placeProp("water_dispenser", 17.5, 11.5, 54, 74);
-      placeProp("water_dispenser", 101.5, 18.5, 54, 74);
-      placeProp("vending", 61.5, 20.5, 58, 78);
-      placeProp("vending", 96.5, 61.5, 58, 78);
-      placeProp("student_easel", 30.5, 50.5, 60, 80);
-      placeProp("student_easel", 51.5, 61.5, 60, 80);
-      placeProp("study_pod", 20.5, 60.5, 76, 72);
-      placeProp("study_pod", 55.5, 14.5, 76, 72);
-      placeProp("plant", 17.5, 27.5, 48, 62);
-      placeProp("plant", 61.5, 53.5, 48, 62);
-      // Open-air ground courtyard trees & box-hedge planters (cols 74..79, clear of CloudStop at 76,40)
-      for (const r of [8.0, 17.5, 29.0, 48.0, 58.0, 68.5]) {
-        placeProp("plaza_tree", 76.8, r, 92, 102);
-      }
-      placeProp("hkdi_hedge_tree", 76.8, 13.0, 76, 100);
-      placeProp("hkdi_hedge_tree", 76.8, 63.0, 76, 100);
-      placeProp("corridor_bench", 76.8, 23.5, 94, 70);
-      placeProp("corridor_bench", 76.8, 53.0, 94, 70);
-    } else if (sc.id === "route1") {
-      // Unified 1/F Podium & Elevated Bridges (112x78): every prop strictly anchored on walkable podium/foyers (ZERO in # voids, ZERO decorative stairs!)
-      placeProp("hkdi_footbridge_arch", 6.0, 56.0, 120, 120);
-      placeProp("hkdi_campus_board", 39.5, 46.5, 56, 94);
-      placeProp("corridor_bench", 42.5, 56.5, 90, 66);
-      placeProp("corridor_bench", 88.5, 37.5, 90, 66);
-      placeProp("corridor_bench", 73.5, 45.5, 90, 66);
-      placeProp("corridor_bench", 96.5, 11.5, 90, 66);
-      placeProp("info_kiosk", 41.5, 42.5, 56, 86);
-      placeProp("info_kiosk", 94.5, 40.5, 56, 86);
-      placeProp("water_dispenser", 47.5, 19.5, 54, 74);
-      placeProp("water_dispenser", 32.5, 45.5, 54, 74);
-      placeProp("vending", 57.5, 42.5, 58, 78);
-      placeProp("vending", 95.5, 19.5, 58, 78);
-      placeProp("recycle_bin", 23.5, 13.5, 68, 56);
-      placeProp("recycle_bin", 65.5, 42.5, 68, 56);
-      placeProp("study_pod", 63.5, 19.5, 76, 72);
-      placeProp("study_pod", 82.5, 33.5, 76, 72);
-      placeProp("student_easel", 17.5, 27.5, 60, 80);
-      placeProp("student_easel", 20.5, 59.5, 60, 80);
-      placeProp("plant", 47.5, 10.5, 48, 62);
-      placeProp("plant", 31.5, 53.5, 48, 62);
-    } else if (sc.id === "floor_2f") {
-      // Unified 2/F North Podium, Link-Bridge & IVE LW2 (112x78)
-      placeProp("plaza_tree", 17.5, 5.5, 86, 96);
-      placeProp("plaza_tree", 49.5, 5.5, 86, 96);
-      placeProp("student_easel", 25.5, 5.5, 60, 80);
-      placeProp("corridor_bench", 33.5, 5.5, 90, 66);
-      placeProp("hkdi_sculpture", 48.5, 29.5, 86, 96);
-      placeProp("info_kiosk", 38.5, 28.5, 56, 86);
-      placeProp("study_pod", 24.5, 21.5, 76, 72);
-      placeProp("study_pod", 54.5, 22.5, 76, 72);
-      placeProp("water_dispenser", 10.5, 21.5, 54, 74);
-      placeProp("recycle_bin", 55.5, 42.5, 68, 56);
-      placeProp("student_easel", 25.5, 36.5, 60, 80);
-      placeProp("hkdi_digital_wall", 74.5, 31.5, 64, 88);
-      placeProp("corridor_bench", 82.5, 31.5, 90, 66);
-      placeProp("corridor_bench", 92.5, 15.5, 90, 66);
-      placeProp("vending", 92.5, 42.5, 58, 78);
-      placeProp("water_dispenser", 92.5, 23.5, 54, 74);
-      placeProp("info_kiosk", 96.5, 49.5, 56, 86);
-      placeProp("plant", 92.5, 56.5, 48, 62);
-    } else if (sc.id === "forest") {
-      // Unified 7/F Tabletop & IVE LW7 (112x78, clear of all enclosed Tower Cores & # lightwells)
-      placeProp("corridor_bench", 56.5, 35.5, 94, 70);
-      placeProp("corridor_bench", 69.5, 31.5, 90, 66);
-      placeProp("corridor_bench", 95.5, 63.5, 90, 66);
-      placeProp("info_kiosk", 41.5, 35.5, 56, 86);
-      placeProp("info_kiosk", 85.5, 32.5, 56, 86);
-      placeProp("study_pod", 26.5, 11.5, 76, 72);
-      placeProp("study_pod", 49.5, 23.5, 76, 72);
-      placeProp("study_pod", 95.5, 15.5, 76, 72);
-      placeProp("student_easel", 13.5, 22.5, 60, 80);
-      placeProp("student_easel", 37.5, 16.5, 60, 80);
-      placeProp("water_dispenser", 29.5, 42.5, 54, 74);
-      placeProp("water_dispenser", 95.5, 31.5, 54, 74);
-      placeProp("recycle_bin", 13.5, 42.5, 68, 56);
-      placeProp("recycle_bin", 89.5, 42.5, 68, 56);
-      placeProp("vending", 60.5, 47.5, 58, 78);
-      placeProp("vending", 95.5, 55.5, 58, 78);
-      placeProp("sofa", 43.5, 48.5, 82, 62);
-      placeProp("plant", 33.5, 49.5, 48, 62);
-      placeProp("plant", 102.5, 36.5, 48, 62);
-    } else if (sc.id === "ridge") {
-      // Unified 8/F Tabletop & IVE LW8 HKIIT HQ (112x78, clear of enclosed Tower Cores, lightwells, spawn 58,37 & cloudStop 63,37)
-      placeProp("corridor_bench", 68.5, 36.5, 94, 70);
-      placeProp("corridor_bench", 13.5, 33.5, 90, 66);
-      placeProp("corridor_bench", 98.5, 22.5, 90, 66);
-      placeProp("corridor_bench", 51.5, 60.5, 90, 66);
-      placeProp("info_kiosk", 52.5, 24.5, 56, 86);
-      placeProp("info_kiosk", 82.5, 37.5, 56, 86);
-      placeProp("study_pod", 60.5, 12.5, 76, 72);
-      placeProp("study_pod", 37.5, 16.5, 76, 72);
-      placeProp("study_pod", 98.5, 14.5, 76, 72);
-      placeProp("student_easel", 13.5, 24.5, 60, 80);
-      placeProp("student_easel", 13.5, 50.5, 60, 80);
-      placeProp("water_dispenser", 29.5, 42.5, 54, 74);
-      placeProp("water_dispenser", 98.5, 30.5, 54, 74);
-      placeProp("recycle_bin", 13.5, 42.5, 68, 56);
-      placeProp("recycle_bin", 89.5, 42.5, 68, 56);
-      placeProp("vending", 64.5, 50.5, 58, 78);
-      placeProp("vending", 97.5, 51.5, 58, 78);
-      placeProp("sofa", 33.5, 49.5, 82, 62);
-      placeProp("hkdi_digital_wall", 45.5, 42.5, 64, 88);
-      placeProp("plant", 64.5, 58.5, 48, 62);
-      placeProp("plant", 97.5, 59.5, 48, 62);
-    } else if (sc.id === "sanctuary") {
-      // Unified 9/F Roof Garden trees, terraces, sculpture & amenities (112x78, strictly outside 4 towers, skylight voids, LW998 & BBQ!)
-      for (const [c, r] of [[6.8, 12.0], [6.8, 22.0], [6.8, 52.0], [6.8, 63.0], [40.5, 8.0], [40.5, 54.0], [40.5, 65.0], [85.5, 52.0], [85.5, 62.0]]) {
-        placeProp("plaza_tree", c, r, 88, 98);
-      }
-      placeProp("corridor_bench", 40.5, 29.5, 92, 68);
-      placeProp("corridor_bench", 40.5, 59.5, 92, 68);
-      placeProp("corridor_bench", 85.5, 44.0, 92, 68);
-      placeProp("hkdi_sculpture", 37.5, 5.5, 86, 96);
-      placeProp("student_easel", 29.5, 5.5, 60, 80);
-      placeProp("cafe_table", 53.5, 23.5, 72, 64);
-      placeProp("cafe_table", 20.5, 28.5, 72, 64);
-      placeProp("info_kiosk", 43.5, 27.5, 56, 86);
-      placeProp("info_kiosk", 90.5, 42.5, 56, 86);
-      placeProp("water_dispenser", 101.5, 8.5, 54, 74);
-      placeProp("recycle_bin", 72.5, 21.5, 68, 56);
-      placeProp("recycle_bin", 82.5, 42.5, 68, 56);
-      placeProp("vending", 66.5, 49.5, 58, 78);
-    } else if (sc.id === "harbor") {
-      // IVE 3/F (LW332 Cloud Innovation Centre corridor)
-      placeProp("info_kiosk", 38.5, 27.5, 54, 82);
-      placeProp("study_pod", 38.5, 11.5, 70, 66);
-      placeProp("water_dispenser", 38.5, 16.5, 50, 70);
-      placeProp("recycle_bin", 38.5, 22.5, 64, 52);
-      placeProp("vending", 38.5, 35.5, 54, 74);
-      placeProp("plant", 38.5, 40.5, 46, 58);
-    } else if (sc.id === "lw4" || sc.id === "lw5" || sc.id === "lw6" || sc.id === "lw6m") {
-      // IVE 4/F–6M/F corridors
-      placeProp("study_pod", 38.5, 11.5, 70, 66);
-      placeProp("water_dispenser", 38.5, 16.5, 50, 70);
-      placeProp("recycle_bin", 38.5, 22.5, 64, 52);
-      placeProp("info_kiosk", 38.5, 27.5, 54, 82);
-      placeProp("vending", 38.5, sc.id === "lw5" ? 37.5 : sc.id === "lw6" ? 39.5 : sc.id === "lw6m" ? 40.5 : 38.5, 54, 74);
-      placeProp("plant", sc.id === "lw5" ? 37.5 : 38.5, sc.id === "lw5" ? 42.5 : sc.id === "lw6" ? 44.5 : sc.id === "lw6m" ? 45.5 : 43.5, 46, 58);
-    } else if (sc.id === "floor_mf_b") {
-      placeProp("info_kiosk", 40.5, 11.5, 54, 82);
-      placeProp("water_dispenser", 35.5, 11.5, 50, 70);
-      placeProp("recycle_bin", 45.5, 11.5, 64, 52);
-      placeProp("plant", 37.5, 24.5, 46, 58);
-    } else if (sc.id === "floor_mf_cd") {
-      placeProp("info_kiosk", 27.5, 18.5, 54, 82);
-      placeProp("study_pod", 47.5, 18.5, 70, 66);
-      placeProp("water_dispenser", 22.5, 23.5, 50, 70);
-      placeProp("recycle_bin", 50.5, 27.5, 64, 52);
-      placeProp("corridor_bench", 22.5, 33.5, 86, 62);
-      placeProp("student_easel", 50.5, 37.5, 58, 76);
-    } else if (sc.id === "floor_mf_ive") {
-      placeProp("info_kiosk", 38.5, 21.5, 54, 82);
-      placeProp("water_dispenser", 38.5, 13.5, 50, 70);
-      placeProp("recycle_bin", 38.5, 34.5, 64, 52);
-      placeProp("vending", 38.5, 39.5, 54, 74);
-      placeProp("plant", 38.5, 44.5, 46, 58);
+    for (const p of sc.props || []) {
+      if (!p || !p.name) continue;
+      drawCampusProp(
+        p.name,
+        (p.col + 0.5) * TILE_SIZE,
+        (p.row + 0.5) * TILE_SIZE,
+        p.maxW || 64,
+        p.maxH || 72,
+        p.withShadow !== false,
+        Boolean(p.flipX)
+      );
     }
   }
 

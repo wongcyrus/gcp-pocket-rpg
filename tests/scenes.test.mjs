@@ -772,3 +772,153 @@ test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickup
   assert.ok(totalExtraNpcs >= 55, `expected >= 55 extra campus NPCs, got ${totalExtraNpcs}`);
   assert.ok(totalPickups >= 90, `expected >= 90 collectible campus itemPickups, got ${totalPickups}`);
 });
+
+test("wall-hugging & non-blocking solid props (sc.props[]) across all 36 scenes: zero mid-corridor vending machines, zero doorway blocks, and 100% BFS reachability WITH solid props blocking", () => {
+  const webRoot = path.resolve(process.cwd(), "web-game");
+  let totalProps = 0;
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const g = sc.grid;
+    assert.ok(Array.isArray(sc.props), `${sid}: sc.props must be an array`);
+    totalProps += sc.props.length;
+
+    // Build exact room interior set + doorway/gate/lift-landing no-adjacent set
+    const roomInteriors = new Set();
+    const doorwayAndGateAdjacent = new Set();
+    const markNoAdj = (c, r) => {
+      for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        doorwayAndGateAdjacent.add(`${c + dc},${r + dr}`);
+      }
+    };
+    for (const rm of sc.rooms || []) {
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+          roomInteriors.add(`${c},${r}`);
+        }
+      }
+      const c1 = rm.col - 1, c2 = rm.col + rm.wCols, r1 = rm.row - 1, r2 = rm.row + rm.hRows;
+      for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+        if (isWalkable(sc, c, r1)) markNoAdj(c, r1);
+        if (isWalkable(sc, c, r2)) markNoAdj(c, r2);
+      }
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        if (isWalkable(sc, c1, r)) markNoAdj(c1, r);
+        if (isWalkable(sc, c2, r)) markNoAdj(c2, r);
+      }
+    }
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) {
+          markNoAdj(c, r);
+        }
+      }
+      if (gt.gateType === "lift" && gt.shaft) {
+        const lp = getShaftLandingPos(sid, gt.shaft);
+        markNoAdj(lp.col, lp.row);
+      }
+    }
+
+    // Build exact reserved tiles (spawn, iveSpawn, cloudStop, landmarks, all NPCs, all itemPickups)
+    const reserved = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    if (sc.iveSpawn) reserved.add(`${sc.iveSpawn.col},${sc.iveSpawn.row}`);
+    if (sc.cloudStop) reserved.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const lm of sc.gcpLandmarks || []) reserved.add(`${lm.col},${lm.row}`);
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) reserved.add(`${npc.col},${npc.row}`);
+    for (const it of sc.itemPickups || []) reserved.add(`${it.col},${it.row}`);
+
+    const propCoords = new Set();
+    const solidProps = new Set();
+
+    for (const p of sc.props) {
+      assert.ok(Number.isInteger(p.col) && Number.isInteger(p.row), `${sid}: prop '${p.name}' must use integer (col,row), got (${p.col},${p.row})`);
+      assert.equal(typeof p.solid, "boolean", `${sid}: prop '${p.name}' at (${p.col},${p.row}) must declare boolean solid`);
+      assert.ok(p.maxW > 0 && p.maxH > 0, `${sid}: prop '${p.name}' missing positive maxW/maxH`);
+      assert.notEqual(p.name, "hkdi_podium_stairs", `${sid}: decorative hkdi_podium_stairs prop is forbidden`);
+
+      const spritePath = path.join(webRoot, "assets", "campus-sprites", `${p.name}.png`);
+      assert.ok(fs.existsSync(spritePath), `${sid}: missing prop sprite ${p.name}.png on disk`);
+
+      const k = `${p.col},${p.row}`;
+      const ch = g[p.row]?.[p.col];
+      assert.ok(isWalkable(sc, p.col, p.row) && ch !== "G", `${sid}: prop '${p.name}' at (${p.col},${p.row}) tile='${ch}' must sit on walkable non-gate tile`);
+      assert.ok(!roomInteriors.has(k), `${sid}: exterior/corridor prop '${p.name}' at (${p.col},${p.row}) must NOT sit inside a room interior`);
+      assert.ok(!reserved.has(k), `${sid}: prop '${p.name}' at (${p.col},${p.row}) overlaps spawn/iveSpawn/cloudStop/landmark/NPC/pickup`);
+      assert.ok(!propCoords.has(k), `${sid}: duplicate prop overlap at (${p.col},${p.row})`);
+      propCoords.add(k);
+
+      if (p.solid) {
+        assert.ok(
+          !doorwayAndGateAdjacent.has(k),
+          `${sid}: solid prop '${p.name}' at (${p.col},${p.row}) sits on or adjacent to a room doorway, gate, or lift landing!`
+        );
+        solidProps.add(k);
+      }
+
+      // Mandatory indoor wall-hugging check: every indoor (!outdoor) prop MUST touch at least one orthogonal '=' wall!
+      if (!p.outdoor) {
+        const touchesWall =
+          g[p.row - 1]?.[p.col] === "=" ||
+          g[p.row + 1]?.[p.col] === "=" ||
+          g[p.row]?.[p.col - 1] === "=" ||
+          g[p.row]?.[p.col + 1] === "=";
+        assert.ok(
+          touchesWall,
+          `${sid}: indoor prop '${p.name}' at (${p.col},${p.row}) floats mid-corridor (must be orthogonally adjacent to a '=' wall)!`
+        );
+      }
+    }
+
+    // Full BFS reachability WITH all solid props treated as impassable!
+    const canStep = (c, r) => isWalkable(sc, c, r) && !solidProps.has(`${c},${r}`);
+    const seen = new Set();
+    const q = [[sc.spawn.col, sc.spawn.row]];
+    seen.add(`${sc.spawn.col},${sc.spawn.row}`);
+    while (q.length > 0) {
+      const [c, r] = q.shift();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr, nk = `${nc},${nr}`;
+        if (!seen.has(nk) && canStep(nc, nr)) {
+          seen.add(nk);
+          q.push([nc, nr]);
+        }
+      }
+    }
+
+    if (sc.iveSpawn) {
+      assert.ok(seen.has(`${sc.iveSpawn.col},${sc.iveSpawn.row}`), `${sid}: solid props blocked path to iveSpawn!`);
+    }
+    if (sc.cloudStop) {
+      assert.ok(seen.has(`${sc.cloudStop.col},${sc.cloudStop.row}`), `${sid}: solid props blocked path to cloudStop!`);
+    }
+    for (const lm of sc.gcpLandmarks || []) {
+      assert.ok(seen.has(`${lm.col},${lm.row}`), `${sid}: solid props blocked path to landmark ${lm.id}!`);
+    }
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) {
+      assert.ok(seen.has(`${npc.col},${npc.row}`), `${sid}: solid props blocked path to NPC '${npc.name}'!`);
+    }
+    for (const it of sc.itemPickups || []) {
+      assert.ok(seen.has(`${it.col},${it.row}`), `${sid}: solid props blocked path to itemPickup '${it.id}'!`);
+    }
+    for (const gt of sc.gates || []) {
+      let anyReachable = false;
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) {
+          if (seen.has(`${c},${r}`)) anyReachable = true;
+        }
+      }
+      assert.ok(anyReachable, `${sid}: solid props blocked path to gate '${gt.label}'!`);
+    }
+    for (const rm of sc.rooms || []) {
+      let anyReachable = false;
+      for (let r = rm.row; r < rm.row + rm.hRows && !anyReachable; r++) {
+        for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+          if (seen.has(`${c},${r}`)) { anyReachable = true; break; }
+        }
+      }
+      assert.ok(anyReachable, `${sid}: solid props blocked path into room '${rm.code}'!`);
+    }
+  }
+
+  assert.ok(totalProps >= 150, `expected >= 150 audited campus props across scenes, got ${totalProps}`);
+});
