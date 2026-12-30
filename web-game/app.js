@@ -5513,7 +5513,7 @@ terraform init && terraform apply -auto-approve`;
       // Unified 1/F Podium & Elevated Bridges: every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
       placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
       placeProp("hkdi_podium_stairs", 28.8, 35.6, 100, 100);
-      placeProp("hkdi_campus_board", 25.4, 30.4, 52, 90);
+      placeProp("hkdi_campus_board", 26.5, 31.4, 52, 90);
       placeProp("corridor_bench", 28.8, 39.2, 88, 64);
       placeProp("corridor_bench", 59.0, 25.0, 88, 64);
     } else if (sc.id === "forest") {

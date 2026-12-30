@@ -348,9 +348,9 @@ def render_floor_layer(spec: dict, scenes: dict, target_size: tuple[int, int], o
         paste_fit(canvas, render_single_scene_tight(scenes["f2_c"], overlay_mode=overlay_mode), box(0.32, 0.56, 0.53, 0.96), overlay_mode)
 
     elif mode == "mf":
-        # M/F: Tower B (NE HKDI), Tower C/D (South HKDI), IVE M/F (East)
-        paste_fit(canvas, render_single_scene_tight(scenes["floor_mf_b"], overlay_mode=overlay_mode), box(0.04, 0.04, 0.68, 0.44), overlay_mode)
-        paste_fit(canvas, render_single_scene_tight(scenes["floor_mf_cd"], overlay_mode=overlay_mode), box(0.04, 0.50, 0.68, 0.98), overlay_mode)
+        # M/F: Tower B compact NE block (right of VTC Auditorium void), Tower C/D (South HKDI), IVE M/F (East)
+        paste_fit(canvas, render_single_scene_tight(scenes["floor_mf_b"], overlay_mode=overlay_mode), box(0.44, 0.04, 0.70, 0.45), overlay_mode)
+        paste_fit(canvas, render_single_scene_tight(scenes["floor_mf_cd"], overlay_mode=overlay_mode), box(0.14, 0.50, 0.66, 0.96), overlay_mode)
         paste_fit(canvas, render_single_scene_tight(scenes["floor_mf_ive"], overlay_mode=overlay_mode), box(0.72, 0.02, 0.99, 0.98), overlay_mode)
 
     elif mode == "towers":

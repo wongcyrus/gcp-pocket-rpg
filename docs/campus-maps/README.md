@@ -8,10 +8,18 @@ Deterministic offline architectural blueprints exported directly from [`web-game
 
 ## Master Overview Contact Sheets
 
+- [Official Source vs Game Architecture Overlay Diff (All 13 Floors)](./OVERVIEW_SOURCE_VS_GAME_OVERLAY.png)
 - [Unified 6 Connected Floors (G/F, 1/F, 2/F, 7/F, 8/F, 9/F)](./OVERVIEW_UNIFIED_6_FLOORS.png)
 - [All 36 Floors Master Contact Sheet](./OVERVIEW_ALL_36_FLOORS.png)
 - [HKDI 24 Independent Floors (M/F, 2C–6D, 10A–10D)](./OVERVIEW_HKDI_24_INDEPENDENT.png)
 - [IVE (LWL) / HKIIT 6 Independent Floors (M/F, LW3–LW6M)](./OVERVIEW_IVE_6_INDEPENDENT.png)
+
+### Official Source vs Game Overlay Diff Preview (All 13 Floors)
+
+![Source vs Game Architectural Overlay Diff](./OVERVIEW_SOURCE_VS_GAME_OVERLAY.png)
+
+Individual 3-panel 1920×660 comparisons live in [`comparisons/`](./comparisons/):
+[`01_GF`](./comparisons/compare_01_GF.png) · [`02_MF`](./comparisons/compare_02_MF.png) · [`03_1F`](./comparisons/compare_03_1F.png) · [`04_2F`](./comparisons/compare_04_2F.png) · [`05_3F`](./comparisons/compare_05_3F.png) · [`06_4F`](./comparisons/compare_06_4F.png) · [`07_5F`](./comparisons/compare_07_5F.png) · [`08_6F`](./comparisons/compare_08_6F.png) · [`09_6MF`](./comparisons/compare_09_6MF.png) · [`10_7F`](./comparisons/compare_10_7F.png) · [`11_8F`](./comparisons/compare_11_8F.png) · [`12_9F`](./comparisons/compare_12_9F.png) · [`13_10F`](./comparisons/compare_13_10F.png)
 
 ### Unified 6 Connected Floors Preview
 
