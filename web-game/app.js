@@ -4538,12 +4538,11 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "E") {
-      // Clean seamless campus floor under the freestanding transparent Sky Escalator sprite (zero ground stripes!)
-      const escFloor = sc.id === "cloudstarter" ? "floor_plaza" : "floor_corridor";
-      if (drawCampusTileImg(escFloor, dx, dy, c, r)) {
+      // Clean seamless terrazzo corridor floor under freestanding transparent Sky Escalator sprite (zero diagonal paver zigzag or stripes!)
+      if (drawCampusTileImg("floor_corridor", dx, dy, c, r)) {
         return;
       }
-      ctx.fillStyle = sc.id === "cloudstarter" ? "#cbd5e1" : "#e2e8f0";
+      ctx.fillStyle = "#e2e8f0";
       ctx.fillRect(dx, dy, S, S);
       return;
     }
@@ -5199,14 +5198,14 @@ terraform init && terraform apply -auto-approve`;
       // G/F Plaza: MTR Exit A2 canopy, King Ling Rd monoliths, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
       placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
       placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
-      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D (Tower A directly above G/F Sky Escalator Stage 1!)
-      placeProp("tower_letter_a", 13.0, 23.0, 60, 84);
+      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D (Tower A directly above G/F Sky Escalator; Tower D at Entrance D between D001 & D002!)
+      placeProp("tower_letter_a", 13.0, 22.8, 60, 84);
       placeProp("tower_letter_b", 31.2, 23.6, 58, 82);
       placeProp("tower_letter_c", 31.2, 28.4, 58, 82);
-      placeProp("tower_letter_d", 8.4, 28.6, 58, 82);
-      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 12..14)
-      placeProp("hkdi_green_umbrella", 20.6, 24.0, 96, 94);
-      placeProp("hkdi_campus_board", 24.6, 24.4, 54, 96);
+      placeProp("tower_letter_d", 18.0, 28.8, 58, 82);
+      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 11..13)
+      placeProp("hkdi_green_umbrella", 22.2, 24.0, 96, 94);
+      placeProp("hkdi_campus_board", 25.4, 24.4, 54, 96);
       // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of col 36 hallway, B002 door & Tower B lift)
       placeProp("hkdi_digital_wall", 38.2, 23.6, 66, 92);
       placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
@@ -5222,12 +5221,11 @@ terraform init && terraform apply -auto-approve`;
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
       placeProp("corridor_bench", 41.5, 28.2, 92, 68);
     } else if (sc.id === "route1") {
-      // 1/F Podium & Elevated Bridges: every prop strictly anchored on solid tower decks/bridges (zero props floating in # atrium void!)
-      placeProp("hkdi_footbridge_arch", 5.5, 31.2, 108, 108);
-      placeProp("hkdi_green_umbrella", 10.2, 30.8, 86, 84);
-      placeProp("hkdi_podium_stairs", 29.0, 35.8, 102, 102);
-      placeProp("hkdi_campus_board", 31.6, 19.4, 52, 90);
-      placeProp("corridor_bench", 36.2, 26.8, 88, 64);
+      // 1/F Podium & Elevated Bridges: every prop strictly anchored on grey walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
+      placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
+      placeProp("hkdi_podium_stairs", 28.8, 35.6, 100, 100);
+      placeProp("hkdi_campus_board", 25.4, 30.4, 52, 90);
+      placeProp("corridor_bench", 28.8, 39.2, 88, 64);
       placeProp("corridor_bench", 59.0, 25.0, 88, 64);
     } else if (sc.id === "forest") {
       // 7/F Tabletop corridor bench (clear of Tower C lift at 43,22)
@@ -5404,14 +5402,14 @@ terraform init && terraform apply -auto-approve`;
         maxY = Math.max(maxY, (eg.row + eg.h) * TILE_SIZE);
       }
       const escCx = (minX + maxX) / 2;
-      const escCy = (minY + maxY) / 2 - 6;
+      const escCy = (minY + maxY) / 2 - 4;
       const isMultiStage = escClusters.length > 1;
       drawCampusProp(
         "escalator",
         escCx,
         escCy,
-        cluster.length > 1 ? 216 : isMultiStage ? 182 : 196,
-        cluster.length > 1 ? 196 : isMultiStage ? 172 : 184,
+        cluster.length > 1 ? 216 : isMultiStage ? 156 : 192,
+        cluster.length > 1 ? 196 : isMultiStage ? 148 : 180,
         true
       );
     }
@@ -5995,6 +5993,19 @@ terraform init && terraform apply -auto-approve`;
               <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
             </button>
             <div class="lift-void-cell">IVE ends 9/F</div>
+          </div>`;
+        }
+        if (row.span === "split") {
+          const hkdiCur = state.currentScene === row.hkdiSceneId;
+          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId);
+          const iveCur = state.currentScene === row.iveSceneId;
+          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId);
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
+              <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
+            </button>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
           </div>`;
         }
         if (row.span === "ive_only") {

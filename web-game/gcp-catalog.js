@@ -448,6 +448,8 @@ export function getServiceIconPath(svcKey) {
 
 export const SCENE_GCP_META = Object.freeze({
   cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · G/F", gcpServicesLabel: "A004 綜藝館 · B004 多媒體娛樂 · D001 展館 · LW007 Food+" },
+  floor_mf_hkdi: { icon: "./assets/gcp-icons/compute.svg", gcpZone: "HKDI · M/F 閣樓 (無天橋)", gcpServicesLabel: "AM09 放映室 · BM06–09 多媒體/辦公 · DM11 企業中心" },
+  floor_mf_ive: { icon: "./assets/gcp-icons/iam.svg", gcpZone: "IVE (LWL) · M/F 閣樓 (無天橋)", gcpServicesLabel: "LWM08 會議室 · LWM09 校務/院長室 · LWM09g FSO" },
   route1: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI & IVE (LWL) · 1/F", gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋" },
   f2_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 2/F (獨立四方柱)", gcpServicesLabel: "A216 環迴聲 · A217 錄音 · A219–220 音樂" },
   f2_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 2/F (獨立四方柱)", gcpServicesLabel: "B217 數碼特效 VFX · B218 放映室" },

@@ -32,8 +32,8 @@ function reachableFrom(sc, startCol, startRow) {
   return seen;
 }
 
-test("all 31 HKDI & IVE (LWL) single-floor scenes (incl. 2A/2B/2C↔LW2/2D & 3A–6D/LW3–LW6M) have valid grids, full BFS reachability, and ZERO air gates", () => {
-  assert.equal(SCENE_ORDER.length, 31);
+test("all 33 HKDI & IVE (LWL) single-floor scenes (incl. M/F HKDI/IVE, 2A–6D & LW3–LW6M) have valid grids, full BFS reachability, and ZERO air gates", () => {
+  assert.equal(SCENE_ORDER.length, 33);
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(sc, `Missing scene ${sid}`);
@@ -202,17 +202,26 @@ test("vertical lift shaft rules strictly forbid jumping horizontally between ind
   assert.equal(canLiftReachScene("harbor", "f3_a"), false);
   assert.equal(canLiftReachScene("harbor", "floor_10f"), false);
 
-  // From connected floors (G/F, 1/F, 7/F, 8/F, 9/F): can choose any pillar lift!
+  // From connected floors (G/F, 1/F, 7/F, 8/F, 9/F): can choose any pillar lift (incl. M/F)!
   for (const hub of ["cloudstarter", "route1", "forest", "ridge", "sanctuary"]) {
+    assert.equal(canLiftReachScene(hub, "floor_mf_hkdi"), true);
+    assert.equal(canLiftReachScene(hub, "floor_mf_ive"), true);
     assert.equal(canLiftReachScene(hub, "f3_a"), true);
     assert.equal(canLiftReachScene(hub, "f3_b"), true);
     assert.equal(canLiftReachScene(hub, "f3_c"), true);
     assert.equal(canLiftReachScene(hub, "f3_d"), true);
     assert.equal(canLiftReachScene(hub, "harbor"), true);
   }
+  // M/F split isolation: HKDI M/F <-> IVE M/F cannot jump horizontally!
+  assert.equal(canLiftReachScene("floor_mf_hkdi", "floor_mf_ive"), false);
+  assert.equal(canLiftReachScene("floor_mf_ive", "floor_mf_hkdi"), false);
+  assert.equal(canLiftReachScene("f3_a", "floor_mf_hkdi"), true);
+  assert.equal(canLiftReachScene("f3_a", "floor_mf_ive"), false);
+  assert.equal(canLiftReachScene("harbor", "floor_mf_ive"), true);
+  assert.equal(canLiftReachScene("harbor", "floor_mf_hkdi"), false);
 });
 
-test("all 228 rooms have intact 4-sided walls, zero overlaps, wall-recessed lift cores, and solid 9/F tennis net", () => {
+test("all 239 rooms have intact 4-sided walls, zero overlaps, wall-recessed lift cores, and solid 9/F tennis net", () => {
   const isWall = (ch) => ch === "=" || ch === "#";
   let totalRooms = 0;
 
@@ -288,9 +297,15 @@ test("all 228 rooms have intact 4-sided walls, zero overlaps, wall-recessed lift
     }
   }
 
-  assert.equal(totalRooms, 228, `expected 228 rooms across 31 scenes, got ${totalRooms}`);
+  assert.equal(totalRooms, 239, `expected 239 rooms across 33 scenes, got ${totalRooms}`);
 
-  // 4. 9/F & 10/F have all 4 symmetric corner tower blocks (A, B, C, D)
+  // 4. M/F split scenes & 9/F + 10/F 4 symmetric corner tower blocks (A, B, C, D)
+  for (const code of ["AM09", "BM06", "BM07", "BM08", "BM09", "DM11"]) {
+    assert.ok(SCENES.floor_mf_hkdi.rooms.some((r) => r.code === code), `HKDI M/F must include ${code}`);
+  }
+  for (const code of ["LWM08", "LWM09", "LWM09b", "LWM09g", "LWM09k"]) {
+    assert.ok(SCENES.floor_mf_ive.rooms.some((r) => r.code === code), `IVE M/F must include ${code}`);
+  }
   assert.ok(SCENES.sanctuary.rooms.some((r) => r.code === "A9F" && r.tower === "A"), "9/F must include Tower A (A9F)");
   assert.ok(SCENES.floor_10f.rooms.some((r) => r.code === "A10F" && r.tower === "A"), "10/F must include Tower A (A10F)");
 
