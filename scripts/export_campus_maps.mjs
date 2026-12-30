@@ -175,6 +175,8 @@ function buildHtmlAtlas(orderedScenes) {
         gateType: g.gateType || "lift",
         label: g.label || "",
         targetScene: g.targetScene,
+        facing: g.facing || "south",
+        shaft: g.shaft || null,
         col: g.col,
         row: g.row,
       })),
@@ -706,7 +708,8 @@ function renderCards() {
       const gt = g.gateType || "lift";
       const tgt = sceneById[g.targetScene];
       const tgtLabel = tgt ? ((tgt.building === "BOTH" ? "Unified" : tgt.building) + " " + tgt.floorCode) : g.targetScene;
-      return \`<button class="portal-chip \${gt}" onclick="jumpToScene('\${g.targetScene}')" title="Jump to \${escapeHtml(tgt ? tgt.name : g.targetScene)}">\${escapeHtml(g.label || gt.toUpperCase())} → \${escapeHtml(tgtLabel)}</button>\`;
+      const faceArrow = gt === "lift" && g.facing ? ({ north: " ↑N", south: " ↓S", east: " →E", west: " ←W" }[g.facing] || "") : "";
+      return \`<button class="portal-chip \${gt}" onclick="jumpToScene('\${g.targetScene}')" title="Jump to \${escapeHtml(tgt ? tgt.name : g.targetScene)}\${faceArrow ? " (Door facing " + g.facing + ")" : ""}">\${escapeHtml(g.label || gt.toUpperCase())}\${faceArrow} → \${escapeHtml(tgtLabel)}</button>\`;
     }).join("");
     const roomsHtml = sc.rooms.map(r => \`<span class="room-chip"><b>\${escapeHtml(r.code)}</b>\${r.title ? " " + escapeHtml(r.title) : ""}</span>\`).join("");
     return \`<article class="floor-card" id="card-\${sc.id}">

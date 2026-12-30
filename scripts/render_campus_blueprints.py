@@ -349,6 +349,7 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
         px0 = max(rx0 + 2, cx_room - plate_w // 2)
         py0 = max(ry0 + 1, ty_start - 4)
         draw.rounded_rectangle([px0, py0, px0 + plate_w, py0 + plate_h], radius=4, fill=(255, 255, 255))
+        placed_pills.append((px0, py0, px0 + plate_w, py0 + plate_h))
 
         draw.text((cx_room - cw_t // 2, ty_start), code_txt, font=f_code, fill=(15, 23, 42))
         if show_title:
@@ -419,18 +420,49 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
         gy1 = gy0 + gh
 
         draw.rectangle([gx0, gy0, gx1, gy1], fill=st["bg"], outline=st["border"], width=2)
-        tag_short = {"lift": "L", "escalator": "E", "stairs": "S", "bridge": "B", "courtyard": "P"}[kind]
-        tw_s, th_s = text_size(draw, tag_short, f_gate)
-        draw.text(((gx0 + gx1 - tw_s) // 2, (gy0 + gy1 - th_s) // 2), tag_short, font=f_gate, fill=(255, 255, 255))
+        facing = (g.get("facing") or "south").lower()
+        gcx = (gx0 + gx1) // 2
+        gcy = (gy0 + gy1) // 2
+
+        if kind == "lift":
+            # Thick dark backing wall opposite facing + glowing threshold on facing edge + crisp vector chevron
+            bar = 4
+            if facing == "south":
+                draw.rectangle([gx0 + 1, gy0 + 1, gx1 - 1, gy0 + bar], fill=(15, 23, 42))
+                draw.line([(gx0 + 2, gy1 - 1), (gx1 - 2, gy1 - 1)], fill=(125, 211, 252), width=3)
+                tri = [(gcx - 6, gcy - 2), (gcx + 6, gcy - 2), (gcx, gcy + 6)]
+            elif facing == "north":
+                draw.rectangle([gx0 + 1, gy1 - bar, gx1 - 1, gy1 - 1], fill=(15, 23, 42))
+                draw.line([(gx0 + 2, gy0 + 1), (gx1 - 2, gy0 + 1)], fill=(125, 211, 252), width=3)
+                tri = [(gcx - 6, gcy + 2), (gcx + 6, gcy + 2), (gcx, gcy - 6)]
+            elif facing == "east":
+                draw.rectangle([gx0 + 1, gy0 + 1, gx0 + bar, gy1 - 1], fill=(15, 23, 42))
+                draw.line([(gx1 - 1, gy0 + 2), (gx1 - 1, gy1 - 2)], fill=(125, 211, 252), width=3)
+                tri = [(gcx - 2, gcy - 6), (gcx - 2, gcy + 6), (gcx + 6, gcy)]
+            else:  # west
+                draw.rectangle([gx1 - bar, gy0 + 1, gx1 - 1, gy1 - 1], fill=(15, 23, 42))
+                draw.line([(gx0 + 1, gy0 + 2), (gx0 + 1, gy1 - 2)], fill=(125, 211, 252), width=3)
+                tri = [(gcx + 2, gcy - 6), (gcx + 2, gcy + 6), (gcx - 6, gcy)]
+            draw.polygon(tri, fill=(255, 255, 255))
+        else:
+            tag_short = {"escalator": "E", "stairs": "S", "bridge": "B", "courtyard": "P"}[kind]
+            tw_s, th_s = text_size(draw, tag_short, f_gate)
+            draw.text(((gx0 + gx1 - tw_s) // 2, (gy0 + gy1 - th_s) // 2), tag_short, font=f_gate, fill=(255, 255, 255))
 
         label = clean_gate_label(g, scene_lookup)
         lw, lh = text_size(draw, label, f_gate)
         pw_p = lw + 10
         ph_p = lh + 6
-        gcx = (gx0 + gx1) // 2
-        gcy = (gy0 + gy1) // 2
 
-        candidates = [
+        # Prefer placing callout pill on the door-facing side first
+        by_facing = {
+            "south": (gcx - pw_p // 2, gy1 + 4),
+            "north": (gcx - pw_p // 2, gy0 - ph_p - 4),
+            "east":  (gx1 + 6, gcy - ph_p // 2),
+            "west":  (gx0 - pw_p - 6, gcy - ph_p // 2),
+        }
+        primary_order = [by_facing[facing]] if kind == "lift" and facing in by_facing else []
+        candidates = primary_order + [
             (gcx - pw_p // 2, gy1 + 4),
             (gcx - pw_p // 2, gy0 - ph_p - 4),
             (gx1 + 6, gcy - ph_p // 2),
@@ -495,11 +527,11 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
     lx += 10
     for key in ("lift", "escalator", "stairs"):
         st = PORTAL_STYLES[key]
-        tag = st["tag"]
+        tag = "LIFT (Dir)" if key == "lift" else st["tag"]
         tw_p, _ = text_size(draw, tag, f_leg_b)
         draw.rounded_rectangle([lx, ly - 1, lx + tw_p + 10, ly + 17], radius=4, fill=st["bg"], outline=st["border"], width=1)
         draw.text((lx + 5, ly + 1), tag, font=f_leg_b, fill=(255, 255, 255))
-        lx += tw_p + 16
+        lx += tw_p + 14
 
     # Split line + Spawn legend
     draw.line([(lx + 2, ly + 2), (lx + 2, ly + 15)], fill=(219, 39, 119), width=2)

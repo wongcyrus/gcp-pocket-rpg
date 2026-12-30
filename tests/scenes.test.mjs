@@ -408,16 +408,34 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
       }
     }
 
-    // 3. Every Lift gate (excluding Sky Escalators, Stairs, Bridges & Courtyards) sits flush against solid north wall tiles (= or #)
+    // 3. Every Lift gate (excluding Sky Escalators, Stairs, Bridges & Courtyards) has explicit `facing`
+    //    and sits flush against solid backing wall tiles (= or #) on the OPPOSITE side of `gate.facing`:
+    //      south -> north wall (row - 1), north -> south wall (row + h), east -> west wall (col - 1), west -> east wall (col + w)
     for (const gate of sc.gates || []) {
       const gt = gate.gateType || "";
       if (gt === "escalator" || gt === "stairs" || gt === "bridge" || gt === "courtyard") continue;
       if (/ESCALATOR|天梯|STAIRS|樓梯|天橋|BRIDGE|廣場|COURTYARD/i.test(gate.label || "")) continue;
-      for (let c = gate.col; c < gate.col + gate.w; c++) {
-        assert.ok(
-          isWall(g[gate.row - 1]?.[c]),
-          `${sid}: lift gate '${gate.label}' at (${gate.col},${gate.row}) is not flush against a north wall at col ${c}`
-        );
+      const facing = gate.facing || "south";
+      assert.ok(
+        ["north", "south", "east", "west"].includes(gate.facing),
+        `${sid}: lift gate '${gate.label}' at (${gate.col},${gate.row}) must declare explicit facing (north/south/east/west)`
+      );
+      if (facing === "south") {
+        for (let c = gate.col; c < gate.col + gate.w; c++) {
+          assert.ok(isWall(g[gate.row - 1]?.[c]), `${sid}: south-facing lift '${gate.label}' at (${gate.col},${gate.row}) missing north wall at (${c},${gate.row - 1})`);
+        }
+      } else if (facing === "north") {
+        for (let c = gate.col; c < gate.col + gate.w; c++) {
+          assert.ok(isWall(g[gate.row + gate.h]?.[c]), `${sid}: north-facing lift '${gate.label}' at (${gate.col},${gate.row}) missing south wall at (${c},${gate.row + gate.h})`);
+        }
+      } else if (facing === "east") {
+        for (let r = gate.row; r < gate.row + gate.h; r++) {
+          assert.ok(isWall(g[r]?.[gate.col - 1]), `${sid}: east-facing lift '${gate.label}' at (${gate.col},${gate.row}) missing west wall at (${gate.col - 1},${r})`);
+        }
+      } else if (facing === "west") {
+        for (let r = gate.row; r < gate.row + gate.h; r++) {
+          assert.ok(isWall(g[r]?.[gate.col + gate.w]), `${sid}: west-facing lift '${gate.label}' at (${gate.col},${gate.row}) missing east wall at (${gate.col + gate.w},${r})`);
+        }
       }
     }
   }
@@ -504,15 +522,19 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
     }
   }
 
-  // On G/F (cloudstarter): ALL 5 shafts MUST sit inside their indoor lobbies (ZERO HKDI lifts on outdoor boulevard rows 23..29!)
+  // On G/F (cloudstarter): EXACTLY 5 single directional lifts (1 per shaft: A east, B south, C north, D east, LW south)
+  // and ZERO HKDI lifts on outdoor boulevard (rows 23..29)!
   const gf = SCENES.cloudstarter;
-  for (const gate of gf.gates || []) {
-    if (gate.gateType === "escalator") continue;
+  const gfLifts = (gf.gates || []).filter((g) => g.gateType !== "escalator");
+  assert.equal(gfLifts.length, 5, `G/F must have exactly 5 single directional lifts (1 per shaft), got ${gfLifts.length}`);
+  const expectedGfFacing = { A: "east", B: "south", C: "north", D: "east", LW: "south" };
+  for (const gate of gfLifts) {
+    assert.equal(gate.facing, expectedGfFacing[gate.shaft], `G/F Shaft ${gate.shaft} must face ${expectedGfFacing[gate.shaft]}`);
     if (gate.shaft === "LW") {
       assert.ok(gate.col >= 55, `G/F IVE lift '${gate.label}' at col ${gate.col} must be inside IVE building (col >= 55)`);
     } else {
       assert.ok(
-        gate.row <= 21 || gate.row >= 31,
+        gate.row <= 21 || gate.row >= 30,
         `G/F HKDI Shaft ${gate.shaft} lift '${gate.label}' at (${gate.col},${gate.row}) MUST be inside indoor tower lobby, NOT on outdoor boulevard (rows 23..29)!`
       );
     }

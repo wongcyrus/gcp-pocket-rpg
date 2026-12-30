@@ -5225,16 +5225,16 @@ terraform init && terraform apply -auto-approve`;
       // G/F Plaza: MTR Exit A2 canopy, King Ling Rd monoliths, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
       placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
       placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
-      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D (Tower A directly above G/F Sky Escalator; Tower D at Entrance D between D001 & D002!)
-      placeProp("tower_letter_a", 13.0, 23.2, 60, 84);
-      placeProp("tower_letter_b", 31.2, 23.6, 58, 82);
-      placeProp("tower_letter_c", 31.2, 28.4, 58, 82);
-      placeProp("tower_letter_d", 18.0, 28.8, 58, 82);
+      // Iconic giant 3D white standing Tower Letters aligned right at Entrance A, Entrance B, Entrance C, and Entrance D!
+      placeProp("tower_letter_a", 12.5, 23.2, 60, 84);
+      placeProp("tower_letter_b", 39.5, 23.3, 58, 82);
+      placeProp("tower_letter_c", 40.5, 28.4, 58, 82);
+      placeProp("tower_letter_d", 19.0, 28.8, 58, 82);
       // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 11..13)
       placeProp("hkdi_green_umbrella", 22.2, 24.0, 96, 94);
       placeProp("hkdi_campus_board", 25.4, 24.4, 54, 96);
-      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of doorways, lifts & East Courtyard portal)
-      placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
+      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of Entrance B/C & lifts)
+      placeProp("hkdi_digital_wall", 33.5, 28.2, 66, 92);
       placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
       // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
       for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
@@ -5245,7 +5245,7 @@ terraform init && terraform apply -auto-approve`;
       // HK 3-color recycling benches in open courtyard & Design Boulevard
       placeProp("corridor_bench", 51.4, 18.2, 92, 68);
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
-      placeProp("corridor_bench", 41.5, 28.2, 92, 68);
+      placeProp("corridor_bench", 44.2, 28.2, 92, 68);
     } else if (sc.id === "route1") {
       // Unified 1/F Podium & Elevated Bridges: every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
       placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
@@ -5311,94 +5311,170 @@ terraform init && terraform apply -auto-approve`;
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
 
-    // 3. Floor Transfer Portals (Freestanding Transparent Sky Escalator 天梯 & Twin Paired Wall-Recessed Elevator Banks 兩部電梯一對)
-    const drawTwinElevatorBank = (gx, gy, gw, gh) => {
-      const bankW = Math.min(Math.max(gw - 4, 128), 168);
-      const bankH = Math.min(Math.max(gh - 6, 74), 86);
-      const bx = Math.round(gx + (gw - bankW) / 2);
-      const by = Math.round(gy + (gh - bankH) / 2 - 2);
-      const pillarW = 12;
-      const padX = 4;
-      const topLintelH = 7;
-      const carW = Math.floor((bankW - padX * 2 - pillarW) / 2);
-      const carH = bankH - topLintelH - 3;
+    // 3. Floor Transfer Portals (Freestanding Transparent Sky Escalator 天梯 & Single Directional Wall-Recessed Elevators 電梯)
+    const drawSingleElevator = (gx, gy, gw, gh, facing = "south") => {
+      const dir = facing === "north" || facing === "east" || facing === "west" ? facing : "south";
+      const elevImg = getImg("./assets/campus-sprites/elevator_doors.png");
+      const boxW = Math.min(Math.max(gw - 6, 74), 96);
+      const boxH = Math.min(Math.max(gh - 6, 74), 88);
+      const bx = Math.round(gx + (gw - boxW) / 2);
+      const by = Math.round(gy + (gh - boxH) / 2 - 2);
 
       ctx.save();
-      // Subtle floor threshold shadow directly under the recessed twin elevator bank
-      ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
-      ctx.fillRect(bx + 2, by + bankH - 1, bankW - 4, 5);
-
-      // Crisp HKDI/IVE architectural white wall recess housing (ZERO blue box!)
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(bx, by, bankW, bankH);
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(bx + 0.5, by + 0.5, bankW - 1, bankH - 1);
-      // Top cornice bevel line
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(bx + 1, by + 1, bankW - 2, topLintelH - 2);
-
-      // Two recessed brushed-steel elevator doors side-by-side (left car + right car)
-      const leftCarX = bx + padX;
-      const rightCarX = bx + padX + carW + pillarW;
-      const carY = by + topLintelH;
-      const elevImg = getImg("./assets/campus-sprites/elevator_doors.png");
-      for (const cxPos of [leftCarX, rightCarX]) {
-        // Dark recessed alcove frame behind each brushed-steel door
+      if (dir === "south") {
+        // Recessed into north wall, doors opening SOUTH (▼)
+        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+        ctx.fillRect(bx + 2, by + boxH - 1, boxW - 4, 5);
+        // Clean architectural white frame
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+        // Brushed-steel single elevator doors
+        const carW = boxW - 20;
+        const carH = boxH - 12;
+        const carX = bx + 6;
+        const carY = by + 9;
         ctx.fillStyle = "#334155";
-        ctx.fillRect(cxPos - 1, carY - 1, carW + 2, carH + 2);
+        ctx.fillRect(carX - 1, carY - 1, carW + 2, carH + 2);
         if (elevImg) {
-          ctx.drawImage(elevImg, cxPos, carY, carW, carH);
+          ctx.drawImage(elevImg, carX, carY, carW, carH);
         } else {
           ctx.fillStyle = "#94a3b8";
-          ctx.fillRect(cxPos, carY, carW, carH);
+          ctx.fillRect(carX, carY, carW, carH);
           ctx.fillStyle = "#475569";
-          ctx.fillRect(cxPos + carW / 2 - 0.5, carY, 1, carH);
+          ctx.fillRect(carX + carW / 2 - 0.5, carY, 1, carH);
         }
-        // Crisp glowing mini floor LED indicator strip centered above each door
-        const ledW = Math.min(20, carW - 16);
-        const ledX = Math.round(cxPos + (carW - ledW) / 2);
-        const ledY = by + 2;
+        // Top floor LED indicator above doors
+        const ledW = Math.min(26, carW - 12);
+        const ledX = Math.round(carX + (carW - ledW) / 2);
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(ledX, ledY, ledW, 4);
+        ctx.fillRect(ledX, by + 2, ledW, 5);
         ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(ledX + 2, ledY + 1, Math.max(4, ledW / 2 - 3), 2);
+        ctx.fillRect(ledX + 3, by + 3.5, Math.max(6, ledW / 2 - 4), 2);
         ctx.fillStyle = "#fb923c";
-        ctx.fillRect(ledX + ledW - 6, ledY + 1, 4, 2);
+        ctx.fillRect(ledX + ledW - 8, by + 3.5, 5, 2);
+        // Right jamb call-button plate & red fire alarm dot
+        const jambX = bx + boxW - 9;
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(jambX + 2, by + 18, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(jambX - 1, by + Math.floor(boxH * 0.52), 6, 12);
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(jambX - 1, by + Math.floor(boxH * 0.52), 6, 12);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(jambX + 1, by + Math.floor(boxH * 0.52) + 2.5, 2, 2);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(jambX + 1, by + Math.floor(boxH * 0.52) + 7.5, 2, 2);
+        // Subtle south-opening threshold chevron (▼)
+        ctx.fillStyle = "rgba(56, 189, 248, 0.9)";
+        ctx.beginPath();
+        ctx.moveTo(carX + carW / 2 - 5, by + boxH - 1);
+        ctx.lineTo(carX + carW / 2 + 5, by + boxH - 1);
+        ctx.lineTo(carX + carW / 2, by + boxH + 4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (dir === "north") {
+        // Recessed into south wall, doors opening NORTH (▲)
+        const carX = bx + 6;
+        const carW = boxW - 18;
+        // Glowing north threshold mat & ▲ opening chevron
+        ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+        ctx.fillRect(carX, by - 4, carW, 9);
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(carX + carW / 2 - 5, by + 2);
+        ctx.lineTo(carX + carW / 2 + 5, by + 2);
+        ctx.lineTo(carX + carW / 2, by - 4);
+        ctx.closePath();
+        ctx.fill();
+        // Top-down stainless elevator housing flush to south wall
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(bx, by + 4, boxW, boxH - 4);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx + 0.5, by + 4.5, boxW - 1, boxH - 5);
+        // North-facing brushed-steel door leaf edge & lintel
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(carX, by + 4, carW, 12);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(carX + 2, by + 6, carW / 2 - 3, 8);
+        ctx.fillRect(carX + carW / 2 + 1, by + 6, carW / 2 - 3, 8);
+        // Architectural brushed-metal shaft roof panel + LED strip
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(bx + 4, by + 20, boxW - 8, boxH - 24);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 4.5, by + 20.5, boxW - 9, boxH - 25);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(bx + Math.floor(boxW / 2) - 12, by + 26, 24, 5);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(bx + Math.floor(boxW / 2) - 9, by + 27.5, 10, 2);
+        // Call-button panel on right side near north opening
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(bx + boxW - 9, by + 8, 5, 10);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(bx + boxW - 7.5, by + 10, 2, 2);
+      } else {
+        // Facing EAST (▶, recessed into west wall) or WEST (◀, recessed into east wall)
+        const isEast = dir === "east";
+        const doorSideX = isEast ? bx + boxW - 14 : bx + 2;
+        const bodyX = isEast ? bx : bx + 12;
+        const bodyW = boxW - 12;
+        // Glowing directional floor threshold mat outside the opening
+        const matX = isEast ? bx + boxW - 1 : bx - 8;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.fillRect(matX, by + 10, 9, boxH - 20);
+        // Crisp directional opening chevron (▶ or ◀)
+        const midY = by + boxH / 2;
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        if (isEast) {
+          ctx.moveTo(bx + boxW + 1, midY - 6);
+          ctx.lineTo(bx + boxW + 1, midY + 6);
+          ctx.lineTo(bx + boxW + 7, midY);
+        } else {
+          ctx.moveTo(bx - 1, midY - 6);
+          ctx.lineTo(bx - 1, midY + 6);
+          ctx.lineTo(bx - 7, midY);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // Clean white/slate elevator housing recessed flush into its backing wall
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+        // Recessed stainless roof/frame panel
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(bodyX + 3, by + 4, bodyW - 6, boxH - 8);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bodyX + 3.5, by + 4.5, bodyW - 7, boxH - 9);
+        // Vertical brushed-steel double sliding elevator doors along east/west opening edge
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(doorSideX, by + 8, 12, boxH - 16);
+        ctx.fillStyle = "#94a3b8";
+        const leafH = Math.floor((boxH - 22) / 2);
+        ctx.fillRect(doorSideX + 2, by + 10, 8, leafH);
+        ctx.fillRect(doorSideX + 2, by + 12 + leafH, 8, leafH);
+        // Top LED indicator & call-button plate on outer jamb
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(bodyX + Math.floor(bodyW / 2) - 10, by + 9, 20, 5);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(bodyX + Math.floor(bodyW / 2) - 7, by + 10.5, 8, 2);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(bodyX + Math.floor(bodyW / 2) + 3, by + 10.5, 4, 2);
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(doorSideX + 6, by + boxH - 5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
-
-      // Slim central white architectural dividing pillar between the twin elevators
-      const midX = bx + padX + carW + pillarW / 2;
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(bx + padX + carW + 1, carY, pillarW - 2, carH);
-      // Signature HK red round fire alarm bell near top of central pillar
-      ctx.fillStyle = "#dc2626";
-      ctx.beginPath();
-      ctx.arc(midX, carY + 10, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#7f1d1d";
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.fillStyle = "#fecaca";
-      ctx.beginPath();
-      ctx.arc(midX - 1, carY + 9, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-      // Amber/yellow fire strobe beacon just below the bell
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(midX - 2.5, carY + 17, 5, 4);
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 0.7;
-      ctx.strokeRect(midX - 2.5, carY + 17, 5, 4);
-      // Dual brushed-steel call-button plate at waist height
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(midX - 3, carY + Math.floor(carH * 0.56), 6, 12);
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 0.7;
-      ctx.strokeRect(midX - 3, carY + Math.floor(carH * 0.56), 6, 12);
-      ctx.fillStyle = "#0ea5e9";
-      ctx.fillRect(midX - 1, carY + Math.floor(carH * 0.56) + 2.5, 2, 2);
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect(midX - 1, carY + Math.floor(carH * 0.56) + 7.5, 2, 2);
       ctx.restore();
     };
 
@@ -5520,7 +5596,7 @@ terraform init && terraform apply -auto-approve`;
       const isLift = !isEsc && !isBridge && !isCourtyard && !isStairs && (gType === "lift" || /lift|電梯|升降機/i.test(gate.label || ""));
 
       if (isLift) {
-        drawTwinElevatorBank(gx, gy, gw, gh);
+        drawSingleElevator(gx, gy, gw, gh, gate.facing || "south");
       } else if (isBridge) {
         drawBridgePortal(gx, gy, gw, gh, gate.col > SCENE_COLS / 2);
       } else if (isCourtyard) {
