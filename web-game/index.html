@@ -190,6 +190,9 @@
               <span id="dialogue-ai-badge" class="dialogue-ai-badge hidden">✨ Gemma 4</span>
             </div>
             <div class="dialogue-header-actions">
+              <button id="btn-open-gemma-chat" class="btn btn-sm btn-gemma-chat" type="button" title="Open live chat with this floor's GCP Mentor (powered by Gemma 4 when loaded)">
+                💬 Chat with Gemma 4
+              </button>
               <button id="btn-dialogue-tour3d" class="btn btn-sm btn-tour3d hidden" type="button">
                 🔭 3D Real Lab Tour · 3D 實景參觀
               </button>
@@ -199,9 +202,11 @@
           <div class="dialogue-text" id="dialogue-text">
             Welcome to HKDI &amp; IVE (Lee Wai Lee)! Use WASD / Arrows to move (Shift / R to Run), and click NPCs, CloudMon, or rooms to interact.
           </div>
+          <div id="npc-chat-log" class="npc-chat-log hidden" aria-live="polite"></div>
           <div id="webai-status" class="webai-status hidden"></div>
+          <div id="npc-quick-chips" class="npc-quick-chips hidden" aria-label="Quick GCP Questions"></div>
           <form id="form-npc-chat" class="npc-chat-form hidden">
-            <input id="input-npc-chat" type="text" placeholder="Ask Prof. Cloud about GCP..." autocomplete="off" />
+            <input id="input-npc-chat" type="text" placeholder="Chat with Prof. Cloud (Gemma 4 AI when loaded)..." autocomplete="off" />
             <button id="btn-npc-ask" class="btn btn-sm btn-primary" type="submit">Ask</button>
           </form>
         </div>
@@ -478,6 +483,12 @@
         <div id="dex-exam-banner" class="dex-exam-banner hidden">
           📝 EXAM MODE — Direct task launch enabled (overworld exploration skipped).
         </div>
+        <div class="dex-mode-tabs" role="tablist" aria-label="CloudDex Views">
+          <button id="btn-dex-tab-mon" class="dex-mode-tab active" type="button" role="tab" aria-selected="true">🐾 CloudMon Dex</button>
+          <button id="btn-dex-tab-concepts" class="dex-mode-tab" type="button" role="tab" aria-selected="false">📘 GCP Concepts (<span id="dex-concepts-count">0 / 101</span>)</button>
+        </div>
+
+        <div id="dex-mon-panel">
         <div class="dex-summary-bar">
           <div class="dex-progress-wrap">
             <div class="dex-progress-label">
@@ -514,6 +525,12 @@
 
         <div id="dex-badges-bar" class="dex-badges-bar" aria-label="6 Region Gym Badges"></div>
         <div id="dex-grid" class="dex-grid"></div>
+        </div>
+
+        <div id="dex-concepts-panel" class="dex-concepts-panel hidden">
+          <div id="dex-concepts-filters" class="dex-concepts-filters" aria-label="Filter GCP Concepts by Service"></div>
+          <div id="dex-concepts-grid" class="dex-concepts-grid"></div>
+        </div>
 
         <div class="dex-reset-box">
           <div>
@@ -730,6 +747,31 @@
             Open Fullscreen 3D Tour ↗
           </a>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GCP Scenario Micro-Quiz Kiosk -->
+  <div id="modal-gcp-quiz" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gcp-quiz-title">
+    <div class="modal-card gcp-quiz-card">
+      <div class="modal-header">
+        <div class="gcp-quiz-head-left">
+          <img id="gcp-quiz-icon" class="gcp-quiz-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
+          <div>
+            <div class="gcp-quiz-kicker" id="gcp-quiz-domain">GCP ARCHITECTURE KIOSK</div>
+            <h2 id="gcp-quiz-title">GCP Scenario Quiz</h2>
+          </div>
+        </div>
+        <button class="btn-close" data-close="modal-gcp-quiz" type="button" aria-label="Close Quiz">&times;</button>
+      </div>
+      <div class="modal-body gcp-quiz-body">
+        <div class="gcp-quiz-reward-row">
+          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+15 Bonus XP · +1 CloudBall</span>
+          <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden">✓ Solved</span>
+        </div>
+        <p id="gcp-quiz-question" class="gcp-quiz-question"></p>
+        <div id="gcp-quiz-options" class="gcp-quiz-options"></div>
+        <div id="gcp-quiz-explanation" class="gcp-quiz-explanation hidden" aria-live="polite"></div>
       </div>
     </div>
   </div>

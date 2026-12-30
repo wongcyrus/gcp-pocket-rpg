@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
+import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta } from "../web-game/gcp-world-data.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -1053,4 +1054,84 @@ test("solid indoor room furniture (room-furniture.js): 100% physical tables/desk
   assert.ok(totalFurnitureItems >= 400, `expected >= 400 indoor room furniture items across 256 rooms, got ${totalFurnitureItems}`);
   assert.ok(totalSolidFurnitureItems >= 350, `expected >= 350 solid blocking indoor furniture items, got ${totalSolidFurnitureItems}`);
   assert.ok(totalSolidFurnitureTiles >= 450, `expected >= 450 solid indoor furniture tiles, got ${totalSolidFurnitureTiles}`);
+});
+
+test("Living GCP Architecture data (gcp-world-data.js): all 36 floor domains, 101 unique GCP concept flashcards, 24 micro-quizzes, landmarks & NPC metadata use valid SVG icons", () => {
+  const webRoot = path.resolve(process.cwd(), "web-game");
+  const assertSvg = (svc, ctx) => {
+    assert.ok(svc && typeof svc === "string", `${ctx}: missing svc icon`);
+    const p = path.join(webRoot, "assets", "gcp-icons", `${svc}.svg`);
+    assert.ok(fs.existsSync(p), `${ctx}: missing GCP SVG icon ${svc}.svg on disk`);
+  };
+
+  // 1. Every one of the 36 scenes has a valid FLOOR_GCP_DOMAINS entry
+  for (const sid of SCENE_ORDER) {
+    const dom = FLOOR_GCP_DOMAINS[sid];
+    assert.ok(dom, `FLOOR_GCP_DOMAINS missing scene '${sid}'`);
+    assert.ok(dom.domain && dom.subtitle && dom.zoneTag, `${sid}: incomplete domain metadata`);
+    assertSvg(dom.primarySvc, `FLOOR_GCP_DOMAINS[${sid}].primarySvc`);
+    assert.ok(Array.isArray(dom.services) && dom.services.length >= 3, `${sid}: domain services must list >= 3 services`);
+    for (const s of dom.services) assertSvg(s, `FLOOR_GCP_DOMAINS[${sid}].services`);
+  }
+
+  // 2. All 101 itemPickups resolve to unique, exam-grade GCP Architecture Concept Flashcards
+  assert.equal(ALL_GCP_CONCEPT_CATALOG.length, 101, `expected 101 concepts in ALL_GCP_CONCEPT_CATALOG, got ${ALL_GCP_CONCEPT_CATALOG.length}`);
+  const seenTitles = new Set();
+  let pickupCount = 0;
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    for (const it of sc.itemPickups || []) {
+      const c = getPickupGcpConcept(it, sid);
+      assert.ok(c && c.conceptTitle && c.concept && c.domain, `${sid}/${it.id}: incomplete GCP concept`);
+      assertSvg(c.svc, `pickup ${it.id}`);
+      assert.ok(!seenTitles.has(c.conceptTitle), `duplicate GCP conceptTitle '${c.conceptTitle}' on ${it.id}`);
+      seenTitles.add(c.conceptTitle);
+      pickupCount++;
+    }
+  }
+  assert.equal(pickupCount, 101, `expected 101 total itemPickups, got ${pickupCount}`);
+
+  // 3. All 24 GCP_KIOSK_QUIZZES have valid schema, 4 options, valid correctIdx, explanation, and SVG icon
+  assert.equal(GCP_KIOSK_QUIZZES.length, 24, `expected 24 GCP_KIOSK_QUIZZES, got ${GCP_KIOSK_QUIZZES.length}`);
+  const seenQuizIds = new Set();
+  for (const q of GCP_KIOSK_QUIZZES) {
+    assert.ok(q.id && !seenQuizIds.has(q.id), `duplicate/missing quiz id '${q.id}'`);
+    seenQuizIds.add(q.id);
+    assert.ok(SCENES[q.sceneId], `quiz '${q.id}' references unknown sceneId '${q.sceneId}'`);
+    assertSvg(q.svc, `quiz ${q.id}`);
+    assert.ok(q.title && q.question && q.explanation, `quiz '${q.id}' missing title/question/explanation`);
+    assert.ok(Array.isArray(q.options) && q.options.length === 4, `quiz '${q.id}' must have exactly 4 options`);
+    for (const opt of q.options) assert.ok(typeof opt === "string" && opt.length > 0, `quiz '${q.id}' empty option`);
+    assert.ok(Number.isInteger(q.correctIdx) && q.correctIdx >= 0 && q.correctIdx <= 3, `quiz '${q.id}' invalid correctIdx`);
+    assert.ok(q.xpReward > 0 && q.ballReward > 0, `quiz '${q.id}' must grant positive XP & CloudBall rewards`);
+  }
+
+  // 4. Every interactive kiosk/monitor/arch-board prop resolves a valid quiz via getQuizForProp
+  const quizPropNames = new Set(["gcp_console_kiosk", "info_kiosk", "gcp_sre_monitor", "gcp_arch_board"]);
+  let quizPropCount = 0;
+  for (const sid of SCENE_ORDER) {
+    for (const p of SCENES[sid].props || []) {
+      if (quizPropNames.has(p.name)) {
+        const q = getQuizForProp(sid, p.col, p.row);
+        assert.ok(q && seenQuizIds.has(q.id), `${sid}: getQuizForProp(${p.col},${p.row}) returned invalid quiz`);
+        quizPropCount++;
+      }
+    }
+  }
+  assert.ok(quizPropCount >= 20, `expected >= 20 interactive quiz kiosks/monitors/boards across campus, got ${quizPropCount}`);
+
+  // 5. Every gcpLandmark and every NPC across all 36 scenes resolves valid GCP cards & 3 quickPrompts
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    for (const lm of sc.gcpLandmarks || []) {
+      const card = getLandmarkGcpCard(lm, sid);
+      assertSvg(card.svc, `landmark ${lm.id}`);
+      assert.ok(card.serviceName && card.summary && card.campusAnalogy && card.labTip, `landmark ${lm.id}: incomplete card`);
+    }
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) {
+      const meta = getNpcGcpMeta(npc, sid);
+      assertSvg(meta.svc, `NPC ${npc.name} in ${sid}`);
+      assert.ok(Array.isArray(meta.quickPrompts) && meta.quickPrompts.length === 3, `NPC ${npc.name}: expected 3 quickPrompts`);
+    }
+  }
 });

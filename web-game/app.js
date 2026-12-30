@@ -31,6 +31,14 @@ import {
   getLiftShaftNotice,
 } from "./scenes.js";
 import { computeSceneRoomFurniture, getSceneSolidTileKeys } from "./room-furniture.js";
+import {
+  FLOOR_GCP_DOMAINS,
+  ALL_GCP_CONCEPT_CATALOG,
+  getPickupGcpConcept,
+  getQuizForProp,
+  getLandmarkGcpCard,
+  getNpcGcpMeta,
+} from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
@@ -131,6 +139,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         return {};
       }
     })(),
+    solvedQuizzes: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_solved_quizzes") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    dexViewMode: "mon",
+    dexConceptFilter: "all",
+    activeQuiz: null,
     candies: (() => {
       try {
         return JSON.parse(localStorage.getItem("gcp_rpg_candies") || "{}");
@@ -351,15 +369,120 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     updateHud();
     playSfx("spin");
+    const concept = getPickupGcpConcept(item, state.currentScene);
+    const conceptIcon = concept && concept.svc ? `./assets/gcp-icons/${concept.svc}.svg` : "./assets/gcp-icons/gcp-cloud.svg";
     const rewardSummary =
       item.kind === "cloud_balls"
         ? `+${amt} CloudBalls`
         : item.kind === "coffee"
           ? `+${amt} Espresso Bonus XP`
           : `+${amt} Bonus XP`;
-    const detail = item.note ? ` — ${item.note}` : "";
-    showDialogue("ITEM FOUND!", `Picked up ${item.label || rewardSummary} (${rewardSummary})${detail}`);
+    const body = concept
+      ? `📦 ${concept.conceptTitle} (${rewardSummary}) — ${concept.concept}`
+      : `Picked up ${item.label || rewardSummary} (${rewardSummary})${item.note ? ` — ${item.note}` : ""}`;
+    showDialogue("GCP CONCEPT UNLOCKED!", body, conceptIcon);
     return true;
+  }
+
+  const QUIZ_PROP_NAMES = new Set([
+    "gcp_console_kiosk",
+    "info_kiosk",
+    "gcp_sre_monitor",
+    "gcp_arch_board",
+  ]);
+
+  function getAdjacentQuizProp(sc = getScene()) {
+    const p = state.player;
+    return (
+      (sc && sc.props ? sc.props : []).find(
+        (pr) =>
+          pr &&
+          QUIZ_PROP_NAMES.has(pr.name) &&
+          Math.abs(pr.col - p.col) + Math.abs(pr.row - p.row) <= 1
+      ) || null
+    );
+  }
+
+  function openGcpQuizModal(prop) {
+    const sc = getScene();
+    if (!sc || !prop) return;
+    const quiz = getQuizForProp(sc.id, prop.col, prop.row);
+    if (!quiz) return;
+    state.activeQuiz = quiz;
+    const alreadySolved = Boolean(state.solvedQuizzes[quiz.id]);
+    const iconEl = document.getElementById("gcp-quiz-icon");
+    const domEl = document.getElementById("gcp-quiz-domain");
+    const titleEl = document.getElementById("gcp-quiz-title");
+    const qEl = document.getElementById("gcp-quiz-question");
+    const optsEl = document.getElementById("gcp-quiz-options");
+    const expEl = document.getElementById("gcp-quiz-explanation");
+    const solvedPill = document.getElementById("gcp-quiz-solved-pill");
+    const rewardBadge = document.getElementById("gcp-quiz-reward-badge");
+
+    if (iconEl) iconEl.src = `./assets/gcp-icons/${quiz.svc || "gcp-cloud"}.svg`;
+    if (domEl) domEl.textContent = `${quiz.domain || "GCP Architecture"} · Kiosk Quiz`;
+    if (titleEl) titleEl.textContent = quiz.title || "GCP Scenario Micro-Quiz";
+    if (qEl) qEl.textContent = quiz.question || "";
+    if (rewardBadge) rewardBadge.textContent = `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} CloudBall`;
+    if (solvedPill) solvedPill.classList.toggle("hidden", !alreadySolved);
+    if (expEl) {
+      expEl.textContent = alreadySolved ? `✓ Solved! ${quiz.explanation}` : "";
+      expEl.classList.toggle("hidden", !alreadySolved);
+    }
+    if (optsEl) {
+      optsEl.innerHTML = (quiz.options || [])
+        .map(
+          (opt, idx) =>
+            `<button type="button" class="gcp-quiz-option${alreadySolved && idx === quiz.correctIdx ? " is-correct" : ""}" data-quiz-idx="${idx}">${String.fromCharCode(65 + idx)}. ${escapeHtml(opt)}</button>`
+        )
+        .join("");
+      optsEl.querySelectorAll("[data-quiz-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chosen = Number(btn.dataset.quizIdx);
+          const isCorrect = chosen === quiz.correctIdx;
+          optsEl.querySelectorAll("[data-quiz-idx]").forEach((b) => {
+            const bi = Number(b.dataset.quizIdx);
+            b.classList.remove("is-correct", "is-wrong");
+            if (bi === quiz.correctIdx) b.classList.add("is-correct");
+            else if (bi === chosen && !isCorrect) b.classList.add("is-wrong");
+          });
+          if (isCorrect) {
+            playSfx("spin");
+            const firstTime = !state.solvedQuizzes[quiz.id];
+            if (firstTime) {
+              state.solvedQuizzes[quiz.id] = true;
+              const xpAmt = Number(quiz.xpReward || 15);
+              const ballAmt = Number(quiz.ballReward || 1);
+              state.bonusXp += xpAmt;
+              state.cloudBalls += ballAmt;
+              try {
+                localStorage.setItem("gcp_rpg_solved_quizzes", JSON.stringify(state.solvedQuizzes));
+                localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+                localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+              } catch {
+                // ignore storage errors
+              }
+              updateHud();
+            }
+            if (solvedPill) solvedPill.classList.remove("hidden");
+            if (expEl) {
+              expEl.textContent = firstTime
+                ? `🎉 Correct! +${quiz.xpReward || 15} Bonus XP & +${quiz.ballReward || 1} CloudBall! ${quiz.explanation}`
+                : `✓ Correct! ${quiz.explanation}`;
+              expEl.classList.remove("hidden");
+            }
+          } else {
+            playSfx("click");
+            if (expEl) {
+              expEl.textContent = `Not quite — try again or review: ${quiz.explanation}`;
+              expEl.classList.remove("hidden");
+            }
+          }
+        });
+      });
+    }
+    playSfx("click");
+    openModal("modal-gcp-quiz");
   }
 
   function getActiveNpcs() {
@@ -925,20 +1048,21 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const banner = document.getElementById("zone-entry-banner");
     const sc = SCENES[sceneId];
     const meta = SCENE_GCP_META[sceneId];
-    if (!banner || !sc || !meta) return;
+    const dom = FLOOR_GCP_DOMAINS[sceneId] || null;
+    if (!banner || !sc || (!meta && !dom)) return;
     const iconEl = document.getElementById("zone-entry-icon");
     const nameEl = document.getElementById("zone-entry-name");
     const gcpZoneEl = document.getElementById("zone-entry-gcp-zone");
     const svcsEl = document.getElementById("zone-entry-services");
-    if (iconEl) iconEl.src = meta.icon;
+    if (iconEl) iconEl.src = dom ? `./assets/gcp-icons/${dom.primarySvc}.svg` : meta.icon;
     if (nameEl) nameEl.textContent = sc.name;
-    if (gcpZoneEl) gcpZoneEl.textContent = meta.gcpZone;
-    if (svcsEl) svcsEl.textContent = meta.gcpServicesLabel;
+    if (gcpZoneEl) gcpZoneEl.textContent = dom ? dom.zoneTag : meta.gcpZone;
+    if (svcsEl) svcsEl.textContent = dom ? `${dom.domain} — ${dom.subtitle}` : meta.gcpServicesLabel;
     banner.classList.remove("hidden");
     if (zoneBannerTimer) clearTimeout(zoneBannerTimer);
     zoneBannerTimer = setTimeout(() => {
       banner.classList.add("hidden");
-    }, 2800);
+    }, 3000);
   }
 
   // API Helpers
@@ -1216,7 +1340,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   // Modal helpers
   function isAnyModalOpen() {
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -1645,6 +1769,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function inspectLandmark(lm, { openTour = false } = {}) {
     if (!lm) return;
     playSfx("talk");
+    const sc = getScene();
+    const card = getLandmarkGcpCard(lm, sc ? sc.id : "cloudstarter");
     const hasTour = Boolean(lm.tour3dUrl && isSafeHttpUrl(lm.tour3dUrl));
     const tourInfo = hasTour
       ? {
@@ -1655,7 +1781,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           embeddable: lm.tour3dEmbeddable !== undefined ? lm.tour3dEmbeddable : TOUR3D_DEFAULT_EMBEDDABLE,
         }
       : null;
-    showDialogue(lm.label.toUpperCase(), lm.note, getServiceIconPath(lm.svc), tourInfo);
+    const text = card
+      ? `${card.serviceName} (${card.domain}): ${card.campusAnalogy} 💡 ${card.labTip}`
+      : lm.note;
+    showDialogue(
+      lm.label.toUpperCase(),
+      text,
+      `./assets/gcp-icons/${card ? card.svc : lm.svc || "gcp-cloud"}.svg`,
+      tourInfo
+    );
     if (openTour && tourInfo) {
       openTour3dModal(tourInfo);
     }
@@ -1813,6 +1947,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.classList.remove("hidden");
       return;
     }
+    const adjQuizProp = getAdjacentQuizProp(sc);
+    if (adjQuizProp) {
+      const qz = getQuizForProp(sc.id, adjQuizProp.col, adjQuizProp.row);
+      const solvedTag = qz && state.solvedQuizzes[qz.id] ? " ✓" : "";
+      el.textContent = `[Space] 💡 GCP Quiz Kiosk${solvedTag}`;
+      el.classList.remove("hidden");
+      return;
+    }
     const adjNpc = getAdjacentNpc();
     if (adjNpc) {
       el.textContent = `[Space] Talk to ${adjNpc.name}`;
@@ -1931,8 +2073,17 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           ? state.devUser
           : "";
     updateTrainerHudLabel(trainerRaw);
+    const sc = getScene();
+    const dom = sc ? FLOOR_GCP_DOMAINS[sc.id] : null;
+    const domainSuffix = dom ? ` · ${dom.domain}` : "";
     const regionTag = state.account && state.account.region ? ` · ${state.account.region}` : "";
-    elHudZone.textContent = `${state.currentZone}${regionTag}`;
+    elHudZone.textContent = `${state.currentZone}${domainSuffix}${regionTag}`;
+
+    const conceptsCountEl = document.getElementById("dex-concepts-count");
+    if (conceptsCountEl) {
+      const unlocked = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.collectedItems[c.id])).length;
+      conceptsCountEl.textContent = `${unlocked} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
+    }
 
     document.querySelectorAll(".zone-chip").forEach((chip) => {
       chip.classList.toggle("active", chip.dataset.zone === state.currentZone);
@@ -4005,7 +4156,96 @@ terraform init && terraform apply -auto-approve`;
     if (seen.has(prev)) sel.value = prev;
   }
 
+  function renderDexConceptsPanel() {
+    const countEl = document.getElementById("dex-concepts-count");
+    const unlockedCount = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.collectedItems[c.id])).length;
+    if (countEl) countEl.textContent = `${unlockedCount} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
+
+    const filtersEl = document.getElementById("dex-concepts-filters");
+    const gridEl = document.getElementById("dex-concepts-grid");
+    if (!filtersEl || !gridEl) return;
+
+    const svcCounts = new Map();
+    for (const c of ALL_GCP_CONCEPT_CATALOG) {
+      svcCounts.set(c.svc, (svcCounts.get(c.svc) || 0) + 1);
+    }
+    const svcs = Array.from(svcCounts.keys()).sort();
+    filtersEl.innerHTML = [
+      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">All (${ALL_GCP_CONCEPT_CATALOG.length})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">Unlocked (${unlockedCount})</button>`,
+      ...svcs.map(
+        (s) =>
+          `<button type="button" class="concept-filter-pill${state.dexConceptFilter === s ? " active" : ""}" data-concept-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
+      ),
+    ].join("");
+    filtersEl.querySelectorAll("[data-concept-svc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.dexConceptFilter = btn.dataset.conceptSvc || "all";
+        renderDexConceptsPanel();
+      });
+    });
+
+    const filtered = ALL_GCP_CONCEPT_CATALOG.filter((c) => {
+      if (state.dexConceptFilter === "__unlocked__") return Boolean(state.collectedItems[c.id]);
+      if (state.dexConceptFilter !== "all") return c.svc === state.dexConceptFilter;
+      return true;
+    });
+    // Sort unlocked cards first so collected knowledge shines at the top
+    filtered.sort((a, b) => Number(Boolean(state.collectedItems[b.id])) - Number(Boolean(state.collectedItems[a.id])));
+
+    gridEl.innerHTML = filtered
+      .map((c) => {
+        const unlocked = Boolean(state.collectedItems[c.id]);
+        const sc = SCENES[c.sceneId];
+        const floorHint = sc ? sc.name : c.sceneId;
+        if (unlocked) {
+          return `<div class="concept-card">
+            <div class="concept-card-head">
+              <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(c.svc)}.svg" alt="" />
+              <div>
+                <div class="concept-card-title">${escapeHtml(c.conceptTitle)}</div>
+                <div class="concept-card-domain">${escapeHtml(c.domain)} · ${escapeHtml(floorHint)}</div>
+              </div>
+            </div>
+            <div class="concept-card-body">${escapeHtml(c.concept)}</div>
+          </div>`;
+        }
+        return `<div class="concept-card is-locked">
+          <div class="concept-card-head">
+            <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(c.svc)}.svg" alt="" />
+            <div>
+              <div class="concept-card-title">🔒 Locked GCP Concept</div>
+              <div class="concept-card-domain">${escapeHtml(c.domain)}</div>
+            </div>
+          </div>
+          <div class="concept-card-body">Explore <strong>${escapeHtml(floorHint)}</strong> and collect the glowing Cloud Supply Capsule to unlock!</div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function setDexViewMode(mode) {
+    state.dexViewMode = mode === "concepts" ? "concepts" : "mon";
+    const monPanel = document.getElementById("dex-mon-panel");
+    const conceptsPanel = document.getElementById("dex-concepts-panel");
+    const btnMon = document.getElementById("btn-dex-tab-mon");
+    const btnConcepts = document.getElementById("btn-dex-tab-concepts");
+    const isConcepts = state.dexViewMode === "concepts";
+    if (monPanel) monPanel.classList.toggle("hidden", isConcepts);
+    if (conceptsPanel) conceptsPanel.classList.toggle("hidden", !isConcepts);
+    if (btnMon) {
+      btnMon.classList.toggle("active", !isConcepts);
+      btnMon.setAttribute("aria-selected", !isConcepts ? "true" : "false");
+    }
+    if (btnConcepts) {
+      btnConcepts.classList.toggle("active", isConcepts);
+      btnConcepts.setAttribute("aria-selected", isConcepts ? "true" : "false");
+    }
+    if (isConcepts) renderDexConceptsPanel();
+  }
+
   function renderDexGrid() {
+    renderDexConceptsPanel();
     populateDexServiceFilter();
     const examActive = isExamModeActive();
     const examBanner = document.getElementById("dex-exam-banner");
@@ -4371,16 +4611,139 @@ terraform init && terraform apply -auto-approve`;
     "SUMMIT SAGE": "./assets/gcp-icons/gemma.svg",
   };
 
+  function renderNpcChatLog() {
+    const logEl = document.getElementById("npc-chat-log");
+    if (!logEl) return;
+    if (!state.chattingNpc || state.npcHistory.length === 0) {
+      logEl.classList.add("hidden");
+      logEl.innerHTML = "";
+      return;
+    }
+    const npcName = state.chattingNpc.name || "NPC";
+    logEl.innerHTML = state.npcHistory
+      .slice(-10)
+      .map((turn) => {
+        if (turn.role === "player") {
+          return `<div class="npc-chat-msg npc-chat-msg-player"><strong>You:</strong> ${escapeHtml(turn.text)}</div>`;
+        }
+        const badge = turn.source === "gemma4" ? `<span class="npc-chat-tag-gemma">✨ Gemma 4</span>` : "";
+        return `<div class="npc-chat-msg npc-chat-msg-npc"><strong>${escapeHtml(npcName)}</strong>${badge}: ${escapeHtml(turn.text)}</div>`;
+      })
+      .join("");
+    logEl.classList.remove("hidden");
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function renderNpcQuickChips(npc) {
+    const chipsEl = document.getElementById("npc-quick-chips");
+    if (!chipsEl) return;
+    if (!npc) {
+      chipsEl.classList.add("hidden");
+      chipsEl.innerHTML = "";
+      return;
+    }
+    const sc = getScene();
+    const meta = getNpcGcpMeta(npc, sc ? sc.id : "cloudstarter");
+    const prompts = (meta && Array.isArray(meta.quickPrompts) && meta.quickPrompts.length > 0)
+      ? meta.quickPrompts
+      : ["Explain this floor's GCP topic", "Quiz me on GCP", "What CloudMon are here?"];
+    chipsEl.innerHTML = prompts
+      .map((p) => `<button type="button" class="npc-quick-chip" data-quick-prompt="${escapeHtml(p)}">${escapeHtml(p)}</button>`)
+      .join("");
+    chipsEl.querySelectorAll("[data-quick-prompt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.dataset.quickPrompt || "";
+        if (!q) return;
+        const inp = document.getElementById("input-npc-chat");
+        if (inp) inp.value = q;
+        submitNpcChatMessage(q);
+      });
+    });
+    chipsEl.classList.remove("hidden");
+  }
+
+  async function submitNpcChatMessage(rawMsg) {
+    const npc = state.chattingNpc;
+    const inp = document.getElementById("input-npc-chat");
+    const btn = document.getElementById("btn-npc-ask");
+    const msg = String(rawMsg || "").trim();
+    if (!npc || !msg) return;
+    const sc = getScene();
+    const speakerIcon = getNpcSpeakerIcon(npc);
+    const npcRole = getNpcRole(npc);
+    const npcBio = String(npc.dialogue || "");
+    const campusLocation = getNpcCampusLocation(npc, sc);
+    const fallbackReply = getPreGenNpcReply(npc, msg, sc, state.activeMon);
+    if (btn) btn.disabled = true;
+    state.npcHistory.push({ role: "player", text: msg });
+    renderNpcChatLog();
+    showDialogue(npc.name, "Thinking...", speakerIcon);
+    const caughtCount = state.dex.filter((m) => m.caught).length;
+    const totalTasks = state.dex.length;
+    const activeTask = state.activeMon ? state.activeMon.task_id : null;
+
+    try {
+      let replyText = "";
+      let replySource = "fallback";
+      if (localAi.getStatus().status === "ready") {
+        try {
+          const localRes = await localAi.replyAsNpc({
+            npcName: npc.name,
+            npcRole,
+            npcBio,
+            campusLocation,
+            zone: state.currentZone,
+            caughtCount,
+            totalTasks,
+            activeTask,
+            history: state.npcHistory,
+            message: msg,
+            fallbackReply,
+          });
+          if (localRes && localRes.source === "gemma4" && localRes.text) {
+            replyText = localRes.text;
+            replySource = "gemma4";
+          }
+        } catch {
+          // Fall back to campus NPC dialogue
+        }
+      }
+      if (!replyText) {
+        replyText = fallbackReply;
+        replySource = "fallback";
+      }
+      if (inp) inp.value = "";
+      state.npcHistory.push({ role: "npc", text: replyText, source: replySource });
+      renderNpcChatLog();
+      showDialogue(npc.name, replyText, speakerIcon, null, replySource);
+    } finally {
+      if (btn) btn.disabled = false;
+      if (inp && state.chattingNpc) inp.focus();
+    }
+  }
+
   function openNpcChat(npc) {
+    if (!npc) return;
     state.chattingNpc = npc;
-    state.npcHistory = [];
+    state.npcHistory = [{ role: "npc", text: npc.dialogue || `Hello from ${state.currentZone}!`, source: "intro" }];
     playSfx("talk");
     showDialogue(npc.name, npc.dialogue, getNpcSpeakerIcon(npc));
+    const openGemmaBtn = document.getElementById("btn-open-gemma-chat");
+    if (openGemmaBtn) openGemmaBtn.classList.add("hidden");
     document.getElementById("form-npc-chat").classList.remove("hidden");
     document.getElementById("btn-close-npc-chat").classList.remove("hidden");
     updateWebAiBadge(localAi.getStatus());
+    renderNpcChatLog();
+    renderNpcQuickChips(npc);
     const inp = document.getElementById("input-npc-chat");
-    inp.placeholder = `Chat with ${npc.name} (Gemma 4 AI when loaded)...`;
+    if (inp) {
+      inp.placeholder = `Chat with ${npc.name} (Gemma 4 AI when loaded)...`;
+      setTimeout(() => {
+        if (state.chattingNpc === npc && !isAnyModalOpen()) {
+          inp.focus({ preventScroll: true });
+        }
+      }, 20);
+    }
   }
 
   function closeNpcChat() {
@@ -4388,6 +4751,12 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("form-npc-chat").classList.add("hidden");
     document.getElementById("btn-close-npc-chat").classList.add("hidden");
     document.getElementById("webai-status").classList.add("hidden");
+    const logEl = document.getElementById("npc-chat-log");
+    if (logEl) logEl.classList.add("hidden");
+    const chipsEl = document.getElementById("npc-quick-chips");
+    if (chipsEl) chipsEl.classList.add("hidden");
+    const openGemmaBtn = document.getElementById("btn-open-gemma-chat");
+    if (openGemmaBtn) openGemmaBtn.classList.remove("hidden");
     const inp = document.getElementById("input-npc-chat");
     if (document.activeElement === inp) inp.blur();
     if (!isAnyModalOpen() && canvas) canvas.focus({ preventScroll: true });
@@ -4536,6 +4905,27 @@ terraform init && terraform apply -auto-approve`;
     if (dir === "left") nc -= 1;
     if (dir === "right") nc += 1;
 
+    // Bump into ANY NPC to immediately open Gemma 4 / NPC chat!
+    const hitNpc = getActiveNpcs().find((n) => n.col === nc && n.row === nr);
+    if (hitNpc) {
+      clearMovementKeys();
+      clearClickMove();
+      openNpcChat(hitNpc);
+      return;
+    }
+
+    // Bump into ANY GCP Quiz Kiosk prop to open its Scenario Micro-Quiz!
+    const sc = getScene();
+    const hitQuizProp = (sc && sc.props ? sc.props : []).find(
+      (pr) => pr && QUIZ_PROP_NAMES.has(pr.name) && pr.col === nc && pr.row === nr
+    );
+    if (hitQuizProp) {
+      clearMovementKeys();
+      clearClickMove();
+      openGcpQuizModal(hitQuizProp);
+      return;
+    }
+
     if (!isWalkable(nc, nr)) return;
 
     state.player.targetCol = nc;
@@ -4571,10 +4961,12 @@ terraform init && terraform apply -auto-approve`;
     const worldH = scRows * TILE_SIZE;
     const camX = Math.max(0, Math.min(Math.max(0, worldW - canvas.width), state.player.x - canvas.width / 2 + TILE_SIZE / 2));
     const camY = Math.max(0, Math.min(Math.max(0, worldH - canvas.height), state.player.y - canvas.height / 2 + TILE_SIZE / 2));
-    const col = Math.floor((localX + camX) / TILE_SIZE);
-    const row = Math.floor((localY + camY) / TILE_SIZE);
+    const worldX = localX + camX;
+    const worldY = localY + camY;
+    const col = Math.floor(worldX / TILE_SIZE);
+    const row = Math.floor(worldY / TILE_SIZE);
     if (col < 0 || col >= scCols || row < 0 || row >= scRows) return null;
-    return { col, row };
+    return { col, row, worldX, worldY };
   }
 
   function findPath(startCol, startRow, goalCol, goalRow) {
@@ -4687,6 +5079,11 @@ terraform init && terraform apply -auto-approve`;
     );
     if (nearPickup) {
       collectItemPickup(nearPickup);
+      return;
+    }
+    const adjQuizProp = getAdjacentQuizProp(sc);
+    if (adjQuizProp) {
+      openGcpQuizModal(adjQuizProp);
       return;
     }
     const npc = getActiveNpcs().find((n) => n.col === fc && n.row === fr) || getAdjacentNpc();
@@ -4897,6 +5294,7 @@ terraform init && terraform apply -auto-approve`;
             clearClickMove();
             if (pending) {
               if (pending.type === "npc") openNpcChat(pending.ref);
+              else if (pending.type === "quiz") openGcpQuizModal(pending.ref);
               else if (pending.type === "stop") spinCloudStop(pending.ref);
               else if (pending.type === "mon") {
                 startEncounter(pending.ref.mon, {
@@ -5111,6 +5509,22 @@ terraform init && terraform apply -auto-approve`;
         ctx.fillStyle = "#e0f2fe";
         ctx.fillRect(dx, dy, S, S);
       }
+      // Animated GCP data-packet conduit pulses drifting across cross-building sky bridges (respecting prefers-reduced-motion)
+      if (!prefersReducedMotion()) {
+        const phase = ((c * 0.45 + state.tick * 0.045) % 1 + 1) % 1;
+        const px = dx + phase * S;
+        const laneY = dy + ((r % 2 === 0) ? S * 0.34 : S * 0.66);
+        const colors = ["#38bdf8", "#34d399", "#60a5fa"];
+        ctx.save();
+        ctx.fillStyle = colors[(c + r) % colors.length];
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(px, laneY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.25;
+        ctx.fillRect(px - 8, laneY - 1, 8, 2);
+        ctx.restore();
+      }
       // Crisp translucent cyan glass balustrades + brushed-steel handrail posts along every edge overlooking atrium void
       if (upVoid) {
         ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
@@ -5280,6 +5694,8 @@ terraform init && terraform apply -auto-approve`;
     "pool_lifeguard_fence", "hkdi_podium_stairs",
     "water_dispenser", "recycle_bin", "study_pod",
     "info_kiosk", "student_easel", "item_capsule",
+    "gcp_tpu_rack", "gcp_arch_board", "gcp_console_kiosk",
+    "gcp_bridge_pylon", "gcp_sre_monitor", "gcp_rollup_banner",
   ];
   for (const propName of CAMPUS_PROP_NAMES) {
     getImg(`./assets/campus-sprites/${propName}.png`);
@@ -5550,11 +5966,15 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
-    // Link-bridge / open-air gap callout badges between the 2 buildings
+    // Link-bridge / open-air gap callout badges between the 2 buildings (enriched with GCP conduit protocol!)
+    const floorDom = FLOOR_GCP_DOMAINS[sc.id] || null;
     for (const bl of sc.bridgeLabels || []) {
       const bx = (bl.col + 0.5) * TILE_SIZE;
       const by = (bl.row + 0.5) * TILE_SIZE - 34;
       const lines = String(bl.text || "").split("\n");
+      if (floorDom && floorDom.bridgeProtocol && !lines.some((l) => l.includes(floorDom.bridgeProtocol))) {
+        lines.push(`⚡ ${floorDom.bridgeProtocol}`);
+      }
       ctx.save();
       ctx.font = "bold 10px Inter, sans-serif";
       const maxW = Math.max(...lines.map((ln) => ctx.measureText(ln).width)) + 16;
@@ -5578,15 +5998,36 @@ terraform init && terraform apply -auto-approve`;
   function drawCampusExteriorProps(sc) {
     for (const p of sc.props || []) {
       if (!p || !p.name) continue;
+      const cx = (p.col + 0.5) * TILE_SIZE;
+      const cy = (p.row + 0.5) * TILE_SIZE;
       drawCampusProp(
         p.name,
-        (p.col + 0.5) * TILE_SIZE,
-        (p.row + 0.5) * TILE_SIZE,
+        cx,
+        cy,
         p.maxW || 64,
         p.maxH || 72,
         p.withShadow !== false,
         Boolean(p.flipX)
       );
+      if (QUIZ_PROP_NAMES.has(p.name)) {
+        const qz = getQuizForProp(sc.id, p.col, p.row);
+        const solved = Boolean(qz && state.solvedQuizzes[qz.id]);
+        ctx.save();
+        const bx = cx + 14;
+        const by = cy - Math.min(28, (p.maxH || 72) * 0.36);
+        ctx.fillStyle = solved ? "rgba(16, 185, 129, 0.94)" : "rgba(14, 165, 233, 0.94)";
+        ctx.beginPath();
+        ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(solved ? "✓" : "?", bx, by + 3.5);
+        ctx.restore();
+      }
     }
   }
 
@@ -6107,24 +6548,36 @@ terraform init && terraform apply -auto-approve`;
       }
     }
 
-    // Interactive Google Cloud Service Landmarks / Pylons
-    for (const lm of (getScene().gcpLandmarks || [])) {
+    // Interactive Holographic Google Cloud Service Landmarks / Pylons
+    const activeSc = getScene();
+    const reduced = prefersReducedMotion();
+    for (const lm of (activeSc.gcpLandmarks || [])) {
       const lx = lm.col * TILE_SIZE + TILE_SIZE / 2;
       const ly = lm.row * TILE_SIZE + TILE_SIZE / 2;
-      const svcInfo = getServiceInfo(lm.svc);
-      const lmImg = getImg(getServiceIconPath(lm.svc));
+      const card = getLandmarkGcpCard(lm, activeSc.id);
+      const svcKey = card ? card.svc : lm.svc;
+      const svcInfo = getServiceInfo(svcKey);
+      const lmImg = getImg(`./assets/gcp-icons/${svcKey || "gcp-cloud"}.svg`);
+      const holoBob = reduced ? 0 : Math.sin(state.tick * 0.1 + lm.col) * 2.4;
 
       ctx.save();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+      // Holographic cyan pulsing outer ring
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(0.35 + pulse * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(lx, ly, 13, 0, Math.PI * 2);
+      ctx.arc(lx, ly + 4, 16 + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.arc(lx, ly + holoBob, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = svcInfo.color;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
       if (lmImg) {
-        ctx.drawImage(lmImg, lx - 9, ly - 9, 18, 18);
+        ctx.drawImage(lmImg, lx - 10, ly - 10 + holoBob, 20, 20);
       }
 
       if (lm.tour3dUrl && isSafeHttpUrl(lm.tour3dUrl)) {
@@ -6156,13 +6609,14 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
-    // Collectible Campus Supply Capsules (itemPickups)
+    // Collectible Campus Supply Capsules (itemPickups) with floating GCP Concept service badge!
     const capsuleImg = getImg("./assets/campus-sprites/item_capsule.png");
-    const reduced = prefersReducedMotion();
     for (const item of getActiveItemPickups()) {
       const ix = item.col * TILE_SIZE + TILE_SIZE / 2;
       const iy = item.row * TILE_SIZE + TILE_SIZE / 2;
       const bob = reduced ? 0 : Math.sin(state.tick * 0.12 + item.col * 0.7 + item.row) * 3.2;
+      const concept = getPickupGcpConcept(item, activeSc.id);
+      const conceptImg = concept && concept.svc ? getImg(`./assets/gcp-icons/${concept.svc}.svg`) : null;
 
       ctx.save();
       // Soft ground shadow
@@ -6198,6 +6652,16 @@ terraform init && terraform apply -auto-approve`;
         ctx.beginPath();
         ctx.arc(ix, iy - 1 + bob, 5, 0, Math.PI * 2);
         ctx.fill();
+      }
+      if (conceptImg) {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.beginPath();
+        ctx.arc(ix, iy - 22 + bob, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.drawImage(conceptImg, ix - 7, iy - 29 + bob, 14, 14);
       }
       ctx.restore();
     }
@@ -6346,10 +6810,18 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
-      // 2. NPC on clicked tile
-      const clickedNpc = getActiveNpcs().find((n) => n.col === col && n.row === row);
+      // 2. NPC hit test using generous live pixel radius (handles roaming NPCs reliably!)
+      let clickedNpc = null;
+      let bestNpcDist = Infinity;
+      for (const n of getActiveNpcs()) {
+        const pxDist = Math.hypot(tile.worldX - (n.x + TILE_SIZE / 2), tile.worldY - (n.y + TILE_SIZE / 2));
+        if ((pxDist <= TILE_SIZE * 0.85 || (n.col === col && n.row === row)) && pxDist < bestNpcDist) {
+          bestNpcDist = pxDist;
+          clickedNpc = n;
+        }
+      }
       if (clickedNpc) {
-        if (Math.abs(p.col - clickedNpc.col) + Math.abs(p.row - clickedNpc.row) <= 1) {
+        if (Math.abs(p.col - clickedNpc.col) + Math.abs(p.row - clickedNpc.row) <= 2) {
           clearClickMove();
           openNpcChat(clickedNpc);
           return;
@@ -6359,6 +6831,27 @@ terraform init && terraform apply -auto-approve`;
           state.clickPath = path;
           state.clickTarget = { col: clickedNpc.col, row: clickedNpc.row };
           state.clickInteract = { type: "npc", ref: clickedNpc };
+        } else {
+          openNpcChat(clickedNpc);
+        }
+        return;
+      }
+
+      // 2b. Interactive GCP Scenario Quiz Kiosk prop on clicked tile
+      const clickedQuizProp = (getScene().props || []).find(
+        (pr) => pr && QUIZ_PROP_NAMES.has(pr.name) && pr.col === col && pr.row === row
+      );
+      if (clickedQuizProp) {
+        if (Math.abs(p.col - clickedQuizProp.col) + Math.abs(p.row - clickedQuizProp.row) <= 2) {
+          clearClickMove();
+          openGcpQuizModal(clickedQuizProp);
+          return;
+        }
+        const path = findPathToAdjacent(clickedQuizProp.col, clickedQuizProp.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedQuizProp.col, row: clickedQuizProp.row };
+          state.clickInteract = { type: "quiz", ref: clickedQuizProp };
         }
         return;
       }
@@ -6497,6 +6990,7 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-dex");
         closeModal("modal-lift");
         closeModal("modal-tour3d");
+        closeModal("modal-gcp-quiz");
         focusGameCanvas();
         return;
       }
@@ -6779,11 +7273,16 @@ terraform init && terraform apply -auto-approve`;
       const st = localAi.getStatus();
       const pct = Math.round(Math.max(0, Math.min(1, Number(st?.progress) || 0)) * 100);
       const why = String(st?.reason || "").trim();
-      if (st.status === "error" || st.status === "idle") {
+      if (st.status === "ready") {
+        const leadNpc = getActiveNpcs()[0] || getScene().npc;
+        if (leadNpc) {
+          openNpcChat(leadNpc);
+          return;
+        }
+        showDialogue("GEMMA 4 ON-DEVICE", "✨ Gemma 4 E2B WebGPU engine is active! Talk to any of the 96 campus NPCs for live in-character AI chat.", "./assets/gcp-icons/gemma.svg", null, "gemma4");
+      } else if (st.status === "error" || st.status === "idle") {
         showDialogue("GEMMA 4 ON-DEVICE", `Starting Gemma 4 E2B on-device load${why ? ` (prev: ${why})` : ""}...`, "./assets/gcp-icons/gemma.svg");
         localAi.startBackgroundLoad().catch(() => {});
-      } else if (st.status === "ready") {
-        showDialogue("GEMMA 4 ON-DEVICE", "✨ Gemma 4 E2B WebGPU engine is active! Talk to any of the 96 campus NPCs for live in-character AI chat.", "./assets/gcp-icons/gemma.svg", null, "gemma4");
       } else if (st.status === "loading" || st.status === "checking") {
         showDialogue("GEMMA 4 ON-DEVICE", `⏳ Loading Gemma 4 E2B (${pct}%) — ${why || "warming up"}. NPCs will upgrade from Campus Dialogue to live Gemma 4 automatically when ready.`, "./assets/gcp-icons/gemma.svg");
       } else {
@@ -6802,63 +7301,24 @@ terraform init && terraform apply -auto-approve`;
     const webAiStatusEl = document.getElementById("webai-status");
     if (webAiStatusEl) webAiStatusEl.addEventListener("click", retryGemmaLoad);
 
+    const btnOpenGemmaChat = document.getElementById("btn-open-gemma-chat");
+    if (btnOpenGemmaChat) {
+      btnOpenGemmaChat.addEventListener("click", () => {
+        const leadNpc = getActiveNpcs()[0] || getScene().npc;
+        if (leadNpc) openNpcChat(leadNpc);
+      });
+    }
+
+    const btnDexTabMon = document.getElementById("btn-dex-tab-mon");
+    const btnDexTabConcepts = document.getElementById("btn-dex-tab-concepts");
+    if (btnDexTabMon) btnDexTabMon.addEventListener("click", () => setDexViewMode("mon"));
+    if (btnDexTabConcepts) btnDexTabConcepts.addEventListener("click", () => setDexViewMode("concepts"));
+
     document.getElementById("btn-close-npc-chat").addEventListener("click", closeNpcChat);
     document.getElementById("form-npc-chat").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const npc = state.chattingNpc;
       const inp = document.getElementById("input-npc-chat");
-      const btn = document.getElementById("btn-npc-ask");
-      const msg = inp.value.trim();
-      if (!npc || !msg) return;
-      const sc = getScene();
-      const speakerIcon = getNpcSpeakerIcon(npc);
-      const npcRole = getNpcRole(npc);
-      const npcBio = String(npc.dialogue || "");
-      const campusLocation = getNpcCampusLocation(npc, sc);
-      const fallbackReply = getPreGenNpcReply(npc, msg, sc, state.activeMon);
-      btn.disabled = true;
-      showDialogue(npc.name, "Thinking...", speakerIcon);
-      const caughtCount = state.dex.filter((m) => m.caught).length;
-      const totalTasks = state.dex.length;
-      const activeTask = state.activeMon ? state.activeMon.task_id : null;
-      state.npcHistory.push({ role: "player", text: msg });
-
-      try {
-        let replyText = "";
-        let replySource = "fallback";
-        if (localAi.getStatus().status === "ready") {
-          try {
-            const localRes = await localAi.replyAsNpc({
-              npcName: npc.name,
-              npcRole,
-              npcBio,
-              campusLocation,
-              zone: state.currentZone,
-              caughtCount,
-              totalTasks,
-              activeTask,
-              history: state.npcHistory,
-              message: msg,
-              fallbackReply,
-            });
-            if (localRes && localRes.source === "gemma4" && localRes.text) {
-              replyText = localRes.text;
-              replySource = "gemma4";
-            }
-          } catch {
-            // Fall back to campus NPC dialogue
-          }
-        }
-        if (!replyText) {
-          replyText = fallbackReply;
-          replySource = "fallback";
-        }
-        inp.value = "";
-        state.npcHistory.push({ role: "npc", text: replyText });
-        showDialogue(npc.name, replyText, speakerIcon, null, replySource);
-      } finally {
-        btn.disabled = false;
-      }
+      await submitNpcChatMessage(inp ? inp.value : "");
     });
 
     // Battle Modal Controls
