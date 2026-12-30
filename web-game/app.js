@@ -1831,14 +1831,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.classList.remove("hidden");
       return;
     }
-    if (scGridChar(p.row, p.col) === "t") {
-      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
-      el.textContent = isOutdoor
-        ? "[Space] Scan Campus Lawn · 搜尋草地"
-        : "[Space] Scan Lab Zone · 掃描實驗區";
-      el.classList.remove("hidden");
-      return;
-    }
     el.classList.add("hidden");
   }
 
@@ -4185,37 +4177,6 @@ terraform init && terraform apply -auto-approve`;
     });
   }
 
-  // Overworld Encounter Trigger
-  function triggerGrassEncounter(force = false) {
-    if (state.encounterLocked) return;
-    const zone = state.currentZone;
-    const spawnPool = (state.sceneSpawns || []).filter((m) => m.task_id);
-    const fallbackPool = state.dex.filter((m) => m.task_id && !m.caught);
-    const chosenPool = spawnPool.length > 0 ? spawnPool : fallbackPool;
-    if (chosenPool.length === 0) return;
-
-    const sorted = [...chosenPool].sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
-    const topPool = sorted.slice(0, Math.min(3, sorted.length));
-    const mon = topPool[Math.floor(Math.random() * topPool.length)];
-    if (!mon) return;
-
-    if (!force && Math.random() > 0.22) return;
-
-    state.encounterLocked = true;
-    const reducedMotion = prefersReducedMotion();
-    if (!reducedMotion) elEncounterFlash.classList.remove("hidden");
-    showDialogue("WILD ENCOUNTER!", `A wild ${getMonDisplayName(mon)} appeared in ${zone}!`);
-
-    setTimeout(() => {
-      elEncounterFlash.classList.add("hidden");
-      state.encounterLocked = false;
-      startEncounter(mon, {
-        encounterToken: mon.encounter_token || null,
-        encounterSource: "tall_grass",
-      });
-    }, reducedMotion ? 120 : 450);
-  }
-
   const localAi = createLocalAiManager({
     onStatus: (st) => updateWebAiBadge(st),
   });
@@ -4745,9 +4706,6 @@ terraform init && terraform apply -auto-approve`;
     if (curRoom && curRoom.tour3dUrl && isSafeHttpUrl(curRoom.tour3dUrl)) {
       inspectRoomTour(curRoom, { openTour: true });
       return;
-    }
-    if (sc.grid[p.row] && sc.grid[p.row][p.col] === "t") {
-      triggerGrassEncounter(true);
     }
   }
 
