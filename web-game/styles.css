@@ -3222,6 +3222,8 @@ html, body {
   cursor: pointer;
   outline: none;
   max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hud-game-select option {

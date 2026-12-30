@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS } from "../web-game/scenes.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s"]);
@@ -74,6 +76,29 @@ test("all 6 HKDI & IVE (LWL) campus scenes have valid 50x38 grids and full BFS r
         isWalkable(targetSc, gate.targetCol, gate.targetRow),
         `${sid} -> ${gate.targetScene}: target (${gate.targetCol},${gate.targetRow}) is blocked!`
       );
+    }
+  }
+});
+
+test("all scene NPC sprites and GCP icons reference existing files on disk (zero 404s)", () => {
+  const webRoot = path.resolve(process.cwd(), "web-game");
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    if (sc.npc && sc.npc.sprite) {
+      const spritePath = path.join(webRoot, sc.npc.sprite.replace(/^\.\//, ""));
+      assert.ok(fs.existsSync(spritePath), `${sid}: missing NPC sprite ${sc.npc.sprite}`);
+    }
+    for (const rm of sc.rooms || []) {
+      if (rm.gcpIcon) {
+        const iconPath = path.join(webRoot, "assets", "gcp-icons", `${rm.gcpIcon}.svg`);
+        assert.ok(fs.existsSync(iconPath), `${sid}: missing room gcpIcon ${rm.gcpIcon}.svg`);
+      }
+    }
+    for (const lm of sc.gcpLandmarks || []) {
+      if (lm.svc) {
+        const iconPath = path.join(webRoot, "assets", "gcp-icons", `${lm.svc}.svg`);
+        assert.ok(fs.existsSync(iconPath), `${sid}: missing landmark icon ${lm.svc}.svg`);
+      }
     }
   }
 });

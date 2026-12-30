@@ -454,22 +454,22 @@ export const SCENE_GCP_META = Object.freeze({
   },
   route1: {
     icon: "./assets/gcp-icons/run.svg",
-    gcpZone: "HKDI & IVE (LWL) · 1–2/F",
+    gcpZone: "HKDI & IVE (LWL) · 1/F Podium",
     gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · LW113",
   },
   harbor: {
     icon: "./assets/gcp-icons/storage.svg",
-    gcpZone: "HKDI & IVE (LWL) · 3–4/F",
-    gcpServicesLabel: "A327 互動媒體 · B320 Web · LW322–333 MIT",
+    gcpZone: "IVE (LWL) · 3–4/F (HKDI Legs Isolated)",
+    gcpServicesLabel: "LW322–333 MIT 電腦室 · LW435–442 BA · 獨立塔樓",
   },
   forest: {
     icon: "./assets/gcp-icons/iam.svg",
-    gcpZone: "HKDI & IVE (LWL) · 5–7/F",
-    gcpServicesLabel: "LW663 光學 · LW6M66 鐘錶 · D724 LRC 學習資源中心",
+    gcpZone: "HKDI & IVE (LWL) · 7/F Tabletop",
+    gcpServicesLabel: "D724 LRC 學習資源中心 · 空中平台 · LW779 珠寶",
   },
   ridge: {
     icon: "./assets/gcp-icons/gke.svg",
-    gcpZone: "HKDI & IVE (LWL) · 8/F",
+    gcpZone: "HKDI & IVE (LWL) · 8/F Tabletop",
     gcpServicesLabel: "B817 中央伺服器房 · B818 FM200 · LW896 MIT 系",
   },
   sanctuary: {

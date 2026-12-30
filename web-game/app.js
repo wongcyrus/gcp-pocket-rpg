@@ -423,12 +423,32 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     const sortedPool = [...rawPool].sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
 
+    // BFS from scene spawn so CloudMon never spawn inside visually isolated HKDI table legs
+    const reachable = new Set();
+    if (isWalkableInScene(sc, origin.col, origin.row)) {
+      const q = [[origin.col, origin.row]];
+      reachable.add(`${origin.col},${origin.row}`);
+      for (let head = 0; head < q.length; head++) {
+        const [cc, rr] = q[head];
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nc = cc + dc;
+          const nr = rr + dr;
+          const k = `${nc},${nr}`;
+          if (!reachable.has(k) && isWalkableInScene(sc, nc, nr)) {
+            reachable.add(k);
+            q.push([nc, nr]);
+          }
+        }
+      }
+    }
+
     const slots = [];
     for (let r = 2; r < SCENE_ROWS - 2; r++) {
       for (let c = 2; c < SCENE_COLS - 2; c++) {
         const dist = Math.hypot(c - origin.col, r - origin.row);
         if (
           dist >= 3 &&
+          reachable.has(`${c},${r}`) &&
           isWalkableInScene(sc, c, r) &&
           sc.grid[r][c] !== "G" &&
           !stops.some((s) => s.col === c && s.row === r) &&
@@ -3386,7 +3406,7 @@ terraform init && terraform apply -auto-approve`;
     grid.innerHTML = filtered
       .map((m) => {
         const isMystery = !examActive && m.discovered === false;
-        const zName = REALM_TO_ZONE[m.realm] || "1–2/F Studios · 一至二樓";
+        const zName = REALM_TO_ZONE[m.realm] || "1/F Podium · 一樓平台";
         const svcPills = (m.services || [])
           .map((s) => {
             const info = getServiceInfo(s);
@@ -4673,8 +4693,9 @@ terraform init && terraform apply -auto-approve`;
     if (label) {
       ctx.font = "bold 10px Inter, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(15,23,42,0.85)";
-      ctx.fillRect(cx - 30, y - 16, 60, 13);
+      const pw = Math.max(46, Math.ceil(ctx.measureText(label).width) + 12);
+      ctx.fillStyle = "rgba(15,23,42,0.88)";
+      ctx.fillRect(cx - pw / 2, y - 16, pw, 13);
       ctx.fillStyle = label === "YOU" ? "#38bdf8" : "#fde047";
       ctx.fillText(label, cx, y - 6);
     }

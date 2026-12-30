@@ -148,9 +148,9 @@ function buildCampusGF() {
   ];
 
   const gates = [
-    { col: 18, row: 1, w: 4, h: 1, targetScene: "route1", targetCol: 19, targetRow: 34, label: "▲ 1–2/F STUDIOS · 一至二樓" },
+    { col: 18, row: 1, w: 4, h: 1, targetScene: "route1", targetCol: 19, targetRow: 34, label: "▲ 1/F PODIUM · 一樓平台" },
     { col: 14, row: 16, w: 3, h: 2, targetScene: "forest", targetCol: 20, targetRow: 24, label: "↗ 天梯 SKY ESCALATOR · 7/F LRC" },
-    { col: 47, row: 17, w: 2, h: 4, targetScene: "harbor", targetCol: 19, targetRow: 19, label: "► LIFT 電梯 · 3–4/F LABS" },
+    { col: 47, row: 17, w: 2, h: 4, targetScene: "harbor", targetCol: 36, targetRow: 18, label: "► LIFT 電梯 · 3–4/F IVE LWL" },
   ];
 
   return {
@@ -254,15 +254,15 @@ function buildCampus1F2F() {
 
   const gates = [
     { col: 17, row: 36, w: 4, h: 1, targetScene: "cloudstarter", targetCol: 19, targetRow: 3, label: "▼ G/F PLAZA · 地下廣場" },
-    { col: 17, row: 1, w: 4, h: 1, targetScene: "harbor", targetCol: 19, targetRow: 34, label: "▲ 3–4/F LABS · 三至四樓" },
+    { col: 17, row: 1, w: 4, h: 1, targetScene: "harbor", targetCol: 36, targetRow: 32, label: "▲ LIFT · 3–4/F IVE LWL" },
     { col: 12, row: 16, w: 3, h: 2, targetScene: "forest", targetCol: 20, targetRow: 24, label: "↗ 天梯 ESCALATOR · 7/F LRC" },
   ];
 
   return {
     id: "route1",
-    name: "1–2/F Studios · 一至二樓",
-    floorCode: "1–2/F",
-    badgeName: "Studio Badge 設計徽章",
+    name: "1/F Podium · 一樓平台",
+    floorCode: "1/F",
+    badgeName: "Podium Badge 平台徽章",
     accent: "#22c55e",
     courtType: "basketball",
     grid: finalizeGrid(g, gates),
@@ -279,92 +279,68 @@ function buildCampus1F2F() {
     ],
     npc: {
       name: "RANGER MEI",
-      sprite: "./assets/firered/characters/ranger.png",
+      sprite: "./assets/firered/characters/scout.png",
       col: 21,
       row: 18,
       dialogue:
-        "1–2/F Studios (一至二樓): Check out D114 Swimming Pool, C112 Basketball Court & A112 Apple Shop! Take the Sky Escalator up to 7/F or climb to 3–4/F Labs!",
+        "1/F Podium (一樓平台): Check out D114 Swimming Pool, C112 Basketball Court & A112 Apple Shop! Take the Sky Escalator up to 7/F Tabletop or the Lift to 3–4/F IVE LWL!",
     },
   };
 }
 
 // ===========================================================================
-// 3. 3–4/F Labs · 三至四樓 (PDF p.4 Right Column — 4 Floating Towers + Skybridges!)
-//    Notice on the real floorplan: Towers A, B, C, D are 4 DISTINCT floating steel
-//    diagrid towers surrounded by open atrium void (#), connected by Skybridges (K)
-//    to each other and to the East IVE (LWL) Computer Lab & MIT Office (LW322–333)!
+// 3. 3–4/F IVE LWL · 李惠利三至四樓 (PDF p.4 Right Column — TRUE Table-Leg Layout!)
+//    Architecturally accurate: On 3/F–4/F, the 4 HKDI "table legs" (Towers A, B, C, D)
+//    stand completely SEPARATE across open atrium air (#) — NO fake skybridges across
+//    the legs! Playable zone is the full connected IVE (Lee Wai Lee) 3–4/F wing
+//    (LW322–334 Computer Labs & MIT Office + LW435–442 BA & Applied Mechanics).
 // ===========================================================================
 function buildCampus3F4F() {
   const g = createVoidGrid("#");
 
-  // Tower A (Yellow, Floating NW Tower): A321-329 Audio/Media, A433 Computer Lab
-  stampRoom(g, 4, 3, 16, 15, "A", [
-    { c1: 16, r1: 8, c2: 16, r2: 11 },
-    { c1: 9, r1: 15, c2: 12, r2: 15 },
+  // Visual-only isolated HKDI 4 Table Legs across open air (#) — NO bridges between legs!
+  stampRoom(g, 3, 4, 11, 14, "A", []);
+  stampRoom(g, 15, 4, 23, 14, "B", []);
+  stampRoom(g, 3, 22, 11, 32, "D", []);
+  stampRoom(g, 15, 22, 23, 32, "C", []);
+
+  // Full playable connected IVE (Lee Wai Lee) 3–4/F Building Wing (East side!)
+  stampRoom(g, 28, 2, 47, 35, "L", [
+    { c1: 35, r1: 2, c2: 38, r2: 2 },
+    { c1: 35, r1: 35, c2: 38, r2: 35 },
+    { c1: 47, r1: 17, c2: 47, r2: 20 },
   ]);
 
-  // Tower B (Blue, Floating N-Center Tower): B319-320 Multimedia Web Lab, B421
-  stampRoom(g, 21, 3, 32, 15, "B", [
-    { c1: 21, r1: 8, c2: 21, r2: 11 },
-    { c1: 32, r1: 8, c2: 32, r2: 11 },
-    { c1: 25, r1: 15, c2: 28, r2: 15 },
-  ]);
+  // Central IVE (LWL) North–South Corridor linking 3/F MIT Labs & 4/F BA/Eng Labs
+  fillRect(g, 35, 3, 39, 34, ":");
+  fillRect(g, 29, 17, 46, 20, ":");
 
-  // Tower D (Peach, Floating SW Tower): D317-318 Fashion Tech 1, D419-420 Fashion Tech 2
-  stampRoom(g, 4, 22, 16, 34, "D", [
-    { c1: 9, r1: 22, c2: 12, r2: 22 },
-    { c1: 16, r1: 26, c2: 16, r2: 29 },
-  ]);
-
-  // Tower C (Green, Floating S-Center Tower): C316 Rapid Prototyping, C317 Plastic, C418 Spray
-  stampRoom(g, 21, 22, 32, 34, "C", [
-    { c1: 25, r1: 22, c2: 28, r2: 22 },
-    { c1: 21, r1: 26, c2: 21, r2: 29 },
-    { c1: 32, r1: 26, c2: 32, r2: 29 },
-  ]);
-
-  // East Wing: IVE (LWL) 3–4/F (LW322-332 Computer Labs, LW333 MIT, LW441-442 BA)
-  stampRoom(g, 37, 3, 47, 34, "L", [
-    { c1: 37, r1: 8, c2: 37, r2: 11 },
-    { c1: 37, r1: 17, c2: 37, r2: 20 },
-    { c1: 37, r1: 26, c2: 37, r2: 29 },
-  ]);
-
-  // Glass & Steel Skybridges (天橋) linking the 4 floating towers & East IVE wing
-  fillRect(g, 16, 8, 21, 11, "K");   // Tower A <-> Tower B
-  fillRect(g, 32, 8, 37, 11, "K");   // Tower B <-> IVE LWL
-  fillRect(g, 9, 15, 12, 22, "K");   // Tower A <-> Tower D
-  fillRect(g, 25, 15, 28, 22, "K");  // Tower B <-> Tower C
-  fillRect(g, 16, 26, 21, 29, "K");  // Tower D <-> Tower C
-  fillRect(g, 32, 26, 37, 29, "K");  // Tower C <-> IVE LWL
-  fillRect(g, 17, 17, 37, 20, "K");  // Central Cross-Bridge
-  fillRect(g, 17, 1, 20, 36, "K");   // Vertical Lift Core Corridor
-
-  // Interactive lab encounter zones inside each tower
-  fillRect(g, 6, 10, 14, 14, "t");
-  fillRect(g, 23, 10, 30, 14, "t");
-  fillRect(g, 6, 24, 14, 28, "t");
-  fillRect(g, 23, 24, 30, 28, "t");
-  fillRect(g, 39, 14, 45, 22, "t");
+  // Interactive lab encounter zones inside IVE (LWL) 3–4/F
+  fillRect(g, 30, 11, 34, 16, "t");
+  fillRect(g, 40, 11, 45, 16, "t");
+  fillRect(g, 30, 21, 34, 26, "t");
+  fillRect(g, 40, 21, 45, 26, "t");
 
   const rooms = [
-    { col: 5, row: 4, wCols: 10, hRows: 5, tower: "A", code: "A327 / A433", title: "Interactive Media · Computer Lab", style: "lab", gcpIcon: "storage" },
-    { col: 22, row: 4, wCols: 9, hRows: 5, tower: "B", code: "B319–B421", title: "Multimedia Web Lab 網頁室", style: "lab", gcpIcon: "vpc" },
-    { col: 5, row: 29, wCols: 10, hRows: 4, tower: "D", code: "D317–D420", title: "Fashion Tech Lab 時裝科技", style: "studio", gcpIcon: "storage" },
-    { col: 22, row: 29, wCols: 9, hRows: 4, tower: "C", code: "C316–C418", title: "Rapid Prototyping 快速原型", style: "workshop", gcpIcon: "artifactregistry" },
-    { col: 38, row: 4, wCols: 8, hRows: 9, tower: "L", code: "LW322–LW333", title: "Computer Labs · MIT 系辦公室", style: "lab", gcpIcon: "nat" },
-    { col: 38, row: 24, wCols: 8, hRows: 9, tower: "L", code: "LW435–LW442", title: "Applied Mech · BA 工商管理", style: "studio", gcpIcon: "vpc" },
+    { col: 4, row: 5, wCols: 7, hRows: 8, tower: "A", code: "Tower A Leg", title: "A321–433 (獨立塔樓)", style: "lab", gcpIcon: "storage" },
+    { col: 16, row: 5, wCols: 7, hRows: 8, tower: "B", code: "Tower B Leg", title: "B319–421 (獨立塔樓)", style: "lab", gcpIcon: "vpc" },
+    { col: 4, row: 23, wCols: 7, hRows: 8, tower: "D", code: "Tower D Leg", title: "D317–420 (獨立塔樓)", style: "studio", gcpIcon: "storage" },
+    { col: 16, row: 23, wCols: 7, hRows: 8, tower: "C", code: "Tower C Leg", title: "C316–418 (獨立塔樓)", style: "workshop", gcpIcon: "artifactregistry" },
+    { col: 29, row: 3, wCols: 6, hRows: 8, tower: "L", code: "LW322–326", title: "Computer Labs 電腦室", style: "lab", gcpIcon: "storage" },
+    { col: 40, row: 3, wCols: 6, hRows: 8, tower: "L", code: "LW329–334", title: "MIT Office · LC 辦公室", style: "lab", gcpIcon: "nat" },
+    { col: 29, row: 27, wCols: 6, hRows: 7, tower: "L", code: "LW435–439", title: "Applied Mech · Sales", style: "workshop", gcpIcon: "artifactregistry" },
+    { col: 40, row: 27, wCols: 6, hRows: 7, tower: "L", code: "LW440–442", title: "BA Dept 工商管理系", style: "office", gcpIcon: "vpc" },
   ];
 
   const gates = [
-    { col: 17, row: 36, w: 4, h: 1, targetScene: "route1", targetCol: 19, targetRow: 3, label: "▼ 1–2/F STUDIOS · 一至二樓" },
-    { col: 17, row: 1, w: 4, h: 1, targetScene: "ridge", targetCol: 22, targetRow: 34, label: "▲ 8/F SERVER & MIT · 八樓" },
-    { col: 47, row: 17, w: 2, h: 4, targetScene: "forest", targetCol: 4, targetRow: 18, label: "► 5–7/F LRC · 五至七樓" },
+    { col: 35, row: 35, w: 4, h: 1, targetScene: "route1", targetCol: 19, targetRow: 3, label: "▼ LIFT · 1/F PODIUM 一樓平台" },
+    { col: 35, row: 2, w: 4, h: 1, targetScene: "ridge", targetCol: 22, targetRow: 34, label: "▲ LIFT · 8/F TABLETOP 八樓" },
+    { col: 47, row: 17, w: 2, h: 4, targetScene: "forest", targetCol: 4, targetRow: 18, label: "► LIFT · 7/F TABLETOP 七樓" },
   ];
 
   return {
     id: "harbor",
-    name: "3–4/F Labs · 三至四樓",
+    name: "3–4/F IVE LWL · 李惠利三至四樓",
     floorCode: "3–4/F",
     badgeName: "Lab Badge 實驗徽章",
     accent: "#0ea5e9",
@@ -373,21 +349,21 @@ function buildCampus3F4F() {
     buildings: [],
     rooms,
     gates,
-    spawn: { col: 19, row: 18 },
-    cloudStop: { id: "stop-harbor", name: "B320 Web Lab Stop 補給站", col: 26, row: 18 },
+    spawn: { col: 37, row: 18 },
+    cloudStop: { id: "stop-harbor", name: "LW333 MIT Lab Stop 電腦室補給站", col: 33, row: 18 },
     gcpLandmarks: [
-      { id: "lm-a433", col: 10, row: 12, svc: "storage", label: "A327/A433 Labs · 電腦及音訊室", note: "Tower A (3–4/F): Digital Audio/Dubbing (A321–329), Stop Motion (A432), and Computer Lab (A433)." },
-      { id: "lm-b320", col: 26, row: 12, svc: "vpc", label: "B320 Web Lab · 網頁實驗室", note: "Tower B (B319–320, B421): Cross the skybridges between towers just like VPC Peering & Cloud NAT!" },
-      { id: "lm-c316", col: 26, row: 26, svc: "artifactregistry", label: "C316 Rapid Proto · 快速原型", note: "Tower C (C316–317, C418): Rapid Prototyping, Plastic & Spray Workshops." },
-      { id: "lm-lw333", col: 42, row: 18, svc: "nat", label: "LW322–333 MIT Labs · 電腦室", note: "IVE LWL 3–4/F: Computer Labs (LW322–332), MIT Office (LW333), Language Centre (LW334), and BA Dept (LW441–442)." },
+      { id: "lm-lw322", col: 32, row: 13, svc: "storage", label: "LW322–332 Computer Labs · 電腦室", note: "IVE LWL 3/F Computer Labs (LW322–326, LW329–332) — build Storage & VPC architectures here!" },
+      { id: "lm-lw333", col: 43, row: 13, svc: "vpc", label: "LW333 MIT & LW334 LC · 學系", note: "Department of Multimedia & Internet Technology (MIT) Staff Office (LW333) and Language Centre (LW334)." },
+      { id: "lm-legs", col: 30, row: 19, svc: "artifactregistry", label: "HKDI 4 Table Legs · 四座獨立塔樓", note: "West view: On 3–6/F, HKDI's 4 diagrid towers (A/B/C/D) stand separate across open air — cross between towers via G/F–1/F Podium or 7–8/F Tabletop!" },
+      { id: "lm-lw441", col: 43, row: 24, svc: "nat", label: "LW435–442 Applied Mech & BA", note: "IVE LWL 4/F: Applied Mechanics (LW436), Precision Control (LW437), Marketing (LW438), and BA Dept (LW441–442)." },
     ],
     npc: {
       name: "ENGINEER KAI",
-      sprite: "./assets/firered/characters/worker.png",
-      col: 21,
+      sprite: "./assets/firered/characters/hiker.png",
+      col: 39,
       row: 19,
       dialogue:
-        "3–4/F Labs (三至四樓) — walk across the steel skybridges (天橋) linking the 4 floating HKDI towers to IVE MIT Labs (LW322–333)!",
+        "3–4/F IVE LWL (李惠利三至四樓): Notice the 4 HKDI table legs stand separate in mid-air to the west! Explore LW322–333 MIT Labs or take the Lift to 7/F Tabletop!",
     },
   };
 }
@@ -463,14 +439,14 @@ function buildCampus5F7F() {
 
   const gates = [
     { col: 17, row: 20, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 14, targetRow: 19, label: "↙ 天梯 SKY ESCALATOR · G/F" },
-    { col: 1, row: 16, w: 2, h: 4, targetScene: "harbor", targetCol: 45, targetRow: 18, label: "◄ 3–4/F LABS · 三至四樓" },
-    { col: 47, row: 17, w: 2, h: 4, targetScene: "ridge", targetCol: 4, targetRow: 18, label: "► 8/F SERVER & MIT · 八樓" },
+    { col: 1, row: 16, w: 2, h: 4, targetScene: "harbor", targetCol: 45, targetRow: 18, label: "◄ LIFT · 3–4/F IVE LWL" },
+    { col: 47, row: 17, w: 2, h: 4, targetScene: "ridge", targetCol: 4, targetRow: 18, label: "► 8/F TABLETOP · 八樓平台" },
   ];
 
   return {
     id: "forest",
-    name: "5–7/F LRC · 五至七樓",
-    floorCode: "5–7/F",
+    name: "7/F Tabletop · 七樓空中平台",
+    floorCode: "7/F",
     badgeName: "LRC Badge 資源徽章",
     accent: "#14b8a6",
     courtType: null,
@@ -487,11 +463,11 @@ function buildCampus5F7F() {
     ],
     npc: {
       name: "MINER LEO",
-      sprite: "./assets/firered/characters/engineer.png",
+      sprite: "./assets/firered/characters/rival.png",
       col: 13,
       row: 23,
       dialogue:
-        "You rode the Sky Escalator (天梯) up to the 7/F Floating Platform (空中平台)! Explore D724 LRC & IVE Optics/Jewellery, then head East to 8/F Server & MIT!",
+        "You rode the Sky Escalator (天梯) up to the 7/F Floating Tabletop (七樓空中平台)! Here all 4 towers finally connect — explore D724 LRC & IVE Jewellery!",
     },
   };
 }
@@ -559,21 +535,21 @@ function buildCampus8F() {
   const rooms = [
     { col: 4, row: 4, wCols: 11, hRows: 5, tower: "A", code: "A801–A810", title: "Design & Drawing 設計室", style: "studio", gcpIcon: "gke" },
     { col: 19, row: 4, wCols: 13, hRows: 6, tower: "B", code: "B817 / B818", title: "Central Server Room 中央伺服器房", style: "server", gcpIcon: "run" },
-    { col: 4, row: 29, wCols: 16, hRows: 4, tower: "D", code: "D823–D834", title: "D829 Fashion Archive 時裝檔案庫", style: "gallery", gcpIcon: "secrets" },
+    { col: 4, row: 29, wCols: 16, hRows: 4, tower: "D", code: "D823–D834", title: "D829 Fashion Archive 時裝檔案庫", style: "gallery", gcpIcon: "secretmanager" },
     { col: 24, row: 29, wCols: 8, hRows: 4, tower: "C", code: "C819–C822", title: "HKDI Principal · C822 Media", style: "office", gcpIcon: "run" },
     { col: 38, row: 4, wCols: 8, hRows: 9, tower: "L", code: "LW883–LW895", title: "MIT Classrooms · Drawing 教室", style: "lab", gcpIcon: "bigquery" },
     { col: 38, row: 25, wCols: 8, hRows: 8, tower: "L", code: "LW896–LW897", title: "MIT Dept HQ 資訊科技系辦公室", style: "server", gcpIcon: "gke" },
   ];
 
   const gates = [
-    { col: 1, row: 17, w: 2, h: 4, targetScene: "forest", targetCol: 45, targetRow: 18, label: "◄ 5–7/F LRC · 五至七樓" },
-    { col: 17, row: 36, w: 4, h: 1, targetScene: "harbor", targetCol: 19, targetRow: 3, label: "▼ 3–4/F LABS · 三至四樓" },
+    { col: 1, row: 17, w: 2, h: 4, targetScene: "forest", targetCol: 45, targetRow: 18, label: "◄ 7/F TABLETOP · 七樓平台" },
+    { col: 17, row: 36, w: 4, h: 1, targetScene: "harbor", targetCol: 36, targetRow: 4, label: "▼ LIFT · 3–4/F IVE LWL" },
     { col: 17, row: 1, w: 4, h: 1, targetScene: "sanctuary", targetCol: 19, targetRow: 34, label: "▲ 9–10/F ROOF · 天台球場" },
   ];
 
   return {
     id: "ridge",
-    name: "8/F Server & MIT · 八樓",
+    name: "8/F Tabletop · 八樓空中平台",
     floorCode: "8/F",
     badgeName: "MIT Badge 科技徽章",
     accent: "#6366f1",
@@ -582,12 +558,12 @@ function buildCampus8F() {
     buildings: [],
     rooms,
     gates,
-    spawn: { col: 19, row: 19 },
-    cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 21, row: 17 },
+    spawn: { col: 21, row: 19 },
+    cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 22, row: 17 },
     gcpLandmarks: [
       { id: "lm-b817", col: 25, row: 13, svc: "run", label: "B817 Server & B818 FM200", note: "Central Server Room (B817), Server Staff Office (B817a) & FM 200 Cylinder Room (B818) — campus IT core!" },
       { id: "lm-mit-hq", col: 42, row: 23, svc: "gke", label: "LW896–897 MIT HQ · 資訊科技系", note: "Department of Multimedia & Internet Technology (MIT) Staff HQ (LW896–897, Head LW896a, PL LW896b)." },
-      { id: "lm-d829", col: 12, row: 26, svc: "secrets", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive, D830 Fashion Gallery & C819 HKDI Principal / PID Offices." },
+      { id: "lm-d829", col: 12, row: 26, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive, D830 Fashion Gallery & C819 HKDI Principal / PID Offices." },
     ],
     npc: {
       name: "LEADER SORA",
@@ -595,7 +571,7 @@ function buildCampus8F() {
       col: 18,
       row: 19,
       dialogue:
-        "8/F Server & MIT (B817 中央伺服器房 · LW896 MIT 系)! Purify Cloud Run & Secret Manager CloudMon here, then head up to the 9–10/F Rooftop Tennis Arena!",
+        "8/F Floating Tabletop (B817 中央伺服器房 · LW896 MIT 系)! Purify Cloud Run & Secret Manager CloudMon here, then head up to the 9–10/F Rooftop Tennis Arena!",
     },
   };
 }
@@ -660,7 +636,7 @@ function buildCampus9F10F() {
 
   const rooms = [
     { col: 21, row: 4, wCols: 10, hRows: 6, tower: "B", code: "B940 / B1041", title: "LC · DFS 設計基礎學系", style: "office", gcpIcon: "monitoring" },
-    { col: 5, row: 29, wCols: 12, hRows: 5, tower: "D", code: "D938 / D1039", title: "FID · HKDI Conf. 會議室", style: "office", gcpIcon: "agentplatform" },
+    { col: 5, row: 29, wCols: 12, hRows: 5, tower: "D", code: "D938 / D1039", title: "FID · HKDI Conf. 會議室", style: "office", gcpIcon: "vertexai" },
     { col: 23, row: 29, wCols: 9, hRows: 5, tower: "C", code: "C936 / C1038", title: "PID · CDM 傳意設計系", style: "office", gcpIcon: "logging" },
     { col: 38, row: 28, wCols: 8, hRows: 5, tower: "L", code: "LW998–LW999", title: "BBQ Area 燒烤場 · Common Rm", style: "cafe", gcpIcon: "gemma" },
   ];
@@ -683,7 +659,7 @@ function buildCampus9F10F() {
     spawn: { col: 19, row: 23 },
     cloudStop: { id: "stop-sanctuary", name: "LW999 Rooftop Stop 天台補給站", col: 34, row: 22 },
     gcpLandmarks: [
-      { id: "lm-lw998", col: 41, row: 12, svc: "agentplatform", label: "LW998 Tennis Court · 天台網球場", note: "IVE LWL 9/F Rooftop Tennis Court & BBQ Area (LW998) — the Championship Boss Arena overlooking Tseung Kwan O!" },
+      { id: "lm-lw998", col: 41, row: 12, svc: "vertexai", label: "LW998 Tennis Court · 天台網球場", note: "IVE LWL 9/F Rooftop Tennis Court & BBQ Area (LW998) — the Championship Boss Arena overlooking Tseung Kwan O!" },
       { id: "lm-d1039", col: 11, row: 27, svc: "monitoring", label: "D1039 HKDI Conf. · 會議室", note: "10/F HKDI Conference Room (D1039) & Meeting Rooms (D1039e–f) — master Cloud Monitoring & SLOs!" },
       { id: "lm-depts", col: 26, row: 12, svc: "logging", label: "9–10/F Depts · 學系辦公室", note: "Language Centre (B940), PID (C936), FID (D938), DFS (B1041), and CDM (C1038)." },
     ],
