@@ -3985,10 +3985,19 @@ terraform init && terraform apply -auto-approve`;
         if (gate) {
           switchScene(gate.targetScene, gate.targetCol, gate.targetRow);
         } else {
+          const activeTarget = state.clickInteract;
           const steppedEnt = state.mapEntities.find(
             (ent) => ent.col === state.player.col && ent.row === state.player.row
           );
-          if (steppedEnt) {
+          const isIntendedSteppedEnt =
+            steppedEnt &&
+            (!activeTarget ||
+              (activeTarget.type === "mon" &&
+                activeTarget.ref &&
+                activeTarget.ref.mon &&
+                steppedEnt.mon.task_id === activeTarget.ref.mon.task_id));
+          if (isIntendedSteppedEnt) {
+            clearClickMove();
             startEncounter(steppedEnt.mon, {
               encounterToken: steppedEnt.encounterToken || steppedEnt.mon.encounter_token || null,
               encounterSource: "overworld_sprite",
@@ -4012,7 +4021,7 @@ terraform init && terraform apply -auto-approve`;
             } else if (scGridChar(state.player.row, state.player.col) === "t") {
               triggerGrassEncounter(false);
             }
-          } else if (scGridChar(state.player.row, state.player.col) === "t") {
+          } else if (!activeTarget && scGridChar(state.player.row, state.player.col) === "t") {
             triggerGrassEncounter(false);
           }
         }
