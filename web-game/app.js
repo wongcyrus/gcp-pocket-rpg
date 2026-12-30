@@ -3882,14 +3882,21 @@ terraform init && terraform apply -auto-approve`;
         const primarySvc = getMonPrimaryService(ent.mon);
         const svcInfo = getServiceInfo(primarySvc);
         const svcIcon = getServiceIconPath(primarySvc);
+        const setupSec = Number(ent.mon.setup_seconds_estimate || 15);
+        const cleanupSec = Number(ent.mon.cleanup_seconds_estimate || 15);
+        const maxWait = Math.max(setupSec, cleanupSec);
+        const etaCls = maxWait >= 120 ? " is-slow" : maxWait >= 60 ? " is-warn" : "";
+        const etaIcon = maxWait >= 120 ? "🐢" : "⏱";
+        const etaTitle = `Estimated setup ~${formatEtaSeconds(setupSec)} / cleanup ~${formatEtaSeconds(cleanupSec)}`;
+        const etaText = `${etaIcon} ~${formatEtaSeconds(setupSec)}`;
         return `
-        <button class="radar-item" data-radar-id="${escapeHtml(ent.mon.task_id)}" title="${escapeHtml(ent.mon.name)}" type="button">
+        <button class="radar-item" data-radar-id="${escapeHtml(ent.mon.task_id)}" title="${escapeHtml(ent.mon.name)} · ${escapeHtml(etaTitle)}" type="button">
           <span class="radar-item-left">
             <img class="radar-mon-icon" src="./assets/monsters/${spriteId}.png" alt="" />
             <img class="radar-svc-icon" src="${escapeHtml(svcIcon)}" alt="" />
             <span class="radar-item-text">
               <span>${ent.isBoss ? "👑 " : ""}${escapeHtml(getMonDisplayName(ent.mon))} Lv.${getMonLevel(ent.mon)}</span>
-              <span class="radar-item-sub">${escapeHtml(svcInfo.label)}</span>
+              <span class="radar-item-sub">${escapeHtml(svcInfo.label)} · <span class="radar-eta${etaCls}">${etaText}</span></span>
             </span>
           </span>
           <span class="radar-dist">${dist}m</span>

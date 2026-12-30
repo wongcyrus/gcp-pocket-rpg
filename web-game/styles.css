@@ -738,6 +738,19 @@ html, body {
   text-overflow: ellipsis;
 }
 
+.radar-eta {
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-eta.is-warn {
+  color: #fde68a;
+}
+
+.radar-eta.is-slow {
+  color: #fecaca;
+}
+
 .zone-chip:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.08);
