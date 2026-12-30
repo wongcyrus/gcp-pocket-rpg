@@ -289,7 +289,13 @@ export function createLocalAiManager({
         const temp = Number(opts.temperature);
         const useTopP = Number.isFinite(temp) && temp > 0 && SamplerType?.TOP_P != null;
         const samplerParams = useTopP
-          ? { type: SamplerType.TOP_P, temperature: temp, topK: 40, topP: 0.92 }
+          ? {
+              type: SamplerType.TOP_P,
+              k: 40,
+              p: 0.92,
+              temperature: temp,
+              seed: Math.floor(Math.random() * 0x7fffffff),
+            }
           : SamplerType?.GREEDY != null
             ? { type: SamplerType.GREEDY }
             : undefined;

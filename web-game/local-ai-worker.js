@@ -171,7 +171,13 @@ async function runSingleGenerate(id, prompt, opts = {}) {
     const temp = Number(opts.temperature);
     const useTopP = Number.isFinite(temp) && temp > 0 && SamplerTypeRef?.TOP_P != null;
     const samplerParams = useTopP
-      ? { type: SamplerTypeRef.TOP_P, temperature: temp, topK: 40, topP: 0.92 }
+      ? {
+          type: SamplerTypeRef.TOP_P,
+          k: 40,
+          p: 0.92,
+          temperature: temp,
+          seed: Math.floor(Math.random() * 0x7fffffff),
+        }
       : SamplerTypeRef?.GREEDY != null
         ? { type: SamplerTypeRef.GREEDY }
         : undefined;

@@ -4553,7 +4553,7 @@ terraform init && terraform apply -auto-approve`;
     if (q.includes("hkiit") || q.includes("lw332") || q.includes("3d") || q.includes("tour") || q.includes("lab") || q.includes("實驗室")) {
       return `Visit LW332 Cloud Innovation Centre (3/F IVE), B004 Auditorium, or C822 Interactive Media Lab to launch the interactive 🔭 3D Real Lab Tour — and check LW896–897 on 8/F for HKIIT HQ!`;
     }
-    if (q.includes("run") || q.includes("sprint") || q.includes("fast") || q.includes("slow") || q.includes("跑")) {
+    if (!/cloud\s*run/.test(q) && (/\b(run|sprint|fast|slow|running)\b/.test(q) || q.includes("跑"))) {
       return `Hold Shift to sprint at 2× speed with Running Shoes, or press R (or click ⚡ Run in the top bar) to toggle Auto-Run across our 112×78 campus!`;
     }
     if (q.includes("item") || q.includes("capsule") || q.includes("pickup") || q.includes("sparkle")) {
