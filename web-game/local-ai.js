@@ -267,6 +267,8 @@ export function createLocalAiManager({
   async function replyAsNpc({
     npcName = "PROF. CLOUD",
     npcRole = "Google Cloud Mentor",
+    npcBio = "",
+    campusLocation = "",
     zone = "Cloudlands Town",
     caughtCount = 0,
     totalTasks = 26,
@@ -279,12 +281,17 @@ export function createLocalAiManager({
     if (disposed || status !== "ready" || !engine) {
       return { text: safeFallback, source: "fallback" };
     }
+    const safeRole = String(npcRole || "Campus Guide").trim();
+    const safeLocation = String(campusLocation || zone || "HKDI & IVE (Lee Wai Lee)").trim();
+    const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
     const systemLines = [
-      `You are ${npcName}, a ${npcRole} stationed in ${zone} inside the educational RPG "GCP Pocket Monster RPG".`,
-      "Help students understand Google Cloud concepts (Pub/Sub, VPC, BigQuery, Cloud Run, Cloud Monitoring, IAM, Terraform) without giving away exact Terraform solution code.",
-      "Stay in character. Reply in 1-2 short, vivid sentences with zero thinking tags or markdown.",
+      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Tiu Keng Leng, Hong Kong, inside the educational RPG "GCP Pocket Monster RPG".`,
+      safeBio ? `Character persona & opening quote: "${safeBio}"` : "",
+      "Stay faithfully in character and match the player's language (Cantonese/Traditional Chinese or English).",
+      "Chat naturally about HKDI / IVE (LWL) / HKIIT campus life, nearby rooms, facilities, and student tips. When asked about Google Cloud (GCP, Pub/Sub, VPC, BigQuery, Cloud Run, GKE, Cloud Monitoring, IAM, Terraform), give concise conceptual hints without giving away exact Terraform solution code.",
+      "Reply in 1-3 short, vivid sentences with zero thinking tags and zero markdown.",
       `Trainer progress: ${caughtCount}/${totalTasks} CloudMon caught.${activeTask ? ` Active mission: ${activeTask}.` : ""}`,
-    ];
+    ].filter(Boolean);
     const recent = Array.isArray(history) ? history.slice(-6) : [];
     const promptLines = [];
     if (recent.length) {
@@ -295,11 +302,11 @@ export function createLocalAiManager({
         promptLines.push(`${speaker}: ${String(turn.text).slice(0, 200)}`);
       }
     }
-    promptLines.push(`Trainer: ${String(message || "Give me a quick GCP tip for this region!").slice(0, 220)}`);
+    promptLines.push(`Trainer: ${String(message || "Say hello and share a quick campus or GCP tip!").slice(0, 220)}`);
     const prompt = promptLines.join("\n");
     try {
       const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt: systemLines.join("\n"), maxTokens: 140, temperature: 0.65 }),
+        engine.generate(prompt, { systemPrompt: systemLines.join("\n"), maxTokens: 160, temperature: 0.65 }),
         timeoutMs,
       );
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);

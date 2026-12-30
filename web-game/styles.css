@@ -104,6 +104,14 @@ html, body {
   background: #94a3b8;
 }
 
+.hud-gemma-pill.is-retryable {
+  cursor: pointer;
+}
+
+.hud-gemma-pill.is-retryable:hover {
+  border-color: rgba(192, 132, 252, 0.85);
+}
+
 .btn-run-toggle {
   min-width: 78px;
   justify-content: center;
@@ -1045,11 +1053,38 @@ html, body {
   gap: 6px;
 }
 
+.dialogue-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f3e8ff;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(14, 165, 233, 0.32));
+  border: 1px solid rgba(192, 132, 252, 0.72);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.28);
+  margin-bottom: 5px;
+  white-space: nowrap;
+}
+
 .webai-status {
   margin-top: 5px;
   font-size: 11px;
   color: #7dd3fc;
   font-family: var(--font-mono);
+}
+
+.webai-status.is-clickable {
+  cursor: pointer;
+  color: #fcd34d;
+  text-decoration: underline dotted;
+}
+
+.webai-status.is-clickable:hover {
+  color: #fef08a;
 }
 
 .btn-close-mini {
