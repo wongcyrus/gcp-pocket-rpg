@@ -5091,7 +5091,6 @@ terraform init && terraform apply -auto-approve`;
       // Sleek compact HKDI architectural doorplate pill anchored in top-left interior corner (NEVER spans across doorways!)
       const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
       const hasRoom3dTour = Boolean(rm.tour3dUrl && isSafeHttpUrl(rm.tour3dUrl));
-      const pillH = compact ? 18 : 22;
       const pillX = rx + 6;
       const pillY = ry + 5;
       const headerText = compact && !rm.title ? rm.code : rm.title ? `${rm.code} · ${rm.title}` : rm.code;
