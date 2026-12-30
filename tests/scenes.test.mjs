@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, CROSS_BUILDING_LINKS, getActiveBuildingContext, canLiftReachScene } from "../web-game/scenes.js";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene } from "../web-game/scenes.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -470,5 +470,51 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
   }
   for (const [c, r] of [[68, 14], [68, 19], [69, 16], [71, 16]]) {
     assert.ok(seen9.has(`${c},${r}`), `9/F BBQ walkway (${c},${r}) must be reachable around grills`);
+  }
+});
+
+test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floors) & G/F indoor tower lobbies (ZERO street lifts)", () => {
+  const unifiedIds = ["cloudstarter", "route1", "floor_2f", "forest", "ridge", "sanctuary"];
+  const MAX_DRIFT = 4;
+
+  for (const sid of unifiedIds) {
+    const sc = SCENES[sid];
+    const expectedShafts = [...(sc.hkdiShafts || []), ...(sc.iveShafts || [])];
+    const seenShafts = new Set();
+
+    for (const gate of sc.gates || []) {
+      const gt = gate.gateType || "";
+      if (gt === "escalator" || gt === "stairs" || gt === "bridge" || gt === "courtyard") continue;
+      assert.ok(
+        gate.shaft && CANONICAL_SHAFTS[gate.shaft],
+        `${sid}: lift gate '${gate.label}' at (${gate.col},${gate.row}) missing valid shaft tag`
+      );
+      seenShafts.add(gate.shaft);
+      const canon = CANONICAL_SHAFTS[gate.shaft];
+      const dc = Math.abs(gate.col - canon.col);
+      const dr = Math.abs(gate.row - canon.row);
+      assert.ok(
+        dc <= MAX_DRIFT && dr <= MAX_DRIFT,
+        `${sid}: Shaft ${gate.shaft} lift '${gate.label}' at (${gate.col},${gate.row}) drifts (${dc},${dr}) > ±${MAX_DRIFT} from canonical 3D (${canon.col},${canon.row})!`
+      );
+    }
+
+    for (const sh of expectedShafts) {
+      assert.ok(seenShafts.has(sh), `${sid}: missing expected vertical lift Shaft ${sh}`);
+    }
+  }
+
+  // On G/F (cloudstarter): ALL 5 shafts MUST sit inside their indoor lobbies (ZERO HKDI lifts on outdoor boulevard rows 23..29!)
+  const gf = SCENES.cloudstarter;
+  for (const gate of gf.gates || []) {
+    if (gate.gateType === "escalator") continue;
+    if (gate.shaft === "LW") {
+      assert.ok(gate.col >= 55, `G/F IVE lift '${gate.label}' at col ${gate.col} must be inside IVE building (col >= 55)`);
+    } else {
+      assert.ok(
+        gate.row <= 21 || gate.row >= 31,
+        `G/F HKDI Shaft ${gate.shaft} lift '${gate.label}' at (${gate.col},${gate.row}) MUST be inside indoor tower lobby, NOT on outdoor boulevard (rows 23..29)!`
+      );
+    }
   }
 });

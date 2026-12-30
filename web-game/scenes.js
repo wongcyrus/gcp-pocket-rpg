@@ -293,11 +293,13 @@ function buildCampusGF() {
 
   // Stamp ALL corridors & walkways FIRST (before addRoom) so zero room perimeter walls are ever erased!
   fillRect(g, 2, 22, 48, 29, ":");   // Main E-W Design Boulevard concourse
-  fillRect(g, 11, 2, 20, 14, ":");   // Tower A inner hallway (A007/A008/A005 -> central concourse)
+  fillRect(g, 11, 2, 20, 14, ":");   // Tower A inner hallway (A007/A008/A005 -> Entrance A)
+  fillRect(g, 11, 14, 15, 22, ":");  // Tower A Entrance A indoor lift foyer (between A001 & A002)
   fillRect(g, 22, 12, 30, 29, ":");  // Central N-S concourse (A004 -> plaza)
-  fillRect(g, 35, 9, 41, 22, ":");   // Tower B public hallway (concourse -> B004/B003/B001)
-  fillRect(g, 17, 30, 19, 41, ":");  // Walkway between D001 & D002
+  fillRect(g, 35, 9, 44, 22, ":");   // Tower B Entrance B indoor lift lobby (north of B002 / beside B001 & B003)
+  fillRect(g, 17, 30, 23, 41, ":");  // Tower D Entrance D indoor lift lobby (between D001 & D002)
   fillRect(g, 28, 29, 31, 41, ":");  // Central N-S walkway between D002 & C001
+  fillRect(g, 36, 30, 42, 41, ":");  // Tower C Entrance C indoor lift lobby (between C001 & C002/C003)
   fillRect(g, 3, 41, 48, 41, ":");   // South E-W hallway between D001/D002/C001/C003 & D005..C004
   fillRect(g, 13, 41, 13, 52, ":");  // Vertical hallway between D005/D006 & D004/D004a
   fillRect(g, 31, 41, 31, 52, ":");  // Vertical hallway between C007/C008 & C005
@@ -309,8 +311,8 @@ function buildCampusGF() {
   addRoom(g, rooms, { c1: 2, r1: 7, c2: 10, r2: 13, tower: "A", code: "A008", title: "Colour Grading", style: "lab", gcpIcon: "compute", doors: [{ c1: 10, r1: 9, c2: 10, r2: 10 }] });
   addRoom(g, rooms, { c1: 2, r1: 13, c2: 10, r2: 22, tower: "A", code: "A001", title: "Lecture Theatre", style: "auditorium", gcpIcon: "gcp-cloud", studyZone: true, doors: [{ c1: 5, r1: 22, c2: 7, r2: 22 }] });
   addRoom(g, rooms, { c1: 12, r1: 2, c2: 19, r2: 9, tower: "A", code: "A005", title: "HDTV Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 14, r1: 9, c2: 16, r2: 9 }] });
-  addRoom(g, rooms, { c1: 12, r1: 14, c2: 17, r2: 22, tower: "A", code: "A002", title: "Function", style: "hall", gcpIcon: "iam", doors: [{ c1: 14, r1: 22, c2: 15, r2: 22 }] });
-  addRoom(g, rooms, { c1: 17, r1: 14, c2: 22, r2: 22, tower: "A", code: "A003", title: "Function", style: "hall", gcpIcon: "iam", doors: [{ c1: 19, r1: 22, c2: 20, r2: 22 }] });
+  addRoom(g, rooms, { c1: 15, r1: 15, c2: 19, r2: 22, tower: "A", code: "A002", title: "Function", style: "hall", gcpIcon: "iam", doors: [{ c1: 17, r1: 22, c2: 17, r2: 22 }] });
+  addRoom(g, rooms, { c1: 19, r1: 15, c2: 24, r2: 22, tower: "A", code: "A003", title: "Function", style: "hall", gcpIcon: "iam", doors: [{ c1: 21, r1: 22, c2: 22, r2: 22 }] });
   addRoom(g, rooms, { c1: 20, r1: 2, c2: 33, r2: 12, tower: "A", code: "A004", title: "VTC Auditorium 綜藝館", style: "auditorium", gcpIcon: "gcp-cloud", studyZone: true, doors: [{ c1: 24, r1: 12, c2: 27, r2: 12 }] });
 
   // --- Tower B (NE): B004, B003, B002 Pacific Coffee, B001 Secretariat ---
@@ -318,27 +320,27 @@ function buildCampusGF() {
     c1: 34, r1: 2, c2: 47, r2: 9, tower: "B", code: "B004",
     title: "Multimedia Entertainment Studio 多媒體娛樂工作室",
     style: "studio", gcpIcon: "run", studyZone: true,
-    doors: [{ c1: 37, r1: 9, c2: 39, r2: 9 }],
+    doors: [{ c1: 35, r1: 9, c2: 37, r2: 9 }],
     tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_MultimediaEntertainmentStudio/",
     tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_MultimediaEntertainmentStudio/",
     tour3dEmbeddable: true,
   });
-  addRoom(g, rooms, { c1: 41, r1: 9, c2: 47, r2: 16, tower: "B", code: "B003", title: "Digital Output", style: "lab", gcpIcon: "storage", doors: [{ c1: 41, r1: 12, c2: 41, r2: 13 }] });
+  addRoom(g, rooms, { c1: 44, r1: 10, c2: 48, r2: 16, tower: "B", code: "B003", title: "Digital Output", style: "lab", gcpIcon: "storage", doors: [{ c1: 44, r1: 13, c2: 44, r2: 14 }] });
   addRoom(g, rooms, { c1: 30, r1: 12, c2: 35, r2: 22, tower: "B", code: "B001", title: "Secretariat 服務處", style: "office", gcpIcon: "iam", doors: [{ c1: 32, r1: 22, c2: 33, r2: 22 }, { c1: 35, r1: 14, c2: 35, r2: 15 }] });
-  addRoom(g, rooms, { c1: 37, r1: 16, c2: 47, r2: 22, tower: "B", code: "B002", title: "Pacific Coffee 太平洋咖啡", style: "cafe", gcpIcon: "iam", studyZone: true, doors: [{ c1: 40, r1: 22, c2: 42, r2: 22 }] });
+  addRoom(g, rooms, { c1: 38, r1: 17, c2: 47, r2: 22, tower: "B", code: "B002", title: "Pacific Coffee 太平洋咖啡", style: "cafe", gcpIcon: "iam", studyZone: true, doors: [{ c1: 41, r1: 22, c2: 43, r2: 22 }] });
 
   // --- Tower D (SW): D001 HKDI Gallery, D002 d-mart, D005, D006, D004, D004a ---
-  addRoom(g, rooms, { c1: 3, r1: 30, c2: 17, r2: 40, tower: "D", code: "D001", title: "HKDI Gallery 知專展館", style: "gallery", gcpIcon: "gemma", studyZone: true, doors: [{ c1: 9, r1: 30, c2: 11, r2: 30 }, { c1: 17, r1: 34, c2: 17, r2: 36 }] });
-  addRoom(g, rooms, { c1: 19, r1: 30, c2: 28, r2: 40, tower: "D", code: "D002", title: "d-mart 商店", style: "gallery", gcpIcon: "storage", doors: [{ c1: 22, r1: 30, c2: 24, r2: 30 }, { c1: 28, r1: 34, c2: 28, r2: 36 }] });
+  addRoom(g, rooms, { c1: 3, r1: 30, c2: 16, r2: 40, tower: "D", code: "D001", title: "HKDI Gallery 知專展館", style: "gallery", gcpIcon: "gemma", studyZone: true, doors: [{ c1: 9, r1: 30, c2: 11, r2: 30 }, { c1: 16, r1: 36, c2: 16, r2: 38 }] });
+  addRoom(g, rooms, { c1: 24, r1: 30, c2: 28, r2: 40, tower: "D", code: "D002", title: "d-mart 商店", style: "gallery", gcpIcon: "storage", doors: [{ c1: 25, r1: 30, c2: 26, r2: 30 }, { c1: 28, r1: 34, c2: 28, r2: 36 }] });
   addRoom(g, rooms, { c1: 4, r1: 42, c2: 12, r2: 47, tower: "D", code: "D005", title: "Textile 紡織", style: "workshop", gcpIcon: "gke", doors: [{ c1: 7, r1: 42, c2: 9, r2: 42 }] });
   addRoom(g, rooms, { c1: 4, r1: 47, c2: 12, r2: 52, tower: "D", code: "D006", title: "Fabric 布料", style: "workshop", gcpIcon: "gke", doors: [{ c1: 12, r1: 49, c2: 12, r2: 50 }] });
   addRoom(g, rooms, { c1: 14, r1: 42, c2: 22, r2: 47, tower: "D", code: "D004", title: "Colour 色彩", style: "lab", gcpIcon: "monitoring", doors: [{ c1: 17, r1: 42, c2: 19, r2: 42 }] });
   addRoom(g, rooms, { c1: 14, r1: 47, c2: 22, r2: 52, tower: "D", code: "D004a", title: "Printing 印刷", style: "lab", gcpIcon: "monitoring", doors: [{ c1: 14, r1: 49, c2: 14, r2: 50 }] });
 
   // --- Tower C (SE): C001, C002, C003, C007, C008, C005, C004 Multi-purpose Hall ---
-  addRoom(g, rooms, { c1: 31, r1: 30, c2: 39, r2: 40, tower: "C", code: "C001", title: "SFX Studio 特效", style: "studio", gcpIcon: "workflows", studyZone: true, doors: [{ c1: 34, r1: 30, c2: 36, r2: 30 }, { c1: 31, r1: 34, c2: 31, r2: 36 }] });
-  addRoom(g, rooms, { c1: 40, r1: 30, c2: 48, r2: 35, tower: "C", code: "C002", title: "Experience 體驗", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 43, r1: 30, c2: 45, r2: 30 }] });
-  addRoom(g, rooms, { c1: 40, r1: 35, c2: 48, r2: 40, tower: "C", code: "C003", title: "Dancing 舞蹈", style: "studio", gcpIcon: "run", doors: [{ c1: 48, r1: 37, c2: 48, r2: 38 }] });
+  addRoom(g, rooms, { c1: 31, r1: 30, c2: 35, r2: 40, tower: "C", code: "C001", title: "SFX Studio 特效", style: "studio", gcpIcon: "workflows", studyZone: true, doors: [{ c1: 31, r1: 34, c2: 31, r2: 36 }, { c1: 35, r1: 34, c2: 35, r2: 36 }] });
+  addRoom(g, rooms, { c1: 43, r1: 30, c2: 48, r2: 35, tower: "C", code: "C002", title: "Experience 體驗", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 45, r1: 30, c2: 46, r2: 30 }] });
+  addRoom(g, rooms, { c1: 43, r1: 35, c2: 48, r2: 40, tower: "C", code: "C003", title: "Dancing 舞蹈", style: "studio", gcpIcon: "run", doors: [{ c1: 48, r1: 37, c2: 48, r2: 38 }] });
   addRoom(g, rooms, { c1: 23, r1: 42, c2: 30, r2: 47, tower: "C", code: "C007", title: "Dark Rm 黑房", style: "lab", gcpIcon: "secretmanager", doors: [{ c1: 26, r1: 42, c2: 28, r2: 42 }] });
   addRoom(g, rooms, { c1: 23, r1: 47, c2: 30, r2: 52, tower: "C", code: "C008", title: "Packaging 包裝", style: "studio", gcpIcon: "artifactregistry", doors: [{ c1: 30, r1: 49, c2: 30, r2: 50 }] });
   addRoom(g, rooms, { c1: 32, r1: 42, c2: 38, r2: 52, tower: "C", code: "C005", title: "Photo 攝影", style: "studio", gcpIcon: "storage", doors: [{ c1: 34, r1: 42, c2: 36, r2: 42 }, { c1: 32, r1: 49, c2: 32, r2: 50 }] });
@@ -361,8 +363,8 @@ function buildCampusGF() {
     doors: [{ c1: 57, r1: 12, c2: 57, r2: 14 }, { c1: 69, r1: 12, c2: 69, r2: 14 }],
   });
   addRoom(g, rooms, {
-    c1: 57, r1: 16, c2: 69, r2: 22, tower: "L", code: "LW003", title: "Lecture Theatre 3", style: "lecture", gcpIcon: "compute",
-    doors: [{ c1: 57, r1: 18, c2: 57, r2: 20 }, { c1: 69, r1: 18, c2: 69, r2: 20 }, { c1: 62, r1: 22, c2: 64, r2: 22 }],
+    c1: 57, r1: 16, c2: 71, r2: 22, tower: "L", code: "LW003", title: "Lecture Theatre 3", style: "lecture", gcpIcon: "compute",
+    doors: [{ c1: 57, r1: 18, c2: 57, r2: 20 }, { c1: 71, r1: 18, c2: 71, r2: 20 }, { c1: 59, r1: 22, c2: 61, r2: 22 }],
   });
   addRoom(g, rooms, { c1: 55, r1: 27, c2: 60, r2: 35, tower: "L", code: "LW004", title: "Campus Secretariat 秘書處", style: "office", gcpIcon: "iam", doors: [{ c1: 57, r1: 27, c2: 58, r2: 27 }] });
   addRoom(g, rooms, { c1: 60, r1: 27, c2: 65, r2: 35, tower: "L", code: "LW004b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 62, r1: 27, c2: 63, r2: 27 }] });
@@ -370,15 +372,29 @@ function buildCampusGF() {
   addRoom(g, rooms, { c1: 60, r1: 35, c2: 65, r2: 43, tower: "L", code: "LW004c", title: "Meeting Room 會議室", style: "office", gcpIcon: "scheduler", doors: [{ c1: 62, r1: 43, c2: 63, r2: 43 }] });
   addRoom(g, rooms, { c1: 65, r1: 27, c2: 72, r2: 49, tower: "L", code: "LW007", title: "Food+ 餐廳", style: "cafe", gcpIcon: "gcp-cloud", studyZone: true, doors: [{ c1: 65, r1: 44, c2: 65, r2: 47 }, { c1: 67, r1: 27, c2: 70, r2: 27 }] });
 
+  // Structural indoor lift-core north walls inside Entrance A, B, C, D (ZERO outdoor street lifts!)
+  fillRect(g, 12, 13, 14, 13, "="); // Tower A indoor shaft wall
+  fillRect(g, 38, 11, 43, 11, "="); // Tower B indoor shaft wall
+  fillRect(g, 37, 31, 42, 31, "="); // Tower C indoor shaft wall
+  fillRect(g, 18, 32, 23, 32, "="); // Tower D indoor shaft wall
+
   const gates = [
-    // Tower B SE structural lift core wall (flush against B002 south wall row 22)
-    { col: 37, row: 23, w: 3, h: 2, targetScene: "floor_mf_b", targetCol: 48, targetRow: 32, label: "▲ LIFT B · M/F 閣樓" },
-    { col: 44, row: 23, w: 3, h: 2, targetScene: "route1", targetCol: 34, targetRow: 22, label: "▲ HKDI LIFT · 1/F 一樓平台" },
-    // Stage 1 Sky Escalator directly below Tower A letter (G/F -> 1/F vertical N-S bridge)
+    // Shaft A: INSIDE Entrance A indoor lobby (Tower A skips M/F!)
+    { col: 12, row: 14, w: 3, h: 2, shaft: "A", targetScene: "route1", targetCol: 13, targetRow: 16, label: "▲ LIFT A · 1/F 一樓" },
+    // Shaft B: INSIDE Entrance B indoor lobby north of B002 Pacific Coffee
+    { col: 38, row: 12, w: 3, h: 2, shaft: "B", targetScene: "floor_mf_b", targetCol: 48, targetRow: 32, label: "▲ LIFT B · M/F 閣樓" },
+    { col: 41, row: 12, w: 3, h: 2, shaft: "B", targetScene: "route1", targetCol: 39, targetRow: 14, label: "▲ LIFT B · 1/F 一樓" },
+    // Shaft C: INSIDE Entrance C indoor lobby between C001 & C002
+    { col: 37, row: 32, w: 3, h: 2, shaft: "C", targetScene: "route1", targetCol: 41, targetRow: 34, label: "▲ LIFT C · 1/F 一樓" },
+    { col: 40, row: 32, w: 3, h: 2, shaft: "C", targetScene: "floor_mf_cd", targetCol: 52, targetRow: 15, label: "▲ LIFT C · M/F DM11" },
+    // Shaft D: INSIDE Entrance D indoor lobby between D001 Gallery & D002 d-mart
+    { col: 18, row: 33, w: 3, h: 2, shaft: "D", targetScene: "route1", targetCol: 23, targetRow: 35, label: "▲ LIFT D · 1/F 一樓" },
+    { col: 21, row: 33, w: 3, h: 2, shaft: "D", targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: "▲ LIFT D · M/F DM11" },
+    // Stage 1 Sky Escalator directly below Tower A (G/F -> 1/F vertical N-S bridge)
     { col: 11, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 11, targetRow: 25, label: "↗ 天梯(1段) · 1/F 一樓平台" },
-    // IVE central-south twin lift core wall (flush against LW003 south wall row 22)
-    { col: 58, row: 23, w: 3, h: 2, targetScene: "floor_mf_ive", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · M/F 閣樓" },
-    { col: 66, row: 23, w: 3, h: 2, targetScene: "route1", targetCol: 68, targetRow: 24, label: "▲ IVE LIFT · 1/F 李惠利" },
+    // Shaft LW: INSIDE IVE G/F central foyer south of LW003
+    { col: 64, row: 23, w: 3, h: 2, shaft: "LW", targetScene: "floor_mf_ive", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · M/F 閣樓" },
+    { col: 68, row: 23, w: 3, h: 2, shaft: "LW", targetScene: "route1", targetCol: 68, targetRow: 25, label: "▲ IVE LIFT · 1/F 李惠利" },
   ];
 
   return {
@@ -390,14 +406,16 @@ function buildCampusGF() {
       { col: 2, wCols: 46, text: "HKDI BUILDING · 香港知專設計學院 (G/F — A001–A008 · B001–B004 · C001–C008 · D001–D006)" },
       { col: 54, wCols: 20, text: "IVE (LWL) · G/F (LW001–007)" },
     ],
-    bridgeLabels: [{ col: 51, row: 25, text: "OPEN PLAZA\n無天橋 · 地面廣場" }],
+    bridgeLabels: [
+      { col: 51, row: 25, text: "OPEN PLAZA\n無天橋 · 地面廣場" },
+    ],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 26, row: 26 },
     iveSpawn: { col: 67, row: 25 },
     cloudStop: { id: "stop-cloudstarter", name: "Food+ / Plaza Stop 廣場補給站", col: 51, row: 27 },
     gcpLandmarks: [
       { id: "lm-mtr", col: 4, row: 25, svc: "gcp-cloud", label: "MTR Exit A2 · 調景嶺站", note: "Tiu Keng Leng MTR Exit A2 entrance leading into HKDI & IVE (LWL)." },
-      { id: "lm-gallery", col: 18, row: 32, svc: "gemma", label: "D001 HKDI Gallery · 知專展館", note: "HKDI Gallery (D001) & d-mart (D002)." },
+      { id: "lm-gallery", col: 17, row: 31, svc: "gemma", label: "D001 HKDI Gallery · 知專展館", note: "HKDI Gallery (D001), Entrance D Lift Lobby & d-mart (D002)." },
       { id: "lm-escalator", col: 9, row: 25, svc: "workflows", label: "Sky Escalator · 60m 天梯 (1段)", note: "HKDI 2-stage 60m Sky Escalator directly below Tower A: Stage 1 climbs from G/F Plaza to the 1/F vertical Escalator Bridge, then Stage 2 continues straight up to 7/F!" },
       { id: "lm-lw007", col: 69, row: 25, svc: "iam", label: "LW007 Food+ & LW004 Secretariat", note: "IVE (Lee Wai Lee) Ground Wing: LW001–LW007." },
       {
@@ -411,7 +429,7 @@ function buildCampusGF() {
     ],
     npc: {
       name: "PROF. CLOUD", sprite: "./assets/firered/characters/prof.png", col: 29, row: 26,
-      dialogue: "歡迎嚟到 HKDI & IVE (李惠利) 地下廣場！每間房都跟足真實平面圖編號劃分，搭各座升降機或者 60 米天梯就可以上樓！",
+      dialogue: "歡迎嚟到 HKDI & IVE (李惠利) 地下廣場！搭升降機要行入 A、B、C、D 座或者 IVE 嘅室內大堂，每個電梯槽都由 G/F 垂直對齊直上高層，亦可以直接搭 60 米天梯上樓！",
     },
   };
 }
@@ -438,8 +456,8 @@ function buildCampusMFB() {
 
   const gates = [
     // Tower B SE Twin Lift Core (flush against BM06 south wall row 28)
-    { col: 50, row: 29, w: 3, h: 2, targetScene: "route1", targetCol: 34, targetRow: 22, label: "▲ LIFT B · 1/F 一樓" },
-    { col: 58, row: 29, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 45, targetRow: 25, label: "▼ LIFT B · G/F 地下" },
+    { col: 50, row: 29, w: 3, h: 2, shaft: "B", targetScene: "route1", targetCol: 39, targetRow: 14, label: "▲ LIFT B · 1/F 一樓" },
+    { col: 58, row: 29, w: 3, h: 2, shaft: "B", targetScene: "cloudstarter", targetCol: 39, targetRow: 14, label: "▼ LIFT B · G/F 地下" },
   ];
 
   return {
@@ -475,11 +493,11 @@ function buildCampusMFCD() {
 
   const gates = [
     // Tower D Lift Core (flush against north outer wall row 12)
-    { col: 15, row: 13, w: 3, h: 2, targetScene: "route1", targetCol: 25, targetRow: 35, label: "▲ LIFT D · 1/F 一樓" },
-    { col: 19, row: 13, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 45, targetRow: 25, label: "▼ LIFT D · G/F 地下" },
+    { col: 15, row: 13, w: 3, h: 2, shaft: "D", targetScene: "route1", targetCol: 23, targetRow: 35, label: "▲ LIFT D · 1/F 一樓" },
+    { col: 19, row: 13, w: 3, h: 2, shaft: "D", targetScene: "cloudstarter", targetCol: 20, targetRow: 35, label: "▼ LIFT D · G/F 地下" },
     // Tower C Lift Core (flush against north outer wall row 12)
-    { col: 51, row: 13, w: 3, h: 2, targetScene: "route1", targetCol: 45, targetRow: 34, label: "▲ LIFT C · 1/F 一樓" },
-    { col: 56, row: 13, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 45, targetRow: 25, label: "▼ LIFT C · G/F 地下" },
+    { col: 51, row: 13, w: 3, h: 2, shaft: "C", targetScene: "route1", targetCol: 41, targetRow: 34, label: "▲ LIFT C · 1/F 一樓" },
+    { col: 56, row: 13, w: 3, h: 2, shaft: "C", targetScene: "cloudstarter", targetCol: 39, targetRow: 34, label: "▼ LIFT C · G/F 地下" },
   ];
 
   return {
@@ -508,7 +526,7 @@ function buildCampusMFIve() {
     id: "floor_mf_ive", apiScene: "cloudstarter", floorLabel: "M/F",
     name: "M/F IVE · 李惠利閣樓", accent: "#0284c7",
     headerText: "IVE (LWL) · M/F 閣樓 (LWM08 · LWM09 校務處 · LWM09b 院長室 · LWM09g FSO · LWM09k)",
-    upScene: "route1", upLabel: "▲ IVE LIFT · 1/F 一樓", upCol: 68, upRow: 24,
+    upScene: "route1", upLabel: "▲ IVE LIFT · 1/F 一樓", upCol: 68, upRow: 25,
     downScene: "cloudstarter", downLabel: "▼ IVE LIFT · G/F 地下", downCol: 67, downRow: 25,
     westRooms: [
       { r1: 4, r2: 18, code: "LWM08", title: "Conference Room 會議室", style: "auditorium", gcpIcon: "iam", studyZone: true },
@@ -539,12 +557,12 @@ function buildCampus1F() {
   const rooms = [];
 
   // 1. North Tower Decks (Tower A NW & Tower B NE separated by open atrium void cols 26..31)
-  fillRect(g, 3, 3, 16, 21, ":");
+  fillRect(g, 3, 3, 17, 21, ":");
   fillRect(g, 14, 11, 25, 21, ":");
   fillRect(g, 31, 3, 47, 22, ":");
 
   // Narrow horizontal sky-links between Tower A & Tower B (keeping cols 26..31 rows 5..18 as # void!)
-  fillRect(g, 17, 3, 30, 4, "K");   // North edge link (A111c <-> Tower B)
+  fillRect(g, 18, 3, 30, 4, "K");   // North edge link (A111c <-> Tower B)
   fillRect(g, 26, 19, 30, 21, "K"); // Real PDF horizontal sky-corridor between A112 & B115-116
 
   // 2. Vertical N-S Escalator Bridge (由上至下嘅一條橋, cols 10..12, rows 21..31)
@@ -561,25 +579,25 @@ function buildCampus1F() {
   fillRect(g, 27, 28, 47, 40, ":");
   fillRect(g, 24, 41, 47, 50, ":");
 
-  // --- Tower A (NW): A111c, A111 SAO, A112 Apple Shop ---
+  // --- Tower A (NW): A111c, A111 SAO, Tower A Indoor Lift Lobby (cols 11..17), A112 Apple Shop ---
   addRoom(g, rooms, { c1: 3, r1: 3, c2: 14, r2: 10, tower: "A", code: "A111c", title: "Student Union 學生會", style: "office", gcpIcon: "iam", doors: [{ c1: 14, r1: 6, c2: 14, r2: 8 }] });
-  addRoom(g, rooms, { c1: 3, r1: 10, c2: 14, r2: 19, tower: "A", code: "A111", title: "SAO 學生事務處", style: "office", gcpIcon: "compute", studyZone: true, doors: [{ c1: 14, r1: 13, c2: 14, r2: 16 }] });
-  addRoom(g, rooms, { c1: 14, r1: 11, c2: 25, r2: 20, tower: "A", code: "A112", title: "Apple Shop 蘋果中心", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 18, r1: 20, c2: 21, r2: 20 }, { c1: 14, r1: 13, c2: 14, r2: 16 }] });
+  addRoom(g, rooms, { c1: 3, r1: 10, c2: 10, r2: 19, tower: "A", code: "A111", title: "SAO 學生事務處", style: "office", gcpIcon: "compute", studyZone: true, doors: [{ c1: 10, r1: 13, c2: 10, r2: 15 }] });
+  addRoom(g, rooms, { c1: 18, r1: 11, c2: 25, r2: 20, tower: "A", code: "A112", title: "Apple Shop 蘋果中心", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 21, r1: 20, c2: 23, r2: 20 }, { c1: 18, r1: 14, c2: 18, r2: 16 }] });
 
-  // --- Tower B (NE): B114, B115-116 Fitness Centre, B113 ---
+  // --- Tower B (NE): B114, B113, Tower B Indoor Lift Lobby (rows 12..14), B115-116 Fitness Centre ---
   addRoom(g, rooms, { c1: 32, r1: 3, c2: 40, r2: 11, tower: "B", code: "B114", title: "Activity Rm 活動室", style: "studio", gcpIcon: "run", doors: [{ c1: 32, r1: 6, c2: 32, r2: 8 }, { c1: 40, r1: 6, c2: 40, r2: 8 }] });
   addRoom(g, rooms, { c1: 40, r1: 3, c2: 47, r2: 11, tower: "B", code: "B113", title: "Multimedia 2", style: "lab", gcpIcon: "vpc", doors: [{ c1: 40, r1: 6, c2: 40, r2: 8 }] });
-  addRoom(g, rooms, { c1: 32, r1: 12, c2: 47, r2: 20, tower: "B", code: "B115–116", title: "Fitness Centre 健身室", style: "gym", gcpIcon: "run", studyZone: true, doors: [{ c1: 37, r1: 20, c2: 41, r2: 20 }, { c1: 32, r1: 14, c2: 32, r2: 17 }] });
+  addRoom(g, rooms, { c1: 32, r1: 15, c2: 47, r2: 21, tower: "B", code: "B115–116", title: "Fitness Centre 健身室", style: "gym", gcpIcon: "run", studyZone: true, doors: [{ c1: 37, r1: 15, c2: 41, r2: 15 }, { c1: 32, r1: 17, c2: 32, r2: 19 }] });
 
-  // --- Tower D (SW): D113, D112, D114 Swimming Pool ---
-  addRoom(g, rooms, { c1: 7, r1: 32, c2: 15, r2: 39, tower: "D", code: "D113", title: "Accessories 飾物", style: "studio", gcpIcon: "storage", doors: [{ c1: 10, r1: 32, c2: 12, r2: 32 }] });
-  addRoom(g, rooms, { c1: 15, r1: 32, c2: 23, r2: 39, tower: "D", code: "D112", title: "QA Lab 品檢室", style: "lab", gcpIcon: "pubsub", doors: [{ c1: 18, r1: 32, c2: 20, r2: 32 }] });
+  // --- Tower D (SW): D113, D112, D114 Swimming Pool + Aligned Shaft D East of D112 ---
+  addRoom(g, rooms, { c1: 7, r1: 32, c2: 14, r2: 39, tower: "D", code: "D113", title: "Accessories 飾物", style: "studio", gcpIcon: "storage", doors: [{ c1: 10, r1: 32, c2: 11, r2: 32 }] });
+  addRoom(g, rooms, { c1: 14, r1: 32, c2: 20, r2: 39, tower: "D", code: "D112", title: "QA Lab 品檢室", style: "lab", gcpIcon: "pubsub", doors: [{ c1: 16, r1: 32, c2: 18, r2: 32 }] });
   addRoom(g, rooms, { c1: 5, r1: 41, c2: 23, r2: 50, tower: "D", code: "D114", title: "Swimming Pool 游泳池", style: "pool_deck", gcpIcon: "pubsub", doors: [{ c1: 12, r1: 41, c2: 16, r2: 41 }] });
   fillRect(g, 7, 44, 21, 48, "W"); // Real water swimming pool inside D114!
 
-  // --- Tower C (SE): C110, C111, C112 Basketball Court (rows 28..29 walkway along north of C110) ---
-  addRoom(g, rooms, { c1: 32, r1: 30, c2: 43, r2: 35, tower: "C", code: "C110", title: "Locker Rm 儲物室", style: "office", gcpIcon: "storage", doors: [{ c1: 32, r1: 32, c2: 32, r2: 33 }] });
-  addRoom(g, rooms, { c1: 32, r1: 35, c2: 43, r2: 40, tower: "C", code: "C111", title: "Metal Workshop 金工", style: "workshop", gcpIcon: "artifactregistry", studyZone: true, doors: [{ c1: 32, r1: 37, c2: 32, r2: 38 }] });
+  // --- Tower C (SE): C110, C111, C112 Basketball Court + Aligned Shaft C East of C110 ---
+  addRoom(g, rooms, { c1: 30, r1: 30, c2: 38, r2: 35, tower: "C", code: "C110", title: "Locker Rm 儲物室", style: "office", gcpIcon: "storage", doors: [{ c1: 30, r1: 32, c2: 30, r2: 33 }] });
+  addRoom(g, rooms, { c1: 30, r1: 35, c2: 38, r2: 40, tower: "C", code: "C111", title: "Metal Workshop 金工", style: "workshop", gcpIcon: "artifactregistry", studyZone: true, doors: [{ c1: 30, r1: 37, c2: 30, r2: 38 }] });
   addRoom(g, rooms, { c1: 24, r1: 41, c2: 47, r2: 50, tower: "C", code: "C112", title: "Basketball Court 籃球場", style: "court", gcpIcon: "run", doors: [{ c1: 27, r1: 41, c2: 31, r2: 41 }] });
   fillRect(g, 26, 44, 45, 48, "Q"); // Real Basketball Court inside C112!
 
@@ -588,34 +606,37 @@ function buildCampus1F() {
   fillRect(g, 48, 28, 54, 30, "K");
   addRoom(g, rooms, { c1: 55, r1: 4, c2: 63, r2: 21, tower: "L", code: "LW110", title: "Foundation 基礎設計", style: "studio", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 63, r1: 12, c2: 63, r2: 15 }] });
   addRoom(g, rooms, { c1: 65, r1: 4, c2: 72, r2: 10, tower: "L", code: "LW111", title: "Design Studio", style: "studio", gcpIcon: "storage", doors: [{ c1: 65, r1: 6, c2: 65, r2: 8 }] });
-  addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 21, tower: "L", code: "LW112", title: "Design Studio", style: "studio", gcpIcon: "vpc", doors: [{ c1: 65, r1: 14, c2: 65, r2: 17 }] });
+  addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 22, tower: "L", code: "LW112", title: "Design Studio", style: "studio", gcpIcon: "vpc", doors: [{ c1: 65, r1: 14, c2: 65, r2: 17 }] });
   addRoom(g, rooms, { c1: 56, r1: 31, c2: 72, r2: 48, tower: "L", code: "LW113", title: "Career Dev 發展中心", style: "office", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 62, r1: 31, c2: 66, r2: 31 }] });
 
-  // Structural lift-core walls for Tower C (NE of C110 below lowered bridge) & Tower D (East of D112)
-  fillRect(g, 44, 31, 46, 31, "=");
-  fillRect(g, 24, 32, 26, 32, "=");
-  fillRect(g, 24, 36, 26, 36, "=");
+  // Structural 3D-aligned lift-core north walls for Shafts A, C & D (Shaft B flush against B114/B113 row 11; Shaft LW flush against LW112 row 22)
+  fillRect(g, 11, 13, 16, 13, "="); // Shaft A core wall
+  fillRect(g, 39, 31, 44, 31, "="); // Shaft C core wall
+  fillRect(g, 21, 32, 26, 32, "="); // Shaft D upper core wall
+  fillRect(g, 21, 36, 23, 36, "="); // Shaft D lower core wall
 
   const gates = [
-    // Tower B SE lift core (flush against B115-116 south wall row 20)
-    { col: 33, row: 21, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 45, targetRow: 25, label: "▼ LIFT · G/F 地下廣場" },
-    // Tower A lower-west lift core (flush against A111 south wall row 19)
-    { col: 4, row: 20, w: 3, h: 2, targetScene: "floor_2f", targetCol: 10, targetRow: 26, label: "▲ LIFT A · 2A↔2B↔LW2" },
-    // Tower B east/SE lift core (flush against B115-116 SE wall row 20)
-    { col: 43, row: 21, w: 3, h: 2, targetScene: "floor_2f", targetCol: 33, targetRow: 21, label: "▲ LIFT B · 2B↔2A↔LW2" },
+    // Shaft A: INSIDE Tower A 1/F Lobby (3D-aligned col 11..14, row 14)
+    { col: 11, row: 14, w: 3, h: 2, shaft: "A", targetScene: "cloudstarter", targetCol: 13, targetRow: 16, label: "▼ LIFT A · G/F 地下" },
+    { col: 14, row: 14, w: 3, h: 2, shaft: "A", targetScene: "floor_2f", targetCol: 12, targetRow: 17, label: "▲ LIFT A · 2A↔2B" },
+    // Shaft B: INSIDE Tower B 1/F Lobby (flush against B114/B113 south wall row 11, 3D-aligned col 37..41, row 12)
+    { col: 37, row: 12, w: 3, h: 2, shaft: "B", targetScene: "cloudstarter", targetCol: 39, targetRow: 14, label: "▼ LIFT B · G/F 地下" },
+    { col: 41, row: 12, w: 3, h: 2, shaft: "B", targetScene: "floor_2f", targetCol: 39, targetRow: 18, label: "▲ LIFT B · 2B↔2A" },
     // Real 1/F <-> 2/F staircase just NE of C110 leading up to 2/F connected north deck
     { col: 44, row: 28, w: 3, h: 2, gateType: "stairs", targetScene: "floor_2f", targetCol: 39, targetRow: 30, label: "▲ STAIRS · 2/F 北平台" },
-    // Tower C NE lift core (flush against C110 east core wall row 31)
-    { col: 44, row: 32, w: 3, h: 2, targetScene: "f2_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 2C" },
-    // Tower D east/NE lift core (flush against D112 east core walls row 32 & row 36)
-    { col: 24, row: 33, w: 3, h: 2, targetScene: "f2_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 2D" },
-    { col: 24, row: 37, w: 3, h: 2, targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: "▼ LIFT C/D · M/F (DM11)" },
+    // Shaft C: East of C110 (3D-aligned col 39..42, row 32)
+    { col: 39, row: 32, w: 3, h: 2, shaft: "C", targetScene: "f2_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 2C" },
+    { col: 42, row: 32, w: 3, h: 2, shaft: "C", targetScene: "cloudstarter", targetCol: 39, targetRow: 34, label: "▼ LIFT C · G/F 地下" },
+    // Shaft D: East of D112 (3D-aligned col 21..24, row 33..37)
+    { col: 21, row: 33, w: 3, h: 2, shaft: "D", targetScene: "f2_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 2D" },
+    { col: 24, row: 33, w: 3, h: 2, shaft: "D", targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: "▼ LIFT D · M/F (DM11)" },
+    { col: 21, row: 37, w: 3, h: 2, shaft: "D", targetScene: "cloudstarter", targetCol: 20, targetRow: 35, label: "▼ LIFT D · G/F 地下" },
     // Vertical N-S Escalator Bridge: Stage 1 (West, G/F <-> 1/F) & Stage 2 (East, 1/F <-> 7/F)
     { col: 7, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "cloudstarter", targetCol: 12, targetRow: 26, label: "↙ 天梯(1段) · G/F 地下" },
     { col: 13, row: 23, w: 3, h: 2, gateType: "escalator", targetScene: "forest", targetCol: 24, targetRow: 26, label: "↗ 天梯(2段) · 7/F 平台" },
-    // IVE 1/F twin lift core (flush against LW112 south wall row 21)
-    { col: 65, row: 22, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
-    { col: 69, row: 22, w: 3, h: 2, targetScene: "floor_2f", targetCol: 66, targetRow: 34, label: "▲ IVE LIFT · LW2" },
+    // Shaft LW: IVE 1/F twin lift core (flush against LW112 south wall row 22, 3D-aligned col 65..69, row 23)
+    { col: 65, row: 23, w: 3, h: 2, shaft: "LW", targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
+    { col: 69, row: 23, w: 3, h: 2, shaft: "LW", targetScene: "floor_2f", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · LW2" },
   ];
 
   return {
@@ -636,7 +657,7 @@ function buildCampus1F() {
     ],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 11, row: 25 },
-    iveSpawn: { col: 68, row: 24 },
+    iveSpawn: { col: 68, row: 25 },
     cloudStop: { id: "stop-route1", name: "1/F Podium Stop 一樓平台補給站", col: 28, row: 31 },
     gcpLandmarks: [
       { id: "lm-sao", col: 19, row: 21, svc: "compute", label: "A112 Apple Shop · 蘋果中心", note: "A/B North Lower Deck (北翼平台較低): A111 SAO, A111c Student Union & A112 Apple Shop." },
@@ -665,7 +686,7 @@ function build2C() {
     bounds: { c1: 25, r1: 8, c2: 50, r2: 44 },
     lobbyRect: { c1: 26, r1: 9, c2: 49, r2: 14 },
     upScene: "f3_c", upLabel: "▲ LIFT C · 3C (三樓)",
-    downScene: "route1", downLabel: "▼ LIFT C · 1/F 一樓", downCol: 45, downRow: 34,
+    downScene: "route1", downLabel: "▼ LIFT C · 1/F 一樓", downCol: 41, downRow: 34,
     upGate: { col: 28, row: 9, w: 3, h: 2 },
     downGate: { col: 44, row: 9, w: 3, h: 2 },
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
@@ -687,7 +708,7 @@ function build2D() {
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
     upScene: "f3_d", upLabel: "▲ LIFT D · 3D (三樓)",
-    downScene: "route1", downLabel: "▼ LIFT D · 1/F 一樓", downCol: 25, downRow: 35,
+    downScene: "route1", downLabel: "▼ LIFT D · 1/F 一樓", downCol: 23, downRow: 35,
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
@@ -713,15 +734,15 @@ function build2ABLW2() {
   // SE Staircase Spur Corridor down to 1/F C110 (cols 36..42, rows 27..36)
   stampRoom(g, 36, 27, 42, 36, ":", [{ c1: 37, r1: 27, c2: 41, r2: 27 }]);
 
-  // --- Tower A (NW): A216, A217, A219, A220 ---
-  addRoom(g, rooms, { c1: 4, r1: 5, c2: 12, r2: 14, tower: "A", code: "A216", title: "Surround Sound 環迴立體聲", style: "lab", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 7, r1: 14, c2: 9, r2: 14 }] });
-  addRoom(g, rooms, { c1: 12, r1: 5, c2: 19, r2: 14, tower: "A", code: "A217", title: "Multi-track 錄音", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 14, r1: 14, c2: 16, r2: 14 }] });
+  // --- Tower A (NW): A216, A217, A219, A220 + Aligned Shaft A (rows 15..16) ---
+  addRoom(g, rooms, { c1: 4, r1: 5, c2: 12, r2: 14, tower: "A", code: "A216", title: "Surround Sound 環迴立體聲", style: "lab", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 6, r1: 14, c2: 8, r2: 14 }] });
+  addRoom(g, rooms, { c1: 12, r1: 5, c2: 19, r2: 14, tower: "A", code: "A217", title: "Multi-track 錄音", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 17, r1: 14, c2: 18, r2: 14 }] });
   addRoom(g, rooms, { c1: 19, r1: 5, c2: 24, r2: 14, tower: "A", code: "A219", title: "Audio Equip", style: "studio", gcpIcon: "storage", doors: [{ c1: 21, r1: 14, c2: 22, r2: 14 }] });
-  addRoom(g, rooms, { c1: 4, r1: 17, c2: 24, r2: 23, tower: "A", code: "A220", title: "Music Practice 1 音樂練習室", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 13, r1: 17, c2: 15, r2: 17 }, { c1: 16, r1: 23, c2: 19, r2: 23 }] });
+  addRoom(g, rooms, { c1: 4, r1: 18, c2: 24, r2: 24, tower: "A", code: "A220", title: "Music Practice 1 音樂練習室", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 13, r1: 18, c2: 15, r2: 18 }, { c1: 16, r1: 24, c2: 19, r2: 24 }] });
 
-  // --- Tower B (NE): B218, B217 ---
-  addRoom(g, rooms, { c1: 26, r1: 5, c2: 34, r2: 18, tower: "B", code: "B218", title: "Multimedia Screening 放映室", style: "auditorium", gcpIcon: "run", studyZone: true, doors: [{ c1: 30, r1: 18, c2: 32, r2: 18 }] });
-  addRoom(g, rooms, { c1: 34, r1: 5, c2: 42, r2: 18, tower: "B", code: "B217", title: "Digital VFX 數碼特效", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 35, r1: 18, c2: 37, r2: 18 }] });
+  // --- Tower B (NE): B218, B217 + Aligned Shaft B (row 16) ---
+  addRoom(g, rooms, { c1: 26, r1: 5, c2: 34, r2: 15, tower: "B", code: "B218", title: "Multimedia Screening 放映室", style: "auditorium", gcpIcon: "run", studyZone: true, doors: [{ c1: 28, r1: 15, c2: 30, r2: 15 }] });
+  addRoom(g, rooms, { c1: 34, r1: 5, c2: 42, r2: 15, tower: "B", code: "B217", title: "Digital VFX 數碼特效", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 35, r1: 15, c2: 36, r2: 15 }] });
 
   // --- 2/F Link-Bridge (cols 43..48, rows 19..22) + IVE (LWL) 2/F (LW214–LW221) ---
   fillRect(g, 43, 19, 48, 22, "K");
@@ -732,24 +753,24 @@ function build2ABLW2() {
   addRoom(g, rooms, { c1: 49, r1: 14, c2: 59, r2: 18, tower: "L", code: "LW214", title: "Optical Shop 光學", style: "lab", gcpIcon: "storage", studyZone: true, doors: [{ c1: 59, r1: 16, c2: 59, r2: 16 }] });
   addRoom(g, rooms, { c1: 49, r1: 34, c2: 59, r2: 47, tower: "L", code: "LW221", title: "Activity Rm 活動室", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 59, r1: 39, c2: 59, r2: 42 }] });
 
-  addRoom(g, rooms, { c1: 63, r1: 5, c2: 72, r2: 10, tower: "L", code: "LW216a", title: "Kiln Rm 窯房", style: "workshop", gcpIcon: "scheduler", doors: [{ c1: 63, r1: 7, c2: 63, r2: 8 }] });
-  addRoom(g, rooms, { c1: 63, r1: 10, c2: 72, r2: 15, tower: "L", code: "LW217", title: "Classroom", style: "studio", gcpIcon: "vpc", doors: [{ c1: 63, r1: 12, c2: 63, r2: 13 }] });
-  addRoom(g, rooms, { c1: 63, r1: 15, c2: 72, r2: 20, tower: "L", code: "LW218", title: "Classroom", style: "studio", gcpIcon: "vpc", doors: [{ c1: 63, r1: 17, c2: 63, r2: 18 }] });
-  addRoom(g, rooms, { c1: 63, r1: 20, c2: 72, r2: 25, tower: "L", code: "LW219", title: "Classroom", style: "studio", gcpIcon: "iam", doors: [{ c1: 63, r1: 22, c2: 63, r2: 23 }] });
-  addRoom(g, rooms, { c1: 63, r1: 25, c2: 72, r2: 31, tower: "L", code: "LW220", title: "Classroom", style: "studio", gcpIcon: "iam", doors: [{ c1: 63, r1: 27, c2: 63, r2: 29 }] });
+  addRoom(g, rooms, { c1: 63, r1: 5, c2: 72, r2: 9, tower: "L", code: "LW216a", title: "Kiln Rm 窯房", style: "workshop", gcpIcon: "scheduler", doors: [{ c1: 63, r1: 7, c2: 63, r2: 7 }] });
+  addRoom(g, rooms, { c1: 63, r1: 9, c2: 72, r2: 13, tower: "L", code: "LW217", title: "Classroom", style: "studio", gcpIcon: "vpc", doors: [{ c1: 63, r1: 11, c2: 63, r2: 11 }] });
+  addRoom(g, rooms, { c1: 63, r1: 13, c2: 72, r2: 17, tower: "L", code: "LW218", title: "Classroom", style: "studio", gcpIcon: "vpc", doors: [{ c1: 63, r1: 15, c2: 63, r2: 15 }] });
+  addRoom(g, rooms, { c1: 63, r1: 17, c2: 72, r2: 22, tower: "L", code: "LW219", title: "Classroom", style: "studio", gcpIcon: "iam", doors: [{ c1: 63, r1: 19, c2: 63, r2: 20 }] });
+  addRoom(g, rooms, { c1: 63, r1: 22, c2: 72, r2: 27, tower: "L", code: "LW220", title: "Classroom", style: "studio", gcpIcon: "iam", doors: [{ c1: 63, r1: 24, c2: 63, r2: 25 }] });
 
   const gates = [
-    // Tower A Lift Core (flush against A220 south wall row 23)
-    { col: 5, row: 24, w: 3, h: 2, targetScene: "f3_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 3A" },
-    { col: 10, row: 24, w: 3, h: 2, targetScene: "route1", targetCol: 8, targetRow: 21, label: "▼ LIFT A · 1/F" },
-    // Tower B Lift Core (flush against B218/B217 south wall row 18)
-    { col: 26, row: 19, w: 3, h: 2, targetScene: "f3_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 3B" },
-    { col: 39, row: 19, w: 3, h: 2, targetScene: "route1", targetCol: 42, targetRow: 22, label: "▼ LIFT B · 1/F" },
+    // Shaft A: flush against A216/A217 south wall row 14 (3D-aligned col 10..13, row 15)
+    { col: 10, row: 15, w: 3, h: 2, shaft: "A", targetScene: "f3_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 3A" },
+    { col: 13, row: 15, w: 3, h: 2, shaft: "A", targetScene: "route1", targetCol: 13, targetRow: 16, label: "▼ LIFT A · 1/F" },
+    // Shaft B: flush against B217 south wall row 15 (3D-aligned col 37..40, row 16)
+    { col: 37, row: 16, w: 3, h: 2, shaft: "B", targetScene: "f3_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 3B" },
+    { col: 40, row: 16, w: 3, h: 2, shaft: "B", targetScene: "route1", targetCol: 39, targetRow: 14, label: "▼ LIFT B · 1/F" },
     // Real SE staircase down to 1/F C110
     { col: 38, row: 32, w: 3, h: 2, gateType: "stairs", targetScene: "route1", targetCol: 42, targetRow: 29, label: "▼ STAIRS · 1/F C110" },
-    // IVE LW2 central-south lift core (flush against LW220 south wall row 31)
-    { col: 64, row: 32, w: 3, h: 2, targetScene: "harbor", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · LW3" },
-    { col: 69, row: 32, w: 3, h: 2, targetScene: "route1", targetCol: 68, targetRow: 24, label: "▼ IVE LIFT · 1/F" },
+    // Shaft LW: IVE LW2 central-south twin lift core (flush against LW220 south wall row 27, 3D-aligned col 64..68, row 28)
+    { col: 64, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "harbor", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · LW3" },
+    { col: 68, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "route1", targetCol: 68, targetRow: 25, label: "▼ IVE LIFT · 1/F" },
   ];
 
   return {
@@ -764,7 +785,7 @@ function build2ABLW2() {
     bridgeLabels: [{ col: 45.5, row: 20.5, text: "2/F LINK BRIDGE\n2A·2B ↔ 李惠利天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 33, row: 22 },
-    iveSpawn: { col: 66, row: 34 },
+    iveSpawn: { col: 67, row: 30 },
     cloudStop: { id: "stop-2f", name: "2/F Bridge Stop 二樓天橋補給站", col: 45, row: 21 },
     gcpLandmarks: [
       { id: "lm-2a-1", col: 22, row: 25, svc: "pubsub", label: "2A Audio · A216–A220", note: "2/F Tower A connected deck: A216 Surround Sound, A217 Recording, A219 Audio Equip, A220 Music Practice." },
@@ -789,7 +810,7 @@ function build3A() {
     bounds: { c1: 22, r1: 8, c2: 54, r2: 43 },
     lobbyRect: { c1: 23, r1: 9, c2: 27, r2: 42 },
     upScene: "f4_a", upLabel: "▲ LIFT A · 4A (四樓)",
-    downScene: "floor_2f", downLabel: "▼ LIFT A · 2A↔2B↔LW2", downCol: 6, downRow: 26,
+    downScene: "floor_2f", downLabel: "▼ LIFT A · 2A↔2B↔LW2", downCol: 12, downRow: 17,
     upGate: { col: 23, row: 9, w: 3, h: 2 },
     downGate: { col: 23, row: 41, w: 3, h: 2 },
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
@@ -821,7 +842,7 @@ function build3B() {
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
     upScene: "f4_b", upLabel: "▲ LIFT B · 4B (四樓)",
-    downScene: "floor_2f", downLabel: "▼ LIFT B · 2B↔2A↔LW2", downCol: 27, downRow: 21,
+    downScene: "floor_2f", downLabel: "▼ LIFT B · 2B↔2A↔LW2", downCol: 39, downRow: 18,
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
@@ -888,7 +909,7 @@ function buildLW3() {
     name: "3/F IVE LWL · 李惠利三樓", accent: "#0ea5e9",
     headerText: "IVE (LWL) / HKIIT · 3/F (LW322–326 · LW329–331 · LW332 雲端創新應用中心 · LW333 MIT · LW334 LC)",
     upScene: "lw4", upLabel: "▲ IVE LIFT · LW4 四樓",
-    downScene: "floor_2f", downLabel: "▼ IVE LIFT · LW2 二樓", downCol: 66, downRow: 34,
+    downScene: "floor_2f", downLabel: "▼ IVE LIFT · LW2 二樓", downCol: 67, downRow: 30,
     westRooms: [
       { r1: 4, r2: 10, code: "LW326", title: "Computer Lab", style: "lab", gcpIcon: "storage" },
       { r1: 10, r2: 16, code: "LW325", title: "Computer Lab", style: "lab", gcpIcon: "storage" },
@@ -1178,7 +1199,7 @@ function build6A() {
     headerText: "HKDI TOWER A · 6/F (獨立四方柱 — A638 · A639 · A640 · A641)",
     bounds: { c1: 22, r1: 10, c2: 53, r2: 41 },
     lobbyRect: { c1: 23, r1: 11, c2: 27, r2: 40 },
-    upScene: "forest", upLabel: "▲ LIFT A · 7/F 七樓平台", upCol: 14, upRow: 21,
+    upScene: "forest", upLabel: "▲ LIFT A · 7/F 七樓平台", upCol: 14, upRow: 18,
     downScene: "f5_a", downLabel: "▼ LIFT A · 5A (五樓)",
     upGate: { col: 23, row: 11, w: 3, h: 2 },
     downGate: { col: 23, row: 39, w: 3, h: 2 },
@@ -1204,7 +1225,7 @@ function build6B() {
     headerText: "HKDI TOWER B · 6/F (獨立四方柱 — B627 · B626)",
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
-    upScene: "forest", upLabel: "▲ LIFT B · 7/F 七樓平台", upCol: 45, upRow: 10,
+    upScene: "forest", upLabel: "▲ LIFT B · 7/F 七樓平台", upCol: 40, upRow: 14,
     downScene: "f5_b", downLabel: "▼ LIFT B · 5B (五樓)",
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
@@ -1227,7 +1248,7 @@ function build6C() {
     headerText: "HKDI TOWER C · 6/F (獨立四方柱 — C623)",
     bounds: { c1: 25, r1: 8, c2: 50, r2: 44 },
     lobbyRect: { c1: 26, r1: 9, c2: 49, r2: 14 },
-    upScene: "forest", upLabel: "▲ LIFT C · 7/F 七樓平台", upCol: 44, upRow: 24,
+    upScene: "forest", upLabel: "▲ LIFT C · 7/F 七樓平台", upCol: 38, upRow: 33,
     downScene: "f5_c", downLabel: "▼ LIFT C · 5C (五樓)",
     upGate: { col: 28, row: 9, w: 3, h: 2 },
     downGate: { col: 44, row: 9, w: 3, h: 2 },
@@ -1249,7 +1270,7 @@ function build6D() {
     headerText: "HKDI TOWER D · 6/F (獨立四方柱 — D624–625)",
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
-    upScene: "forest", upLabel: "▲ LIFT D · 7/F 七樓平台", upCol: 5, upRow: 32,
+    upScene: "forest", upLabel: "▲ LIFT D · 7/F 七樓平台", upCol: 21, upRow: 34,
     downScene: "f5_d", downLabel: "▼ LIFT D · 5D (五樓)",
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
@@ -1296,7 +1317,7 @@ function buildLW6M() {
     id: "lw6m", apiScene: "forest", floorLabel: "LW6M",
     name: "6M/F IVE LWL · 李惠利六樓閣樓", accent: "#14b8a6",
     headerText: "IVE (LWL) · 6M/F (LW6M65–66 鐘錶 · LW6M67–73 教室 · LW6M74–75 EMT)",
-    upScene: "forest", upLabel: "▲ IVE LIFT · 7/F 七樓平台", upCol: 68, upRow: 25,
+    upScene: "forest", upLabel: "▲ IVE LIFT · 7/F 七樓平台", upCol: 68, upRow: 26,
     downScene: "lw6", downLabel: "▼ IVE LIFT · LW6 六樓",
     westRooms: [
       { r1: 4, r2: 14, code: "LW6M67", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
@@ -1341,8 +1362,8 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 3, r1: 19, c2: 8, r2: 24, tower: "A", code: "A705", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 8, r1: 21, c2: 8, r2: 22 }] });
   addRoom(g, rooms, { c1: 3, r1: 24, c2: 8, r2: 29, tower: "A", code: "A706", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 8, r1: 26, c2: 8, r2: 27 }] });
 
-  // --- Tower A Inner Core: A707 ---
-  addRoom(g, rooms, { c1: 13, r1: 10, c2: 23, r2: 18, tower: "A", code: "A707", title: "Central Studio", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 17, r1: 18, c2: 19, r2: 18 }] });
+  // --- Tower A Inner Core: A707 + Aligned Shaft A (row 16) ---
+  addRoom(g, rooms, { c1: 13, r1: 10, c2: 23, r2: 15, tower: "A", code: "A707", title: "Central Studio", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 19, r1: 15, c2: 21, r2: 15 }] });
 
   // --- Tower B Inner Core: B709, B710, B711 stacked + B712 horizontal ---
   addRoom(g, rooms, { c1: 26, r1: 9, c2: 33, r2: 13, tower: "B", code: "B709", title: "", style: "studio", gcpIcon: "iam", doors: [{ c1: 26, r1: 11, c2: 26, r2: 11 }] });
@@ -1350,16 +1371,16 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 26, r1: 17, c2: 33, r2: 21, tower: "B", code: "B711", title: "", style: "studio", gcpIcon: "iam", doors: [{ c1: 26, r1: 19, c2: 26, r2: 19 }] });
   addRoom(g, rooms, { c1: 35, r1: 17, c2: 47, r2: 21, tower: "B", code: "B712", title: "Studio B712", style: "studio", gcpIcon: "vpc", doors: [{ c1: 40, r1: 21, c2: 42, r2: 21 }] });
 
-  // --- Tower D (SW): D721, D722, D723 LRC, D724 Learning Resources Centre ---
-  addRoom(g, rooms, { c1: 11, r1: 33, c2: 21, r2: 38, tower: "D", code: "D721", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 11, r1: 35, c2: 11, r2: 36 }] });
-  addRoom(g, rooms, { c1: 11, r1: 38, c2: 21, r2: 43, tower: "D", code: "D722", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 11, r1: 40, c2: 11, r2: 41 }] });
-  addRoom(g, rooms, { c1: 3, r1: 44, c2: 21, r2: 50, tower: "D", code: "D723", title: "LRC Reading", style: "library", gcpIcon: "bigquery", doors: [{ c1: 9, r1: 44, c2: 11, r2: 44 }] });
-  addRoom(g, rooms, { c1: 21, r1: 34, c2: 33, r2: 50, tower: "D", code: "D724", title: "LRC 學習資源中心 (Library)", style: "library", gcpIcon: "bigquery", studyZone: true, doors: [{ c1: 25, r1: 34, c2: 29, r2: 34 }, { c1: 33, r1: 45, c2: 33, r2: 48 }] });
+  // --- Tower D (SW): D721, D722, D723 LRC, D724 Learning Resources Centre + Aligned Shaft D (col 20, row 32) ---
+  addRoom(g, rooms, { c1: 9, r1: 33, c2: 19, r2: 38, tower: "D", code: "D721", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 9, r1: 35, c2: 9, r2: 36 }] });
+  addRoom(g, rooms, { c1: 9, r1: 38, c2: 19, r2: 43, tower: "D", code: "D722", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 9, r1: 40, c2: 9, r2: 41 }] });
+  addRoom(g, rooms, { c1: 3, r1: 44, c2: 21, r2: 50, tower: "D", code: "D723", title: "LRC Reading", style: "library", gcpIcon: "bigquery", doors: [{ c1: 5, r1: 44, c2: 7, r2: 44 }, { c1: 21, r1: 46, c2: 21, r2: 48 }] });
+  addRoom(g, rooms, { c1: 24, r1: 34, c2: 33, r2: 50, tower: "D", code: "D724", title: "LRC 學習資源中心 (Library)", style: "library", gcpIcon: "bigquery", studyZone: true, doors: [{ c1: 27, r1: 34, c2: 30, r2: 34 }, { c1: 33, r1: 45, c2: 33, r2: 48 }] });
 
-  // --- Tower C (SE): C715, C717, C719 stacked + C714 bottom-right ---
-  addRoom(g, rooms, { c1: 38, r1: 28, c2: 47, r2: 33, tower: "C", code: "C715", title: "Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 38, r1: 30, c2: 38, r2: 31 }] });
-  addRoom(g, rooms, { c1: 38, r1: 33, c2: 47, r2: 38, tower: "C", code: "C717", title: "Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 38, r1: 35, c2: 38, r2: 36 }] });
-  addRoom(g, rooms, { c1: 38, r1: 38, c2: 47, r2: 43, tower: "C", code: "C719", title: "Studio", style: "studio", gcpIcon: "firestore", studyZone: true, doors: [{ c1: 38, r1: 40, c2: 38, r2: 41 }] });
+  // --- Tower C (SE): C715, C717, C719 stacked + C714 bottom-right + Aligned Shaft C (col 37, row 31) ---
+  addRoom(g, rooms, { c1: 42, r1: 28, c2: 48, r2: 33, tower: "C", code: "C715", title: "Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 42, r1: 30, c2: 42, r2: 31 }] });
+  addRoom(g, rooms, { c1: 42, r1: 33, c2: 48, r2: 38, tower: "C", code: "C717", title: "Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 42, r1: 35, c2: 42, r2: 36 }] });
+  addRoom(g, rooms, { c1: 42, r1: 38, c2: 48, r2: 43, tower: "C", code: "C719", title: "Studio", style: "studio", gcpIcon: "firestore", studyZone: true, doors: [{ c1: 42, r1: 40, c2: 42, r2: 41 }] });
   addRoom(g, rooms, { c1: 38, r1: 44, c2: 48, r2: 50, tower: "C", code: "C714", title: "Corner Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 38, r1: 46, c2: 38, r2: 48 }] });
 
   // Real PDF white atrium/lightwell voids (#) framing Sky Escalator, A707, B710/B711 & D721
@@ -1376,24 +1397,27 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 55, r1: 38, c2: 63, r2: 44, tower: "L", code: "LW782a", title: "Centre Manager 珠寶中心經理", style: "office", gcpIcon: "iam", doors: [{ c1: 63, r1: 40, c2: 63, r2: 42 }] });
   addRoom(g, rooms, { c1: 65, r1: 5, c2: 72, r2: 10, tower: "L", code: "LW778", title: "Apparatus", style: "lab", gcpIcon: "storage", doors: [{ c1: 65, r1: 7, c2: 65, r2: 8 }] });
   addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 16, tower: "L", code: "LW779", title: "Casting 鑄造", style: "workshop", gcpIcon: "firestore", doors: [{ c1: 65, r1: 12, c2: 65, r2: 14 }] });
-  addRoom(g, rooms, { c1: 65, r1: 16, c2: 72, r2: 22, tower: "L", code: "LW780", title: "Jewellery", style: "workshop", gcpIcon: "iam", doors: [{ c1: 65, r1: 18, c2: 65, r2: 20 }] });
+  addRoom(g, rooms, { c1: 65, r1: 16, c2: 72, r2: 23, tower: "L", code: "LW780", title: "Jewellery", style: "workshop", gcpIcon: "iam", doors: [{ c1: 65, r1: 18, c2: 65, r2: 20 }] });
   addRoom(g, rooms, { c1: 65, r1: 31, c2: 72, r2: 44, tower: "L", code: "LW781", title: "Jewellery", style: "workshop", gcpIcon: "iam", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 39 }] });
+
+  // Structural 3D-aligned lift-core north walls for Shaft B & Shaft C (Shaft A flush against A707 row 15; Shaft D flush against lightwell row 31; Shaft LW flush against LW780 row 23)
+  fillRect(g, 38, 11, 44, 11, "="); // Shaft B core wall
+  fillRect(g, 37, 30, 39, 30, "="); // Shaft C core wall
 
   const gates = [
     { col: 23, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 12, targetRow: 25, label: "↙ 天梯(2段) · 1/F 天橋" },
-    // Tower A lift core (flush against A707 south wall row 18, beside A705/A706/A707)
-    { col: 13, row: 19, w: 3, h: 2, targetScene: "f6_a", targetCol: 25, targetRow: 25, label: "▼ LIFT A · 6A" },
-    // Tower B NE lift core (flush against B708 south wall row 7, above B712)
-    { col: 44, row: 8, w: 3, h: 2, targetScene: "f6_b", targetCol: 49, targetRow: 26, label: "▼ LIFT B · 6B" },
-    // Tower C north lift core (flush against B712 south wall row 21, directly north of C715)
-    { col: 43, row: 22, w: 3, h: 2, targetScene: "f6_c", targetCol: 37, targetRow: 11, label: "▼ LIFT C · 6C" },
-    // Tower D west/north lift core (flush against A706 south wall row 29, beside D721/D722)
-    { col: 4, row: 30, w: 3, h: 2, targetScene: "f6_d", targetCol: 49, targetRow: 26, label: "▼ LIFT D · 6D" },
-    // IVE 7/F central-south twin lift core (flush against LW780 south wall row 22)
-    { col: 65, row: 23, w: 3, h: 2, targetScene: "lw6m", targetCol: 37, targetRow: 26, label: "▼ IVE LIFT · LW6M" },
-    { col: 69, row: 23, w: 3, h: 2, targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 8/F MIT" },
-    // Tower B NE upper lift core (flush against B708 south wall row 7)
-    { col: 40, row: 8, w: 3, h: 2, targetScene: "ridge", targetCol: 35, targetRow: 10, label: "▲ HKDI LIFT · 8/F 八樓" },
+    // Shaft A: flush against A707 south wall row 15 (3D-aligned col 13, row 16)
+    { col: 13, row: 16, w: 3, h: 2, shaft: "A", targetScene: "f6_a", targetCol: 25, targetRow: 25, label: "▼ LIFT A · 6A" },
+    // Shaft B: central Tower B core (3D-aligned col 38..42, row 12)
+    { col: 38, row: 12, w: 3, h: 2, shaft: "B", targetScene: "ridge", targetCol: 40, targetRow: 14, label: "▲ LIFT B · 8/F 八樓" },
+    { col: 42, row: 12, w: 3, h: 2, shaft: "B", targetScene: "f6_b", targetCol: 49, targetRow: 26, label: "▼ LIFT B · 6B" },
+    // Shaft C: west of C715 (3D-aligned col 37, row 31)
+    { col: 37, row: 31, w: 3, h: 2, shaft: "C", targetScene: "f6_c", targetCol: 37, targetRow: 11, label: "▼ LIFT C · 6C" },
+    // Shaft D: between D721/D722 & D724 LRC, flush against lightwell row 31 (3D-aligned col 20, row 32)
+    { col: 20, row: 32, w: 3, h: 2, shaft: "D", targetScene: "f6_d", targetCol: 49, targetRow: 26, label: "▼ LIFT D · 6D" },
+    // Shaft LW: IVE 7/F central-south twin lift core (flush against LW780 south wall row 23, 3D-aligned col 65..69, row 24)
+    { col: 65, row: 24, w: 3, h: 2, shaft: "LW", targetScene: "lw6m", targetCol: 37, targetRow: 26, label: "▼ IVE LIFT · LW6M" },
+    { col: 69, row: 24, w: 3, h: 2, shaft: "LW", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 8/F MIT" },
   ];
 
   return {
@@ -1408,10 +1432,10 @@ function buildCampus7F() {
     bridgeLabels: [{ col: 51.5, row: 22, text: "7/F LINK BRIDGE\n七樓連接天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 28, row: 24 },
-    iveSpawn: { col: 68, row: 25 },
+    iveSpawn: { col: 68, row: 26 },
     cloudStop: { id: "stop-forest", name: "D724 LRC Stop 學習資源補給站", col: 31, row: 28 },
     gcpLandmarks: [
-      { id: "lm-lrc", col: 27, row: 36, svc: "bigquery", label: "D724 LRC · 學習資源中心", note: "Exact 7/F Tabletop floorplan: A701–707, B708–712, C714–719, D721–724 LRC." },
+      { id: "lm-lrc", col: 28, row: 36, svc: "bigquery", label: "D724 LRC · 學習資源中心", note: "Exact 7/F Tabletop floorplan: A701–707, B708–712, C714–719, D721–724 LRC." },
       { id: "lm-lw779", col: 63, row: 23, svc: "firestore", label: "LW776–782 · 珠寶工場", note: "IVE LWL 7/F Jewellery Wing across the 7/F Link-Bridge." },
     ],
     npc: {
@@ -1455,9 +1479,9 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 3, r1: 41, c2: 8, r2: 46, tower: "D", code: "D825", title: "", style: "studio", gcpIcon: "secretmanager", doors: [{ c1: 8, r1: 43, c2: 8, r2: 44 }] });
   addRoom(g, rooms, { c1: 3, r1: 46, c2: 9, r2: 50, tower: "D", code: "D826", title: "", style: "studio", gcpIcon: "secretmanager", doors: [{ c1: 6, r1: 46, c2: 7, r2: 46 }] });
 
-  // --- Tower A Core: A809, A810 ---
-  addRoom(g, rooms, { c1: 12, r1: 10, c2: 17, r2: 19, tower: "A", code: "A809", title: "Drawing", style: "studio", gcpIcon: "gke", doors: [{ c1: 14, r1: 19, c2: 15, r2: 19 }] });
-  addRoom(g, rooms, { c1: 17, r1: 10, c2: 23, r2: 19, tower: "A", code: "A810", title: "Studio", style: "studio", gcpIcon: "gke", studyZone: true, doors: [{ c1: 18, r1: 19, c2: 19, r2: 19 }] });
+  // --- Tower A Core: A809, A810 + Aligned Shaft A (row 17) ---
+  addRoom(g, rooms, { c1: 12, r1: 10, c2: 17, r2: 16, tower: "A", code: "A809", title: "Drawing", style: "studio", gcpIcon: "gke", doors: [{ c1: 12, r1: 13, c2: 12, r2: 14 }] });
+  addRoom(g, rooms, { c1: 17, r1: 10, c2: 23, r2: 16, tower: "A", code: "A810", title: "Studio", style: "studio", gcpIcon: "gke", studyZone: true, doors: [{ c1: 19, r1: 16, c2: 20, r2: 16 }] });
 
   // --- Tower B Core: B815, B816, B817 Server Room, B818 FM200 ---
   addRoom(g, rooms, { c1: 26, r1: 9, c2: 33, r2: 13, tower: "B", code: "B815", title: "Design", style: "studio", gcpIcon: "run", doors: [{ c1: 26, r1: 11, c2: 26, r2: 11 }] });
@@ -1472,13 +1496,13 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 27, r1: 34, c2: 34, r2: 38, tower: "D", code: "D832", title: "Image 2", style: "studio", gcpIcon: "storage", doors: [{ c1: 27, r1: 36, c2: 27, r2: 36 }] });
   addRoom(g, rooms, { c1: 27, r1: 38, c2: 34, r2: 43, tower: "D", code: "D833", title: "Image 3", style: "studio", gcpIcon: "gke", studyZone: true, doors: [{ c1: 27, r1: 40, c2: 27, r2: 41 }] });
 
-  // --- Tower C Core: C820, C822 + Bottom C819 HKDI Staff/Principal ---
-  addRoom(g, rooms, { c1: 38, r1: 30, c2: 46, r2: 36, tower: "C", code: "C820", title: "Total Model", style: "studio", gcpIcon: "run", doors: [{ c1: 38, r1: 32, c2: 38, r2: 34 }] });
+  // --- Tower C Core: C820, C822 + Bottom C819 HKDI Staff/Principal + Aligned Shaft C (col 37, row 31) ---
+  addRoom(g, rooms, { c1: 42, r1: 30, c2: 48, r2: 36, tower: "C", code: "C820", title: "Total Model", style: "studio", gcpIcon: "run", doors: [{ c1: 42, r1: 32, c2: 42, r2: 34 }] });
   addRoom(g, rooms, {
-    c1: 38, r1: 36, c2: 46, r2: 43, tower: "C", code: "C822",
+    c1: 42, r1: 36, c2: 48, r2: 43, tower: "C", code: "C822",
     title: "Interactive Media Studio 互動媒體工作室",
     style: "lab", gcpIcon: "pubsub", studyZone: true,
-    doors: [{ c1: 38, r1: 39, c2: 38, r2: 41 }],
+    doors: [{ c1: 42, r1: 39, c2: 42, r2: 41 }],
     tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_InteractiveMediaStudio/",
     tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_InteractiveMediaStudio/",
     tour3dEmbeddable: true,
@@ -1506,19 +1530,24 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 65, r1: 39, c2: 72, r2: 43, tower: "L", code: "LW896a", title: "Head MIT 系主任", style: "office", gcpIcon: "gke", doors: [{ c1: 65, r1: 40, c2: 65, r2: 41 }] });
   addRoom(g, rooms, { c1: 65, r1: 43, c2: 72, r2: 47, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 65, r1: 44, c2: 65, r2: 45 }] });
 
+  // Structural 3D-aligned lift-core north walls for Shafts B, C & D (Shaft A flush against A809 row 16; Shaft LW flush against LW895 row 27)
+  fillRect(g, 38, 11, 44, 11, "="); // Shaft B core wall
+  fillRect(g, 37, 30, 39, 30, "="); // Shaft C core wall
+  fillRect(g, 20, 31, 22, 31, "="); // Shaft D core wall
+
   const gates = [
-    // Tower A lift core (flush against A810 south wall row 19)
-    { col: 20, row: 20, w: 3, h: 2, targetScene: "sanctuary", targetCol: 19, targetRow: 21, label: "▲ LIFT A · 9/F 九樓天台" },
-    // Tower B east/NE lift core (flush against B813/B812 south wall row 7)
-    { col: 34, row: 8, w: 3, h: 2, targetScene: "forest", targetCol: 41, targetRow: 10, label: "▼ LIFT B · 7/F 七樓平台" },
-    { col: 40, row: 8, w: 3, h: 2, targetScene: "sanctuary", targetCol: 34, targetRow: 21, label: "▲ LIFT B · 9/F 九樓天台" },
-    // Tower C lift core (flush against C822 south wall row 43)
-    { col: 42, row: 44, w: 3, h: 2, targetScene: "sanctuary", targetCol: 36, targetRow: 49, label: "▲ LIFT C · 9/F 九樓天台" },
-    // Tower D lift core (flush against D833 south wall row 43)
-    { col: 29, row: 44, w: 3, h: 2, targetScene: "forest", targetCol: 5, targetRow: 32, label: "▼ LIFT D · 7/F 七樓平台" },
-    // IVE 8/F twin lift core (flush against LW895 south wall row 27)
-    { col: 65, row: 28, w: 3, h: 2, targetScene: "forest", targetCol: 68, targetRow: 25, label: "▼ IVE LIFT · 7/F 珠寶翼" },
-    { col: 69, row: 28, w: 3, h: 2, targetScene: "sanctuary", targetCol: 66, targetRow: 32, label: "▲ IVE LIFT · 9/F 天台球場" },
+    // Shaft A: flush against A809 south wall row 16 (3D-aligned col 13, row 17)
+    { col: 13, row: 17, w: 3, h: 2, shaft: "A", targetScene: "sanctuary", targetCol: 12, targetRow: 19, label: "▲ LIFT A · 9/F 九樓天台" },
+    // Shaft B: central Tower B core (3D-aligned col 38..42, row 12)
+    { col: 38, row: 12, w: 3, h: 2, shaft: "B", targetScene: "forest", targetCol: 40, targetRow: 14, label: "▼ LIFT B · 7/F 七樓平台" },
+    { col: 42, row: 12, w: 3, h: 2, shaft: "B", targetScene: "sanctuary", targetCol: 39, targetRow: 18, label: "▲ LIFT B · 9/F 九樓天台" },
+    // Shaft C: west of C820 (3D-aligned col 37, row 31)
+    { col: 37, row: 31, w: 3, h: 2, shaft: "C", targetScene: "sanctuary", targetCol: 39, targetRow: 34, label: "▲ LIFT C · 9/F 九樓天台" },
+    // Shaft D: north of D829 between D827 & D830 (3D-aligned col 20, row 32)
+    { col: 20, row: 32, w: 3, h: 2, shaft: "D", targetScene: "forest", targetCol: 21, targetRow: 34, label: "▼ LIFT D · 7/F 七樓平台" },
+    // Shaft LW: IVE 8/F twin lift core (flush against LW895 south wall row 27, 3D-aligned col 65..69, row 28)
+    { col: 65, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "forest", targetCol: 68, targetRow: 26, label: "▼ IVE LIFT · 7/F 珠寶翼" },
+    { col: 69, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "sanctuary", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 9/F 天台球場" },
   ];
 
   return {
@@ -1540,7 +1569,7 @@ function buildCampus8F() {
       { id: "lm-mit-hq", col: 64, row: 32, svc: "gke", label: "LW896–897 MIT HQ · 資訊科技系", note: "IVE LWL 8/F MIT Dept Staff HQ across the 8/F Link-Bridge." },
       { id: "lm-d829", col: 21, row: 44, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive & C819 HKDI Principal." },
       {
-        id: "lm-c822", col: 41, row: 40, roomCode: "C822", svc: "pubsub",
+        id: "lm-c822", col: 44, row: 40, roomCode: "C822", svc: "pubsub",
         label: "C822 Interactive Media Studio · 互動媒體工作室",
         note: "HKIIT Interactive Media Studio (C822 · 互動媒體工作室) — featuring an interactive 3×3 video wall system, live broadcasting production setup, cinematic VR camera & 3D/Unity workstations.",
         tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_InteractiveMediaStudio/",
@@ -1571,10 +1600,10 @@ function buildCampus9F() {
   fillRect(g, 11, 27, 21, 31, "#");
   fillRect(g, 25, 27, 29, 31, "#");
 
-  addRoom(g, rooms, { c1: 7, r1: 6, c2: 22, r2: 18, tower: "A", code: "A9F", title: "Tower A Roof Pavilion A座天台大樓", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 13, r1: 18, c2: 16, r2: 18 }] });
-  addRoom(g, rooms, { c1: 32, r1: 6, c2: 46, r2: 18, tower: "B", code: "B940", title: "Language Centre 語文中心", style: "office", gcpIcon: "monitoring", studyZone: true, doors: [{ c1: 37, r1: 18, c2: 40, r2: 18 }] });
-  addRoom(g, rooms, { c1: 7, r1: 33, c2: 22, r2: 46, tower: "D", code: "D938", title: "FID 時裝及形象設計系", style: "office", gcpIcon: "vertexai", studyZone: true, doors: [{ c1: 13, r1: 33, c2: 16, r2: 33 }] });
-  addRoom(g, rooms, { c1: 32, r1: 33, c2: 46, r2: 46, tower: "C", code: "C936", title: "PID 產品及室內設計系", style: "office", gcpIcon: "logging", studyZone: true, doors: [{ c1: 32, r1: 38, c2: 32, r2: 40 }] });
+  addRoom(g, rooms, { c1: 7, r1: 6, c2: 22, r2: 16, tower: "A", code: "A9F", title: "Tower A Roof Pavilion A座天台大樓", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 18, r1: 16, c2: 20, r2: 16 }] });
+  addRoom(g, rooms, { c1: 32, r1: 6, c2: 46, r2: 15, tower: "B", code: "B940", title: "Language Centre 語文中心", style: "office", gcpIcon: "monitoring", studyZone: true, doors: [{ c1: 33, r1: 15, c2: 35, r2: 15 }] });
+  addRoom(g, rooms, { c1: 7, r1: 33, c2: 19, r2: 46, tower: "D", code: "D938", title: "FID 時裝及形象設計系", style: "office", gcpIcon: "vertexai", studyZone: true, doors: [{ c1: 12, r1: 33, c2: 15, r2: 33 }] });
+  addRoom(g, rooms, { c1: 32, r1: 35, c2: 46, r2: 48, tower: "C", code: "C936", title: "PID 產品及室內設計系", style: "office", gcpIcon: "logging", studyZone: true, doors: [{ c1: 32, r1: 40, c2: 32, r2: 42 }] });
 
   // 9/F Link-Bridge + IVE 9/F Rooftop: LW998 Tennis Court, BBQ Area, LW999 Common Rm
   stampRoom(g, 54, 4, 73, 47, ":", [{ c1: 54, r1: 22, c2: 54, r2: 25 }]);
@@ -1588,23 +1617,28 @@ function buildCampus9F() {
   g[19][70] = "P";
   addRoom(g, rooms, { c1: 62, r1: 33, c2: 72, r2: 45, tower: "L", code: "LW999", title: "Staff Common Rm", style: "office", gcpIcon: "gemma", studyZone: true, doors: [{ c1: 62, r1: 38, c2: 62, r2: 41 }] });
 
-  // IVE 9/F structural twin lift core wall (flush against east wall col 73, above LW999)
-  fillRect(g, 64, 29, 72, 29, "=");
+  // Structural 3D-aligned lift-core north walls for Shafts C, D & LW (Shaft A flush against A9F row 16; Shaft B flush against B940 row 15)
+  fillRect(g, 37, 31, 42, 31, "="); // Shaft C north of C936
+  fillRect(g, 20, 33, 22, 33, "="); // Shaft D upper east of D938
+  fillRect(g, 20, 36, 22, 36, "="); // Shaft D lower east of D938
+  fillRect(g, 64, 27, 72, 27, "="); // Shaft LW above LW999
 
   const gates = [
-    // Tower A lift core (flush against A9F south wall row 18)
-    { col: 8, row: 19, w: 3, h: 2, targetScene: "f10_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 10A 頂層" },
-    { col: 18, row: 19, w: 3, h: 2, targetScene: "ridge", targetCol: 21, targetRow: 22, label: "▼ LIFT A · 8/F 八樓" },
-    // Tower B east/south lift core (flush against B940 south wall row 18)
-    { col: 33, row: 19, w: 3, h: 2, targetScene: "ridge", targetCol: 41, targetRow: 10, label: "▼ LIFT B · 8/F 八樓" },
-    { col: 42, row: 19, w: 3, h: 2, targetScene: "f10_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 10B DFS" },
-    // Tower D lift core (flush against D938 south wall row 46)
-    { col: 17, row: 47, w: 3, h: 2, targetScene: "f10_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 10D 會議室" },
-    // Tower C lift core (flush against C936 south wall row 46)
-    { col: 35, row: 47, w: 3, h: 2, targetScene: "f10_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 10C CDM" },
-    // IVE 9/F twin lift core (flush against south-east structural core wall row 29)
-    { col: 65, row: 30, w: 3, h: 2, targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▼ IVE LIFT · 8/F 八樓" },
-    { col: 69, row: 30, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
+    // Shaft A: flush against A9F south wall row 16 (3D-aligned col 10..14, row 17)
+    { col: 10, row: 17, w: 3, h: 2, shaft: "A", targetScene: "f10_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 10A 頂層" },
+    { col: 14, row: 17, w: 3, h: 2, shaft: "A", targetScene: "ridge", targetCol: 14, targetRow: 19, label: "▼ LIFT A · 8/F 八樓" },
+    // Shaft B: flush against B940 south wall row 15 (3D-aligned col 37..41, row 16)
+    { col: 37, row: 16, w: 3, h: 2, shaft: "B", targetScene: "ridge", targetCol: 40, targetRow: 14, label: "▼ LIFT B · 8/F 八樓" },
+    { col: 41, row: 16, w: 3, h: 2, shaft: "B", targetScene: "f10_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 10B DFS" },
+    // Shaft D: east edge of D938 (3D-aligned col 20, row 34..37)
+    { col: 20, row: 34, w: 3, h: 2, shaft: "D", targetScene: "f10_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 10D 會議室" },
+    { col: 20, row: 37, w: 3, h: 2, shaft: "D", targetScene: "ridge", targetCol: 21, targetRow: 34, label: "▼ LIFT D · 8/F 八樓" },
+    // Shaft C: north edge of C936 (3D-aligned col 37..40, row 32)
+    { col: 37, row: 32, w: 3, h: 2, shaft: "C", targetScene: "f10_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 10C CDM" },
+    { col: 40, row: 32, w: 3, h: 2, shaft: "C", targetScene: "ridge", targetCol: 38, targetRow: 33, label: "▼ LIFT C · 8/F 八樓" },
+    // Shaft LW: IVE 9/F twin lift core (flush against core wall row 27, 3D-aligned col 65..69, row 28)
+    { col: 65, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▼ IVE LIFT · 8/F 八樓" },
+    { col: 69, row: 28, w: 3, h: 2, shaft: "LW", targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
   ];
 
   return {
@@ -1619,7 +1653,7 @@ function buildCampus9F() {
     bridgeLabels: [{ col: 51.5, row: 23, text: "9/F LINK BRIDGE\n九樓連接天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 28, row: 24 },
-    iveSpawn: { col: 66, row: 32 },
+    iveSpawn: { col: 67, row: 30 },
     cloudStop: { id: "stop-sanctuary", name: "9/F Bridge Stop 天橋補給站", col: 51, row: 24 },
     gcpLandmarks: [
       { id: "lm-lw998", col: 60, row: 26, svc: "vertexai", label: "LW998 Tennis & BBQ · 天台網球場", note: "IVE LWL 9/F Rooftop Tennis Court, BBQ Area & LW999 Staff Common Room." },
@@ -1644,7 +1678,7 @@ function build10A() {
     headerText: "HKDI TOWER A · 10/F (獨立頂層大樓 — A10F TOWER A TOP PAVILION · IVE ENDS 9/F)",
     bounds: { c1: 22, r1: 10, c2: 53, r2: 41 },
     lobbyRect: { c1: 23, r1: 11, c2: 27, r2: 40 },
-    downScene: "sanctuary", downLabel: "▼ LIFT A · 9/F 九樓天台", downCol: 9, downRow: 21,
+    downScene: "sanctuary", downLabel: "▼ LIFT A · 9/F 九樓天台", downCol: 12, downRow: 19,
     downGate: { col: 23, row: 39, w: 3, h: 2 },
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
@@ -1664,7 +1698,7 @@ function build10B() {
     headerText: "HKDI TOWER B · 10/F (獨立頂層大樓 — B1041 DFS · B1041b Head · B1041c PL)",
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
-    downScene: "sanctuary", downLabel: "▼ LIFT B · 9/F 九樓天台", downCol: 43, downRow: 21,
+    downScene: "sanctuary", downLabel: "▼ LIFT B · 9/F 九樓天台", downCol: 39, downRow: 18,
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
@@ -1686,7 +1720,7 @@ function build10C() {
     headerText: "HKDI TOWER C · 10/F (獨立頂層大樓 — C1038 CDM · C1038a/b/c)",
     bounds: { c1: 25, r1: 8, c2: 50, r2: 44 },
     lobbyRect: { c1: 26, r1: 9, c2: 49, r2: 14 },
-    downScene: "sanctuary", downLabel: "▼ LIFT C · 9/F 九樓天台", downCol: 36, downRow: 49,
+    downScene: "sanctuary", downLabel: "▼ LIFT C · 9/F 九樓天台", downCol: 39, downRow: 34,
     downGate: { col: 44, row: 9, w: 3, h: 2 },
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
@@ -1709,7 +1743,7 @@ function build10D() {
     headerText: "HKDI TOWER D · 10/F (獨立頂層大樓 — D1039 CONFERENCE · D1039e–f MEETING)",
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
-    downScene: "sanctuary", downLabel: "▼ LIFT D · 9/F 九樓天台", downCol: 18, downRow: 49,
+    downScene: "sanctuary", downLabel: "▼ LIFT D · 9/F 九樓天台", downCol: 23, downRow: 36,
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
@@ -1722,6 +1756,16 @@ function build10D() {
     },
   });
 }
+
+// Canonical 3D Vertical Elevator Shaft Coordinates across all 6 full-campus unified floors:
+//   Every lift core stays vertically aligned within ±3 tiles of its true concrete shaft tube!
+export const CANONICAL_SHAFTS = Object.freeze({
+  A:  { col: 12, row: 16, building: "HKDI", label: "Tower A Shaft · A座電梯槽" },
+  B:  { col: 39, row: 14, building: "HKDI", label: "Tower B Shaft · B座電梯槽" },
+  C:  { col: 39, row: 32, building: "HKDI", label: "Tower C Shaft · C座電梯槽" },
+  D:  { col: 21, row: 34, building: "HKDI", label: "Tower D Shaft · D座電梯槽" },
+  LW: { col: 67, row: 26, building: "IVE",  label: "IVE (LWL) Shaft · 李惠利電梯槽" },
+});
 
 // Single source of truth for all 6 physical cross-building links on the 6 Unified Continuous Floors:
 //   G/F Open Courtyard (no bridge) + 1/F, 2/F, 7/F, 8/F, 9/F Link-Bridges
