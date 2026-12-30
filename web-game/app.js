@@ -4711,13 +4711,25 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  let npcChatSeq = 0;
+
   function openNpcChat(npc) {
     if (!npc) return;
+    const seq = ++npcChatSeq;
     state.chattingNpc = npc;
+    const sc = getScene();
+    const speakerIcon = getNpcSpeakerIcon(npc);
     const introText = stripSpeakerPrefix(npc.dialogue || `Hello from ${state.currentZone}!`, npc.name);
-    state.npcHistory = [{ role: "npc", text: introText, source: "intro" }];
+    const gemmaReady = localAi.getStatus().status === "ready";
+    state.npcHistory = [
+      {
+        role: "npc",
+        text: gemmaReady ? "✨ Thinking of a fresh greeting..." : introText,
+        source: gemmaReady ? "loading" : "intro",
+      },
+    ];
     playSfx("talk");
-    showDialogue(npc.name, introText, getNpcSpeakerIcon(npc));
+    showDialogue(npc.name, gemmaReady ? "✨ Thinking of a fresh greeting..." : introText, speakerIcon, null, gemmaReady ? "gemma4" : null);
     if (elDialogueText) elDialogueText.classList.add("hidden");
     document.getElementById("form-npc-chat").classList.remove("hidden");
     document.getElementById("btn-close-npc-chat").classList.remove("hidden");
@@ -4732,9 +4744,44 @@ terraform init && terraform apply -auto-approve`;
         }
       }, 20);
     }
+
+    if (gemmaReady) {
+      const caughtCount = state.dex.filter((m) => m.caught).length;
+      const totalTasks = state.dex.length;
+      localAi
+        .greetAsNpc({
+          npcName: npc.name,
+          npcRole: getNpcRole(npc),
+          npcBio: String(npc.dialogue || ""),
+          campusLocation: getNpcCampusLocation(npc, sc),
+          zone: state.currentZone,
+          caughtCount,
+          totalTasks,
+          fallbackGreeting: introText,
+        })
+        .then((res) => {
+          if (seq !== npcChatSeq || state.chattingNpc !== npc) return;
+          const freshText = stripSpeakerPrefix((res && res.text) || introText, npc.name) || introText;
+          const src = res && res.source === "gemma4" ? "gemma4" : "intro";
+          if (state.npcHistory.length > 0 && state.npcHistory[0].source === "loading") {
+            state.npcHistory[0] = { role: "npc", text: freshText, source: src };
+          }
+          renderNpcChatLog();
+          showDialogue(npc.name, freshText, speakerIcon, null, src === "gemma4" ? "gemma4" : null);
+          if (elDialogueText) elDialogueText.classList.add("hidden");
+        })
+        .catch(() => {
+          if (seq !== npcChatSeq || state.chattingNpc !== npc) return;
+          if (state.npcHistory.length > 0 && state.npcHistory[0].source === "loading") {
+            state.npcHistory[0] = { role: "npc", text: introText, source: "intro" };
+          }
+          renderNpcChatLog();
+        });
+    }
   }
 
   function closeNpcChat() {
+    npcChatSeq += 1;
     state.chattingNpc = null;
     if (elDialogueText) elDialogueText.classList.remove("hidden");
     document.getElementById("form-npc-chat").classList.add("hidden");

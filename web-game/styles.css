@@ -1052,19 +1052,24 @@ html, body {
 
 .dialogue-box {
   pointer-events: auto;
-  max-width: 620px;
+  width: min(540px, calc(100vw - 320px));
+  max-width: 540px;
+  max-height: min(240px, 44vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: rgba(15, 23, 42, 0.92);
   border: 2px solid #cbd5e1;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   border-radius: 12px;
-  padding: 12px 16px;
+  padding: 10px 14px;
 }
 
 .dialogue-speaker {
   font-family: var(--font-pixel);
   font-size: 10px;
   color: var(--accent-amber);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .dialogue-header-row {
@@ -1072,6 +1077,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .dialogue-header-actions {
@@ -1098,10 +1104,14 @@ html, body {
 }
 
 .webai-status {
-  margin-top: 5px;
+  margin-top: 4px;
   font-size: 11px;
   color: #7dd3fc;
   font-family: var(--font-mono);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .webai-status.is-clickable {
@@ -1116,7 +1126,9 @@ html, body {
 
 .npc-chat-log {
   margin-top: 4px;
-  max-height: 112px;
+  flex: 1 1 auto;
+  min-height: 44px;
+  max-height: 108px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1376,7 +1388,8 @@ html, body {
 .npc-chat-form {
   display: flex;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 6px;
+  flex-shrink: 0;
 }
 
 .npc-chat-form input {

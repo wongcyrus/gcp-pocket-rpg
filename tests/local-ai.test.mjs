@@ -136,3 +136,63 @@ test("replyAsNpc falls back cleanly when engine throws or returns empty text", a
 
   ai.dispose();
 });
+
+test("greetAsNpc uses positive temperature, varies greeting angles across calls, and falls back when offline", async () => {
+  const calls = [];
+  const ai = createLocalAiManager({
+    navigator: { gpu: { requestAdapter: async () => ({}) } },
+    loadEngine: async () => ({
+      async generate(prompt, opts) {
+        calls.push({ prompt, opts });
+        return `Fresh hello #${calls.length}! Ready to explore 8/F HKIIT?`;
+      },
+      async dispose() {},
+    }),
+  });
+
+  // Offline before load -> fallback cleanly
+  const offlineRes = await ai.greetAsNpc({
+    npcName: "LEADER SORA",
+    npcRole: "8/F HKIIT Gym Leader",
+    campusLocation: "8/F Tabletop (HKDI Wing)",
+    fallbackGreeting: "Static fallback hello!",
+  });
+  assert.deepEqual(offlineRes, {
+    text: "Static fallback hello!",
+    source: "fallback",
+  });
+
+  await ai.startBackgroundLoad();
+  const g1 = await ai.greetAsNpc({
+    npcName: "LEADER SORA",
+    npcRole: "8/F HKIIT Gym Leader",
+    npcBio: "At 8/F Server & HKIIT, Cloud Run awaits!",
+    campusLocation: "8/F Tabletop (HKDI Wing)",
+    zone: "8/F Tabletop",
+    caughtCount: 5,
+    totalTasks: 26,
+    fallbackGreeting: "Static fallback hello!",
+  });
+  const g2 = await ai.greetAsNpc({
+    npcName: "LEADER SORA",
+    npcRole: "8/F HKIIT Gym Leader",
+    npcBio: "At 8/F Server & HKIIT, Cloud Run awaits!",
+    campusLocation: "8/F Tabletop (HKDI Wing)",
+    zone: "8/F Tabletop",
+    caughtCount: 5,
+    totalTasks: 26,
+    fallbackGreeting: "Static fallback hello!",
+  });
+
+  assert.equal(g1.source, "gemma4");
+  assert.equal(g2.source, "gemma4");
+  assert.notEqual(g1.text, g2.text);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].opts.temperature > 0.5, "greetAsNpc must pass positive temperature > 0.5");
+  assert.ok(calls[1].opts.temperature > 0.5, "greetAsNpc must pass positive temperature > 0.5");
+  assert.notEqual(calls[0].prompt, calls[1].prompt, "consecutive greetAsNpc calls must vary angle & seed");
+  assert.match(calls[0].opts.systemPrompt, /LEADER SORA/);
+  assert.match(calls[0].opts.systemPrompt, /8\/F Tabletop/);
+
+  ai.dispose();
+});

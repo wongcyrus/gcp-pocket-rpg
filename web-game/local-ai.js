@@ -158,6 +158,13 @@ export function createLocalAiManager({
     reportProgress?.(1, "Gemma 4 WebAI Ready");
     return {
       async generate(prompt, opts = {}) {
+        const temp = Number(opts.temperature);
+        const useTopP = Number.isFinite(temp) && temp > 0 && SamplerType?.TOP_P != null;
+        const samplerParams = useTopP
+          ? { type: SamplerType.TOP_P, temperature: temp, topK: 40, topP: 0.92 }
+          : SamplerType?.GREEDY != null
+            ? { type: SamplerType.GREEDY }
+            : undefined;
         const conv = await rawEngine.createConversation({
           preface: {
             messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
@@ -165,7 +172,7 @@ export function createLocalAiManager({
           },
           sessionConfig: {
             maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 140)),
-            samplerParams: SamplerType?.GREEDY != null ? { type: SamplerType.GREEDY } : undefined,
+            samplerParams,
           },
         });
         let text = "";
@@ -262,6 +269,65 @@ export function createLocalAiManager({
     })();
 
     return loadPromise;
+  }
+
+  const GREETING_ANGLES = [
+    "share a quick, insider tip about a nearby HKDI or IVE (LWL) room or facility",
+    "tease a fun 1-sentence Google Cloud trivia or architecture concept from this floor",
+    "react warmly to the trainer's CloudMon progress and encourage their next catch",
+    "say a lively bilingual Hong Kong campus hello (natural English with a touch of Cantonese flair)",
+    "comment on the nearby skybridge, plaza, or architectural view and connect it to cloud networking",
+    "make friendly coffee, studio, or study-break banter fitting your campus role",
+    "pose a playful quick SRE or Google Cloud mini-challenge question for the trainer to answer",
+    "ask which Google Cloud service on this floor they want to explore or master next",
+  ];
+  let lastGreetAngleIdx = -1;
+  let greetSeq = 0;
+
+  async function greetAsNpc({
+    npcName = "PROF. CLOUD",
+    npcRole = "Google Cloud Mentor",
+    npcBio = "",
+    campusLocation = "",
+    zone = "Cloudlands Town",
+    caughtCount = 0,
+    totalTasks = 26,
+    fallbackGreeting = "",
+  } = {}) {
+    const safeFallback = String(fallbackGreeting || `Welcome to ${zone}! Ready to explore Google Cloud?`);
+    if (disposed || status !== "ready" || !engine) {
+      return { text: safeFallback, source: "fallback" };
+    }
+    let idx = Math.floor(Math.random() * GREETING_ANGLES.length);
+    if (idx === lastGreetAngleIdx) {
+      idx = (idx + 1 + Math.floor(Math.random() * (GREETING_ANGLES.length - 1))) % GREETING_ANGLES.length;
+    }
+    lastGreetAngleIdx = idx;
+    greetSeq += 1;
+    const angle = GREETING_ANGLES[idx];
+    const seedTag = `${greetSeq}-${Math.floor(Math.random() * 100000)}`;
+    const safeRole = String(npcRole || "Campus Guide").trim();
+    const safeLocation = String(campusLocation || zone || "HKDI & IVE (Lee Wai Lee)").trim();
+    const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
+    const systemPrompt = [
+      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Hong Kong inside "GCP Pocket Monster RPG".`,
+      safeBio ? `Character vibe & background: "${safeBio}"` : "",
+      "Write a FRESH, spontaneous 1-2 sentence opening greeting as the trainer walks up to you.",
+      "Do NOT repeat your bio verbatim, do NOT prefix your own name, and use zero thinking tags or markdown.",
+      `Trainer progress: ${caughtCount}/${totalTasks} CloudMon caught.`,
+    ].filter(Boolean).join("\n");
+    const prompt = `Fresh greeting angle (${seedTag}): ${angle}. Greet the trainer now in 1-2 lively sentences.`;
+    try {
+      const raw = await withTimeout(
+        engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.88 }),
+        timeoutMs,
+      );
+      const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
+      if (text) return { text, source: "gemma4" };
+    } catch (err) {
+      console.warn?.("[LocalAI] greetAsNpc failed, using fallback:", err?.message || err);
+    }
+    return { text: safeFallback, source: "fallback" };
   }
 
   async function replyAsNpc({
@@ -449,6 +515,7 @@ export function createLocalAiManager({
 
   return {
     startBackgroundLoad,
+    greetAsNpc,
     replyAsNpc,
     narrateBattleEvent,
     coachBattleTask,
