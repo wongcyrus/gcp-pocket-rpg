@@ -751,6 +751,33 @@ html, body {
   color: #fecaca;
 }
 
+.dex-filter-search {
+  min-width: 180px;
+  flex: 1 1 180px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f1f5f9;
+  font-size: 12px;
+}
+
+.dex-filter-search::placeholder {
+  color: #94a3b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-shake,
+  .arena-flash,
+  .encounter-flash,
+  .buddy-hit,
+  .buddy-lunge,
+  .mon-hit {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .zone-chip:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.08);

@@ -954,10 +954,48 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     });
   }
 
+  const lastFocusedByModal = Object.create(null);
+  let arenaFeedbackTimer = null;
+
+  function prefersReducedMotion() {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  function triggerArenaFeedback(arenaEl, { shake = false, flash = false, durationMs = 320 } = {}) {
+    if (!arenaEl || prefersReducedMotion()) return;
+    if (arenaFeedbackTimer) {
+      clearTimeout(arenaFeedbackTimer);
+      arenaFeedbackTimer = null;
+    }
+    arenaEl.classList.remove("arena-shake", "arena-flash");
+    void arenaEl.offsetWidth;
+    if (shake) arenaEl.classList.add("arena-shake");
+    if (flash) arenaEl.classList.add("arena-flash");
+    arenaFeedbackTimer = setTimeout(() => {
+      arenaEl.classList.remove("arena-shake", "arena-flash");
+      arenaFeedbackTimer = null;
+    }, durationMs);
+  }
+
   function openModal(id) {
     clearMovementKeys();
     clearClickMove();
-    document.getElementById(id).classList.remove("hidden");
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    if (document.activeElement && !modal.contains(document.activeElement)) {
+      lastFocusedByModal[id] = document.activeElement;
+    }
+    modal.classList.remove("hidden");
+    const firstFocusable = modal.querySelector(
+      "button:not([disabled]):not(.hidden), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])"
+    );
+    if (firstFocusable && typeof firstFocusable.focus === "function") {
+      firstFocusable.focus({ preventScroll: true });
+    }
   }
   function closeModal(id) {
     clearMovementKeys();
@@ -976,7 +1014,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       stopSessionStatusPolling();
       if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
     }
-    if (!isAnyModalOpen() && canvas) {
+    const prevFocus = lastFocusedByModal[id];
+    delete lastFocusedByModal[id];
+    if (prevFocus && document.body.contains(prevFocus) && typeof prevFocus.focus === "function" && !prevFocus.disabled) {
+      prevFocus.focus({ preventScroll: true });
+    } else if (!isAnyModalOpen() && canvas) {
       canvas.focus({ preventScroll: true });
     }
   }
@@ -3071,8 +3113,7 @@ terraform init && terraform apply -auto-approve`;
       playSfx("hit");
       playEnemyCounterVfx();
       if (arenaEl) {
-        arenaEl.classList.add("arena-shake", "arena-flash");
-        setTimeout(() => arenaEl.classList.remove("arena-shake", "arena-flash"), 320);
+        triggerArenaFeedback(arenaEl, { shake: true, flash: true, durationMs: 320 });
       }
       if (buddyEl) {
         buddyEl.classList.add("buddy-hit");
@@ -3172,8 +3213,7 @@ terraform init && terraform apply -auto-approve`;
     const monSpriteEl = document.getElementById("battle-mon-sprite");
     const arenaEl = document.querySelector(".arena-sky");
     if (arenaEl) {
-      arenaEl.classList.add("arena-flash");
-      setTimeout(() => arenaEl.classList.remove("arena-flash"), 260);
+      triggerArenaFeedback(arenaEl, { shake: false, flash: true, durationMs: 260 });
     }
     if (buddyEl) {
       buddyEl.classList.add("buddy-lunge");
@@ -3276,6 +3316,8 @@ terraform init && terraform apply -auto-approve`;
     const serviceEl = document.getElementById("dex-filter-service");
     const serviceFilter = serviceEl ? serviceEl.value : "all";
     const statusFilter = document.getElementById("dex-filter-status").value;
+    const searchEl = document.getElementById("dex-filter-search");
+    const searchQuery = searchEl ? searchEl.value.trim().toLowerCase() : "";
 
     const total = state.dex.length;
     const caught = state.dex.filter((m) => m.caught).length;
@@ -3317,6 +3359,13 @@ terraform init && terraform apply -auto-approve`;
       }
       if (statusFilter === "caught" && !m.caught) return false;
       if (statusFilter === "uncaught" && m.caught) return false;
+      if (searchQuery) {
+        const isMystery = !examActive && m.discovered === false;
+        const haystack = isMystery
+          ? `${m.realm || ""} ${m.difficulty || ""} ${(m.services || []).join(" ")}`.toLowerCase()
+          : `${m.name || ""} ${m.task_id || ""} ${getMonDisplayName(m)} ${m.realm || ""} ${(m.services || []).join(" ")}`.toLowerCase();
+        if (!haystack.includes(searchQuery)) return false;
+      }
       return true;
     });
     filtered.sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
@@ -3442,7 +3491,8 @@ terraform init && terraform apply -auto-approve`;
     if (!force && Math.random() > 0.22) return;
 
     state.encounterLocked = true;
-    elEncounterFlash.classList.remove("hidden");
+    const reducedMotion = prefersReducedMotion();
+    if (!reducedMotion) elEncounterFlash.classList.remove("hidden");
     showDialogue("WILD ENCOUNTER!", `A wild ${getMonDisplayName(mon)} appeared in ${zone}!`);
 
     setTimeout(() => {
@@ -3452,7 +3502,7 @@ terraform init && terraform apply -auto-approve`;
         encounterToken: mon.encounter_token || null,
         encounterSource: "tall_grass",
       });
-    }, 450);
+    }, reducedMotion ? 120 : 450);
   }
 
   const localAi = createLocalAiManager({
@@ -4936,6 +4986,8 @@ terraform init && terraform apply -auto-approve`;
     const svcFilterEl = document.getElementById("dex-filter-service");
     if (svcFilterEl) svcFilterEl.addEventListener("change", renderDexGrid);
     document.getElementById("dex-filter-status").addEventListener("change", renderDexGrid);
+    const searchFilterEl = document.getElementById("dex-filter-search");
+    if (searchFilterEl) searchFilterEl.addEventListener("input", renderDexGrid);
     document.getElementById("btn-reset-marks").addEventListener("click", async () => {
       const confirmVal = document.getElementById("input-reset-confirm").value.trim();
       if (confirmVal !== "RESET") {
