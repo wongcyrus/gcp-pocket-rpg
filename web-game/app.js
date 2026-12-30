@@ -4524,67 +4524,87 @@ terraform init && terraform apply -auto-approve`;
     return "./assets/gcp-icons/gcp-cloud.svg";
   }
 
+  function stripSpeakerPrefix(text, npcName) {
+    let out = String(text || "").trim();
+    if (!out || !npcName) return out;
+    const escaped = String(npcName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`^(?:${escaped}\\s*(?:\\([^)]*\\))?\\s*[:：]\\s*)+`, "i");
+    out = out.replace(re, "").trim();
+    return out;
+  }
+
   function getPreGenNpcReply(npc, userText, scene, activeMon) {
     const q = String(userText || "").toLowerCase();
     const who = (npc && npc.name) || "PROF. CLOUD";
     const sceneName = (scene && scene.name) || "G/F Plaza · 地下廣場";
     const campusLoc = getNpcCampusLocation(npc, scene);
-    const bio = String((npc && npc.dialogue) || "").trim();
+    const bio = stripSpeakerPrefix(String((npc && npc.dialogue) || "").trim(), who);
 
     if (/^(hi|hello|hey|yo|morning|你好|哈囉|喂|早晨)\b/i.test(q.trim()) || q.includes("你好") || q.includes("早晨")) {
       return bio
-        ? `${who}: ${bio} I'm right here at ${campusLoc} — ask me about nearby rooms, campus life, or GCP hints!`
-        : `${who}: Hello from ${campusLoc}! Explore the floor, grab glowing Cloud Supply Capsules, or ask for a GCP tip.`;
+        ? `${bio} I'm right here at ${campusLoc} — ask me about nearby rooms, campus life, or GCP hints!`
+        : `Hello from ${campusLoc}! Explore the floor, grab glowing Cloud Supply Capsules, or ask for a GCP tip.`;
     }
     if (q.includes("coffee") || q.includes("espresso") || q.includes("food") || q.includes("eat") || q.includes("drink") || q.includes("咖啡") || q.includes("食")) {
-      return `${who}: Need caffeine? Head to B002 Pacific Coffee on G/F HKDI or LW007 Food+ on G/F IVE — and keep an eye out for Espresso Supply Capsules around campus!`;
+      return `Need caffeine? Head to B002 Pacific Coffee on G/F HKDI or LW007 Food+ on G/F IVE — and keep an eye out for Espresso Supply Capsules around campus!`;
     }
     if (q.includes("lift") || q.includes("elevator") || q.includes("escalator") || q.includes("stair") || q.includes("bridge") || q.includes("電梯") || q.includes("升降機") || q.includes("天梯") || q.includes("天橋")) {
-      return `${who}: Each HKDI Tower (A/B/C/D) and IVE (LW) has its own vertical lift shaft! Cross between HKDI and IVE via the G/F Courtyard or the 1/F, 2/F, 7/F, 8/F, or 9/F Link-Bridges.`;
+      return `Each HKDI Tower (A/B/C/D) and IVE (LW) has its own vertical lift shaft! Cross between HKDI and IVE via the G/F Courtyard or the 1/F, 2/F, 7/F, 8/F, or 9/F Link-Bridges.`;
     }
     if (q.includes("hkiit") || q.includes("lw332") || q.includes("3d") || q.includes("tour") || q.includes("lab") || q.includes("實驗室")) {
-      return `${who}: Visit LW332 Cloud Innovation Centre (3/F IVE), B004 Auditorium, or C822 Interactive Media Lab to launch the interactive 🔭 3D Real Lab Tour — and check LW896–897 on 8/F for HKIIT HQ!`;
+      return `Visit LW332 Cloud Innovation Centre (3/F IVE), B004 Auditorium, or C822 Interactive Media Lab to launch the interactive 🔭 3D Real Lab Tour — and check LW896–897 on 8/F for HKIIT HQ!`;
     }
     if (q.includes("run") || q.includes("sprint") || q.includes("fast") || q.includes("slow") || q.includes("跑")) {
-      return `${who}: Hold Shift to sprint at 2× speed with Running Shoes, or press R (or click ⚡ Run in the top bar) to toggle Auto-Run across our 112×78 campus!`;
+      return `Hold Shift to sprint at 2× speed with Running Shoes, or press R (or click ⚡ Run in the top bar) to toggle Auto-Run across our 112×78 campus!`;
     }
     if (q.includes("item") || q.includes("capsule") || q.includes("pickup") || q.includes("sparkle")) {
-      return `${who}: Watch for golden sparkles on the minimap — those glowing Cloud Supply Capsules grant bonus CloudBalls and Bonus XP when you step on or click them!`;
+      return `Watch for golden sparkles on the minimap — those glowing Cloud Supply Capsules unlock GCP Concept Flashcards plus CloudBalls & Bonus XP!`;
     }
     if (q.includes("pool") || q.includes("swim") || q.includes("basketball") || q.includes("tennis") || q.includes("bbq") || q.includes("sport") || q.includes("gym")) {
-      return `${who}: Check out D114 Swimming Pool, C112 Basketball Court, and B115–116 Fitness Centre on 1/F, or ride up to 9/F for the LW998 Tennis Court and Rooftop BBQ area!`;
+      return `Check out D114 Swimming Pool, C112 Basketball Court, and B115–116 Fitness Centre on 1/F, or ride up to 9/F for the LW998 Tennis Court and Rooftop BBQ area!`;
+    }
+    if (q.includes("quiz") || q.includes("kiosk")) {
+      const dom = scene && FLOOR_GCP_DOMAINS[scene.id];
+      return `Click or bump into any glowing ? GCP Console Kiosk on ${sceneName} to test your ${dom ? dom.domain : "Google Cloud"} knowledge for +15 Bonus XP & +1 CloudBall!`;
     }
     if (q.includes("gate") || q.includes("route") || q.includes("where") || q.includes("go") || q.includes("room") || q.includes("邊度") || q.includes("點去")) {
       const gateList = (scene && scene.gates ? scene.gates.slice(0, 5).map((g) => g.label).join(", ") : "") || "the floor lifts and bridges";
-      return `${who}: You're at ${campusLoc}. Nearby transit: ${gateList}. Use the Campus Lift button or walk right into any lift door or skybridge!`;
+      return `You're at ${campusLoc}. Nearby transit: ${gateList}. Use the Campus Lift button or walk right into any lift door or skybridge!`;
     }
     if (q.includes("setup") || q.includes("prepare")) {
-      return `${who}: First connect your GCP Project in the top bar, then open an encounter, click "1. Prepare GCP Lab", and wait until status turns READY.`;
+      return `First connect your GCP Project in the top bar, then open an encounter, click "1. Prepare GCP Lab", and wait until status turns READY.`;
     }
     if (q.includes("cloudball") || q.includes("catch") || q.includes("throw") || q.includes("ball")) {
-      return `${who}: Spin blue CloudStops for +3 CloudBalls or collect glowing Cloud Supply Capsules on the floor! Once your lab is READY and fixed, click "3. Throw CloudBall!".`;
+      return `Spin blue CloudStops for +3 CloudBalls or collect glowing Cloud Supply Capsules on the floor! Once your lab is READY and fixed, click "3. Throw CloudBall!".`;
+    }
+    if (q.includes("armor") || q.includes("waf") || q.includes("ddos") || q.includes("ingress") || q.includes("cdn") || q.includes("dns")) {
+      return `Cloud Armor sits on your External Application Load Balancer to block L3–L7 DDoS & OWASP attacks at Google's edge, while Cloud CDN caches static responses right beside users.`;
     }
     if (q.includes("iam") || q.includes("permission") || q.includes("role")) {
-      return `${who}: Always follow least-privilege IAM! Double-check that your target GCP project grants the Grader Worker service account only the required roles.`;
+      return `Always follow least-privilege IAM! Double-check that your target GCP project grants the Grader Worker service account only the required roles.`;
     }
     if (q.includes("gke") || q.includes("cloud run") || q.includes("cluster") || q.includes("container")) {
-      return `${who}: In Cloud Run & GKE challenges, check the service region, environment variables, Secret Manager references, and ingress settings in Google Cloud Console.`;
+      return `In Cloud Run & GKE challenges, check the service region, environment variables, Secret Manager references, and ingress settings in Google Cloud Console.`;
     }
     if (q.includes("storage") || q.includes("bucket") || q.includes("gcs")) {
-      return `${who}: For Cloud Storage tasks, inspect bucket lifecycle rules, uniform bucket-level access, and object retention policies carefully.`;
+      return `For Cloud Storage tasks, inspect bucket lifecycle rules, uniform bucket-level access, and object retention policies carefully.`;
     }
     if (q.includes("pubsub") || q.includes("pub/sub") || q.includes("topic") || q.includes("sub")) {
-      return `${who}: Check your Pub/Sub topics, subscriptions, schemas, dead-letter policies, and message filters in the GCP Console.`;
+      return `Check your Pub/Sub topics, subscriptions, schemas, dead-letter policies, and message filters in the GCP Console.`;
     }
     if (q.includes("vpc") || q.includes("firewall") || q.includes("network")) {
-      return `${who}: For VPC tasks, verify firewall rule priorities (lower number = higher priority), network tags, and custom route next-hops.`;
+      return `For VPC tasks, verify firewall rule priorities (lower number = higher priority), network tags, and custom route next-hops.`;
     }
     if (q.includes("bigquery") || q.includes("bq") || q.includes("dataset") || q.includes("table")) {
-      return `${who}: Inspect BigQuery partition expiration, authorized views, and external table schemas in BigQuery Studio.`;
+      return `Inspect BigQuery partition expiration, authorized views, and external table schemas in BigQuery Studio.`;
     }
-    if (q.includes("hint") || q.includes("help") || q.includes("guide") || q.includes("gcp") || q.includes("cloud")) {
+    if (q.includes("hint") || q.includes("help") || q.includes("guide") || q.includes("gcp") || q.includes("cloud") || q.includes("tip") || q.includes("explain")) {
+      const dom = scene && FLOOR_GCP_DOMAINS[scene.id];
+      if (dom) {
+        return `${sceneName} focuses on ${dom.domain} (${dom.subtitle}). Collect glowing capsules for flashcards, or open a CloudMon battle for hands-on GCP practice!`;
+      }
       const monHint = activeMon ? ` for ${activeMon.name}` : "";
-      return `${who}: Need a GCP walkthrough${monHint}? Open a CloudMon battle and use Challenge Mode for 100% XP, or click "Unlock Guide (-50% XP)" if you want step-by-step hints!`;
+      return `Need a GCP walkthrough${monHint}? Open a CloudMon battle and use Challenge Mode for 100% XP, or click "Unlock Guide (-50% XP)" if you want step-by-step hints!`;
     }
 
     const byRole = {
@@ -4595,11 +4615,9 @@ terraform init && terraform apply -auto-approve`;
       "LEADER SORA": `At 8/F Server & HKIIT (B817 中央伺服器房 · LW896 HKIIT), Cloud Run & Secret Manager CloudMon await!`,
       "SUMMIT SAGE": `Welcome to 9–10/F Roof (LW998 網球場 · D1039 會議室)! Conquer Cloud Monitoring & Logging for the Summit Badge.`,
     };
-    if (byRole[who]) return `${who}: ${byRole[who]}`;
-    if (bio) {
-      return `${who} (${campusLoc}): ${bio}`;
-    }
-    return `${who}: Welcome to ${campusLoc}! Explore nearby rooms, pick up Cloud Supply Capsules, and catch roaming CloudMon across HKDI & IVE (LWL).`;
+    if (byRole[who]) return byRole[who];
+    if (bio) return bio;
+    return `Welcome to ${campusLoc}! Explore nearby rooms, pick up Cloud Supply Capsules, and catch roaming CloudMon across HKDI & IVE (LWL).`;
   }
 
   const NPC_SPEAKER_ICONS = {
@@ -4644,11 +4662,20 @@ terraform init && terraform apply -auto-approve`;
     }
     const sc = getScene();
     const meta = getNpcGcpMeta(npc, sc ? sc.id : "cloudstarter");
-    const prompts = (meta && Array.isArray(meta.quickPrompts) && meta.quickPrompts.length > 0)
-      ? meta.quickPrompts
-      : ["Explain this floor's GCP topic", "Quiz me on GCP", "What CloudMon are here?"];
-    chipsEl.innerHTML = prompts
-      .map((p) => `<button type="button" class="npc-quick-chip" data-quick-prompt="${escapeHtml(p)}">${escapeHtml(p)}</button>`)
+    const dom = sc ? FLOOR_GCP_DOMAINS[sc.id] : null;
+    const shortDomain = dom ? dom.domain.split("(")[0].trim() : "GCP";
+    const chips = [
+      {
+        label: "Floor GCP tip",
+        prompt: (meta && meta.quickPrompts && meta.quickPrompts[0]) || `Explain ${shortDomain} on this floor`,
+      },
+      {
+        label: "Quiz me",
+        prompt: (meta && meta.quickPrompts && meta.quickPrompts[1]) || `Quiz me on ${shortDomain}`,
+      },
+    ];
+    chipsEl.innerHTML = chips
+      .map((c) => `<button type="button" class="npc-quick-chip" data-quick-prompt="${escapeHtml(c.prompt)}">${escapeHtml(c.label)}</button>`)
       .join("");
     chipsEl.querySelectorAll("[data-quick-prompt]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -4673,7 +4700,7 @@ terraform init && terraform apply -auto-approve`;
     const npcRole = getNpcRole(npc);
     const npcBio = String(npc.dialogue || "");
     const campusLocation = getNpcCampusLocation(npc, sc);
-    const fallbackReply = getPreGenNpcReply(npc, msg, sc, state.activeMon);
+    const fallbackReply = stripSpeakerPrefix(getPreGenNpcReply(npc, msg, sc, state.activeMon), npc.name);
     if (btn) btn.disabled = true;
     state.npcHistory.push({ role: "player", text: msg });
     renderNpcChatLog();
@@ -4701,7 +4728,7 @@ terraform init && terraform apply -auto-approve`;
             fallbackReply,
           });
           if (localRes && localRes.source === "gemma4" && localRes.text) {
-            replyText = localRes.text;
+            replyText = stripSpeakerPrefix(localRes.text, npc.name);
             replySource = "gemma4";
           }
         } catch {
@@ -4725,11 +4752,11 @@ terraform init && terraform apply -auto-approve`;
   function openNpcChat(npc) {
     if (!npc) return;
     state.chattingNpc = npc;
-    state.npcHistory = [{ role: "npc", text: npc.dialogue || `Hello from ${state.currentZone}!`, source: "intro" }];
+    const introText = stripSpeakerPrefix(npc.dialogue || `Hello from ${state.currentZone}!`, npc.name);
+    state.npcHistory = [{ role: "npc", text: introText, source: "intro" }];
     playSfx("talk");
-    showDialogue(npc.name, npc.dialogue, getNpcSpeakerIcon(npc));
-    const openGemmaBtn = document.getElementById("btn-open-gemma-chat");
-    if (openGemmaBtn) openGemmaBtn.classList.add("hidden");
+    showDialogue(npc.name, introText, getNpcSpeakerIcon(npc));
+    if (elDialogueText) elDialogueText.classList.add("hidden");
     document.getElementById("form-npc-chat").classList.remove("hidden");
     document.getElementById("btn-close-npc-chat").classList.remove("hidden");
     updateWebAiBadge(localAi.getStatus());
@@ -4737,7 +4764,7 @@ terraform init && terraform apply -auto-approve`;
     renderNpcQuickChips(npc);
     const inp = document.getElementById("input-npc-chat");
     if (inp) {
-      inp.placeholder = `Chat with ${npc.name} (Gemma 4 AI when loaded)...`;
+      inp.placeholder = `Ask ${npc.name}...`;
       setTimeout(() => {
         if (state.chattingNpc === npc && !isAnyModalOpen()) {
           inp.focus({ preventScroll: true });
@@ -4748,6 +4775,7 @@ terraform init && terraform apply -auto-approve`;
 
   function closeNpcChat() {
     state.chattingNpc = null;
+    if (elDialogueText) elDialogueText.classList.remove("hidden");
     document.getElementById("form-npc-chat").classList.add("hidden");
     document.getElementById("btn-close-npc-chat").classList.add("hidden");
     document.getElementById("webai-status").classList.add("hidden");
@@ -4755,11 +4783,19 @@ terraform init && terraform apply -auto-approve`;
     if (logEl) logEl.classList.add("hidden");
     const chipsEl = document.getElementById("npc-quick-chips");
     if (chipsEl) chipsEl.classList.add("hidden");
-    const openGemmaBtn = document.getElementById("btn-open-gemma-chat");
-    if (openGemmaBtn) openGemmaBtn.classList.remove("hidden");
     const inp = document.getElementById("input-npc-chat");
     if (document.activeElement === inp) inp.blur();
     if (!isAnyModalOpen() && canvas) canvas.focus({ preventScroll: true });
+  }
+
+  function closeNpcChatIfTooFar() {
+    if (!state.chattingNpc) return;
+    const dist =
+      Math.abs(state.player.col - state.chattingNpc.col) +
+      Math.abs(state.player.row - state.chattingNpc.row);
+    if (dist > 2) {
+      closeNpcChat();
+    }
   }
 
   function updateMapEntities() {
@@ -4932,6 +4968,10 @@ terraform init && terraform apply -auto-approve`;
     state.player.targetRow = nr;
     state.player.moving = true;
     state.player.stepFrame = (state.player.stepFrame + 1) % 4;
+    if (state.chattingNpc) {
+      const nextDist = Math.abs(nc - state.chattingNpc.col) + Math.abs(nr - state.chattingNpc.row);
+      if (nextDist > 2) closeNpcChat();
+    }
   }
 
   function canvasEventToTile(e) {
@@ -5246,6 +5286,7 @@ terraform init && terraform apply -auto-approve`;
         state.player.col = state.player.targetCol;
         state.player.row = state.player.targetRow;
         state.player.moving = false;
+        closeNpcChatIfTooFar();
         stepSfxCounter++;
         if (stepSfxCounter % 2 === 0) playSfx("step");
         updateNearbyRadar();
@@ -5293,7 +5334,14 @@ terraform init && terraform apply -auto-approve`;
             const pending = state.clickInteract;
             clearClickMove();
             if (pending) {
-              if (pending.type === "npc") openNpcChat(pending.ref);
+              if (pending.type === "npc") {
+                if (
+                  pending.ref &&
+                  Math.abs(state.player.col - pending.ref.col) + Math.abs(state.player.row - pending.ref.row) <= 2
+                ) {
+                  openNpcChat(pending.ref);
+                }
+              }
               else if (pending.type === "quiz") openGcpQuizModal(pending.ref);
               else if (pending.type === "stop") spinCloudStop(pending.ref);
               else if (pending.type === "mon") {
@@ -6771,6 +6819,8 @@ terraform init && terraform apply -auto-approve`;
   // Event Wiring
   function bindEvents() {
     canvas.addEventListener("click", (e) => {
+      const chatInp = document.getElementById("input-npc-chat");
+      if (chatInp && document.activeElement === chatInp) chatInp.blur();
       canvas.focus({ preventScroll: true });
       if (state.encounterLocked || isAnyModalOpen()) return;
       const tile = canvasEventToTile(e);
@@ -6821,7 +6871,7 @@ terraform init && terraform apply -auto-approve`;
         }
       }
       if (clickedNpc) {
-        if (Math.abs(p.col - clickedNpc.col) + Math.abs(p.row - clickedNpc.row) <= 2) {
+        if (Math.abs(p.col - clickedNpc.col) + Math.abs(p.row - clickedNpc.row) <= 1) {
           clearClickMove();
           openNpcChat(clickedNpc);
           return;
@@ -6831,8 +6881,6 @@ terraform init && terraform apply -auto-approve`;
           state.clickPath = path;
           state.clickTarget = { col: clickedNpc.col, row: clickedNpc.row };
           state.clickInteract = { type: "npc", ref: clickedNpc };
-        } else {
-          openNpcChat(clickedNpc);
         }
         return;
       }
@@ -7273,20 +7321,16 @@ terraform init && terraform apply -auto-approve`;
       const st = localAi.getStatus();
       const pct = Math.round(Math.max(0, Math.min(1, Number(st?.progress) || 0)) * 100);
       const why = String(st?.reason || "").trim();
+      closeNpcChat();
       if (st.status === "ready") {
-        const leadNpc = getActiveNpcs()[0] || getScene().npc;
-        if (leadNpc) {
-          openNpcChat(leadNpc);
-          return;
-        }
-        showDialogue("GEMMA 4 ON-DEVICE", "✨ Gemma 4 E2B WebGPU engine is active! Talk to any of the 96 campus NPCs for live in-character AI chat.", "./assets/gcp-icons/gemma.svg", null, "gemma4");
+        showDialogue("GEMMA 4 ON-DEVICE", "✨ Gemma 4 E2B Ready! Walk up to or click any campus NPC to chat.", "./assets/gcp-icons/gemma.svg", null, "gemma4");
       } else if (st.status === "error" || st.status === "idle") {
         showDialogue("GEMMA 4 ON-DEVICE", `Starting Gemma 4 E2B on-device load${why ? ` (prev: ${why})` : ""}...`, "./assets/gcp-icons/gemma.svg");
         localAi.startBackgroundLoad().catch(() => {});
       } else if (st.status === "loading" || st.status === "checking") {
-        showDialogue("GEMMA 4 ON-DEVICE", `⏳ Loading Gemma 4 E2B (${pct}%) — ${why || "warming up"}. NPCs will upgrade from Campus Dialogue to live Gemma 4 automatically when ready.`, "./assets/gcp-icons/gemma.svg");
+        showDialogue("GEMMA 4 ON-DEVICE", `⏳ Loading Gemma 4 E2B (${pct}%) — ${why || "warming up"}. Walk up to any NPC to chat — replies upgrade to live Gemma 4 automatically when ready.`, "./assets/gcp-icons/gemma.svg");
       } else {
-        showDialogue("GEMMA 4 ON-DEVICE", `Gemma 4 E2B requires WebGPU (${why || "unavailable in this browser"}). Smart Campus Dialogue is active for all 96 NPCs.`, "./assets/gcp-icons/gemma.svg");
+        showDialogue("GEMMA 4 ON-DEVICE", `Gemma 4 E2B requires WebGPU (${why || "unavailable in this browser"}). Campus Dialogue is active for all 96 NPCs.`, "./assets/gcp-icons/gemma.svg");
       }
       focusGameCanvas();
     };
@@ -7300,14 +7344,6 @@ terraform init && terraform apply -auto-approve`;
     if (hudGemmaPillEl) hudGemmaPillEl.addEventListener("click", handleGemmaPillClick);
     const webAiStatusEl = document.getElementById("webai-status");
     if (webAiStatusEl) webAiStatusEl.addEventListener("click", retryGemmaLoad);
-
-    const btnOpenGemmaChat = document.getElementById("btn-open-gemma-chat");
-    if (btnOpenGemmaChat) {
-      btnOpenGemmaChat.addEventListener("click", () => {
-        const leadNpc = getActiveNpcs()[0] || getScene().npc;
-        if (leadNpc) openNpcChat(leadNpc);
-      });
-    }
 
     const btnDexTabMon = document.getElementById("btn-dex-tab-mon");
     const btnDexTabConcepts = document.getElementById("btn-dex-tab-concepts");
