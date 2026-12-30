@@ -94,6 +94,130 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     Object.entries(REALM_TO_SCENE).map(([r, sid]) => [r, SCENES[sid].name])
   );
 
+  // True multi-floor campus habitat mapping (encourages exploring all HKDI & IVE floors)
+  const HABITAT_SCENE_ORDER = [
+    "cloudstarter",
+    "route1",
+    "floor_2f",
+    "harbor",
+    "forest",
+    "ridge",
+    "sanctuary",
+  ];
+
+  const HABITAT_FLOOR_BADGE = {
+    cloudstarter: "📍 G/F · Plaza",
+    route1: "📍 1/F · Podium",
+    floor_2f: "📍 2/F · North & LW2",
+    harbor: "📍 3/F · LW332",
+    forest: "📍 7/F · LRC",
+    ridge: "📍 8/F · Studios",
+    sanctuary: "📍 9/F · Roof",
+  };
+
+  const HABITAT_SHORT_FLOOR = {
+    cloudstarter: "G/F",
+    route1: "1/F",
+    floor_2f: "2/F",
+    harbor: "3/F",
+    forest: "7/F",
+    ridge: "8/F",
+    sanctuary: "9/F",
+  };
+
+  const SERVICE_TO_HABITAT = {
+    // G/F Plaza
+    dns: "cloudstarter",
+    clouddns: "cloudstarter",
+    loadbalancing: "cloudstarter",
+    lb: "cloudstarter",
+    armor: "cloudstarter",
+    cloudarmor: "cloudstarter",
+    cdn: "cloudstarter",
+    cloudcdn: "cloudstarter",
+    sql: "cloudstarter",
+    cloudsql: "cloudstarter",
+    apigee: "cloudstarter",
+    // 1/F Podium
+    pubsub: "route1",
+    eventarc: "route1",
+    scheduler: "route1",
+    cloudscheduler: "route1",
+    functions: "route1",
+    cloudfunctions: "route1",
+    storage: "route1",
+    gcs: "route1",
+    // 2/F North & LW2
+    vpc: "floor_2f",
+    nat: "floor_2f",
+    cloudnat: "floor_2f",
+    // 3/F IVE LW332 Cloud Innovation Centre
+    gke: "harbor",
+    kubernetes: "harbor",
+    compute: "harbor",
+    gce: "harbor",
+    artifactregistry: "harbor",
+    cloudbuild: "harbor",
+    workflows: "harbor",
+    // 7/F Tabletop & LRC
+    bigquery: "forest",
+    bq: "forest",
+    firestore: "forest",
+    iam: "forest",
+    secretmanager: "forest",
+    kms: "forest",
+    cloudkms: "forest",
+    dataflow: "forest",
+    dataproc: "forest",
+    // 8/F Tabletop & Studios
+    run: "ridge",
+    cloudrun: "ridge",
+    monitoring: "ridge",
+    logging: "ridge",
+    trace: "ridge",
+    cloudtrace: "ridge",
+    // 9/F Roof Sanctuary
+    vertexai: "sanctuary",
+    vertex: "sanctuary",
+    aiplatform: "sanctuary",
+    gemma: "sanctuary",
+    spanner: "sanctuary",
+    terraform: "sanctuary",
+    composer: "sanctuary",
+  };
+
+  function getHabitatSceneForMon(mon) {
+    if (!mon) return "cloudstarter";
+    // Keep beginner tier-0 Cloudlands starter quests welcoming on G/F
+    if (mon.realm === "Cloudlands" && getMonPowerTier(mon) === 0) {
+      return "cloudstarter";
+    }
+    const rawSvc = getMonPrimaryService(mon).replace(/[^a-z0-9]/g, "");
+    const svcKey = String((getServiceInfo(rawSvc) && getServiceInfo(rawSvc).key) || "").replace(/[^a-z0-9]/g, "");
+    if (SERVICE_TO_HABITAT[rawSvc]) return SERVICE_TO_HABITAT[rawSvc];
+    if (SERVICE_TO_HABITAT[svcKey]) return SERVICE_TO_HABITAT[svcKey];
+    if (mon.realm === "VPC Route") {
+      return hashMonKey(mon) % 2 === 0 ? "floor_2f" : "harbor";
+    }
+    return REALM_TO_SCENE[mon.realm] || "route1";
+  }
+
+  function getSceneHabitatGroup(sc = getScene()) {
+    if (!sc) return "cloudstarter";
+    if (HABITAT_SCENE_ORDER.includes(sc.id)) return sc.id;
+    return sc.apiScene || "route1";
+  }
+
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
   function getScene() {
     return SCENES[state.currentScene] || SCENES.cloudstarter;
   }
@@ -922,45 +1046,113 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return slots.find((s) => !placed.some((p) => p.col === s.col && p.row === s.row)) || slots[0];
   }
 
+  const FEATURED_HABITAT_ROOMS = new Set([
+    "D724", "LW332", "B002", "D001", "LW896", "LW007",
+    "C112", "D114", "LW998", "LW214", "A001", "C005", "B004", "LW776",
+  ]);
+
+  function getEntityLocationClue(ent, sc = getScene()) {
+    if (!ent || !sc) return "Campus";
+    const rm = getRoomAt(ent.col, ent.row, sc);
+    if (rm && (rm.code || rm.title)) {
+      const rawTitle = String(rm.title || "")
+        .replace(/[\u4e00-\u9fff\u3000-\u303f·]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const shortTitle = rawTitle ? rawTitle.split(" ").slice(0, 2).join(" ") : "";
+      const combined = rm.code && shortTitle
+        ? `${rm.code} ${shortTitle}`
+        : (rm.code || shortTitle || "Room");
+      const clipped = combined.length > 18 ? `${combined.slice(0, 17)}…` : combined;
+      return `in ${clipped}`;
+    }
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    const iveSplit = sc.building === "BOTH" && sc.iveSpawn ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : null;
+    if (iveSplit && ent.col >= iveSplit) {
+      return ent.row < scRows / 2 ? "in IVE Wing N" : "in IVE Wing S";
+    }
+    if (sc.building === "BOTH") {
+      return ent.row < scRows / 2 ? "HKDI North" : "HKDI South";
+    }
+    if (sc.building === "IVE") {
+      return ent.row < scRows / 2 ? "IVE North" : "IVE South";
+    }
+    return ent.row < scRows / 2 ? "North Wing" : "South Wing";
+  }
+
   function spawnMapEntities() {
     const sc = getScene();
     const stops = getActiveCloudStops();
     const sceneNpcs = getActiveNpcs();
     const landmarks = sc.gcpLandmarks || [];
     const activePickups = getActiveItemPickups(sc);
+    const activeLoreEggs = getActiveLoreEggs(sc);
     const origin = sc.spawn || { col: state.player.col, row: state.player.row };
     const scCols = getSceneCols(sc);
     const scRows = getSceneRows(sc);
     const isUnifiedBig = scCols >= 100 || scRows >= 70;
     const targetCount = isUnifiedBig ? 15 : 8;
+    const floorHabitat = getSceneHabitatGroup(sc);
 
-    const list = (state.sceneSpawns && state.sceneSpawns.length > 0)
-      ? state.sceneSpawns
-      : state.dex.filter(
-          (m) => !m.caught && m.task_id && (REALM_TO_SCENE[m.realm] || "route1") === sc.id
-        );
-    const anyUncaught = state.dex.filter((m) => !m.caught && m.task_id);
-    const combinedPool = [];
-    const seenTaskIds = new Set();
-    for (const m of [...list, ...anyUncaught]) {
-      if (!m || !m.task_id || seenTaskIds.has(m.task_id)) continue;
-      seenTaskIds.add(m.task_id);
-      combinedPool.push(m);
-      if (combinedPool.length >= Math.max(targetCount, list.length)) break;
+    // Preserve backend encounter tokens when merging with state.dex
+    const tokenByTaskId = new Map();
+    for (const sp of state.sceneSpawns || []) {
+      if (sp && sp.task_id && sp.encounter_token) {
+        tokenByTaskId.set(sp.task_id, sp.encounter_token);
+      }
     }
-    const rawPool = combinedPool.length > 0 ? combinedPool : anyUncaught;
+
+    const nativePool = [];
+    const seenTaskIds = new Set();
+    const addNative = (m) => {
+      if (!m || !m.task_id || m.caught || seenTaskIds.has(m.task_id)) return;
+      if (getHabitatSceneForMon(m) !== floorHabitat) return;
+      seenTaskIds.add(m.task_id);
+      const token = m.encounter_token || tokenByTaskId.get(m.task_id) || null;
+      nativePool.push(token && !m.encounter_token ? { ...m, encounter_token: token } : m);
+    };
+    for (const m of state.sceneSpawns || []) addNative(m);
+    for (const m of state.dex || []) addNative(m);
+
+    let rawPool = nativePool;
+    let isVisitorOnly = false;
+    if (rawPool.length === 0) {
+      if (state.dex.length === 0 && (state.sceneSpawns || []).length > 0) {
+        rawPool = (state.sceneSpawns || []).filter((m) => m && !m.caught && m.task_id);
+      } else {
+        // At most 1 rare wandering visitor when 0 native uncaught CloudMon remain on this floor
+        const otherUncaught = (state.dex || []).filter((m) => m && !m.caught && m.task_id);
+        if (otherUncaught.length > 0) {
+          const visitor = otherUncaught[Math.floor(Math.random() * otherUncaught.length)];
+          rawPool = [visitor];
+          isVisitorOnly = true;
+        }
+      }
+    }
     if (rawPool.length === 0) {
       state.mapEntities = [];
       return;
     }
 
-    const sortedPool = [...rawPool].sort((a, b) => getTaskEaseScore(a) - getTaskEaseScore(b));
+    // Genuine randomized subset & spawn ordering (keep G/F tier-0 starters included, shuffled)
+    let chosenPool;
+    if (floorHabitat === "cloudstarter" && rawPool.length > targetCount) {
+      const starters = shuffleInPlace(rawPool.filter((m) => getMonPowerTier(m) === 0));
+      const others = shuffleInPlace(rawPool.filter((m) => getMonPowerTier(m) !== 0));
+      chosenPool = shuffleInPlace([...starters.slice(0, targetCount), ...others].slice(0, targetCount));
+    } else {
+      chosenPool = shuffleInPlace([...rawPool]).slice(0, targetCount);
+    }
 
-    // BFS from scene spawn so CloudMon never spawn inside visually isolated HKDI table legs
+    // BFS from walkable origin so CloudMon never spawn inside unreachable voids or table legs
+    const bfsSeed = isWalkableInScene(sc, origin.col, origin.row)
+      ? origin
+      : resolveWalkableTile(sc, origin.col, origin.row);
     const reachable = new Set();
-    if (isWalkableInScene(sc, origin.col, origin.row)) {
-      const q = [[origin.col, origin.row]];
-      reachable.add(`${origin.col},${origin.row}`);
+    if (isWalkableInScene(sc, bfsSeed.col, bfsSeed.row)) {
+      const q = [[bfsSeed.col, bfsSeed.row]];
+      reachable.add(`${bfsSeed.col},${bfsSeed.row}`);
       for (let head = 0; head < q.length; head++) {
         const [cc, rr] = q[head];
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -975,7 +1167,28 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     }
 
+    const isDoorBottleneck = (c, r) => {
+      const up = sc.grid[r - 1]?.[c];
+      const dn = sc.grid[r + 1]?.[c];
+      const lt = sc.grid[r]?.[c - 1];
+      const rt = sc.grid[r]?.[c + 1];
+      return (up === "=" && dn === "=") || (lt === "=" && rt === "=");
+    };
+
+    const iveSplit = sc.building === "BOTH" && sc.iveSpawn ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : null;
+    const hkdiMidCol = iveSplit ? Math.floor(iveSplit / 2) : Math.floor(scCols / 2);
+    const midRow = Math.floor(scRows / 2);
+    const getSectorKey = (c, r) => {
+      if (iveSplit && c >= iveSplit) return r < midRow ? "IVE_N" : "IVE_S";
+      const ns = r < midRow ? "N" : "S";
+      const ew = c < hkdiMidCol ? "W" : "E";
+      return iveSplit ? `HKDI_${ns}${ew}` : `${ns}${ew}`;
+    };
+
     const slots = [];
+    const roomBuckets = new Map();
+    const sectorBuckets = new Map();
+
     for (let r = 2; r < scRows - 2; r++) {
       for (let c = 2; c < scCols - 2; c++) {
         const dist = Math.hypot(c - origin.col, r - origin.row);
@@ -984,52 +1197,141 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           reachable.has(`${c},${r}`) &&
           isWalkableInScene(sc, c, r) &&
           sc.grid[r][c] !== "G" &&
+          !isDoorBottleneck(c, r) &&
           !stops.some((s) => s.col === c && s.row === r) &&
           !sceneNpcs.some((n) => n.col === c && n.row === r) &&
           !landmarks.some((lm) => lm.col === c && lm.row === r) &&
           !activePickups.some((it) => it.col === c && it.row === r) &&
+          !activeLoreEggs.some((eg) => eg.col === c && eg.row === r) &&
           !(c === state.player.col && r === state.player.row)
         ) {
-          slots.push({ col: c, row: r, dist });
+          const rm = getRoomAt(c, r, sc);
+          const isEligibleRoom = Boolean(
+            rm &&
+            rm.code &&
+            !/^(wc|lift|stair|corridor)/i.test(rm.code) &&
+            !/lift\s*lobby|washroom|toilet/i.test(rm.title || "")
+          );
+          const sector = getSectorKey(c, r);
+          const slot = { col: c, row: r, dist, roomCode: isEligibleRoom ? rm.code : null, sector };
+          slots.push(slot);
+          if (isEligibleRoom) {
+            if (!roomBuckets.has(rm.code)) {
+              roomBuckets.set(rm.code, { room: rm, slots: [] });
+            }
+            roomBuckets.get(rm.code).slots.push(slot);
+          } else {
+            if (!sectorBuckets.has(sector)) sectorBuckets.set(sector, []);
+            sectorBuckets.get(sector).push(slot);
+          }
         }
       }
     }
-    slots.sort((a, b) => a.dist - b.dist);
 
-    const visibleList = sortedPool.slice(0, Math.min(targetCount, slots.length));
+    if (slots.length === 0) {
+      state.mapEntities = [];
+      return;
+    }
+
+    // Fisher-Yates shuffle every room bucket, every open-area sector bucket, and the global fallback list
+    for (const bucket of roomBuckets.values()) shuffleInPlace(bucket.slots);
+    for (const arr of sectorBuckets.values()) shuffleInPlace(arr);
+    const allShuffled = shuffleInPlace([...slots]);
+
+    const visibleList = chosenPool.slice(0, Math.min(targetCount, slots.length));
+    const roomQuota = roomBuckets.size > 0
+      ? Math.min(visibleList.length, Math.max(1, Math.round(visibleList.length * 0.55)))
+      : 0;
+    const baseMinSpacing = isUnifiedBig ? 7 : 4;
+    const spacingSteps = isUnifiedBig ? [7, 5, 3, 1] : [4, 3, 2, 1];
+
     const placed = [];
-    const iveSplit = sc.building === "BOTH" && sc.iveSpawn ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : null;
-    const iveSlots = iveSplit ? slots.filter((s) => s.col >= iveSplit) : [];
-    const hkdiSlots = iveSplit ? slots.filter((s) => s.col < iveSplit) : slots;
-    const minSpacing = isUnifiedBig ? 5 : 3;
-    const pickSpacedSlot = (poolSlots, minD, maxD) => {
-      const farEnough = (s) => placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= minSpacing);
-      const inBand = poolSlots.filter((s) => s.dist >= minD && s.dist <= maxD && farEnough(s));
-      if (inBand.length > 0) return inBand[Math.floor((placed.length * 7) % inBand.length)];
-      const anyFar = poolSlots.filter((s) => farEnough(s));
-      if (anyFar.length > 0) return anyFar[Math.floor((placed.length * 13) % anyFar.length)];
-      return pickBandSlot(poolSlots.length > 0 ? poolSlots : slots, minD, maxD, placed);
+    const usedRoomCodes = new Set();
+    const sectorOrder = shuffleInPlace(Array.from(sectorBuckets.keys()));
+    let sectorCursor = 0;
+
+    const pickFromListWithSpacing = (candList) => {
+      for (const minSp of spacingSteps) {
+        const match = candList.find((s) =>
+          placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= minSp)
+        );
+        if (match) return match;
+      }
+      return null;
     };
+
+    const pickRoomSlotForMon = (mon) => {
+      const svcKey = String((getServiceInfo(getMonPrimaryService(mon)) || {}).key || "").toLowerCase();
+      const unusedEntries = Array.from(roomBuckets.values()).filter((b) => !usedRoomCodes.has(b.room.code));
+      const poolEntries = unusedEntries.length > 0 ? unusedEntries : Array.from(roomBuckets.values());
+      const scored = poolEntries
+        .map((b) => {
+          let score = Math.random() * 2.5;
+          if (b.room.gcpIcon && String(b.room.gcpIcon).toLowerCase() === svcKey) score += 3.0;
+          if (FEATURED_HABITAT_ROOMS.has(b.room.code)) score += 1.8;
+          return { bucket: b, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      for (const minSp of [baseMinSpacing, Math.max(3, baseMinSpacing - 2), 1]) {
+        for (const { bucket } of scored) {
+          const hit = bucket.slots.find((s) =>
+            placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= minSp)
+          );
+          if (hit) {
+            usedRoomCodes.add(bucket.room.code);
+            return hit;
+          }
+        }
+      }
+      return null;
+    };
+
+    const pickOpenSectorSlot = () => {
+      if (sectorOrder.length > 0) {
+        for (let attempt = 0; attempt < sectorOrder.length; attempt++) {
+          const secKey = sectorOrder[(sectorCursor + attempt) % sectorOrder.length];
+          const secSlots = sectorBuckets.get(secKey) || [];
+          const hit = secSlots.find((s) =>
+            placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= baseMinSpacing)
+          );
+          if (hit) {
+            sectorCursor = (sectorCursor + attempt + 1) % sectorOrder.length;
+            return hit;
+          }
+        }
+      }
+      return pickFromListWithSpacing(allShuffled) || allShuffled[0];
+    };
+
+    // Interleave room-placed (~55%) and open-sector (~45%) slots across visibleList
+    const roomSlotFlags = visibleList.map((_, i) => i < roomQuota);
+    shuffleInPlace(roomSlotFlags);
+
     state.mapEntities = visibleList.map((mon, idx) => {
-      const [minD, maxD] = getBandRangeForDifficulty(mon, idx);
-      const wantIve = iveSlots.length > 0 && idx >= 3 && idx % 3 === 0;
-      const pos = wantIve
-        ? pickSpacedSlot(iveSlots, 6, Infinity)
-        : pickSpacedSlot(hkdiSlots.length > 0 ? hkdiSlots : slots, minD, isUnifiedBig ? maxD * 1.65 : maxD);
+      let pos = null;
+      if (roomSlotFlags[idx]) {
+        pos = pickRoomSlotForMon(mon);
+      }
+      if (!pos) {
+        pos = pickOpenSectorSlot();
+      }
       placed.push(pos);
       return {
         mon,
-        encounterToken: mon.encounter_token || null,
+        encounterToken: mon.encounter_token || tokenByTaskId.get(mon.task_id) || null,
         col: pos.col,
         row: pos.row,
         homeCol: pos.col,
         homeRow: pos.row,
+        homeRoomCode: pos.roomCode || null,
+        isWanderingVisitor: isVisitorOnly,
         x: pos.col * TILE_SIZE,
         y: pos.row * TILE_SIZE,
         targetCol: pos.col,
         targetRow: pos.row,
         moving: false,
-        moveTimer: 90 + Math.floor(Math.random() * 130),
+        moveTimer: 55 + Math.floor(Math.random() * 95),
         dir: "down",
         stepFrame: 0,
         isBoss: mon.task_type === "modify" || mon.task_type === "debug",
@@ -1269,6 +1571,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     state.player.y = r * TILE_SIZE;
     state.player.moving = false;
     closeNpcChat();
+    state.sceneSpawns = [];
     spawnMapEntities();
     fetchSceneSpawns(sc.id);
     buildMinimapTerrainCache();
@@ -2238,7 +2541,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  async function fetchSceneSpawns(sceneId = state.currentScene) {
+  async function fetchSceneSpawns(sceneId = state.currentScene, { forceRespawn = false } = {}) {
     try {
       const apiScene = (SCENES[sceneId] && SCENES[sceneId].apiScene) || sceneId;
       const res = await apiFetch(
@@ -2247,7 +2550,26 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (state.currentScene !== sceneId) return;
       state.sceneSpawns = res.spawns || [];
       if (res.progression) state.dexProgression = res.progression;
-      spawnMapEntities();
+
+      const floorHabitat = getSceneHabitatGroup(getScene());
+      const tokenByTaskId = new Map();
+      let hasNewNative = false;
+      const existingIds = new Set(state.mapEntities.map((e) => e.mon && e.mon.task_id));
+      for (const sp of state.sceneSpawns) {
+        if (!sp || !sp.task_id || sp.caught) continue;
+        if (sp.encounter_token) tokenByTaskId.set(sp.task_id, sp.encounter_token);
+        if (getHabitatSceneForMon(sp) === floorHabitat && !existingIds.has(sp.task_id)) {
+          hasNewNative = true;
+        }
+      }
+      if (!forceRespawn && state.mapEntities.length > 0 && !hasNewNative) {
+        for (const ent of state.mapEntities) {
+          const tok = ent.mon && tokenByTaskId.get(ent.mon.task_id);
+          if (tok) ent.encounterToken = tok;
+        }
+      } else {
+        spawnMapEntities();
+      }
       updateNearbyRadar();
     } catch (err) {
       console.warn("Overworld spawns error:", err);
@@ -2283,6 +2605,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     for (const mon of state.dex) {
       if (mon.caught) {
         caughtScenes.add(REALM_TO_SCENE[mon.realm] || "route1");
+        const hab = getHabitatSceneForMon(mon);
+        caughtScenes.add(hab === "floor_2f" ? "route1" : hab);
       }
     }
     return BADGE_SCENE_ORDER.map((sid, idx) => {
@@ -4287,7 +4611,7 @@ terraform init && terraform apply -auto-approve`;
     state.replacementTimer = setTimeout(() => {
       state.replacementTimer = null;
       if (state.currentScene !== sceneId) return;
-      fetchSceneSpawns(sceneId);
+      fetchSceneSpawns(sceneId, { forceRespawn: true });
     }, 4000);
   }
 
@@ -4594,7 +4918,10 @@ terraform init && terraform apply -auto-approve`;
     grid.innerHTML = filtered
       .map((m) => {
         const isMystery = !examActive && m.discovered === false;
-        const zName = REALM_TO_ZONE[m.realm] || "1/F Podium · 一樓平台";
+        const habitatSid = getHabitatSceneForMon(m);
+        const habitatBadge = HABITAT_FLOOR_BADGE[habitatSid] || "📍 1/F · Podium";
+        const zName = (SCENES[habitatSid] && SCENES[habitatSid].name) || REALM_TO_ZONE[m.realm] || "1/F Podium · 一樓平台";
+        const habitatPill = `<span class="dex-habitat-pill" title="Campus Habitat Floor">${escapeHtml(habitatBadge)}</span>`;
         const svcPills = (m.services || [])
           .map((s) => {
             const info = getServiceInfo(s);
@@ -4611,14 +4938,14 @@ terraform init && terraform apply -auto-approve`;
                 <div style="flex:1; min-width:0;">
                   <div class="dex-card-title">${escapeHtml(dexNum)} ???</div>
                   <div class="dex-card-meta">Undiscovered CloudMon &bull; ${escapeHtml(m.difficulty || "beginner")}</div>
-                  <div class="dex-card-meta" style="color:#94a3b8;">${escapeHtml(m.realm)}</div>
+                  <div class="dex-card-meta" style="color:#94a3b8;">${escapeHtml(m.realm)} &bull; ${escapeHtml(habitatBadge)}</div>
                 </div>
                 <span class="badge badge-realm">${m.full_marks} XP</span>
               </div>
-              <div class="dex-svc-row">${svcPills}</div>
+              <div class="dex-svc-row">${habitatPill}${svcPills}</div>
               <div class="dex-card-actions">
                 <span class="dex-card-meta">Undiscovered</span>
-                <button class="btn btn-sm btn-secondary" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(zName)}</button>
+                <button class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(habitatSid)}" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(HABITAT_SHORT_FLOOR[habitatSid] || zName)}</button>
               </div>
             </div>`;
         }
@@ -4648,7 +4975,7 @@ terraform init && terraform apply -auto-approve`;
               </span>
             </div>
             <div class="dex-svc-row">
-              ${svcPills}${etaPill}${hintBadge ? `<span class="dex-card-meta">${hintBadge}</span>` : ""}
+              ${habitatPill}${svcPills}${etaPill}${hintBadge ? `<span class="dex-card-meta">${hintBadge}</span>` : ""}
             </div>
             <div class="dex-card-actions">
               ${
@@ -4661,7 +4988,7 @@ terraform init && terraform apply -auto-approve`;
                   ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="rematch" type="button">Rematch</button>`
                   : examActive
                     ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="exam_dex" type="button">Encounter</button>`
-                    : `<button class="btn btn-sm btn-secondary" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(zName)}</button>`
+                    : `<button class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(habitatSid)}" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(HABITAT_SHORT_FLOOR[habitatSid] || zName)}</button>`
               }
             </div>
           </div>`;
@@ -4684,8 +5011,9 @@ terraform init && terraform apply -auto-approve`;
     grid.querySelectorAll("[data-travel-zone]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const zName = btn.dataset.travelZone;
+        const sid = btn.dataset.travelScene || null;
         closeModal("modal-dex");
-        if (zName) teleportToZone(zName);
+        if (zName || sid) teleportToZone(zName, sid);
       });
     });
   }
@@ -5093,6 +5421,10 @@ terraform init && terraform apply -auto-approve`;
 
   function updateMapEntities() {
     if (isAnyModalOpen()) return;
+    const sc = getScene();
+    const stops = getActiveCloudStops();
+    const activePickups = getActiveItemPickups(sc);
+    const landmarks = sc.gcpLandmarks || [];
     const dirs = [
       { dir: "up", dc: 0, dr: -1 },
       { dir: "down", dc: 0, dr: 1 },
@@ -5113,7 +5445,7 @@ terraform init && terraform apply -auto-approve`;
           ent.col = ent.targetCol;
           ent.row = ent.targetRow;
           ent.moving = false;
-          ent.moveTimer = 90 + Math.floor(Math.random() * 130);
+          ent.moveTimer = 55 + Math.floor(Math.random() * 95);
 
           if (
             !state.encounterLocked &&
@@ -5135,17 +5467,19 @@ terraform init && terraform apply -auto-approve`;
 
       ent.moveTimer -= 1;
       if (ent.moveTimer > 0) continue;
-      ent.moveTimer = 90 + Math.floor(Math.random() * 130);
+      ent.moveTimer = 55 + Math.floor(Math.random() * 95);
 
       const choice = dirs[Math.floor(Math.random() * dirs.length)];
       const nc = ent.col + choice.dc;
       const nr = ent.row + choice.dr;
       ent.dir = choice.dir;
 
-      if (Math.abs(nc - ent.homeCol) > 3 || Math.abs(nr - ent.homeRow) > 3) continue;
+      if (Math.abs(nc - ent.homeCol) > 6 || Math.abs(nr - ent.homeRow) > 6) continue;
       if (!isWalkable(nc, nr)) continue;
-      if (getScene().grid[nr][nc] === "G") continue;
-      if (getActiveCloudStops().some((s) => s.col === nc && s.row === nr)) continue;
+      if (sc.grid[nr][nc] === "G") continue;
+      if (stops.some((s) => s.col === nc && s.row === nr)) continue;
+      if (activePickups.some((it) => it.col === nc && it.row === nr)) continue;
+      if (landmarks.some((lm) => lm.col === nc && lm.row === nr)) continue;
       if (state.mapEntities.some((other) => other !== ent && other.col === nc && other.row === nr)) continue;
 
       ent.targetCol = nc;
@@ -5455,6 +5789,44 @@ terraform init && terraform apply -auto-approve`;
   function updateNearbyRadar() {
     const listEl = document.getElementById("radar-list");
     if (!listEl) return;
+    const sc = getScene();
+    const floorHabitat = getSceneHabitatGroup(sc);
+    const curShortFloor = HABITAT_SHORT_FLOOR[floorHabitat] || floorHabitat;
+    const nativeUncaughtCount = state.dex.filter(
+      (m) => m && !m.caught && m.task_id && getHabitatSceneForMon(m) === floorHabitat
+    ).length;
+
+    let floorHintHtml = "";
+    if (state.dex.length > 0 && nativeUncaughtCount === 0) {
+      const otherFloors = HABITAT_SCENE_ORDER
+        .filter((sid) => sid !== floorHabitat)
+        .map((sid) => ({
+          sid,
+          shortLabel: HABITAT_SHORT_FLOOR[sid] || sid,
+          zoneName: (SCENES[sid] && SCENES[sid].name) || sid,
+          count: state.dex.filter((m) => m && !m.caught && m.task_id && getHabitatSceneForMon(m) === sid).length,
+        }))
+        .filter((f) => f.count > 0);
+      if (otherFloors.length > 0) {
+        const chipsHtml = otherFloors
+          .slice(0, 4)
+          .map(
+            (f) => `<button class="radar-floor-chip" data-radar-floor="${escapeHtml(f.sid)}" title="Hunt ${f.count} uncaught CloudMon on ${escapeHtml(f.zoneName)}" type="button">${escapeHtml(f.shortLabel)} (${f.count}) →</button>`
+          )
+          .join("");
+        floorHintHtml = `
+          <div class="radar-floor-clear">
+            <div class="radar-floor-clear-title">✓ All ${escapeHtml(curShortFloor)} CloudMon caught! Hunt next:</div>
+            <div class="radar-floor-chips">${chipsHtml}</div>
+          </div>`;
+      } else {
+        floorHintHtml = `
+          <div class="radar-floor-clear">
+            <div class="radar-floor-clear-title">🏆 All campus CloudMon caught! Hunt Lore Eggs ★</div>
+          </div>`;
+      }
+    }
+
     const uncaught = state.mapEntities.filter((e) => !e.mon.caught);
     const pool = uncaught.length > 0 ? uncaught : state.mapEntities;
     const sorted = pool
@@ -5467,17 +5839,18 @@ terraform init && terraform apply -auto-approve`;
       .sort((a, b) => a.dist - b.dist)
       .slice(0, 3);
 
-    if (sorted.length === 0) {
+    if (sorted.length === 0 && !floorHintHtml) {
       listEl.innerHTML = `<div style="font-size:11px; color:#94a3b8;">Scanning region...</div>`;
       return;
     }
 
-    listEl.innerHTML = sorted
+    const itemsHtml = sorted
       .map(({ ent, dist }) => {
         const spriteId = getSpriteIdForMon(ent.mon);
         const primarySvc = getMonPrimaryService(ent.mon);
         const svcInfo = getServiceInfo(primarySvc);
         const svcIcon = getServiceIconPath(primarySvc);
+        const locClue = getEntityLocationClue(ent, sc);
         const setupSec = Number(ent.mon.setup_seconds_estimate || 15);
         const cleanupSec = Number(ent.mon.cleanup_seconds_estimate || 15);
         const maxWait = Math.max(setupSec, cleanupSec);
@@ -5485,14 +5858,15 @@ terraform init && terraform apply -auto-approve`;
         const etaIcon = maxWait >= 120 ? "🐢" : "⏱";
         const etaTitle = `Estimated setup ~${formatEtaSeconds(setupSec)} / cleanup ~${formatEtaSeconds(cleanupSec)}`;
         const etaText = `${etaIcon} ~${formatEtaSeconds(setupSec)}`;
+        const visitorTag = ent.isWanderingVisitor ? "✨ " : "";
         return `
-        <button class="radar-item" data-radar-id="${escapeHtml(ent.mon.task_id)}" title="${escapeHtml(ent.mon.name)} · ${escapeHtml(etaTitle)}" type="button">
+        <button class="radar-item" data-radar-id="${escapeHtml(ent.mon.task_id)}" title="${escapeHtml(ent.mon.name)} · ${escapeHtml(locClue)} · ${escapeHtml(etaTitle)}" type="button">
           <span class="radar-item-left">
             <img class="radar-mon-icon" src="./assets/monsters/${spriteId}.png" alt="" />
             <img class="radar-svc-icon" src="${escapeHtml(svcIcon)}" alt="" />
             <span class="radar-item-text">
-              <span>${ent.isBoss ? "👑 " : ""}${escapeHtml(getMonDisplayName(ent.mon))} Lv.${getMonLevel(ent.mon)}</span>
-              <span class="radar-item-sub">${escapeHtml(svcInfo.label)} · <span class="radar-eta${etaCls}">${etaText}</span></span>
+              <span>${visitorTag}${ent.isBoss ? "👑 " : ""}${escapeHtml(getMonDisplayName(ent.mon))} Lv.${getMonLevel(ent.mon)}</span>
+              <span class="radar-item-sub">${escapeHtml(locClue)} · ${escapeHtml(svcInfo.label)} · <span class="radar-eta${etaCls}">${etaText}</span></span>
             </span>
           </span>
           <span class="radar-dist">${dist}m</span>
@@ -5500,12 +5874,28 @@ terraform init && terraform apply -auto-approve`;
       })
       .join("");
 
+    listEl.innerHTML = floorHintHtml + itemsHtml;
+
+    listEl.querySelectorAll("[data-radar-floor]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sid = btn.dataset.radarFloor;
+        if (sid && SCENES[sid]) {
+          switchScene(sid);
+          showDialogue(
+            "CAMPUS RADAR",
+            `Heading to ${SCENES[sid].name} to hunt native ${HABITAT_SHORT_FLOOR[sid] || sid} CloudMon!`
+          );
+        }
+      });
+    });
+
     listEl.querySelectorAll("[data-radar-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = state.mapEntities.find((e) => e.mon.task_id === btn.dataset.radarId);
         if (!target) return;
         const p = state.player;
         const dist = Math.round(Math.hypot(target.col - p.col, target.row - p.row) * 10);
+        const locClue = getEntityLocationClue(target, sc);
         if (Math.abs(p.col - target.col) + Math.abs(p.row - target.row) <= 1) {
           clearClickMove();
           startEncounter(target.mon, {
@@ -5524,7 +5914,7 @@ terraform init && terraform apply -auto-approve`;
         }
         showDialogue(
           "RADAR TRACK",
-          `Tracking ${getMonDisplayName(target.mon)} (${dist}m) — walking closer...`,
+          `Tracking ${getMonDisplayName(target.mon)} (${locClue} · ${dist}m) — walking closer...`,
           getServiceIconPath(getMonPrimaryService(target.mon))
         );
       });
