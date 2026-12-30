@@ -196,3 +196,76 @@ test("greetAsNpc uses positive temperature, varies greeting angles across calls,
 
   ai.dispose();
 });
+
+test("worker-backed local AI runs init, progress, off-thread generate, cancel on timeout, and dispose", async () => {
+  const workerInstances = [];
+
+  class MockWorker {
+    constructor(url, opts) {
+      this.url = String(url);
+      this.opts = opts;
+      this.posted = [];
+      this.terminated = false;
+      this.onmessage = null;
+      this.onerror = null;
+      this.hangNextGenerate = false;
+      workerInstances.push(this);
+    }
+    postMessage(msg) {
+      this.posted.push(msg);
+      if (msg.type === "init") {
+        queueMicrotask(() => {
+          this.onmessage?.({ data: { type: "progress", progress: 0.42, label: "Downloading 400/1915 MB" } });
+          this.onmessage?.({ data: { type: "ready" } });
+        });
+      } else if (msg.type === "generate" && !this.hangNextGenerate) {
+        queueMicrotask(() => {
+          this.onmessage?.({
+            data: { type: "result", id: msg.id, text: "<think>offthread</think> Worker Gemma 4 reply!" },
+          });
+        });
+      }
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  const statuses = [];
+  const ai = createLocalAiManager({
+    navigator: { gpu: { requestAdapter: async () => ({}) } },
+    WorkerCtor: MockWorker,
+    timeoutMs: 35,
+    onStatus: (st) => statuses.push({ ...st }),
+  });
+
+  const ok = await ai.startBackgroundLoad();
+  assert.equal(ok, true);
+  assert.equal(workerInstances.length, 1);
+  const w = workerInstances[0];
+  assert.match(w.url, /local-ai-worker\.js$/);
+  assert.deepEqual(w.opts, { type: "module" });
+  assert.ok(statuses.some((s) => s.status === "loading" && s.progress === 0.42));
+  assert.equal(ai.getStatus().status, "ready");
+
+  const reply = await ai.replyAsNpc({
+    npcName: "PROF. CLOUD",
+    message: "Explain Cloud Run",
+    fallbackReply: "Fallback",
+  });
+  assert.deepEqual(reply, { text: "Worker Gemma 4 reply!", source: "gemma4" });
+
+  // Timeout triggers { type: "cancel", id } and returns fallback cleanly
+  w.hangNextGenerate = true;
+  const timedOut = await ai.greetAsNpc({
+    npcName: "PROF. CLOUD",
+    fallbackGreeting: "Fallback greeting",
+  });
+  assert.deepEqual(timedOut, { text: "Fallback greeting", source: "fallback" });
+  assert.ok(w.posted.some((m) => m.type === "cancel" && typeof m.id === "number"));
+
+  // Dispose posts dispose and terminates worker
+  ai.dispose();
+  assert.ok(w.posted.some((m) => m.type === "dispose"));
+  assert.equal(w.terminated, true);
+});

@@ -16,11 +16,18 @@ export function detectWebGpuSupport(nav = globalThis.navigator) {
   }
 }
 
-function withTimeout(promise, timeoutMs) {
+function withTimeout(promise, timeoutMs, onTimeout = null) {
   if (!timeoutMs || timeoutMs <= 0) return promise;
   let timer = null;
   return new Promise((resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    timer = setTimeout(() => {
+      try {
+        onTimeout?.();
+      } catch {
+        // ignore cancel hook errors
+      }
+      reject(new Error("timeout"));
+    }, timeoutMs);
     timer.unref?.();
     Promise.resolve(promise).then(
       (val) => { clearTimeout(timer); resolve(val); },
@@ -42,6 +49,7 @@ export function createLocalAiManager({
   loadEngine = null,
   navigator = globalThis.navigator,
   timeoutMs = 30000,
+  WorkerCtor = globalThis.Worker,
 } = {}) {
   let status = "idle"; // "idle" | "checking" | "loading" | "ready" | "unavailable" | "error"
   let progress = 0;
@@ -67,7 +75,125 @@ export function createLocalAiManager({
 
   const LITERT_CDN_BASE = "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.15.0";
 
-  async function defaultLoadEngine(reportProgress) {
+  function loadWorkerEngine(reportProgress) {
+    return new Promise((resolveInit, rejectInit) => {
+      let worker = null;
+      try {
+        worker = new WorkerCtor(new URL("./local-ai-worker.js", import.meta.url), { type: "module" });
+      } catch (ctorErr) {
+        const err = new Error(`Worker construct failed: ${ctorErr?.message || ctorErr}`);
+        err.workerCtorFailed = true;
+        rejectInit(err);
+        return;
+      }
+
+      let settled = false;
+      let reqSeq = 0;
+      const pending = new Map();
+
+      const rejectAllPending = (reasonMsg) => {
+        for (const [, entry] of pending) {
+          entry.reject(new Error(reasonMsg));
+        }
+        pending.clear();
+      };
+
+      const terminateSafely = () => {
+        try {
+          worker.terminate?.();
+        } catch {
+          // ignore
+        }
+      };
+
+      worker.onmessage = (event) => {
+        const msg = event?.data || {};
+        if (msg.type === "progress") {
+          reportProgress?.(msg.progress, msg.label);
+        } else if (msg.type === "ready" && !settled) {
+          settled = true;
+          resolveInit({
+            generate(prompt, opts = {}) {
+              const id = ++reqSeq;
+              const p = new Promise((resolve, reject) => {
+                pending.set(id, { resolve, reject });
+                try {
+                  worker.postMessage({ type: "generate", id, prompt, opts });
+                } catch (postErr) {
+                  pending.delete(id);
+                  reject(postErr);
+                }
+              });
+              p.cancel = () => {
+                if (pending.has(id)) {
+                  pending.delete(id);
+                  try {
+                    worker.postMessage({ type: "cancel", id });
+                  } catch {
+                    // ignore
+                  }
+                }
+              };
+              return p;
+            },
+            async dispose() {
+              rejectAllPending("Worker disposed");
+              try {
+                worker.postMessage({ type: "dispose" });
+              } catch {
+                // ignore
+              }
+              terminateSafely();
+            },
+          });
+        } else if (msg.type === "init_error" && !settled) {
+          settled = true;
+          terminateSafely();
+          const err = new Error(msg.message || "Worker Gemma 4 init failed");
+          err.unavailable = Boolean(msg.unavailable);
+          rejectInit(err);
+        } else if (msg.type === "result") {
+          const entry = pending.get(msg.id);
+          if (entry) {
+            pending.delete(msg.id);
+            entry.resolve(msg.text);
+          }
+        } else if (msg.type === "error") {
+          const entry = pending.get(msg.id);
+          if (entry) {
+            pending.delete(msg.id);
+            entry.reject(new Error(msg.message || "Worker generation error"));
+          }
+        }
+      };
+
+      worker.onerror = (event) => {
+        const errMsg = String(event?.message || "Gemma 4 Worker crashed");
+        if (!settled) {
+          settled = true;
+          terminateSafely();
+          rejectInit(new Error(errMsg));
+        } else {
+          rejectAllPending(errMsg);
+        }
+      };
+
+      try {
+        worker.postMessage({
+          type: "init",
+          litertCdnBase: LITERT_CDN_BASE,
+          modelUrl: GEMMA4_MODEL_URL,
+          modelBytes: GEMMA4_MODEL.bytes,
+        });
+      } catch (postErr) {
+        settled = true;
+        terminateSafely();
+        rejectInit(postErr);
+      }
+    });
+  }
+
+  async function loadInThreadEngine(reportProgress) {
     reportProgress?.(0.05, "Loading LiteRT-LM runtime...");
     const mod = await import(/* @vite-ignore */ `${LITERT_CDN_BASE}/+esm`);
     const Engine = mod?.Engine;
@@ -214,6 +340,19 @@ export function createLocalAiManager({
     };
   }
 
+  async function defaultLoadEngine(reportProgress) {
+    if (typeof WorkerCtor === "function") {
+      try {
+        return await loadWorkerEngine(reportProgress);
+      } catch (err) {
+        if (!err?.workerCtorFailed) {
+          throw err;
+        }
+      }
+    }
+    return loadInThreadEngine(reportProgress);
+  }
+
   function startBackgroundLoad() {
     if (disposed) return Promise.resolve(false);
     if (status === "ready") return Promise.resolve(true);
@@ -259,7 +398,7 @@ export function createLocalAiManager({
       } catch (err) {
         if (!disposed) {
           const msg = String(err?.message || err || "");
-          const missing = !loadEngine && /cannot find|failed to resolve|only urls with a scheme|unsupported.*scheme|module|litert-lm/i.test(msg);
+          const missing = Boolean(err?.unavailable) || (!loadEngine && /cannot find|failed to resolve|only urls with a scheme|unsupported.*scheme|module|litert-lm/i.test(msg));
           emit(missing ? "unavailable" : "error", 0, msg || "Model load failed");
         }
         return false;
@@ -318,10 +457,8 @@ export function createLocalAiManager({
     ].filter(Boolean).join("\n");
     const prompt = `Fresh greeting angle (${seedTag}): ${angle}. Greet the trainer now in 1-2 lively sentences.`;
     try {
-      const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.88 }),
-        timeoutMs,
-      );
+      const genPromise = engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.88 });
+      const raw = await withTimeout(genPromise, timeoutMs, () => genPromise?.cancel?.());
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
       if (text) return { text, source: "gemma4" };
     } catch (err) {
@@ -371,10 +508,8 @@ export function createLocalAiManager({
     promptLines.push(`Trainer: ${String(message || "Say hello and share a quick campus or GCP tip!").slice(0, 220)}`);
     const prompt = promptLines.join("\n");
     try {
-      const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt: systemLines.join("\n"), maxTokens: 160, temperature: 0.65 }),
-        timeoutMs,
-      );
+      const genPromise = engine.generate(prompt, { systemPrompt: systemLines.join("\n"), maxTokens: 160, temperature: 0.65 });
+      const raw = await withTimeout(genPromise, timeoutMs, () => genPromise?.cancel?.());
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
       if (text) return { text, source: "gemma4" };
     } catch (err) {
@@ -413,10 +548,8 @@ export function createLocalAiManager({
     ].filter(Boolean).join("\n");
 
     try {
-      const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.6 }),
-        6000,
-      );
+      const genPromise = engine.generate(prompt, { systemPrompt, maxTokens: 90, temperature: 0.6 });
+      const raw = await withTimeout(genPromise, 6000, () => genPromise?.cancel?.());
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
       if (text) return { text, source: "gemma4" };
     } catch (err) {
@@ -489,10 +622,8 @@ export function createLocalAiManager({
     ].filter(Boolean).join("\n");
 
     try {
-      const raw = await withTimeout(
-        engine.generate(prompt, { systemPrompt, maxTokens: 220, temperature: 0.45 }),
-        15000,
-      );
+      const genPromise = engine.generate(prompt, { systemPrompt, maxTokens: 220, temperature: 0.45 });
+      const raw = await withTimeout(genPromise, 15000, () => genPromise?.cancel?.());
       const text = cleanReplyText(typeof raw === "string" ? raw : raw?.text);
       if (text) return { text, source: "gemma4" };
     } catch (err) {
