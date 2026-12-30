@@ -59,10 +59,18 @@ function finalizeGrid(g, gates) {
 }
 
 // ===========================================================================
-// Compact Square Pillar Builder (2A–6D) & Rectangular Wing Builder (LW3–LW6M)
-// Draws a REAL architectural floorplate surrounded by open sky (#), subdivided
-// into individual walled rooms with real doors opening onto the central Lift Corridor!
+// Single-Pillar Floorplate Builder (2A–6D) & IVE Wing Builder (LW3–LW6M)
+// Draws ONE solid single-color square tower surrounded by open sky (#), with
+// its Lift Lobby on the real PDF side (A=West, B=East, C=North, D=East) and
+// adjacent walled rooms sharing interior partition walls — ZERO sky-crossing!
 // ===========================================================================
+function getPillarLobbySpawn(towerCode) {
+  if (towerCode === "A") return { col: 16, row: 18 };
+  if (towerCode === "B" || towerCode === "D") return { col: 33, row: 18 };
+  if (towerCode === "C") return { col: 24, row: 10 };
+  return { col: 24, row: 18 }; // IVE (L)
+}
+
 function buildSquarePillarFloor({
   id,
   apiScene,
@@ -73,14 +81,12 @@ function buildSquarePillarFloor({
   headerText,
   upScene,
   upLabel,
-  upCol = 24,
-  upRow = 26,
+  upCol,
+  upRow,
   downScene,
   downLabel,
-  downCol = 24,
-  downRow = 10,
-  // 4 or 6 individual rooms placed cleanly around the central square corridor
-  // Each item: { slot: "nw"|"ne"|"sw"|"se"|"w"|"e", code, title, style, gcpIcon }
+  downCol,
+  downRow,
   roomSpecs,
   landmarks,
   npcName,
@@ -89,37 +95,102 @@ function buildSquarePillarFloor({
 }) {
   const g = createVoidGrid("#");
   const isIve = towerCode === "L";
+  const defaultLobby = getPillarLobbySpawn(towerCode);
+  const resolvedUpCol = upCol ?? defaultLobby.col;
+  const resolvedUpRow = upRow ?? defaultLobby.row;
+  const resolvedDownCol = downCol ?? defaultLobby.col;
+  const resolvedDownRow = downRow ?? defaultLobby.row;
 
-  // HKDI Pillar = true square (26x26: cols 12..37, rows 6..31) surrounded by open sky (#)!
-  // IVE Wing = taller rectangular building (30x28: cols 10..39, rows 5..32) surrounded by sky (#)!
-  const c1 = isIve ? 10 : 12;
-  const c2 = isIve ? 39 : 37;
-  const r1 = isIve ? 5 : 6;
-  const r2 = isIve ? 32 : 31;
+  // HKDI Pillar = solid single-color 24x24 square (cols 13..36, rows 7..30) surrounded by # sky
+  // IVE Wing = solid rectangular building (cols 14..35, rows 5..32) surrounded by # sky
+  const c1 = isIve ? 14 : 13;
+  const c2 = isIve ? 35 : 36;
+  const r1 = isIve ? 5 : 7;
+  const r2 = isIve ? 32 : 30;
 
-  // Outer perimeter structural walls enclosing the square pillar
-  stampRoom(g, c1, r1, c2, r2, ":", []);
+  // Fill entire interior with the tower's own color floor (reads as ONE solid pillar, not 4 disconnected islands!)
+  stampRoom(g, c1, r1, c2, r2, towerCode, []);
 
-  // Central cross-corridor & Lift Lobby inside the square
-  const midC = 24;
-  const midR = 18;
-  fillRect(g, midC - 1, r1 + 1, midC + 2, r2 - 1, ":");
-  fillRect(g, c1 + 1, midR - 1, c2 - 1, midR + 2, ":");
+  let slotBounds;
+  let upGateRect;
+  let downGateRect;
+  let spawnPos;
+  let stopPos;
+  let npcPos;
+  let lmPos;
+  let lobbyLabelPos;
 
-  // Individual walled rooms with real interior walls (=) & doorways into the central corridor!
-  const slotBounds = {
-    nw: { x1: c1 + 1, y1: r1 + 1, x2: midC - 2, y2: midR - 2, door: { c1: midC - 2, r1: midR - 4, c2: midC - 2, r2: midR - 3 } },
-    ne: { x1: midC + 3, y1: r1 + 1, x2: c2 - 1, y2: midR - 2, door: { c1: midC + 3, r1: midR - 4, c2: midC + 3, r2: midR - 3 } },
-    sw: { x1: c1 + 1, y1: midR + 3, x2: midC - 2, y2: r2 - 1, door: { c1: midC - 2, r1: midR + 4, c2: midC - 2, r2: midR + 5 } },
-    se: { x1: midC + 3, y1: midR + 3, x2: c2 - 1, y2: r2 - 1, door: { c1: midC + 3, r1: midR + 4, c2: midC + 3, r2: midR + 5 } },
-  };
+  if (towerCode === "A") {
+    // PDF Tower A: Lift Lobby on West side (cols 14..17), 4 adjacent rooms filling East side
+    fillRect(g, 14, 8, 17, 29, ":");
+    slotBounds = {
+      nw: { x1: 18, y1: 8, x2: 26, y2: 17, door: { c1: 21, r1: 17, c2: 23, r2: 17 } },
+      ne: { x1: 26, y1: 8, x2: 35, y2: 17, door: { c1: 29, r1: 17, c2: 31, r2: 17 } },
+      sw: { x1: 18, y1: 20, x2: 26, y2: 29, door: { c1: 21, r1: 20, c2: 23, r2: 20 } },
+      se: { x1: 26, y1: 20, x2: 35, y2: 29, door: { c1: 29, r1: 20, c2: 31, r2: 20 } },
+    };
+    upGateRect = { col: 14, row: 9, w: 3, h: 2 };
+    downGateRect = { col: 14, row: 27, w: 3, h: 2 };
+    spawnPos = { col: 16, row: 18 };
+    stopPos = { col: 15, row: 14 };
+    lmPos = { col: 16, row: 16 };
+    npcPos = { col: 16, row: 22 };
+    lobbyLabelPos = { col: 15.5, row: 12 };
+  } else if (towerCode === "B" || towerCode === "D") {
+    // PDF Tower B & D: Lift Lobby on East side (cols 32..35), 4 adjacent rooms filling West side
+    fillRect(g, 32, 8, 35, 29, ":");
+    slotBounds = {
+      nw: { x1: 14, y1: 8, x2: 23, y2: 17, door: { c1: 17, r1: 17, c2: 19, r2: 17 } },
+      ne: { x1: 23, y1: 8, x2: 31, y2: 17, door: { c1: 26, r1: 17, c2: 28, r2: 17 } },
+      sw: { x1: 14, y1: 20, x2: 23, y2: 29, door: { c1: 17, r1: 20, c2: 19, r2: 20 } },
+      se: { x1: 23, y1: 20, x2: 31, y2: 29, door: { c1: 26, r1: 20, c2: 28, r2: 20 } },
+    };
+    upGateRect = { col: 33, row: 9, w: 3, h: 2 };
+    downGateRect = { col: 33, row: 27, w: 3, h: 2 };
+    spawnPos = { col: 33, row: 18 };
+    stopPos = { col: 34, row: 14 };
+    lmPos = { col: 33, row: 16 };
+    npcPos = { col: 33, row: 22 };
+    lobbyLabelPos = { col: 33.5, row: 12 };
+  } else if (towerCode === "C") {
+    // PDF Tower C: Lift Lobby on North side (rows 8..11), 4 adjacent rooms filling South side
+    fillRect(g, 14, 8, 35, 11, ":");
+    slotBounds = {
+      nw: { x1: 14, y1: 12, x2: 23, y2: 20, door: { c1: 23, r1: 15, c2: 23, r2: 17 } },
+      ne: { x1: 26, y1: 12, x2: 35, y2: 20, door: { c1: 26, r1: 15, c2: 26, r2: 17 } },
+      sw: { x1: 14, y1: 20, x2: 23, y2: 29, door: { c1: 23, r1: 24, c2: 23, r2: 26 } },
+      se: { x1: 26, y1: 20, x2: 35, y2: 29, door: { c1: 26, r1: 24, c2: 26, r2: 26 } },
+    };
+    upGateRect = { col: 16, row: 8, w: 3, h: 2 };
+    downGateRect = { col: 30, row: 8, w: 3, h: 2 };
+    spawnPos = { col: 24, row: 10 };
+    stopPos = { col: 21, row: 10 };
+    lmPos = { col: 24, row: 9 };
+    npcPos = { col: 27, row: 10 };
+    lobbyLabelPos = { col: 24.5, row: 8.5 };
+  } else {
+    // PDF IVE (LWL): Vertical rectangular wing with narrow central corridor & classrooms on West/East
+    fillRect(g, 24, 6, 25, 31, ":");
+    slotBounds = {
+      nw: { x1: 15, y1: 6, x2: 23, y2: 18, door: { c1: 23, r1: 11, c2: 23, r2: 13 } },
+      ne: { x1: 26, y1: 6, x2: 34, y2: 18, door: { c1: 26, r1: 11, c2: 26, r2: 13 } },
+      sw: { x1: 15, y1: 18, x2: 23, y2: 31, door: { c1: 23, r1: 23, c2: 23, r2: 25 } },
+      se: { x1: 26, y1: 18, x2: 34, y2: 31, door: { c1: 26, r1: 23, c2: 26, r2: 25 } },
+    };
+    upGateRect = { col: 24, row: 7, w: 2, h: 2 };
+    downGateRect = { col: 24, row: 29, w: 2, h: 2 };
+    spawnPos = { col: 24, row: 18 };
+    stopPos = { col: 24, row: 14 };
+    lmPos = { col: 25, row: 16 };
+    npcPos = { col: 25, row: 22 };
+    lobbyLabelPos = { col: 24.5, row: 11 };
+  }
 
   const rooms = [];
   for (const spec of roomSpecs) {
     const b = slotBounds[spec.slot];
     if (!b) continue;
     stampRoom(g, b.x1, b.y1, b.x2, b.y2, towerCode, [b.door]);
-    // Put encounter study zone (t) cleanly inside the room floor
     fillRect(g, b.x1 + 2, b.y1 + 2, b.x2 - 2, b.y2 - 2, "t");
     rooms.push({
       col: b.x1 + 1,
@@ -134,37 +205,44 @@ function buildSquarePillarFloor({
     });
   }
 
-  // Strictly interior UP / DOWN Lift Gates inside the central Lift Core (zero gates in # air!)
+  // Strictly vertical UP / DOWN Lift Gates inside this single tower's Lift Lobby (ZERO horizontal jumping!)
   const gates = [];
   if (upScene) {
-    gates.push({ col: midC - 1, row: r1 + 2, w: 4, h: 2, targetScene: upScene, targetCol: upCol, targetRow: upRow, label: upLabel });
+    gates.push({ ...upGateRect, targetScene: upScene, targetCol: resolvedUpCol, targetRow: resolvedUpRow, label: upLabel });
   }
   if (downScene) {
-    gates.push({ col: midC - 1, row: r2 - 3, w: 4, h: 2, targetScene: downScene, targetCol: downCol, targetRow: downRow, label: downLabel });
+    gates.push({ ...downGateRect, targetScene: downScene, targetCol: resolvedDownCol, targetRow: resolvedDownRow, label: downLabel });
   }
+
+  const positionedLandmarks = (landmarks || []).map((lm) => ({
+    ...lm,
+    col: lmPos.col,
+    row: lmPos.row,
+  }));
 
   return {
     id,
     apiScene,
+    pillarShaft: isIve ? "LW" : towerCode,
     name,
     floorCode: floorLabel,
     badgeName: `${floorLabel} Badge`,
     accent,
     courtType: null,
     buildingHeaders: [{ col: c1, wCols: c2 - c1 + 1, text: headerText }],
-    bridgeLabels: [{ col: midC + 0.5, row: midR + 0.5, text: `${floorLabel} LIFT CORE\n獨立四方塔樓` }],
+    bridgeLabels: [{ col: lobbyLabelPos.col, row: lobbyLabelPos.row, text: `${floorLabel} LIFT LOBBY\n獨立垂直柱` }],
     grid: finalizeGrid(g, gates),
     buildings: [],
     rooms,
     gates,
-    spawn: { col: midC, row: midR + 1 },
-    cloudStop: { id: `stop-${id}`, name: `${floorLabel} Lift Stop 補給站`, col: midC - 3, row: midR + 1 },
-    gcpLandmarks: landmarks,
+    spawn: spawnPos,
+    cloudStop: { id: `stop-${id}`, name: `${floorLabel} Lift Stop 補給站`, col: stopPos.col, row: stopPos.row },
+    gcpLandmarks: positionedLandmarks,
     npc: {
       name: npcName,
       sprite: npcSprite,
-      col: midC + 3,
-      row: midR + 1,
+      col: npcPos.col,
+      row: npcPos.row,
       dialogue: npcDialogue,
     },
   };
@@ -214,7 +292,7 @@ function buildCampusGF() {
   ];
 
   return {
-    id: "cloudstarter", name: "G/F Plaza · 地下廣場", floorCode: "G/F",
+    id: "cloudstarter", pillarShaft: "ALL", name: "G/F Plaza · 地下廣場", floorCode: "G/F",
     badgeName: "Campus Badge 校園徽章", accent: "#38bdf8", courtType: null,
     buildingHeaders: [
       { col: 3, wCols: 27, text: "HKDI BUILDING · 香港知專設計學院 (G/F)" },
@@ -244,11 +322,8 @@ function buildCampusGF() {
 function buildCampus1F() {
   const g = createVoidGrid("#");
 
-  // Enclosed HKDI 1/F Podium Perimeter (cols 2..30, rows 2..35)
+  // Enclosed HKDI 1/F Podium Deck (cols 2..30, rows 2..35) — SOLID podium floor connecting all 4 towers!
   stampRoom(g, 2, 2, 30, 35, ":", [{ c1: 30, r1: 17, c2: 30, r2: 19 }]);
-
-  // Real open atrium air-void in the middle-west of 1/F (only Sky Escalator crosses it!)
-  fillRect(g, 4, 16, 13, 20, "#");
   stampDiagonalEscalator(g, 6, 20, 16, 16);
 
   stampRoom(g, 3, 3, 15, 15, "A", [{ c1: 15, r1: 9, c2: 15, r2: 12 }]);
@@ -276,19 +351,19 @@ function buildCampus1F() {
     { col: 37, row: 4, wCols: 9, hRows: 7, tower: "L", code: "LW110–LW113", title: "Foundation · Career 發展中心", style: "studio", gcpIcon: "scheduler" },
   ];
 
-  // Tower-specific Lifts straight into 2A, 2B, 2C+LW2, 2D (no fake merged 2/F floor!)
+  // Tower-specific Lifts straight into each pillar's vertical shaft (2A, 2B, 2C↔LW2, 2D)
   const gates = [
     { col: 16, row: 32, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 18, targetRow: 19, label: "▼ LIFT · G/F 地下廣場" },
-    { col: 12, row: 11, w: 2, h: 2, targetScene: "f2_a", targetCol: 24, targetRow: 26, label: "▲ LIFT A · 2A" },
-    { col: 26, row: 11, w: 2, h: 2, targetScene: "f2_b", targetCol: 24, targetRow: 26, label: "▲ LIFT B · 2B" },
-    { col: 26, row: 23, w: 2, h: 2, targetScene: "floor_2f", targetCol: 12, targetRow: 18, label: "▲ LIFT C · 2C↔LW2" },
-    { col: 14, row: 23, w: 2, h: 2, targetScene: "f2_d", targetCol: 24, targetRow: 26, label: "▲ LIFT D · 2D" },
+    { col: 12, row: 11, w: 2, h: 2, targetScene: "f2_a", targetCol: 16, targetRow: 18, label: "▲ LIFT A · 2A" },
+    { col: 26, row: 11, w: 2, h: 2, targetScene: "f2_b", targetCol: 33, targetRow: 18, label: "▲ LIFT B · 2B" },
+    { col: 26, row: 23, w: 2, h: 2, targetScene: "floor_2f", targetCol: 18, targetRow: 18, label: "▲ LIFT C · 2C↔LW2" },
+    { col: 14, row: 23, w: 2, h: 2, targetScene: "f2_d", targetCol: 33, targetRow: 18, label: "▲ LIFT D · 2D" },
     { col: 14, row: 16, w: 2, h: 2, targetScene: "forest", targetCol: 16, targetRow: 24, label: "↗ 天梯 · 7/F LRC" },
-    { col: 40, row: 31, w: 4, h: 2, targetScene: "floor_2f", targetCol: 36, targetRow: 18, label: "▲ IVE LIFT · LW2" },
+    { col: 40, row: 31, w: 4, h: 2, targetScene: "floor_2f", targetCol: 38, targetRow: 18, label: "▲ IVE LIFT · LW2" },
   ];
 
   return {
-    id: "route1", name: "1/F Podium · 一樓平台", floorCode: "1/F",
+    id: "route1", pillarShaft: "ALL", name: "1/F Podium · 一樓平台", floorCode: "1/F",
     badgeName: "Podium Badge 平台徽章", accent: "#22c55e", courtType: "basketball",
     buildingHeaders: [
       { col: 3, wCols: 27, text: "HKDI BUILDING · 一樓平台 (1/F PODIUM)" },
@@ -405,14 +480,14 @@ function build2CLW2() {
   ];
 
   const gates = [
-    { col: 17, row: 10, w: 4, h: 2, targetScene: "f3_c", targetCol: 24, targetRow: 26, label: "▲ LIFT C · 3C" },
+    { col: 17, row: 10, w: 4, h: 2, targetScene: "f3_c", targetCol: 24, targetRow: 10, label: "▲ LIFT C · 3C" },
     { col: 17, row: 25, w: 4, h: 2, targetScene: "route1", targetCol: 24, targetRow: 23, label: "▼ LIFT C · 1/F" },
-    { col: 37, row: 7, w: 2, h: 2, targetScene: "harbor", targetCol: 24, targetRow: 27, label: "▲ IVE · LW3" },
+    { col: 37, row: 7, w: 2, h: 2, targetScene: "harbor", targetCol: 24, targetRow: 18, label: "▲ IVE · LW3" },
     { col: 37, row: 29, w: 2, h: 2, targetScene: "route1", targetCol: 41, targetRow: 19, label: "▼ IVE · 1/F" },
   ];
 
   return {
-    id: "floor_2f", apiScene: "route1", name: "2/F Tower C ↔ LW2 · C座及李惠利二樓", floorCode: "2C↔LW2",
+    id: "floor_2f", apiScene: "route1", pillarShaft: "C+LW", name: "2/F Tower C ↔ LW2 · C座及李惠利二樓", floorCode: "2C↔LW2",
     badgeName: "Studio Badge 設計徽章", accent: "#10b981", courtType: null,
     buildingHeaders: [
       { col: 6, wCols: 18, text: "HKDI TOWER C · 2C (C213)" },
@@ -870,16 +945,16 @@ function buildCampus7F() {
 
   const gates = [
     { col: 16, row: 20, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 14, targetRow: 19, label: "↙ 天梯 ESCALATOR · G/F" },
-    { col: 11, row: 11, w: 2, h: 2, targetScene: "f6_a", targetCol: 24, targetRow: 10, label: "▼ LIFT A · 6A" },
-    { col: 26, row: 11, w: 2, h: 2, targetScene: "f6_b", targetCol: 24, targetRow: 10, label: "▼ LIFT B · 6B" },
+    { col: 11, row: 11, w: 2, h: 2, targetScene: "f6_a", targetCol: 16, targetRow: 18, label: "▼ LIFT A · 6A" },
+    { col: 26, row: 11, w: 2, h: 2, targetScene: "f6_b", targetCol: 33, targetRow: 18, label: "▼ LIFT B · 6B" },
     { col: 26, row: 24, w: 2, h: 2, targetScene: "f6_c", targetCol: 24, targetRow: 10, label: "▼ LIFT C · 6C" },
-    { col: 16, row: 26, w: 2, h: 2, targetScene: "f6_d", targetCol: 24, targetRow: 10, label: "▼ LIFT D · 6D" },
-    { col: 40, row: 32, w: 4, h: 2, targetScene: "lw6m", targetCol: 24, targetRow: 10, label: "▼ IVE LIFT · LW6M" },
+    { col: 16, row: 26, w: 2, h: 2, targetScene: "f6_d", targetCol: 33, targetRow: 18, label: "▼ LIFT D · 6D" },
+    { col: 40, row: 32, w: 4, h: 2, targetScene: "lw6m", targetCol: 24, targetRow: 18, label: "▼ IVE LIFT · LW6M" },
     { col: 15, row: 4, w: 2, h: 2, targetScene: "ridge", targetCol: 15, targetRow: 31, label: "▲ HKDI LIFT · 8/F 八樓" },
   ];
 
   return {
-    id: "forest", name: "7/F Tabletop · 七樓空中平台", floorCode: "7/F",
+    id: "forest", pillarShaft: "ALL", name: "7/F Tabletop · 七樓空中平台", floorCode: "7/F",
     badgeName: "LRC Badge 資源徽章", accent: "#14b8a6", courtType: null,
     buildingHeaders: [
       { col: 3, wCols: 27, text: "HKDI FLOATING TABLETOP · 七樓空中平台 (LRC)" },
@@ -939,7 +1014,7 @@ function buildCampus8F() {
   ];
 
   return {
-    id: "ridge", name: "8/F Tabletop · 八樓空中平台", floorCode: "8/F",
+    id: "ridge", pillarShaft: "ALL", name: "8/F Tabletop · 八樓空中平台", floorCode: "8/F",
     badgeName: "MIT Badge 科技徽章", accent: "#6366f1", courtType: null,
     buildingHeaders: [
       { col: 3, wCols: 27, text: "HKDI FLOATING TABLETOP · 八樓 (B817 SERVER)" },
@@ -997,7 +1072,7 @@ function buildCampus9F() {
   ];
 
   return {
-    id: "sanctuary", name: "9/F Roof · 九樓天台球場", floorCode: "9/F",
+    id: "sanctuary", pillarShaft: "ALL", name: "9/F Roof · 九樓天台球場", floorCode: "9/F",
     badgeName: "Summit Badge 巔峰徽章", accent: "#f43f5e", courtType: "tennis",
     buildingHeaders: [
       { col: 3, wCols: 27, text: "HKDI 9/F ROOFTOP · 九樓天台 (B940 · C936 · D938)" },
@@ -1046,7 +1121,7 @@ function buildCampus10F() {
   ];
 
   return {
-    id: "floor_10f", apiScene: "sanctuary", name: "10/F HKDI · 十樓會議室", floorCode: "10/F",
+    id: "floor_10f", apiScene: "sanctuary", pillarShaft: "HKDI", name: "10/F HKDI · 十樓會議室", floorCode: "10/F",
     badgeName: "Conference Badge 會議徽章", accent: "#ec4899", courtType: null,
     buildingHeaders: [{ col: 6, wCols: 33, text: "HKDI 10/F · 十樓頂層 (B1041 DFS · C1038 CDM · D1039 CONF. — IVE ENDS 9/F)" }],
     bridgeLabels: [{ col: 21.5, row: 21, text: "10/F TOP DECK\nHKDI 頂層" }],
@@ -1106,3 +1181,49 @@ export const CAMPUS_LIFT_ROWS = [
   { floor: "1/F", span: "full", sceneId: "route1", label: "1/F Podium · 一樓平台 (泳池 · 籃球場 · Apple · 1/F 天橋)", bridge: true },
   { floor: "G/F", span: "full", sceneId: "cloudstarter", label: "G/F Plaza · 地下廣場 (綜藝館 · 展館 · Food+ · 無天橋)", bridge: false },
 ];
+
+// True Vertical Lift Shaft Rules:
+// Inside an independent pillar (A, B, C, D, or LW), lifts ONLY travel vertically within THAT pillar
+// plus connected hub floors (G/F, 1/F, 7/F, 8/F, 9/F, and 10/F for HKDI). You CANNOT jump horizontally from A to B!
+export function canLiftReachScene(fromSceneId, toSceneId) {
+  if (fromSceneId === toSceneId) return true;
+  const from = SCENES[fromSceneId];
+  const to = SCENES[toSceneId];
+  if (!from || !to) return false;
+  const fShaft = from.pillarShaft || "ALL";
+  const tShaft = to.pillarShaft || "ALL";
+
+  if (fShaft === "ALL") return true;
+  if (fShaft === "HKDI") {
+    return tShaft !== "LW";
+  }
+  if (fShaft === "C+LW") {
+    return tShaft === "ALL" || tShaft === "HKDI" || tShaft === "C" || tShaft === "LW" || tShaft === "C+LW";
+  }
+  if (fShaft === "LW") {
+    return tShaft === "ALL" || tShaft === "LW" || tShaft === "C+LW";
+  }
+  // Independent HKDI pillar: A, B, C, or D
+  if (tShaft === "ALL" || tShaft === "HKDI" || tShaft === fShaft) return true;
+  if (fShaft === "C" && tShaft === "C+LW") return true;
+  return false;
+}
+
+export function getLiftShaftNotice(sceneId) {
+  const sc = SCENES[sceneId];
+  if (!sc) return "";
+  const shaft = sc.pillarShaft || "ALL";
+  if (shaft === "ALL") {
+    return "🏢 連通樓層（G/F、1/F、7/F–9/F）— 可步行前往任何一座升降機（A / B / C / D / 李惠利）垂直上落。";
+  }
+  if (shaft === "HKDI") {
+    return "🏛 HKDI 10/F 頂層 — 可搭 HKDI A/B/C/D 升降機落返各層（李惠利只到 9/F，需先落 9/F 或 7–8/F 過天橋）。";
+  }
+  if (shaft === "C+LW") {
+    return "🌉 2C ↔ LW2 二樓天橋層 — 只可搭 C 座或李惠利升降機垂直上落！要去 A/B/D 座，請先落 G/F、1/F 或上 7/F、8/F。";
+  }
+  if (shaft === "LW") {
+    return `🔒 你而家喺李惠利翼（${sc.floorCode}）— 只可搭李惠利升降機垂直上落！要去 HKDI A/B/C/D 柱，請先落 G/F、1/F、2/F 或上 7/F–9/F 過天橋。`;
+  }
+  return `🔒 你而家喺 ${shaft} 座獨立柱（${sc.floorCode}）— 只可搭 ${shaft} 座升降機垂直上落，唔可以直接跳去其他柱！請先落 G/F、1/F，或上 7/F、8/F 平台轉𨋢。`;
+}

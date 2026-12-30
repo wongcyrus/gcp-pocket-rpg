@@ -851,6 +851,35 @@ html, body {
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
 }
 
+.lift-btn.is-locked,
+.lift-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 23, 42, 0.72),
+    rgba(15, 23, 42, 0.72) 5px,
+    rgba(30, 41, 59, 0.55) 5px,
+    rgba(30, 41, 59, 0.55) 10px
+  );
+  border-color: rgba(148, 163, 184, 0.14);
+  color: #64748b;
+  transform: none;
+  box-shadow: none;
+}
+
+.lift-shaft-notice {
+  margin: 8px 10px 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #e0f2fe;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
 .lift-btn-full {
   grid-column: 2 / 7;
   justify-content: space-between;

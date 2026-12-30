@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS } from "../web-game/scenes.js";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, canLiftReachScene } from "../web-game/scenes.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s"]);
 
@@ -104,5 +104,44 @@ test("all scene NPC sprites and GCP icons reference existing files on disk (zero
         assert.ok(fs.existsSync(iconPath), `${sid}: missing landmark icon ${lm.svc}.svg`);
       }
     }
+  }
+});
+
+test("vertical lift shaft rules strictly forbid jumping horizontally between independent pillars (e.g. 3A -> 3B)", () => {
+  // From Tower A (3A): vertical A shaft + connected hubs OK; B/C/D/LW strictly forbidden!
+  assert.equal(canLiftReachScene("f3_a", "f4_a"), true);
+  assert.equal(canLiftReachScene("f3_a", "f2_a"), true);
+  assert.equal(canLiftReachScene("f3_a", "route1"), true);
+  assert.equal(canLiftReachScene("f3_a", "cloudstarter"), true);
+  assert.equal(canLiftReachScene("f3_a", "forest"), true);
+  assert.equal(canLiftReachScene("f3_a", "ridge"), true);
+  assert.equal(canLiftReachScene("f3_a", "f3_b"), false);
+  assert.equal(canLiftReachScene("f3_a", "f4_c"), false);
+  assert.equal(canLiftReachScene("f3_a", "f2_d"), false);
+  assert.equal(canLiftReachScene("f3_a", "harbor"), false);
+  assert.equal(canLiftReachScene("f3_a", "floor_2f"), false);
+
+  // From 2C↔LW2: C and LW vertical shafts + connected hubs OK; A/B/D forbidden!
+  assert.equal(canLiftReachScene("floor_2f", "f3_c"), true);
+  assert.equal(canLiftReachScene("floor_2f", "harbor"), true);
+  assert.equal(canLiftReachScene("floor_2f", "f2_a"), false);
+  assert.equal(canLiftReachScene("floor_2f", "f3_b"), false);
+  assert.equal(canLiftReachScene("floor_2f", "f3_d"), false);
+
+  // From IVE LW3: IVE vertical shaft + connected hubs (G/F, 1/F, 2C↔LW2, 7–9/F) OK; HKDI pillars & 10/F forbidden!
+  assert.equal(canLiftReachScene("harbor", "lw4"), true);
+  assert.equal(canLiftReachScene("harbor", "lw6m"), true);
+  assert.equal(canLiftReachScene("harbor", "floor_2f"), true);
+  assert.equal(canLiftReachScene("harbor", "forest"), true);
+  assert.equal(canLiftReachScene("harbor", "f3_a"), false);
+  assert.equal(canLiftReachScene("harbor", "floor_10f"), false);
+
+  // From connected floors (G/F, 1/F, 7/F, 8/F, 9/F): can choose any pillar lift!
+  for (const hub of ["cloudstarter", "route1", "forest", "ridge", "sanctuary"]) {
+    assert.equal(canLiftReachScene(hub, "f3_a"), true);
+    assert.equal(canLiftReachScene(hub, "f3_b"), true);
+    assert.equal(canLiftReachScene(hub, "f3_c"), true);
+    assert.equal(canLiftReachScene(hub, "f3_d"), true);
+    assert.equal(canLiftReachScene(hub, "harbor"), true);
   }
 });
