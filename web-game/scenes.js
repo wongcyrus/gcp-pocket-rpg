@@ -910,7 +910,7 @@ function buildLW3() {
   return buildIveWingScene({
     id: "harbor", apiScene: "harbor", floorLabel: "LW3",
     name: "3/F IVE LWL · 李惠利三樓", accent: "#0ea5e9",
-    headerText: "IVE (LWL) / HKIIT · 3/F (LW322–326 · LW329–331 · LW332 雲端創新應用中心 · LW333 MIT · LW334 LC)",
+    headerText: "IVE (LWL) / HKIIT · 3/F (LW322–326 · LW329–331 · LW332 雲端創新應用中心 · LW333 HKIIT · LW334 LC)",
     upScene: "lw4", upLabel: "▲ IVE LIFT · LW4 四樓",
     downScene: "floor_2f", downLabel: "▼ IVE LIFT · LW2 二樓", downCol: 67, downRow: 30,
     westRooms: [
@@ -933,9 +933,9 @@ function buildLW3() {
         tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_CloudInnovationCentre/",
         tour3dEmbeddable: true,
       },
-      { r1: 38, r2: 49, code: "LW333", title: "MIT Dept Office 資訊科技", style: "office", gcpIcon: "gke", studyZone: true },
+      { r1: 38, r2: 49, code: "LW333", title: "HKIIT Dept Office 資訊科技", style: "office", gcpIcon: "gke", studyZone: true },
     ],
-    landmark: { id: "lm-lw3-1", svc: "storage", label: "LW322–334 · HKIIT 雲端創新應用中心 & MIT", note: "All 11 individual rooms on IVE (LWL) / HKIIT 3/F: LW322–326, LW329–331, LW332 Cloud Innovation Centre (雲端創新應用中心), LW333 MIT, LW334 LC." },
+    landmark: { id: "lm-lw3-1", svc: "storage", label: "LW322–334 · HKIIT 雲端創新應用中心 & 學院辦公室", note: "All 11 individual rooms on IVE (LWL) / HKIIT 3/F: LW322–326, LW329–331, LW332 Cloud Innovation Centre (雲端創新應用中心), LW333 HKIIT, LW334 LC." },
     extraLandmarks: [
       {
         id: "lm-lw332", col: 42, row: 28, roomCode: "LW332", svc: "gcp-cloud",
@@ -1420,7 +1420,7 @@ function buildCampus7F() {
     { col: 20, row: 32, w: 3, h: 2, shaft: "D", targetScene: "f6_d", targetCol: 49, targetRow: 26, label: "▼ LIFT D · 6D" },
     // Shaft LW: IVE 7/F central-south twin lift core (flush against LW780 south wall row 23, 3D-aligned col 65..69, row 24)
     { col: 65, row: 24, w: 3, h: 2, shaft: "LW", targetScene: "lw6m", targetCol: 37, targetRow: 26, label: "▼ IVE LIFT · LW6M" },
-    { col: 69, row: 24, w: 3, h: 2, shaft: "LW", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 8/F MIT" },
+    { col: 69, row: 24, w: 3, h: 2, shaft: "LW", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 8/F HKIIT" },
   ];
 
   return {
@@ -1512,7 +1512,7 @@ function buildCampus8F() {
   });
   addRoom(g, rooms, { c1: 10, r1: 46, c2: 48, r2: 50, tower: "C", code: "C819", title: "HKDI Principal & Staff Office 院長及教職員", style: "office", gcpIcon: "run", doors: [{ c1: 25, r1: 46, c2: 30, r2: 46 }] });
 
-  // --- 8/F Link-Bridge + IVE (LWL) 8/F MIT Wing: individual LW883–LW897 + LW896a/b ---
+  // --- 8/F Link-Bridge + IVE (LWL) 8/F HKIIT Wing: individual LW883–LW897 + LW896a/b ---
   stampRoom(g, 54, 4, 73, 48, ":", [{ c1: 54, r1: 27, c2: 54, r2: 29 }]);
   fillRect(g, 49, 27, 54, 29, "K");
   addRoom(g, rooms, { c1: 55, r1: 5, c2: 63, r2: 8, tower: "L", code: "LW889", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 6, c2: 63, r2: 7 }] });
@@ -1522,15 +1522,15 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 55, r1: 17, c2: 63, r2: 20, tower: "L", code: "LW885", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 18, c2: 63, r2: 18 }] });
   addRoom(g, rooms, { c1: 55, r1: 20, c2: 63, r2: 23, tower: "L", code: "LW884", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 21, c2: 63, r2: 21 }] });
   addRoom(g, rooms, { c1: 55, r1: 23, c2: 63, r2: 26, tower: "L", code: "LW883", title: "Tutorial", style: "lab", gcpIcon: "bigquery", doors: [{ c1: 63, r1: 24, c2: 63, r2: 24 }] });
-  addRoom(g, rooms, { c1: 55, r1: 34, c2: 63, r2: 47, tower: "L", code: "LW897", title: "MIT Staff", style: "server", gcpIcon: "gke", doors: [{ c1: 63, r1: 39, c2: 63, r2: 41 }] });
+  addRoom(g, rooms, { c1: 55, r1: 34, c2: 63, r2: 47, tower: "L", code: "LW897", title: "HKIIT Staff", style: "server", gcpIcon: "gke", doors: [{ c1: 63, r1: 39, c2: 63, r2: 41 }] });
 
   addRoom(g, rooms, { c1: 65, r1: 5, c2: 72, r2: 10, tower: "L", code: "LW891", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 65, r1: 7, c2: 65, r2: 8 }] });
   addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 14, tower: "L", code: "LW892", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 12, c2: 65, r2: 12 }] });
   addRoom(g, rooms, { c1: 65, r1: 14, c2: 72, r2: 18, tower: "L", code: "LW893", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 16, c2: 65, r2: 16 }] });
   addRoom(g, rooms, { c1: 65, r1: 18, c2: 72, r2: 22, tower: "L", code: "LW894", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 20, c2: 65, r2: 20 }] });
   addRoom(g, rooms, { c1: 65, r1: 22, c2: 72, r2: 27, tower: "L", code: "LW895", title: "Class", style: "lab", gcpIcon: "gke", doors: [{ c1: 65, r1: 24, c2: 65, r2: 25 }] });
-  addRoom(g, rooms, { c1: 65, r1: 34, c2: 72, r2: 39, tower: "L", code: "LW896", title: "MIT HQ 資訊科技系", style: "server", gcpIcon: "gke", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 37 }] });
-  addRoom(g, rooms, { c1: 65, r1: 39, c2: 72, r2: 43, tower: "L", code: "LW896a", title: "Head MIT 系主任", style: "office", gcpIcon: "gke", doors: [{ c1: 65, r1: 40, c2: 65, r2: 41 }] });
+  addRoom(g, rooms, { c1: 65, r1: 34, c2: 72, r2: 39, tower: "L", code: "LW896", title: "HKIIT HQ 資訊科技學院", style: "server", gcpIcon: "gke", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 37 }] });
+  addRoom(g, rooms, { c1: 65, r1: 39, c2: 72, r2: 43, tower: "L", code: "LW896a", title: "Head HKIIT 系主任", style: "office", gcpIcon: "gke", doors: [{ c1: 65, r1: 40, c2: 65, r2: 41 }] });
   addRoom(g, rooms, { c1: 65, r1: 43, c2: 72, r2: 47, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 65, r1: 44, c2: 65, r2: 45 }] });
 
   // Structural 3D-aligned lift-core north walls for Shafts B, C & D (Shaft A flush against A809 row 16; Shaft LW flush against LW895 row 27)
@@ -1557,10 +1557,10 @@ function buildCampus8F() {
     id: "ridge", building: "BOTH", iveSplitCol: 53,
     hkdiShafts: ["A", "B", "C", "D"], iveShafts: ["LW"], pillarShaft: "ALL",
     name: "8/F Tabletop · 八樓空中平台", floorCode: "8/F",
-    badgeName: "MIT Badge 科技徽章", accent: "#6366f1", courtType: null,
+    badgeName: "HKIIT Badge 科技徽章", accent: "#6366f1", courtType: null,
     buildingHeaders: [
       { col: 2, wCols: 47, text: "HKDI 8/F TABLETOP · 八樓 (A801–810 · B812–818 SERVER · C819–822 · D823–833)" },
-      { col: 54, wCols: 20, text: "IVE 8/F MIT (LW883–897)" },
+      { col: 54, wCols: 20, text: "IVE 8/F HKIIT (LW883–897)" },
     ],
     bridgeLabels: [{ col: 51.5, row: 28, text: "8/F LINK BRIDGE\n八樓連接天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
@@ -1569,7 +1569,7 @@ function buildCampus8F() {
     cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 39, row: 23 },
     gcpLandmarks: [
       { id: "lm-b817", col: 25, row: 20, svc: "run", label: "B817 Server & B818 FM200", note: "HKDI Tower B Central Server Room (B817) & FM 200 Room (B818)." },
-      { id: "lm-mit-hq", col: 64, row: 32, svc: "gke", label: "LW896–897 MIT HQ · 資訊科技系", note: "IVE LWL 8/F MIT Dept Staff HQ across the 8/F Link-Bridge." },
+      { id: "lm-mit-hq", col: 64, row: 32, svc: "gke", label: "LW896–897 HKIIT HQ · 香港資訊科技學院", note: "IVE LWL 8/F HKIIT Staff HQ across the 8/F Link-Bridge." },
       { id: "lm-d829", col: 21, row: 44, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive & C819 HKDI Principal." },
       {
         id: "lm-c822", col: 44, row: 40, roomCode: "C822", svc: "pubsub",
@@ -1582,7 +1582,7 @@ function buildCampus8F() {
     ],
     npc: {
       name: "LEADER SORA", sprite: "./assets/firered/characters/leader.png", col: 38, row: 26,
-      dialogue: "八樓空中平台 (8/F Tabletop) 跟足放大圖劃齊 40 間房：西邊有 A801–810、B817 中央伺服器房、D829 檔案庫，過八樓天橋係李惠利 LW883–897 MIT！",
+      dialogue: "八樓空中平台 (8/F Tabletop) 跟足放大圖劃齊 40 間房：西邊有 A801–810、B817 中央伺服器房、D829 檔案庫，過八樓天橋係李惠利 LW883–897 HKIIT！",
     },
   };
 }
@@ -1777,7 +1777,7 @@ export const CROSS_BUILDING_LINKS = Object.freeze([
   { id: "bridge-1f", type: "bridge", sceneId: "route1", floor: "1/F", splitCol: 53, label: "1/F Link-Bridge · 一樓天橋 (往 LW113)", elevationNote: "Connects HKDI 1/F C/D upper podium (beside C110) directly into IVE 1/F LW113" },
   { id: "bridge-2f", type: "bridge", sceneId: "floor_2f", floor: "2/F", splitCol: 47, label: "2/F Link-Bridge · 二樓天橋", elevationNote: "Connects HKDI 2/F North Deck (2A+2B) East of Tower B to IVE 2/F LW2" },
   { id: "bridge-7f", type: "bridge", sceneId: "forest", floor: "7/F", splitCol: 53, label: "7/F Link-Bridge · 七樓天橋", elevationNote: "Connects HKDI 7/F Tabletop East of B712/C715 to IVE 7/F Jewellery Wing" },
-  { id: "bridge-8f", type: "bridge", sceneId: "ridge", floor: "8/F", splitCol: 53, label: "8/F Link-Bridge · 八樓天橋", elevationNote: "Connects HKDI 8/F Tabletop to IVE 8/F MIT Wing" },
+  { id: "bridge-8f", type: "bridge", sceneId: "ridge", floor: "8/F", splitCol: 53, label: "8/F Link-Bridge · 八樓天橋", elevationNote: "Connects HKDI 8/F Tabletop to IVE 8/F HKIIT Wing" },
   { id: "bridge-9f", type: "bridge", sceneId: "sanctuary", floor: "9/F", splitCol: 53, label: "9/F Link-Bridge · 九樓天橋", elevationNote: "Connects HKDI 9/F Rooftop Terrace to IVE 9/F LW998 Tennis Court & BBQ" },
 ]);
 
@@ -1822,7 +1822,7 @@ export const BADGE_SCENE_ORDER = [
 export const CAMPUS_LIFT_ROWS = [
   { floor: "10/F", span: "hkdi_towers", cells: { A: "f10_a", B: "f10_b", C: "f10_c", D: "f10_d" }, iveNote: "IVE 止於 9/F" },
   { floor: "9/F", span: "full", sceneId: "sanctuary", label: "9/F Roof · 九樓天台 (LW998 網球場 · 9/F 天橋)", bridge: true, linkId: "bridge-9f", linkType: "bridge" },
-  { floor: "8/F", span: "full", sceneId: "ridge", label: "8/F Tabletop · 八樓空中平台 (B817 伺服器房 · LW896 MIT · 8/F 天橋)", bridge: true, linkId: "bridge-8f", linkType: "bridge" },
+  { floor: "8/F", span: "full", sceneId: "ridge", label: "8/F Tabletop · 八樓空中平台 (B817 伺服器房 · LW896 HKIIT · 8/F 天橋)", bridge: true, linkId: "bridge-8f", linkType: "bridge" },
   { floor: "7/F", span: "full", sceneId: "forest", label: "7/F Tabletop · 七樓空中平台 (D724 LRC · 天梯 · 7/F 天橋)", bridge: true, linkId: "bridge-7f", linkType: "bridge" },
   { floor: "6M/F", span: "ive_only", sceneId: "lw6m", label: "6M/F IVE LWL · 鐘錶技術 · EMT" },
   { floor: "6/F", span: "towers", cells: { A: "f6_a", B: "f6_b", C: "f6_c", D: "f6_d", LW: "lw6" } },

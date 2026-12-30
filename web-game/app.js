@@ -3802,9 +3802,9 @@ terraform init && terraform apply -auto-approve`;
     const byRole = {
       "PROF. CLOUD": `You're in ${sceneName}. Connect your GCP project, battle roaming CloudMon across HKDI & IVE (LWL), and earn all 6 Campus Badges!`,
       "RANGER MEI": `1–2/F Studios (一至二樓) is full of Pub/Sub & Compute CloudMon. Spin the CloudStop near A111 SAO for extra CloudBalls!`,
-      "ENGINEER KAI": `3–4/F Labs (三至四樓) links Tower A/B/C/D with IVE MIT Labs (LW322–333). Check the Nearby Radar for closest CloudMon!`,
+      "ENGINEER KAI": `3–4/F Labs (三至四樓) links Tower A/B/C/D with IVE HKIIT Labs (LW322–333). Check the Nearby Radar for closest CloudMon!`,
       "MINER LEO": `5–7/F LRC (五至七樓空中平台) hides BigQuery, Firestore, and IAM CloudMon around D724 LRC & LW663 Optics!`,
-      "LEADER SORA": `At 8/F Server & MIT (B817 中央伺服器房 · LW896 MIT), Cloud Run & Secret Manager CloudMon await!`,
+      "LEADER SORA": `At 8/F Server & HKIIT (B817 中央伺服器房 · LW896 HKIIT), Cloud Run & Secret Manager CloudMon await!`,
       "SUMMIT SAGE": `Welcome to 9–10/F Roof (LW998 網球場 · D1039 會議室)! Conquer Cloud Monitoring & Logging for the Summit Badge.`,
     };
     return `${who}: ${byRole[who] || `Explore ${sceneName}, spin CloudStops for CloudBalls, and solve GCP missions to catch every CloudMon!`}`;

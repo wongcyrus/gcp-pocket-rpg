@@ -11,5 +11,6 @@ __pycache__/
 *.xml
 *.html
 !web-game/*.html
+!docs/campus-maps/index.html
 *_credentials.csv
 tests/screenshots/
