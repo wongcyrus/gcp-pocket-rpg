@@ -1174,7 +1174,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return;
     }
     if (scGridChar(p.row, p.col) === "t") {
-      el.textContent = "[Space] Search Tall Grass";
+      const sc = getScene();
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
+      el.textContent = isOutdoor
+        ? "[Space] Scan Campus Lawn · 搜尋草地"
+        : "[Space] Scan Lab Zone · 掃描實驗區";
       el.classList.remove("hidden");
       return;
     }
@@ -1880,13 +1884,17 @@ terraform init && terraform apply -auto-approve`;
     monSpriteContainer.innerHTML = renderCloudMonSvg(mon);
     const monArtImg = monSpriteContainer.querySelector("img[data-fallback-src]");
     if (monArtImg) {
-      monArtImg.addEventListener("error", () => {
+      const swapToFallback = () => {
         const fallbackSrc = monArtImg.getAttribute("data-fallback-src");
         if (fallbackSrc && monArtImg.getAttribute("src") !== fallbackSrc) {
           monArtImg.removeAttribute("data-fallback-src");
           monArtImg.src = fallbackSrc;
         }
-      }, { once: true });
+      };
+      monArtImg.addEventListener("error", swapToFallback, { once: true });
+      if (monArtImg.complete && monArtImg.naturalWidth === 0) {
+        swapToFallback();
+      }
     }
     document.getElementById("battle-cloudball-anim").classList.add("hidden");
     document.getElementById("battle-cloudball-anim").classList.remove("is-catch-throw");
@@ -4096,11 +4104,7 @@ terraform init && terraform apply -auto-approve`;
                 playSfx("click");
                 showDialogue(pending.ref.label.toUpperCase(), pending.ref.note, getServiceIconPath(pending.ref.svc));
               }
-            } else if (scGridChar(state.player.row, state.player.col) === "t") {
-              triggerGrassEncounter(false);
             }
-          } else if (!activeTarget && scGridChar(state.player.row, state.player.col) === "t") {
-            triggerGrassEncounter(false);
           }
         }
       } else {
