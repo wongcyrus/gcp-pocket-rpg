@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
+import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -921,4 +922,135 @@ test("wall-hugging & non-blocking solid props (sc.props[]) across all 36 scenes:
   }
 
   assert.ok(totalProps >= 150, `expected >= 150 audited campus props across scenes, got ${totalProps}`);
+});
+
+test("solid indoor room furniture (room-furniture.js): 100% physical tables/desks/shelves block walking, zero doorway/NPC/pickup overlaps, and 100% full-campus BFS reachability WITH all props + indoor furniture blocking", () => {
+  const webRoot = path.resolve(process.cwd(), "web-game");
+  let totalFurnitureItems = 0;
+  let totalSolidFurnitureItems = 0;
+  let totalSolidFurnitureTiles = 0;
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const { items, solidKeys } = computeSceneRoomFurniture(sc, 48);
+    const unifiedSolid = getSceneSolidTileKeys(sc, 48);
+    totalFurnitureItems += items.length;
+
+    // Build doorway clearance set for all rooms on this scene
+    const doorwayClearance = new Set();
+    const markClear = (c, r) => {
+      for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        doorwayClearance.add(`${c + dc},${r + dr}`);
+      }
+    };
+    for (const rm of sc.rooms || []) {
+      const c1 = rm.col - 1, c2 = rm.col + rm.wCols, r1 = rm.row - 1, r2 = rm.row + rm.hRows;
+      for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+        if (isWalkable(sc, c, r1)) markClear(c, r1);
+        if (isWalkable(sc, c, r2)) markClear(c, r2);
+      }
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        if (isWalkable(sc, c1, r)) markClear(c1, r);
+        if (isWalkable(sc, c2, r)) markClear(c2, r);
+      }
+    }
+
+    const reserved = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    if (sc.iveSpawn) reserved.add(`${sc.iveSpawn.col},${sc.iveSpawn.row}`);
+    if (sc.cloudStop) reserved.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const lm of sc.gcpLandmarks || []) reserved.add(`${lm.col},${lm.row}`);
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) reserved.add(`${npc.col},${npc.row}`);
+    for (const it of sc.itemPickups || []) reserved.add(`${it.col},${it.row}`);
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) reserved.add(`${c},${r}`);
+      }
+    }
+
+    for (const item of items) {
+      const spritePath = path.join(webRoot, "assets", "campus-sprites", `${item.name}.png`);
+      assert.ok(fs.existsSync(spritePath), `${sid}: missing room furniture sprite ${item.name}.png`);
+
+      if (NON_SOLID_FURNITURE.has(item.name)) {
+        assert.equal(item.solid, false, `${sid}: wall-mounted '${item.name}' should have solid: false`);
+      } else {
+        assert.equal(item.solid, true, `${sid}: physical furniture '${item.name}' in ${item.roomCode} MUST have solid: true (no walk-through tables!)`);
+        assert.ok(item.tiles.length >= 1, `${sid}: solid furniture '${item.name}' in ${item.roomCode} must claim >= 1 solid tile`);
+        totalSolidFurnitureItems++;
+        totalSolidFurnitureTiles += item.tiles.length;
+
+        const isFixedGridTile = item.name === "bbq_grill" || item.name === "tennis_net";
+        for (const [c, r] of item.tiles) {
+          const k = `${c},${r}`;
+          assert.ok(solidKeys.has(k), `${sid}: solid furniture '${item.name}' tile (${k}) missing from solidKeys`);
+          assert.ok(unifiedSolid.has(k), `${sid}: solid furniture '${item.name}' tile (${k}) missing from getSceneSolidTileKeys`);
+          assert.ok(!reserved.has(k), `${sid}: solid furniture '${item.name}' in ${item.roomCode} overlaps reserved tile (${k})`);
+          if (!isFixedGridTile) {
+            assert.ok(!doorwayClearance.has(k), `${sid}: solid furniture '${item.name}' in ${item.roomCode} overlaps doorway clearance at (${k})`);
+          }
+        }
+      }
+    }
+
+    // Verify all sc.props solid tiles are also present in unifiedSolid
+    for (const p of sc.props || []) {
+      if (p.solid !== false) {
+        assert.ok(unifiedSolid.has(`${p.col},${p.row}`), `${sid}: solid prop '${p.name}' (${p.col},${p.row}) missing from getSceneSolidTileKeys`);
+      }
+    }
+
+    // FULL-CAMPUS BFS REACHABILITY WITH ALL SOLID PROPS + ALL SOLID INDOOR ROOM FURNITURE BLOCKING!
+    const canStep = (c, r) => isWalkable(sc, c, r) && !unifiedSolid.has(`${c},${r}`);
+    assert.ok(canStep(sc.spawn.col, sc.spawn.row), `${sid}: spawn (${sc.spawn.col},${sc.spawn.row}) blocked by solid furniture/prop!`);
+    const seen = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    const q = [[sc.spawn.col, sc.spawn.row]];
+    while (q.length > 0) {
+      const [c, r] = q.shift();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr, nk = `${nc},${nr}`;
+        if (!seen.has(nk) && canStep(nc, nr)) {
+          seen.add(nk);
+          q.push([nc, nr]);
+        }
+      }
+    }
+
+    if (sc.iveSpawn) {
+      assert.ok(seen.has(`${sc.iveSpawn.col},${sc.iveSpawn.row}`), `${sid}: solid furniture/props blocked path to iveSpawn!`);
+    }
+    if (sc.cloudStop) {
+      assert.ok(seen.has(`${sc.cloudStop.col},${sc.cloudStop.row}`), `${sid}: solid furniture/props blocked path to cloudStop!`);
+    }
+    for (const lm of sc.gcpLandmarks || []) {
+      assert.ok(seen.has(`${lm.col},${lm.row}`), `${sid}: solid furniture/props blocked path to landmark ${lm.id}!`);
+    }
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) {
+      assert.ok(seen.has(`${npc.col},${npc.row}`), `${sid}: solid furniture/props blocked path to NPC '${npc.name}'!`);
+    }
+    for (const it of sc.itemPickups || []) {
+      assert.ok(seen.has(`${it.col},${it.row}`), `${sid}: solid furniture/props blocked path to itemPickup '${it.id}'!`);
+    }
+    for (const gt of sc.gates || []) {
+      let anyReachable = false;
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) {
+          if (seen.has(`${c},${r}`)) anyReachable = true;
+        }
+      }
+      assert.ok(anyReachable, `${sid}: solid furniture/props blocked path to gate '${gt.label}'!`);
+    }
+    for (const rm of sc.rooms || []) {
+      let anyReachable = false;
+      for (let r = rm.row; r < rm.row + rm.hRows && !anyReachable; r++) {
+        for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+          if (seen.has(`${c},${r}`)) { anyReachable = true; break; }
+        }
+      }
+      assert.ok(anyReachable, `${sid}: solid furniture/props blocked all walkable interior tiles of room '${rm.code}'!`);
+    }
+  }
+
+  assert.ok(totalFurnitureItems >= 400, `expected >= 400 indoor room furniture items across 256 rooms, got ${totalFurnitureItems}`);
+  assert.ok(totalSolidFurnitureItems >= 350, `expected >= 350 solid blocking indoor furniture items, got ${totalSolidFurnitureItems}`);
+  assert.ok(totalSolidFurnitureTiles >= 450, `expected >= 450 solid indoor furniture tiles, got ${totalSolidFurnitureTiles}`);
 });

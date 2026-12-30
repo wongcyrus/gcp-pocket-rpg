@@ -30,6 +30,7 @@ import {
   getShaftLandingPos,
   getLiftShaftNotice,
 } from "./scenes.js";
+import { computeSceneRoomFurniture, getSceneSolidTileKeys } from "./room-furniture.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
@@ -823,28 +824,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     minimapTerrainCanvas = mm;
   }
 
-  function getSolidPropKeys(sc) {
-    if (!sc) return null;
-    if (!sc._solidPropKeys) {
-      const keys = new Set();
-      for (const p of sc.props || []) {
-        if (p && p.solid !== false && Number.isInteger(p.col) && Number.isInteger(p.row)) {
-          keys.add(`${p.col},${p.row}`);
-        }
-      }
-      sc._solidPropKeys = keys;
-    }
-    return sc._solidPropKeys;
-  }
-
   function isWalkableInScene(sc, col, row) {
     const scCols = getSceneCols(sc);
     const scRows = getSceneRows(sc);
     if (col < 0 || col >= scCols || row < 0 || row >= scRows) return false;
     const ch = sc.grid[row][col];
     if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s" || ch === "N" || ch === "P") return false;
-    const solidProps = getSolidPropKeys(sc);
-    if (solidProps && solidProps.has(`${col},${row}`)) return false;
+    const solidKeys = getSceneSolidTileKeys(sc, TILE_SIZE);
+    if (solidKeys && solidKeys.has(`${col},${row}`)) return false;
     for (const b of sc.buildings || []) {
       if (col >= b.col && col < b.col + b.wCols && row >= b.row && row < b.row + b.hRows) {
         return false;
@@ -4238,20 +4225,25 @@ terraform init && terraform apply -auto-approve`;
     const reasonText = String(st?.reason || "").trim();
     const canRetry = st?.status === "error" || st?.status === "idle";
     const hudPill = document.getElementById("hud-gemma-pill");
+    const hudLabel = document.getElementById("hud-gemma-label");
     if (hudPill) {
       hudPill.classList.remove("is-ready", "is-loading", "is-offline", "is-retryable");
       if (st.status === "ready") {
         hudPill.classList.add("is-ready");
         hudPill.title = "Gemma 4 E2B On-Device Ready — live AI NPC chat active";
+        if (hudLabel) hudLabel.textContent = "✨ Gemma 4";
       } else if (st.status === "loading" || st.status === "checking") {
         hudPill.classList.add("is-loading");
         hudPill.title = `Loading Gemma 4 E2B (${pct}%) — ${reasonText || "warming up"}`;
+        if (hudLabel) hudLabel.textContent = pct > 0 ? `⏳ Gemma 4 ${pct}%` : "⏳ Gemma 4…";
       } else if (canRetry) {
         hudPill.classList.add("is-offline", "is-retryable");
         hudPill.title = `Click to retry loading Gemma 4 E2B${reasonText ? ` (${reasonText})` : ""}`;
+        if (hudLabel) hudLabel.textContent = "↻ Gemma 4";
       } else {
         hudPill.classList.add("is-offline");
-        hudPill.title = "Gemma 4 E2B requires WebGPU — Campus Dialogue active";
+        hudPill.title = `Gemma 4 E2B unavailable (${reasonText || "needs WebGPU"}) — Campus Dialogue active`;
+        if (hudLabel) hudLabel.textContent = "⚡ Gemma Off";
       }
     }
     const statusEl = document.getElementById("webai-status");
@@ -5361,7 +5353,12 @@ terraform init && terraform apply -auto-approve`;
   }
 
   function drawCampusRooms(sc) {
-    for (const rm of sc.rooms || []) {
+    const { byRoom } = computeSceneRoomFurniture(sc, TILE_SIZE);
+    const rooms = sc.rooms || [];
+    for (let rmIdx = 0; rmIdx < rooms.length; rmIdx++) {
+      const rm = rooms[rmIdx];
+      const roomKey = `${rm.code || "RM"}#${rmIdx}`;
+      const roomItems = byRoom.get(roomKey) || [];
       const st = CAMPUS_TOWER_STYLES[rm.tower] || CAMPUS_TOWER_STYLES.L;
       const rx = rm.col * TILE_SIZE;
       const ry = rm.row * TILE_SIZE;
@@ -5435,347 +5432,81 @@ terraform init && terraform apply -auto-approve`;
       const ih = rh - (compact ? pillH + 8 : headerH + 16);
       const labelBlob = `${rm.code || ""} ${rm.title || ""}`.toLowerCase();
 
-      if (!isWaterOrCourt && iw >= 36 && ih >= 22) {
-        ctx.save();
-        ctx.beginPath();
+      // Bespoke non-blocking room architectural accents (walls, floor bands, court markings) + 1-to-1 room-furniture sprites
+      ctx.save();
+      ctx.beginPath();
+      if (isWaterOrCourt) {
+        ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
+      } else {
         ctx.rect(rx + 4, ry + (compact ? 4 : headerH + 2), rw - 8, Math.max(12, rh - (compact ? 8 : headerH + 6)));
-        ctx.clip();
+      }
+      ctx.clip();
 
-        // Helper: place sprites with generous RPG walking aisles (scales gracefully down for compact IVE rooms so zero rooms ever look empty!)
-        const placeGrid = (propName, cellW, cellH, spriteW, spriteH, maxCols = 4, maxRows = 3, topOffset = 0) => {
-          const availH = ih - topOffset;
-          if (availH < 18) return;
-          const cols = Math.max(1, Math.min(maxCols, Math.floor(iw / cellW)));
-          const rows = Math.max(1, Math.min(maxRows, Math.floor(availH / cellH)));
-          const gapX = iw / cols;
-          const gapY = availH / rows;
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const cx = ix + gapX * (c + 0.5);
-              const cy = iy + topOffset + gapY * (r + 0.5);
-              drawCampusProp(propName, cx, cy, Math.min(spriteW, Math.max(24, gapX - 6)), Math.min(spriteH, Math.max(22, gapY - 4)));
-            }
-          }
-        };
-
+      if (!isWaterOrCourt && iw >= 36 && ih >= 22) {
         if (rm.style === "server") {
           ctx.fillStyle = "rgba(14, 165, 233, 0.11)";
           ctx.fillRect(ix + 4, iy + ih * 0.4, iw - 8, Math.max(18, ih * 0.24));
-          if (labelBlob.includes("fm200")) {
-            placeGrid("fm200", 86, 86, 76, 76, 3, 2, 0);
-          } else {
-            placeGrid("server_rack", 92, 108, 76, 92, 4, 2, 0);
-            if (iw >= 260 && ih >= 180) {
-              drawCampusProp("pc_desk", ix + iw - 44, iy + ih - 36, 72, 62);
-            }
-          }
-        } else if (rm.style === "library") {
-          // Oak bookshelves along the left/back + spacious reading tables with golden banker lamps
-          if (iw >= 240) {
-            const shelfRows = Math.max(1, Math.min(3, Math.floor(ih / 96)));
-            for (let r = 0; r < shelfRows; r++) {
-              drawCampusProp("bookshelf", ix + 46, iy + (ih / shelfRows) * (r + 0.5), 76, 84);
-            }
-            const tAreaX = ix + 96;
-            const tAreaW = iw - 102;
-            const tCols = Math.max(1, Math.min(3, Math.floor(tAreaW / 128)));
-            const tRows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
-            for (let r = 0; r < tRows; r++) {
-              for (let c = 0; c < tCols; c++) {
-                const cx = tAreaX + (tAreaW / tCols) * (c + 0.5);
-                const cy = iy + (ih / tRows) * (r + 0.5);
-                drawCampusProp("study_table", cx, cy, 106, 88);
-              }
-            }
-            if (iw >= 420 && ih >= 220) {
-              drawCampusProp("reception_desk", ix + iw - 64, iy + 46, 108, 72);
-            }
-          } else {
-            placeGrid("bookshelf", 86, 92, 74, 80, 2, 2, 0);
-          }
-        } else if (rm.style === "auditorium" || rm.style === "lecture" || rm.style === "hall") {
-          if (labelBlob.includes("conference") || labelBlob.includes("會議")) {
-            if (ih >= 140) {
-              drawCampusProp("whiteboard", ix + iw / 2, iy + 28, Math.min(130, iw * 0.5), 52, false);
-            }
-            drawCampusProp("conference_table", ix + iw / 2, iy + ih * 0.58, Math.min(220, iw * 0.78), Math.min(150, ih * 0.65));
-          } else {
-            const topOff = ih >= 140 ? 52 : 0;
-            if (topOff > 0) {
-              drawCampusProp("whiteboard", ix + iw / 2, iy + 24, Math.min(136, iw * 0.52), 48, false);
-            }
-            placeGrid("cinema_seats", 96, 72, 78, 60, 4, 3, topOff);
-          }
-        } else if (rm.style === "cafe") {
-          if (labelBlob.includes("bbq") || labelBlob.includes("燒烤")) {
-            // Compact human-scaled BBQ grills locked tile-for-tile onto solid "P" obstacle tiles (clear 3-tile walkway around!)
-            let drewSolidGrill = false;
-            for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
-              for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
-                if (sc.grid[rr] && sc.grid[rr][cc] === "P") {
-                  drawCampusProp("bbq_grill", (cc + 0.5) * TILE_SIZE, (rr + 0.5) * TILE_SIZE, 50, 46);
-                  drewSolidGrill = true;
-                }
-              }
-            }
-            if (!drewSolidGrill) {
-              drawCampusProp("bbq_grill", 70.5 * TILE_SIZE, 14.5 * TILE_SIZE, 50, 46);
-              drawCampusProp("bbq_grill", 70.5 * TILE_SIZE, 19.5 * TILE_SIZE, 50, 46);
-            }
-          } else if (isB002 || /pacific coffee|太平洋咖啡/.test(labelBlob)) {
-            // B002 Pacific Coffee: warm espresso counter bar with signature crimson awning, lounge sofa & cozy cafe tables
-            const topOff = ih >= 150 ? 64 : 0;
-            if (topOff > 0) {
-              ctx.fillStyle = "rgba(185, 28, 28, 0.85)";
-              ctx.fillRect(ix + 6, iy + 2, Math.min(180, iw * 0.42), 5);
-              drawCampusProp("reception_desk", ix + Math.min(92, iw * 0.22), iy + 32, 128, 62);
-              if (iw >= 320) {
-                drawCampusProp("sofa", ix + iw - 74, iy + 36, 108, 72);
-              }
-            }
-            placeGrid("cafe_table", 116, 98, 92, 82, 4, 2, topOff);
-          } else {
-            const topOff = ih >= 165 ? 64 : 0;
-            if (topOff > 0) {
-              drawCampusProp("reception_desk", ix + Math.min(72, iw * 0.35), iy + 30, 106, 60);
-              if (iw >= 190) {
-                drawCampusProp("vending", ix + iw - 36, iy + 32, 54, 62);
-              }
-            }
-            placeGrid("cafe_table", 118, 104, 90, 82, 3, 3, topOff);
-          }
-        } else if (rm.style === "gym") {
-          const topRows = ih >= 160 ? 2 : 1;
-          const tCols = Math.max(2, Math.min(4, Math.floor(iw / 108)));
-          for (let c = 0; c < tCols; c++) {
-            const cx = ix + (iw / tCols) * (c + 0.5);
-            drawCampusProp("treadmill", cx, iy + (topRows === 2 ? ih * 0.3 : ih * 0.5), 86, 76);
-          }
-          if (topRows === 2) {
-            const wCols = Math.max(1, Math.min(3, Math.floor(iw / 130)));
-            for (let c = 0; c < wCols; c++) {
-              const cx = ix + (iw / wCols) * (c + 0.5);
-              drawCampusProp("gym_weights", cx, iy + ih * 0.74, 94, 72);
-            }
-          }
-        } else if (rm.style === "gallery") {
-          if (roomCodeUpper === "D001") {
-            // D001 HKDI Gallery: iconic Coldefy "Floating White Sheet" architectural scale model centerpiece + flanking pedestals
-            const cx = ix + iw / 2;
-            const cy = iy + ih * 0.52;
-            const grad = ctx.createRadialGradient(cx, cy + 8, 8, cx, cy + 8, 64);
-            grad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
-            grad.addColorStop(1, "rgba(254, 240, 138, 0)");
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy + 8, 64, 0, Math.PI * 2);
-            ctx.fill();
-            drawCampusProp("hkdi_sculpture", cx, cy, Math.min(132, iw * 0.36), Math.min(132, ih * 0.56));
-            const sideOffsets = iw >= 320 ? [-0.34, 0.34] : [-0.32, 0.32];
-            for (const ox of sideOffsets) {
-              const px = ix + iw * (0.5 + ox);
-              for (const oy of ih >= 220 ? [0.28, 0.74] : [0.52]) {
-                const py = iy + ih * oy;
-                const pGrad = ctx.createRadialGradient(px, py + 6, 4, px, py + 6, 30);
-                pGrad.addColorStop(0, "rgba(254, 240, 138, 0.4)");
-                pGrad.addColorStop(1, "rgba(254, 240, 138, 0)");
-                ctx.fillStyle = pGrad;
-                ctx.beginPath();
-                ctx.arc(px, py + 6, 30, 0, Math.PI * 2);
-                ctx.fill();
-                drawCampusProp("pedestal", px, py, 56, 74);
-              }
-            }
-          } else {
-            // Spotlit gallery pedestals with soft golden floor spotlight rings
-            const cols = Math.max(1, Math.min(3, Math.floor(iw / 120)));
-            const rows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
-            const gapX = iw / cols;
-            const gapY = ih / rows;
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                const cx = ix + gapX * (c + 0.5);
-                const cy = iy + gapY * (r + 0.5);
-                const grad = ctx.createRadialGradient(cx, cy + 8, 4, cx, cy + 8, 36);
-                grad.addColorStop(0, "rgba(254, 240, 138, 0.45)");
-                grad.addColorStop(1, "rgba(254, 240, 138, 0)");
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(cx, cy + 8, 36, 0, Math.PI * 2);
-                ctx.fill();
-                drawCampusProp("pedestal", cx, cy, 62, 82);
-              }
-            }
-          }
+        } else if (rm.style === "cafe" && (isB002 || /pacific coffee|太平洋咖啡/.test(labelBlob)) && ih >= 150) {
+          ctx.fillStyle = "rgba(185, 28, 28, 0.85)";
+          ctx.fillRect(ix + 6, iy + 2, Math.min(180, iw * 0.42), 5);
         } else if (rm.style === "workshop") {
-          // Subtle workshop corner safety stripes + specialized HKDI/IVE craft props
           ctx.fillStyle = "rgba(250, 204, 21, 0.65)";
           ctx.fillRect(ix, iy, 22, 4);
           ctx.fillRect(ix + iw - 22, iy, 22, 4);
-          const isCeramic = /^LW216/i.test(roomCodeUpper) || /ceramic|kiln|陶藝|窯/.test(labelBlob);
-          const isWatchJewellery =
-            /^LW6M6[56]$/i.test(roomCodeUpper) ||
-            /^LW77[679]$|^LW78[01]$/i.test(roomCodeUpper) ||
-            /watch|jewel|casting|鐘錶|珠寶|鑄造/.test(labelBlob);
-          if (isCeramic) {
-            placeGrid("ceramic_kiln", 132, 114, 108, 92, 3, 2, 6);
-          } else if (isWatchJewellery) {
-            placeGrid("jewellery_bench", 126, 110, 102, 86, 3, 3, 6);
-          } else {
-            placeGrid("workbench", 136, 118, 108, 86, 3, 3, 6);
-          }
-        } else if (rm.style === "office") {
-          const isMeeting = /meeting|conference|會議/.test(labelBlob);
-          const isExec = /principal|head|manager|院長|主任|經理/.test(labelBlob);
-          if (isMeeting) {
-            drawCampusProp("conference_table", ix + iw / 2, iy + ih * 0.54, Math.min(180, iw * 0.78), Math.min(110, ih * 0.74));
-          } else if (iw >= 220 && ih >= 140) {
-            drawCampusProp("office_desk", ix + iw * 0.3, iy + ih * 0.48, 108, 88);
-            drawCampusProp("sofa", ix + iw * 0.72, iy + ih * 0.62, 102, 84);
-            if (iw >= 300) {
-              drawCampusProp("bookshelf", ix + iw * 0.72, iy + 36, 72, 68);
-            }
-          } else if (isExec && iw >= 140) {
-            drawCampusProp("office_desk", ix + iw * 0.34, iy + ih * 0.54, Math.min(96, iw * 0.52), Math.min(76, ih * 0.8));
-            drawCampusProp("bookshelf", ix + iw * 0.76, iy + ih * 0.52, Math.min(64, iw * 0.34), Math.min(70, ih * 0.8));
-          } else {
-            placeGrid("office_desk", 112, 96, 92, 76, 2, 2, 0);
-          }
-        } else if (rm.style === "lab") {
-          const isOptical = roomCodeUpper === "LW214" || /optical|光學/.test(labelBlob);
-          const isAudio = /audio|music|sound|dub|vocal|master|錄音|音訊|音樂/.test(labelBlob);
-          if (isLW332) {
-            // Bespoke LW332 Cloud Innovation Centre (WorldSkills HK Cloud Computing Lab):
-            // Deep cobalt-blue architectural feature wall + WorldSkills HK banner + physical cobalt/cyan acrylic cloud sign + paired cobalt-blue PC pods!
-            const wallBandH = Math.min(78, Math.max(56, ih * 0.35));
-            const wallGrad = ctx.createLinearGradient(rx + 4, ry + headerH + 2, rx + rw - 4, ry + headerH + wallBandH);
-            wallGrad.addColorStop(0, "#0a2266");
-            wallGrad.addColorStop(0.5, "#0f3bff");
-            wallGrad.addColorStop(1, "#0b2265");
-            ctx.fillStyle = wallGrad;
-            ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH);
-            // Glowing cyan backlit strip along the base of the cobalt feature wall
-            ctx.fillStyle = "#00b8e6";
-            ctx.fillRect(rx + 4, ry + headerH + wallBandH, rw - 8, 3);
-            const wallMidY = ry + headerH + 2 + wallBandH / 2;
-            drawCampusProp("lw332_banner", ix + iw * 0.33, wallMidY, Math.min(148, iw * 0.34), Math.min(wallBandH - 4, 82), false);
-            drawCampusProp("lw332_cloud_logo", ix + iw * 0.67, wallMidY, Math.min(136, iw * 0.3), Math.min(wallBandH - 4, 82), false);
-            // Paired cobalt-blue Cloud Innovation PC workstation pods with white cabinets & black monitors
-            placeGrid("lw332_blue_pod", 142, 86, 128, 86, 4, 2, wallBandH + 6);
-          } else if (isC822) {
-            // Bespoke C822 Interactive Media Studio (HKIIT 3D-tour lab):
-            // Glowing 3x3 interactive video wall + 360° VR camera + modern dark-industrial workstations
-            const wallBandH = Math.min(118, Math.max(82, ih * 0.48));
-            ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-            ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH * 0.42);
-            drawCampusProp("c822_videowall", ix + iw / 2, iy + wallBandH * 0.46, Math.min(156, iw * 0.56), Math.min(130, wallBandH), false);
-            placeGrid("pc_desk", 112, 88, 86, 72, 3, 1, wallBandH + 4);
-          } else if (isOptical) {
-            placeGrid("optical_display", 136, 110, 112, 92, 3, 2, 0);
-          } else if (isAudio) {
-            placeGrid("audio_console", 132, 112, 104, 82, 2, 2, 0);
-            if (iw >= 260 && ih >= 220) {
-              drawCampusProp("sofa", ix + iw - 58, iy + ih - 44, 92, 74);
-            }
-          } else {
-            const topOff = ih >= 155 ? 50 : 0;
-            if (topOff > 0) {
-              drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.55), 44, false);
-            }
-            placeGrid("pc_desk", 112, 96, 86, 76, 3, 3, topOff);
-          }
-        } else {
-          // B004 Black-Box Multimedia Entertainment Studio vs Photo/Film vs Fashion vs Architectural Drafting
-          if (isB004) {
-            // Yellow/amber stage-line perimeter tape & warm amber/cyan cyclorama stage glow
-            ctx.strokeStyle = "rgba(245, 158, 11, 0.78)";
-            ctx.lineWidth = 2;
-            ctx.setLineDash([8, 6]);
-            ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
-            ctx.setLineDash([]);
-            const stageGlow = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih * 0.45);
-            stageGlow.addColorStop(0, "rgba(245, 158, 11, 0.24)");
-            stageGlow.addColorStop(0.5, "rgba(56, 189, 248, 0.16)");
-            stageGlow.addColorStop(1, "rgba(168, 85, 247, 0.18)");
-            ctx.fillStyle = stageGlow;
-            ctx.fillRect(ix + 6, iy + 6, iw - 12, Math.min(64, ih * 0.32));
-            drawCampusProp("b004_stage_console", ix + iw * 0.3, iy + ih * 0.52, Math.min(156, iw * 0.34), Math.min(116, ih * 0.62));
-            drawCampusProp("b004_stage_console", ix + iw * 0.68, iy + ih * 0.52, Math.min(156, iw * 0.34), Math.min(116, ih * 0.62));
-            if (iw >= 420) {
-              drawCampusProp("photo_studio", ix + iw * 0.89, iy + ih * 0.56, 86, 86);
-            }
-          } else {
-            const isPhotoFilm =
-              roomCodeUpper === "C005" ||
-              roomCodeUpper === "A005" ||
-              /film|photo|hdtv|攝影|電視/.test(labelBlob);
-            const isFashion = rm.tower === "D" || /fashion|pattern|image|時裝|紙樣/.test(labelBlob);
-            const prop = isPhotoFilm ? "photo_studio" : isFashion ? "fashion_table" : "drafting_table";
-            const topOff = !isPhotoFilm && ih >= 180 && iw >= 200 ? 50 : 0;
-            if (topOff > 0) {
-              drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.48), 44, false);
-            }
-            placeGrid(prop, 134, 118, 102, 92, 3, 3, topOff);
-          }
-        }
-
-        // Lush potted monstera plant tucked in a quiet corner of spacious rooms!
-        if (!isB004 && iw >= 165 && ih >= 130) {
-          drawCampusProp("plant", ix + iw - 24, iy + ih - 28, 44, 52);
-        }
-        ctx.restore();
-      } else if (isWaterOrCourt) {
-        // Sports Facilities: D114 Swimming Pool props, C112 Basketball hoops & scoreboard, LW998 Rooftop Tennis net & umpire chair
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
-        ctx.clip();
-        if (roomCodeUpper === "D114") {
-          drawCampusProp("pool_lifeguard_fence", (rm.col + 1.35) * TILE_SIZE, (rm.row + 1.65) * TILE_SIZE, 82, 86);
-          drawCampusProp("pool_lifeguard_fence", (rm.col + rm.wCols - 1.35) * TILE_SIZE, (rm.row + 1.65) * TILE_SIZE, 82, 86, true, true);
-          drawCampusProp("pool_props", (rm.col + 0.65) * TILE_SIZE, (rm.row + 4.8) * TILE_SIZE, 66, 60);
-          drawCampusProp("pool_props", (rm.col + rm.wCols - 0.65) * TILE_SIZE, (rm.row + 4.8) * TILE_SIZE, 66, 60, true, true);
-          drawCampusProp("pool_props", (rm.col + 4.2) * TILE_SIZE, (rm.row + 1.5) * TILE_SIZE, 72, 62);
-          drawCampusProp("pool_props", (rm.col + rm.wCols - 4.2) * TILE_SIZE, (rm.row + 1.5) * TILE_SIZE, 72, 62);
-        } else if (roomCodeUpper === "C112") {
-          // Center court circle overlay on hardwood floor
-          const courtCx = (rm.col + rm.wCols / 2) * TILE_SIZE;
-          const courtCy = (rm.row + rm.hRows / 2 + 0.5) * TILE_SIZE;
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        } else if (rm.style === "lab" && isLW332) {
+          const wallBandH = Math.min(78, Math.max(56, ih * 0.35));
+          const wallGrad = ctx.createLinearGradient(rx + 4, ry + headerH + 2, rx + rw - 4, ry + headerH + wallBandH);
+          wallGrad.addColorStop(0, "#0a2266");
+          wallGrad.addColorStop(0.5, "#0f3bff");
+          wallGrad.addColorStop(1, "#0b2265");
+          ctx.fillStyle = wallGrad;
+          ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH);
+          ctx.fillStyle = "#00b8e6";
+          ctx.fillRect(rx + 4, ry + headerH + wallBandH, rw - 8, 3);
+        } else if (rm.style === "lab" && isC822) {
+          const wallBandH = Math.min(118, Math.max(82, ih * 0.48));
+          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH * 0.42);
+        } else if (isB004) {
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.78)";
           ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(courtCx, courtCy, 34, 0, Math.PI * 2);
-          ctx.stroke();
-          // Twin baseline basketball hoops with acrylic backboards & LED scoreboards
-          drawCampusProp("basketball_hoop", (rm.col + 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, true);
-          drawCampusProp("basketball_hoop", (rm.col + rm.wCols - 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, false);
-        } else if (roomCodeUpper === "LW998") {
-          // Rooftop tournament tennis net + umpire high chair dynamically locked tile-for-tile to solid "N" net tiles inside LW998!
-          let minNC = Infinity;
-          let maxNC = -Infinity;
-          let netRow = -1;
-          for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
-            for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
-              if (sc.grid[rr] && sc.grid[rr][cc] === "N") {
-                minNC = Math.min(minNC, cc);
-                maxNC = Math.max(maxNC, cc);
-                netRow = rr;
-              }
-            }
-          }
-          if (netRow >= 0 && maxNC >= minNC) {
-            const spanPx = (maxNC - minNC + 1) * TILE_SIZE;
-            const netCx = ((minNC + maxNC + 1) / 2 + 0.12) * TILE_SIZE;
-            const netCy = (netRow + 0.45) * TILE_SIZE;
-            drawCampusProp("tennis_net", netCx, netCy, Math.min(rw - 24, spanPx + 24), Math.min(132, Math.round(spanPx * 0.42)), true, false);
-          } else {
-            const netCx = (rm.col + rm.wCols / 2 + 0.12) * TILE_SIZE;
-            const netCy = (rm.row + rm.hRows / 2) * TILE_SIZE;
-            drawCampusProp("tennis_net", netCx, netCy, Math.min(320, rw - 24), 120, true, false);
-          }
+          ctx.setLineDash([8, 6]);
+          ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
+          ctx.setLineDash([]);
+          const stageGlow = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih * 0.45);
+          stageGlow.addColorStop(0, "rgba(245, 158, 11, 0.24)");
+          stageGlow.addColorStop(0.5, "rgba(56, 189, 248, 0.16)");
+          stageGlow.addColorStop(1, "rgba(168, 85, 247, 0.18)");
+          ctx.fillStyle = stageGlow;
+          ctx.fillRect(ix + 6, iy + 6, iw - 12, Math.min(64, ih * 0.32));
         }
-        ctx.restore();
+      } else if (roomCodeUpper === "C112") {
+        // Center court circle overlay on hardwood basketball floor
+        const courtCx = (rm.col + rm.wCols / 2) * TILE_SIZE;
+        const courtCy = (rm.row + rm.hRows / 2 + 0.5) * TILE_SIZE;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(courtCx, courtCy, 34, 0, Math.PI * 2);
+        ctx.stroke();
       }
+
+      // Render every room furniture sprite directly from room-furniture.js (100% 1-to-1 aligned with solid hitboxes!)
+      for (const item of roomItems) {
+        if (item.spotlight) {
+          const r = item.spotlight.radius || 36;
+          const a = item.spotlight.alpha ?? 0.45;
+          const grad = ctx.createRadialGradient(item.cx, item.cy + 8, Math.max(4, r * 0.12), item.cx, item.cy + 8, r);
+          grad.addColorStop(0, `rgba(254, 240, 138, ${a})`);
+          grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(item.cx, item.cy + 8, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawCampusProp(item.name, item.cx, item.cy, item.maxW, item.maxH, item.withShadow !== false, Boolean(item.flipX));
+      }
+      ctx.restore();
 
       // Sleek compact HKDI architectural doorplate pill anchored in top-left interior corner (NEVER spans across doorways!)
       const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
@@ -7086,6 +6817,22 @@ terraform init && terraform apply -auto-approve`;
       });
     }
 
+    const handleGemmaPillClick = () => {
+      const st = localAi.getStatus();
+      const pct = Math.round(Math.max(0, Math.min(1, Number(st?.progress) || 0)) * 100);
+      const why = String(st?.reason || "").trim();
+      if (st.status === "error" || st.status === "idle") {
+        showDialogue("GEMMA 4 ON-DEVICE", `Starting Gemma 4 E2B on-device load${why ? ` (prev: ${why})` : ""}...`, "./assets/gcp-icons/gemma.svg");
+        localAi.startBackgroundLoad().catch(() => {});
+      } else if (st.status === "ready") {
+        showDialogue("GEMMA 4 ON-DEVICE", "✨ Gemma 4 E2B WebGPU engine is active! Talk to any of the 96 campus NPCs for live in-character AI chat.", "./assets/gcp-icons/gemma.svg", null, "gemma4");
+      } else if (st.status === "loading" || st.status === "checking") {
+        showDialogue("GEMMA 4 ON-DEVICE", `⏳ Loading Gemma 4 E2B (${pct}%) — ${why || "warming up"}. NPCs will upgrade from Campus Dialogue to live Gemma 4 automatically when ready.`, "./assets/gcp-icons/gemma.svg");
+      } else {
+        showDialogue("GEMMA 4 ON-DEVICE", `Gemma 4 E2B requires WebGPU (${why || "unavailable in this browser"}). Smart Campus Dialogue is active for all 96 NPCs.`, "./assets/gcp-icons/gemma.svg");
+      }
+      focusGameCanvas();
+    };
     const retryGemmaLoad = () => {
       const st = localAi.getStatus();
       if (st.status === "error" || st.status === "idle") {
@@ -7093,7 +6840,7 @@ terraform init && terraform apply -auto-approve`;
       }
     };
     const hudGemmaPillEl = document.getElementById("hud-gemma-pill");
-    if (hudGemmaPillEl) hudGemmaPillEl.addEventListener("click", retryGemmaLoad);
+    if (hudGemmaPillEl) hudGemmaPillEl.addEventListener("click", handleGemmaPillClick);
     const webAiStatusEl = document.getElementById("webai-status");
     if (webAiStatusEl) webAiStatusEl.addEventListener("click", retryGemmaLoad);
 
@@ -7442,6 +7189,10 @@ terraform init && terraform apply -auto-approve`;
       refreshDexAndMarks(),
       fetchSceneSpawns(state.currentScene),
     ]);
+    // Always trigger idempotent on-device Gemma 4 E2B warm-up on fresh sign-in, reload, or resumed session
+    setTimeout(() => {
+      localAi.startBackgroundLoad().catch(() => {});
+    }, 800);
     if (showWelcome) {
       showDialogue("TRAINER AUTH", `Signed in as ${formatTrainerHandle(state.trainerEmail)}. Good luck!`);
     }
@@ -7488,6 +7239,7 @@ terraform init && terraform apply -auto-approve`;
     buildOverworldMap();
     bindEvents();
     updateHud();
+    updateWebAiBadge(localAi.getStatus());
     requestAnimationFrame(updateLoop);
     document.getElementById("btn-story").addEventListener("click", openStoryModal);
     document.getElementById("btn-story-skip").addEventListener("click", () => {
@@ -7520,6 +7272,10 @@ terraform init && terraform apply -auto-approve`;
       });
     }
     setLoadingStatus("Connecting to GCP Pocket RPG...");
+    // Kick off on-device Gemma 4 E2B background warm-up unconditionally (never skipped on fresh sign-in!)
+    setTimeout(() => {
+      localAi.startBackgroundLoad().catch(() => {});
+    }, 900);
     await fetchAuthConfig();
     if (state.authConfigError) {
       const banner = document.getElementById("signin-status-banner");
