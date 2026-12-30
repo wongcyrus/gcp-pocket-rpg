@@ -185,11 +185,11 @@
 
       <!-- Bottom Dialogue / Toast + Controls Hint -->
       <div class="overworld-overlay-bottom">
-        <div class="dialogue-box" id="overworld-dialogue">
+        <div class="dialogue-box hidden" id="overworld-dialogue">
           <div class="dialogue-header-row">
             <div class="dialogue-speaker-wrap">
               <img id="dialogue-speaker-icon" class="dialogue-speaker-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
-              <div class="dialogue-speaker" id="dialogue-speaker">PROF. CLOUD</div>
+              <div class="dialogue-speaker" id="dialogue-speaker">CAMPUS GUIDE</div>
               <span id="dialogue-ai-badge" class="dialogue-ai-badge hidden">✨ Gemma 4</span>
             </div>
             <div class="dialogue-header-actions">
@@ -199,13 +199,11 @@
               <button id="btn-close-npc-chat" class="btn-close-mini hidden" type="button" aria-label="End NPC Chat">&times;</button>
             </div>
           </div>
-          <div class="dialogue-text" id="dialogue-text">
-            Welcome to HKDI &amp; IVE (Lee Wai Lee)! Use WASD / Arrows to move (Shift / R to Run), and click NPCs, CloudMon, or rooms to interact.
-          </div>
+          <div class="dialogue-text" id="dialogue-text"></div>
           <div id="npc-chat-log" class="npc-chat-log hidden" aria-live="polite"></div>
           <div id="webai-status" class="webai-status hidden"></div>
           <form id="form-npc-chat" class="npc-chat-form hidden">
-            <input id="input-npc-chat" type="text" placeholder="Chat with Prof. Cloud (Gemma 4 AI when loaded)..." autocomplete="off" />
+            <input id="input-npc-chat" type="text" placeholder="Chat with nearby NPC (Gemma 4 AI when loaded)..." autocomplete="off" />
             <button id="btn-npc-ask" class="btn btn-sm btn-primary" type="submit">Ask</button>
           </form>
         </div>

@@ -1879,6 +1879,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   const elHudTrainer = document.getElementById("hud-trainer");
   const btnConnectGcp = document.getElementById("btn-connect-gcp");
   const btnConnectLabel = document.getElementById("btn-connect-label");
+  const elDialogueBox = document.getElementById("overworld-dialogue");
   const elDialogueSpeaker = document.getElementById("dialogue-speaker");
   const elDialogueText = document.getElementById("dialogue-text");
   const elEncounterFlash = document.getElementById("encounter-flash");
@@ -2293,9 +2294,27 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     openModal("modal-tour3d");
   }
 
+  let dialogueAutoHideTimer = null;
+
+  function hideDialogueBox() {
+    if (dialogueAutoHideTimer) {
+      clearTimeout(dialogueAutoHideTimer);
+      dialogueAutoHideTimer = null;
+    }
+    if (elDialogueBox) elDialogueBox.classList.add("hidden");
+  }
+
   function showDialogue(speaker, text, iconPath = "./assets/gcp-icons/gcp-cloud.svg", tourInfo = null, aiSource = null) {
+    if (dialogueAutoHideTimer) {
+      clearTimeout(dialogueAutoHideTimer);
+      dialogueAutoHideTimer = null;
+    }
+    if (elDialogueBox) elDialogueBox.classList.remove("hidden");
     elDialogueSpeaker.textContent = speaker;
     elDialogueText.textContent = text;
+    if (!state.chattingNpc && elDialogueText) {
+      elDialogueText.classList.remove("hidden");
+    }
     const spIcon = document.getElementById("dialogue-speaker-icon");
     if (spIcon && iconPath) spIcon.src = iconPath;
     const aiBadge = document.getElementById("dialogue-ai-badge");
@@ -2303,6 +2322,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       aiBadge.classList.toggle("hidden", aiSource !== "gemma4");
     }
     setDialogueTour3d(tourInfo);
+    if (!state.chattingNpc) {
+      const durationMs = tourInfo ? 7500 : 5000;
+      dialogueAutoHideTimer = setTimeout(() => {
+        dialogueAutoHideTimer = null;
+        if (!state.chattingNpc && elDialogueBox) {
+          elDialogueBox.classList.add("hidden");
+        }
+      }, durationMs);
+    }
   }
 
   function getRoomAt(col, row, sc = getScene()) {
@@ -5428,6 +5456,7 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("webai-status").classList.add("hidden");
     const logEl = document.getElementById("npc-chat-log");
     if (logEl) logEl.classList.add("hidden");
+    hideDialogueBox();
     const inp = document.getElementById("input-npc-chat");
     if (document.activeElement === inp) inp.blur();
     if (!isAnyModalOpen() && canvas) canvas.focus({ preventScroll: true });
