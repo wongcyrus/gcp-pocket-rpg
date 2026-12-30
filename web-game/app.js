@@ -583,21 +583,29 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const mctx = mm.getContext("2d");
     const sx = mm.width / SCENE_COLS;
     const sy = mm.height / SCENE_ROWS;
+    const colorMap = {
+      "#": "#0f172a", // Atrium void / diagrid
+      "=": "#475569", // Architectural wall
+      ".": "#cbd5e1", // Open plaza / roof terrace
+      ":": "#e2e8f0", // Corridor / Design Boulevard
+      A: "#fde047",   // HKDI Tower A (Yellow)
+      B: "#93c5fd",   // HKDI Tower B (Blue)
+      C: "#86efac",   // HKDI Tower C (Green)
+      D: "#fdba74",   // HKDI Tower D (Peach)
+      L: "#f8fafc",   // IVE (Lee Wai Lee) Wing (White)
+      K: "#38bdf8",   // Skybridge
+      E: "#06b6d4",   // Iconic Sky Escalator (天梯)
+      W: "#0284c7",   // D114 Swimming Pool
+      Q: sc.courtType === "tennis" ? "#0d9488" : "#ea580c", // Tennis / Basketball Court
+      t: "#22c55e",   // Encounter lawn / lab zone
+      G: "#f43f5e",   // Floor transfer gate / lift
+    };
     for (let r = 0; r < SCENE_ROWS; r++) {
       for (let c = 0; c < SCENE_COLS; c++) {
         const ch = sc.grid[r][c];
-        if (ch === "W") mctx.fillStyle = "#0284c7";
-        else if (ch === ":" || ch === "G") mctx.fillStyle = "#d6b88d";
-        else if (ch === "T" || ch === "f") mctx.fillStyle = "#14532d";
-        else if (ch === "t") mctx.fillStyle = "#22c55e";
-        else if (ch === "F") mctx.fillStyle = "#f472b6";
-        else mctx.fillStyle = "#3b9c49";
+        mctx.fillStyle = colorMap[ch] || "#cbd5e1";
         mctx.fillRect(Math.floor(c * sx), Math.floor(r * sy), Math.ceil(sx), Math.ceil(sy));
       }
-    }
-    mctx.fillStyle = "#cbd5e1";
-    for (const b of sc.buildings || []) {
-      mctx.fillRect(Math.floor(b.col * sx), Math.floor(b.row * sy), Math.ceil(b.wCols * sx), Math.ceil(b.hRows * sy));
     }
     minimapTerrainCanvas = mm;
   }
@@ -605,7 +613,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function isWalkableInScene(sc, col, row) {
     if (col < 0 || col >= SCENE_COLS || row < 0 || row >= SCENE_ROWS) return false;
     const ch = sc.grid[row][col];
-    if (ch === "T" || ch === "W" || ch === "f" || ch === "s") return false;
+    if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s") return false;
     for (const b of sc.buildings || []) {
       if (col >= b.col && col < b.col + b.wCols && row >= b.row && row < b.row + b.hRows) {
         return false;
@@ -4089,17 +4097,265 @@ terraform init && terraform apply -auto-approve`;
     requestAnimationFrame(updateLoop);
   }
 
-  function drawFireRedTile(ch, dx, dy) {
-    const e = TILE_SRC_OUT[ch] || TILE_SRC_OUT["."];
-    if (e.base) drawFireRedTile(e.base, dx, dy);
-    const sheet = getImg(`./assets/firered/${e.s}.png`);
-    if (!sheet) {
-      ctx.fillStyle = ch === "W" ? "#0284c7" : ch === ":" || ch === "G" ? "#d6b88d" : "#2e7d32";
-      ctx.fillRect(dx, dy, TILE_SIZE, TILE_SIZE);
+  const CAMPUS_TOWER_STYLES = {
+    A: { fill: "#fef3c7", tileLine: "#fde68a", border: "#d97706", badge: "#b45309", tag: "TOWER A" },
+    B: { fill: "#dbeafe", tileLine: "#bfdbfe", border: "#2563eb", badge: "#1d4ed8", tag: "TOWER B" },
+    C: { fill: "#dcfce7", tileLine: "#bbf7d0", border: "#16a34a", badge: "#15803d", tag: "TOWER C" },
+    D: { fill: "#ffedd5", tileLine: "#fed7aa", border: "#ea580c", badge: "#c2410c", tag: "TOWER D" },
+    L: { fill: "#f1f5f9", tileLine: "#e2e8f0", border: "#475569", badge: "#334155", tag: "IVE (LWL)" },
+  };
+
+  function drawCampusTile(ch, c, r, sc) {
+    const dx = c * TILE_SIZE;
+    const dy = r * TILE_SIZE;
+    const S = TILE_SIZE;
+
+    if (ch === "#") {
+      // Coldefy "Floating White Sheet" atrium void with white diagonal steel diagrid (斜交鋼桁架)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(dx + S, dy + S);
+      ctx.moveTo(dx + S, dy);
+      ctx.lineTo(dx, dy + S);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
       return;
     }
-    const dh = Math.round((e.h / 32) * TILE_SIZE);
-    ctx.drawImage(sheet, e.x, e.y, e.w, e.h, dx, dy + TILE_SIZE - dh, TILE_SIZE, dh);
+
+    if (ch === "=") {
+      // Clean 2.5D architectural glass & white concrete wall
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(dx + 2, dy + 2, S - 4, S - 10);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(dx + 2, dy + S - 8, S - 4, 6);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      return;
+    }
+
+    if (CAMPUS_TOWER_STYLES[ch]) {
+      const st = CAMPUS_TOWER_STYLES[ch];
+      ctx.fillStyle = st.fill;
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = st.tileLine;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      return;
+    }
+
+    if (ch === ":" || ch === "G") {
+      // Polished terrazzo Design Boulevard / interior corridor
+      ctx.fillStyle = (c + r) % 2 === 0 ? "#e2e8f0" : "#dbe3ed";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      return;
+    }
+
+    if (ch === ".") {
+      // Open-air concrete campus plaza / rooftop deck
+      ctx.fillStyle = (c + r) % 2 === 0 ? "#cbd5e1" : "#c4d0df";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = "rgba(100, 116, 139, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      return;
+    }
+
+    if (ch === "K") {
+      // Glass & Steel Skybridge (天橋)
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy + 4);
+      ctx.lineTo(dx + S, dy + 4);
+      ctx.moveTo(dx, dy + S - 4);
+      ctx.lineTo(dx + S, dy + S - 4);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(dx + S / 2, dy + 4);
+      ctx.lineTo(dx + S / 2, dy + S - 4);
+      ctx.stroke();
+      return;
+    }
+
+    if (ch === "E") {
+      // Iconic diagonal Sky Escalator (全港最長室外天梯) with moving metallic steps
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(dx, dy, S, S);
+      const shift = Math.floor((state.tick * 0.45) % 8);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(dx, dy, S, 4);
+      ctx.fillRect(dx, dy + S - 4, S, 4);
+      for (let off = -8; off < S; off += 8) {
+        const yStep = dy + 5 + ((off + shift + 64) % (S - 10));
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(dx + 3, yStep, S - 6, 3);
+      }
+      return;
+    }
+
+    if (ch === "W") {
+      // D114 Indoor Swimming Pool with lane ropes & shimmer
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(dx, dy, S, S);
+      const shimmer = Math.sin(state.tick * 0.08 + c * 0.7 + r * 0.9) * 0.12 + 0.18;
+      ctx.fillStyle = `rgba(125, 211, 252, ${shimmer.toFixed(2)})`;
+      ctx.fillRect(dx + 4, dy + 6, S - 8, 6);
+      ctx.fillRect(dx + 10, dy + 28, S - 16, 5);
+      // Floating red/white swim lane line on alternating rows
+      if (r % 2 === 1) {
+        ctx.strokeStyle = c % 2 === 0 ? "#ef4444" : "#f8fafc";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy + S / 2);
+        ctx.lineTo(dx + S, dy + S / 2);
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (ch === "Q") {
+      // Sports Court: C112 Basketball (hardwood) or LW998 Rooftop Tennis (tournament blue-green)
+      const isTennis = sc.courtType === "tennis";
+      ctx.fillStyle = isTennis ? "#0f766e" : "#c2783c";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 2;
+      if (isTennis) {
+        if (c === 38 || c === 45) {
+          ctx.beginPath();
+          ctx.moveTo(c === 38 ? dx + 4 : dx + S - 4, dy);
+          ctx.lineTo(c === 38 ? dx + 4 : dx + S - 4, dy + S);
+          ctx.stroke();
+        }
+        if (r === 12) {
+          // Center tennis net
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(dx, dy + S / 2 - 2, S, 4);
+        }
+      } else {
+        if (r === 27 || r === 33) {
+          ctx.beginPath();
+          ctx.moveTo(dx, r === 27 ? dy + 4 : dy + S - 4);
+          ctx.lineTo(dx + S, r === 27 ? dy + 4 : dy + S - 4);
+          ctx.stroke();
+        }
+        if (c === 27) {
+          ctx.beginPath();
+          ctx.moveTo(dx + S / 2, dy);
+          ctx.lineTo(dx + S / 2, dy + S);
+          ctx.stroke();
+        }
+      }
+      return;
+    }
+
+    if (ch === "t") {
+      // Encounter Zone: landscaped green campus lawn / glowing tech-lab study carpet
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
+      ctx.fillStyle = isOutdoor ? "#4ade80" : "#bae6fd";
+      ctx.fillRect(dx, dy, S, S);
+      ctx.fillStyle = isOutdoor ? "#22c55e" : "#7dd3fc";
+      ctx.fillRect(dx + 6, dy + 8, 12, 8);
+      ctx.fillRect(dx + 26, dy + 26, 14, 9);
+      ctx.strokeStyle = isOutdoor ? "rgba(21, 128, 61, 0.25)" : "rgba(2, 132, 199, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+      return;
+    }
+
+    // Fallback
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(dx, dy, S, S);
+  }
+
+  function drawCampusRooms(sc) {
+    for (const rm of sc.rooms || []) {
+      const st = CAMPUS_TOWER_STYLES[rm.tower] || CAMPUS_TOWER_STYLES.L;
+      const rx = rm.col * TILE_SIZE;
+      const ry = rm.row * TILE_SIZE;
+      const rw = rm.wCols * TILE_SIZE;
+      const rh = rm.hRows * TILE_SIZE;
+
+      ctx.save();
+      // Subtle translucent architectural zone card with crisp colored accent frame
+      ctx.fillStyle = st.fill;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = st.border;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rx + 4, ry + 4, rw - 8, rh - 8);
+
+      // Architectural interior furniture motifs (readable at a glance!)
+      ctx.fillStyle = "rgba(30, 41, 59, 0.16)";
+      if (rm.style === "server") {
+        // B817 Server Racks with tiny green/cyan status LEDs
+        const cols = Math.max(2, Math.floor((rw - 36) / 42));
+        for (let i = 0; i < cols; i++) {
+          const sx = rx + 20 + i * 42;
+          const sy = ry + 42;
+          const sh = Math.max(26, rh - 62);
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(sx, sy, 26, sh);
+          const blink = (Math.floor(state.tick / 20) + i) % 2 === 0;
+          ctx.fillStyle = blink ? "#22c55e" : "#38bdf8";
+          ctx.fillRect(sx + 5, sy + 6, 5, 4);
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(sx + 13, sy + 6, 8, 4);
+        }
+      } else if (rm.style === "library") {
+        // D724 LRC Bookshelves
+        const rows = Math.max(2, Math.floor((rh - 52) / 30));
+        for (let i = 0; i < rows; i++) {
+          ctx.fillStyle = "rgba(180, 83, 9, 0.28)";
+          ctx.fillRect(rx + 18, ry + 44 + i * 30, rw - 36, 14);
+        }
+      } else if (rm.style === "auditorium" || rm.style === "lecture") {
+        // Tiered lecture / auditorium seating rows
+        const rows = Math.max(2, Math.floor((rh - 56) / 26));
+        for (let i = 0; i < rows; i++) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+          ctx.fillRect(rx + 22, ry + 44 + i * 26, rw - 44, 10);
+        }
+      } else if (rm.style === "lab" || rm.style === "studio") {
+        // Workstation desks
+        const cols = Math.max(2, Math.floor((rw - 36) / 52));
+        for (let i = 0; i < cols; i++) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.15)";
+          ctx.fillRect(rx + 20 + i * 52, ry + 46, 36, 18);
+        }
+      }
+
+      // Top architectural header ribbon with Tower badge + Room Code + Bilingual Title
+      ctx.fillStyle = st.badge;
+      ctx.fillRect(rx + 4, ry + 4, rw - 8, 28);
+      const bIcon = rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
+      if (bIcon) {
+        ctx.drawImage(bIcon, rx + 10, ry + 8, 20, 20);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "left";
+      const headerText = `${rm.code} · ${rm.title}`;
+      ctx.fillText(headerText, rx + (bIcon ? 36 : 12), ry + 22, rw - (bIcon ? 46 : 22));
+      ctx.restore();
+    }
   }
 
   function drawWorld() {
@@ -4122,75 +4378,27 @@ terraform init && terraform apply -auto-approve`;
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE) - 1);
     const endRow = Math.min(MAP_ROWS - 1, Math.ceil((camY + H) / TILE_SIZE) + 2);
 
-    // 1. Base ground & non-tall tiles
-    const signpostBadgeImg = getImg("./assets/gcp-icons/gcp-cloud.svg");
+    // 1. Authentic HKDI & IVE (Lee Wai Lee) architectural floorplan tiles
     for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
-        const ch = sc.grid[r][c];
-        drawFireRedTile(ch === "T" ? "." : ch, c * TILE_SIZE, r * TILE_SIZE);
-        if (ch === "s" && signpostBadgeImg) {
-          ctx.drawImage(signpostBadgeImg, c * TILE_SIZE + 9, r * TILE_SIZE - 4, 14, 14);
-        }
+        drawCampusTile(sc.grid[r][c], c, r, sc);
       }
     }
 
-    // 2. Building stamps (house, center, mart)
-    for (const b of sc.buildings || []) {
-      const bImg = getImg(`./assets/firered/${b.img}.png`);
-      const body = BUILDING_BODY[b.img];
-      if (bImg && body) {
-        const dw = b.wCols * TILE_SIZE;
-        const dh = b.hRows * TILE_SIZE;
-        ctx.drawImage(
-          bImg,
-          body.x,
-          body.y,
-          body.w,
-          body.h,
-          b.col * TILE_SIZE,
-          b.row * TILE_SIZE,
-          dw,
-          dh
-        );
-      }
+    // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
+    drawCampusRooms(sc);
 
-      if (b.label) {
-        const bx = b.col * TILE_SIZE + (b.wCols * TILE_SIZE) / 2;
-        const by = b.row * TILE_SIZE - 12;
-        const iconName = b.gcpIcon || "gcp-cloud";
-        const bIcon = getImg(`./assets/gcp-icons/${iconName}.svg`);
-        ctx.save();
-        ctx.font = "bold 10px Inter, sans-serif";
-        const tw = ctx.measureText(b.label).width;
-        const pillW = tw + (bIcon ? 34 : 14);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = "rgba(66, 133, 244, 0.8)";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.roundRect(bx - pillW / 2, by - 12, pillW, 24, 12);
-        ctx.fill();
-        ctx.stroke();
-        if (bIcon) {
-          ctx.drawImage(bIcon, bx - pillW / 2 + 4, by - 11, 22, 22);
-        }
-        ctx.fillStyle = "#f8fafc";
-        ctx.textAlign = "left";
-        ctx.fillText(b.label, bx - pillW / 2 + (bIcon ? 28 : 7), by + 3.5);
-        ctx.restore();
-      }
-    }
-
-    // 3. Gate route arches & labels (VPC Peering Gate Portals)
+    // 3. Floor Transfer Portals (Lifts 電梯 & Sky Escalator 天梯)
     const pulse = (Math.sin(state.tick * 0.08) + 1) * 0.5;
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
       const gw = gate.w * TILE_SIZE;
       const gh = gate.h * TILE_SIZE;
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + pulse * 0.2})`;
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.22 + pulse * 0.22})`;
       ctx.fillRect(gx, gy, gw, gh);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
 
       // 4-color Google Cloud chevron bar across gate
@@ -4207,15 +4415,15 @@ terraform init && terraform apply -auto-approve`;
       const gIcon = targetMeta ? getImg(targetMeta.icon) : null;
       ctx.font = "bold 11px Inter, sans-serif";
       const labelW = ctx.measureText(gate.label).width;
-      const bannerW = Math.max(144, labelW + (gIcon ? 28 : 14));
-      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 19);
+      const bannerW = Math.max(150, labelW + (gIcon ? 30 : 16));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 20);
       if (gIcon) {
-        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 14, 14);
+        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 15, 15);
       }
       ctx.textAlign = "center";
       ctx.fillStyle = "#7dd3fc";
-      ctx.fillText(gate.label, lx + (gIcon ? 8 : 0), ly + 3);
+      ctx.fillText(gate.label, lx + (gIcon ? 8 : 0), ly + 3.5);
     }
 
     // 4. CloudStops & Roaming Wild CloudMon / Bosses
@@ -4243,27 +4451,18 @@ terraform init && terraform apply -auto-approve`;
       "YOU"
     );
 
-    // 7. Tall 2.5D Trees drawn after actors so player walks behind tree tops
-    for (let r = startRow; r <= endRow; r++) {
-      for (let c = startCol; c <= endCol; c++) {
-        if (sc.grid[r][c] === "T") {
-          drawFireRedTile("T", c * TILE_SIZE, r * TILE_SIZE);
-        }
-      }
-    }
-
-    // 8. Click-to-move target marker ring
+    // 7. Click-to-move target marker ring
     if (state.clickTarget) {
       const pulse = (Math.sin(state.tick * 0.16) + 1) / 2;
       const tx = (state.clickTarget.col + 0.5) * TILE_SIZE;
       const ty = (state.clickTarget.row + 0.5) * TILE_SIZE;
       ctx.save();
-      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + pulse * 0.45})`;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(14, 165, 233, ${0.55 + pulse * 0.4})`;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(tx, ty, 10 + pulse * 5, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.15 + pulse * 0.15})`;
+      ctx.fillStyle = `rgba(14, 165, 233, ${0.18 + pulse * 0.16})`;
       ctx.beginPath();
       ctx.arc(tx, ty, 6 + pulse * 2, 0, Math.PI * 2);
       ctx.fill();

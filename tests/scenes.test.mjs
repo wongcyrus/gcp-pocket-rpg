@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS } from "../web-game/scenes.js";
+
+const BLOCKED = new Set(["#", "=", "T", "W", "f", "s"]);
+
+function isWalkable(sc, c, r) {
+  if (c < 0 || c >= SCENE_COLS || r < 0 || r >= SCENE_ROWS) return false;
+  return !BLOCKED.has(sc.grid[r][c]);
+}
+
+function reachableFrom(sc, startCol, startRow) {
+  const seen = new Set();
+  const key = (c, r) => `${c},${r}`;
+  if (!isWalkable(sc, startCol, startRow)) return seen;
+  const q = [[startCol, startRow]];
+  seen.add(key(startCol, startRow));
+  while (q.length > 0) {
+    const [c, r] = q.shift();
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc;
+      const nr = r + dr;
+      const k = key(nc, nr);
+      if (!seen.has(k) && isWalkable(sc, nc, nr)) {
+        seen.add(k);
+        q.push([nc, nr]);
+      }
+    }
+  }
+  return seen;
+}
+
+test("all 6 HKDI & IVE (LWL) campus scenes have valid 50x38 grids and full BFS reachability", () => {
+  assert.equal(SCENE_ORDER.length, 6);
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    assert.ok(sc, `Missing scene ${sid}`);
+    assert.equal(sc.grid.length, SCENE_ROWS, `${sid}: row count`);
+    for (let r = 0; r < SCENE_ROWS; r++) {
+      assert.equal(sc.grid[r].length, SCENE_COLS, `${sid}: col count at row ${r}`);
+    }
+    assert.ok(isWalkable(sc, sc.spawn.col, sc.spawn.row), `${sid}: spawn must be walkable`);
+    const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
+    assert.ok(seen.size >= 250, `${sid}: expected >=250 walkable tiles reachable, got ${seen.size}`);
+
+    // Verify CloudStop, NPC, and all landmarks are reachable
+    assert.ok(
+      seen.has(`${sc.cloudStop.col},${sc.cloudStop.row}`),
+      `${sid}: cloudStop (${sc.cloudStop.col},${sc.cloudStop.row}) unreachable`
+    );
+    assert.ok(
+      seen.has(`${sc.npc.col},${sc.npc.row}`),
+      `${sid}: npc (${sc.npc.col},${sc.npc.row}) unreachable`
+    );
+    for (const lm of sc.gcpLandmarks || []) {
+      assert.ok(
+        seen.has(`${lm.col},${lm.row}`),
+        `${sid}: landmark ${lm.id} (${lm.col},${lm.row}) unreachable`
+      );
+    }
+
+    // Verify every gate tile is reachable AND its destination tile is walkable in target scene
+    for (const gate of sc.gates || []) {
+      let anyReachable = false;
+      for (let r = gate.row; r < gate.row + gate.h; r++) {
+        for (let c = gate.col; c < gate.col + gate.w; c++) {
+          if (seen.has(`${c},${r}`)) anyReachable = true;
+        }
+      }
+      assert.ok(anyReachable, `${sid}: gate '${gate.label}' is unreachable from spawn`);
+      const targetSc = SCENES[gate.targetScene];
+      assert.ok(targetSc, `${sid}: unknown targetScene ${gate.targetScene}`);
+      assert.ok(
+        isWalkable(targetSc, gate.targetCol, gate.targetRow),
+        `${sid} -> ${gate.targetScene}: target (${gate.targetCol},${gate.targetRow}) is blocked!`
+      );
+    }
+  }
+});
