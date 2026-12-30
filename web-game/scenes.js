@@ -34,8 +34,12 @@ function stampRoom(g, c1, r1, c2, r2, floorCh, doors = []) {
   }
 }
 
+function sanitizeTour3dUrl(url) {
+  return typeof url === "string" && /^https:\/\/[^\s]+$/.test(url.trim()) ? url.trim() : null;
+}
+
 // Stamp a real walled room with doorway(s) AND register its architectural room plaque
-function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "studio", gcpIcon = "gcp-cloud", doors = [], studyZone = false, floorOverride = null }) {
+function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "studio", gcpIcon = "gcp-cloud", doors = [], studyZone = false, floorOverride = null, tour3dUrl = null, tour3dUrlTc = null, tour3dEmbeddable = false }) {
   const floorCh = floorOverride || tower;
   stampRoom(g, c1, r1, c2, r2, floorCh, doors);
   const wCols = c2 - c1 - 1;
@@ -44,7 +48,9 @@ function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "s
     fillRect(g, c1 + 2, r1 + 2, c2 - 2, r2 - 2, "t");
   }
   if (wCols > 0 && hRows > 0) {
-    rooms.push({
+    const safeTourUrl = sanitizeTour3dUrl(tour3dUrl);
+    const safeTourUrlTc = sanitizeTour3dUrl(tour3dUrlTc);
+    const roomObj = {
       col: c1 + 1,
       row: r1 + 1,
       wCols,
@@ -54,7 +60,13 @@ function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "s
       title,
       style,
       gcpIcon,
-    });
+    };
+    if (safeTourUrl) {
+      roomObj.tour3dUrl = safeTourUrl;
+      if (safeTourUrlTc) roomObj.tour3dUrlTc = safeTourUrlTc;
+      roomObj.tour3dEmbeddable = Boolean(tour3dEmbeddable);
+    }
+    rooms.push(roomObj);
   }
 }
 
@@ -180,6 +192,7 @@ function buildIveWingScene({
   westRooms,
   eastRooms,
   landmark,
+  extraLandmarks = [],
   npc,
 }) {
   const g = createVoidGrid("#");
@@ -196,6 +209,9 @@ function buildIveWingScene({
       tower: "L", code: r.code, title: r.title || "", style: r.style || "lab", gcpIcon: r.gcpIcon || "storage",
       doors: [{ c1: 36, r1: Math.max(r.r1 + 1, midR - 1), c2: 36, r2: Math.min(r.r2 - 1, midR + 1) }],
       studyZone: Boolean(r.studyZone),
+      tour3dUrl: r.tour3dUrl || null,
+      tour3dUrlTc: r.tour3dUrlTc || null,
+      tour3dEmbeddable: Boolean(r.tour3dEmbeddable),
     });
   }
   // Stamp exact East column rooms (doors open West into col 39 corridor)
@@ -206,6 +222,9 @@ function buildIveWingScene({
       tower: "L", code: r.code, title: r.title || "", style: r.style || "lab", gcpIcon: r.gcpIcon || "vpc",
       doors: [{ c1: 39, r1: Math.max(r.r1 + 1, midR - 1), c2: 39, r2: Math.min(r.r2 - 1, midR + 1) }],
       studyZone: Boolean(r.studyZone),
+      tour3dUrl: r.tour3dUrl || null,
+      tour3dUrlTc: r.tour3dUrlTc || null,
+      tour3dEmbeddable: Boolean(r.tour3dEmbeddable),
     });
   }
 
@@ -235,7 +254,7 @@ function buildIveWingScene({
     gates,
     spawn: { col: 37, row: 26 },
     cloudStop: { id: `stop-${id}`, name: `${floorLabel} Lift Stop 補給站`, col: 37, row: 19 },
-    gcpLandmarks: [{ ...landmark, col: 38, row: 24 }],
+    gcpLandmarks: [{ ...landmark, col: 38, row: 24 }, ...extraLandmarks],
     npc: { ...npc, col: 38, row: 30 },
   };
 }
@@ -270,7 +289,15 @@ function buildCampusGF() {
   fillRect(g, 22, 14, 29, 22, ":");
 
   // --- Tower B (NE): B004, B003, B002, B001 ---
-  addRoom(g, rooms, { c1: 34, r1: 2, c2: 47, r2: 9, tower: "B", code: "B004", title: "Film & TV Studio", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 39, r1: 9, c2: 42, r2: 9 }] });
+  addRoom(g, rooms, {
+    c1: 34, r1: 2, c2: 47, r2: 9, tower: "B", code: "B004",
+    title: "Multimedia Entertainment Studio 多媒體娛樂工作室",
+    style: "studio", gcpIcon: "run", studyZone: true,
+    doors: [{ c1: 39, r1: 9, c2: 42, r2: 9 }],
+    tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_MultimediaEntertainmentStudio/",
+    tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_MultimediaEntertainmentStudio/",
+    tour3dEmbeddable: true,
+  });
   addRoom(g, rooms, { c1: 41, r1: 9, c2: 47, r2: 16, tower: "B", code: "B003", title: "Digital Output", style: "lab", gcpIcon: "storage", doors: [{ c1: 41, r1: 12, c2: 41, r2: 13 }] });
   addRoom(g, rooms, { c1: 34, r1: 16, c2: 47, r2: 22, tower: "B", code: "B002", title: "Cafeteria 飯堂", style: "cafe", gcpIcon: "iam", studyZone: true, doors: [{ c1: 38, r1: 22, c2: 42, r2: 22 }] });
   addRoom(g, rooms, { c1: 30, r1: 12, c2: 37, r2: 22, tower: "B", code: "B001", title: "Secretariat 服務處", style: "office", gcpIcon: "iam", doors: [{ c1: 32, r1: 22, c2: 35, r2: 22 }, { c1: 37, r1: 14, c2: 37, r2: 15 }] });
@@ -334,6 +361,14 @@ function buildCampusGF() {
       { id: "lm-gallery", col: 18, row: 32, svc: "gemma", label: "D001 HKDI Gallery · 知專展館", note: "HKDI Gallery (D001) & d-mart (D002)." },
       { id: "lm-escalator", col: 15, row: 26, svc: "workflows", label: "Sky Escalator · 60m 天梯", note: "60m diagonal Sky Escalator from G/F Plaza straight to 1/F & 7/F!" },
       { id: "lm-lw007", col: 69, row: 25, svc: "iam", label: "LW007 Food+ & LW004 Secretariat", note: "IVE (Lee Wai Lee) Ground Wing: LW001–LW007." },
+      {
+        id: "lm-b004", col: 40, row: 7, roomCode: "B004", svc: "run",
+        label: "B004 Multimedia Entertainment Studio · 多媒體娛樂工作室",
+        note: "HKIIT Multimedia Entertainment Studio (B004 · 多媒體娛樂工作室) — black-box theatre studio with stage lighting boards, digital audio mixing consoles, surround sound & intelligent moving-head stage rigs.",
+        tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_MultimediaEntertainmentStudio/",
+        tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_MultimediaEntertainmentStudio/",
+        tour3dEmbeddable: true,
+      },
     ],
     npc: {
       name: "PROF. CLOUD", sprite: "./assets/firered/characters/prof.png", col: 29, row: 26,
@@ -656,7 +691,7 @@ function buildLW3() {
   return buildIveWingScene({
     id: "harbor", apiScene: "harbor", floorLabel: "LW3",
     name: "3/F IVE LWL · 李惠利三樓", accent: "#0ea5e9",
-    headerText: "IVE (LWL) · 3/F (LW322–326 · LW329–332 電腦室 · LW333 MIT · LW334 LC)",
+    headerText: "IVE (LWL) / HKIIT · 3/F (LW322–326 · LW329–331 · LW332 雲端創新應用中心 · LW333 MIT · LW334 LC)",
     upScene: "lw4", upLabel: "▲ IVE LIFT · LW4 四樓",
     downScene: "floor_2f", downLabel: "▼ IVE LIFT · LW2 二樓", downCol: 53, downRow: 25,
     westRooms: [
@@ -671,11 +706,28 @@ function buildLW3() {
       { r1: 4, r2: 11, code: "LW329", title: "Computer Lab", style: "lab", gcpIcon: "vpc" },
       { r1: 11, r2: 18, code: "LW330", title: "Computer Lab", style: "lab", gcpIcon: "storage", studyZone: true },
       { r1: 18, r2: 25, code: "LW331", title: "Computer Lab", style: "lab", gcpIcon: "nat" },
-      { r1: 25, r2: 32, code: "LW332", title: "Computer Lab", style: "lab", gcpIcon: "vpc" },
+      {
+        r1: 25, r2: 32, code: "LW332",
+        title: "Cloud Innovation Centre 雲端創新應用中心",
+        style: "lab", gcpIcon: "gcp-cloud",
+        tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_CloudInnovationCentre/",
+        tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_CloudInnovationCentre/",
+        tour3dEmbeddable: true,
+      },
       { r1: 38, r2: 49, code: "LW333", title: "MIT Dept Office 資訊科技", style: "office", gcpIcon: "gke", studyZone: true },
     ],
-    landmark: { id: "lm-lw3-1", svc: "storage", label: "LW322–334 · MIT & 電腦室", note: "All 11 individual rooms on IVE (LWL) 3/F: LW322–326, LW329–332, LW333 MIT, LW334 LC." },
-    npc: { name: "ENGINEER KAI", sprite: "./assets/firered/characters/hiker.png", dialogue: "李惠利三樓 (LW3) 齊晒全部 11 間房：左邊 LW322–326 同 LW334 語文中心，右邊 LW329–332 同 LW333 MIT 辦公室！" },
+    landmark: { id: "lm-lw3-1", svc: "storage", label: "LW322–334 · HKIIT 雲端創新應用中心 & MIT", note: "All 11 individual rooms on IVE (LWL) / HKIIT 3/F: LW322–326, LW329–331, LW332 Cloud Innovation Centre (雲端創新應用中心), LW333 MIT, LW334 LC." },
+    extraLandmarks: [
+      {
+        id: "lm-lw332", col: 42, row: 28, roomCode: "LW332", svc: "gcp-cloud",
+        label: "LW332 Cloud Innovation Centre · 雲端創新應用中心",
+        note: "HKIIT Cloud Innovation Centre (LW332 · 雲端創新應用中心) — WorldSkills HK Cloud Computing Lab featuring cobalt-blue workstation pods, Blade Servers, VMware Workstations, Network Routers, Switches & Firewalls.",
+        tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_CloudInnovationCentre/",
+        tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_CloudInnovationCentre/",
+        tour3dEmbeddable: true,
+      },
+    ],
+    npc: { name: "ENGINEER KAI", sprite: "./assets/firered/characters/hiker.png", dialogue: "李惠利三樓 (LW3) 齊晒全部 11 間房！右邊 LW332 係 HKIIT 雲端創新應用中心（Cloud Innovation Centre，世界技能大賽香港代表選拔賽雲端運算訓練場地），行入去就可以開啟 360° 實景參觀！" },
   });
 }
 
@@ -1214,7 +1266,15 @@ function buildCampus8F() {
 
   // --- Tower C Core: C820, C822 + Bottom C819 HKDI Staff/Principal ---
   addRoom(g, rooms, { c1: 38, r1: 30, c2: 46, r2: 36, tower: "C", code: "C820", title: "Total Model", style: "studio", gcpIcon: "run", doors: [{ c1: 38, r1: 32, c2: 38, r2: 34 }] });
-  addRoom(g, rooms, { c1: 38, r1: 36, c2: 46, r2: 43, tower: "C", code: "C822", title: "Interactive", style: "lab", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 38, r1: 39, c2: 38, r2: 41 }] });
+  addRoom(g, rooms, {
+    c1: 38, r1: 36, c2: 46, r2: 43, tower: "C", code: "C822",
+    title: "Interactive Media Studio 互動媒體工作室",
+    style: "lab", gcpIcon: "pubsub", studyZone: true,
+    doors: [{ c1: 38, r1: 39, c2: 38, r2: 41 }],
+    tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_InteractiveMediaStudio/",
+    tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_InteractiveMediaStudio/",
+    tour3dEmbeddable: true,
+  });
   addRoom(g, rooms, { c1: 10, r1: 46, c2: 48, r2: 50, tower: "C", code: "C819", title: "HKDI Principal & Staff Office 院長及教職員", style: "office", gcpIcon: "run", doors: [{ c1: 25, r1: 46, c2: 30, r2: 46 }] });
 
   // --- 8/F Link-Bridge + IVE (LWL) 8/F MIT Wing: LW883–LW897 ---
@@ -1254,6 +1314,14 @@ function buildCampus8F() {
       { id: "lm-b817", col: 25, row: 20, svc: "run", label: "B817 Server & B818 FM200", note: "HKDI Tower B Central Server Room (B817) & FM 200 Room (B818)." },
       { id: "lm-mit-hq", col: 64, row: 32, svc: "gke", label: "LW896–897 MIT HQ · 資訊科技系", note: "IVE LWL 8/F MIT Dept Staff HQ across the 8/F Link-Bridge." },
       { id: "lm-d829", col: 21, row: 44, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive & C819 HKDI Principal." },
+      {
+        id: "lm-c822", col: 41, row: 40, roomCode: "C822", svc: "pubsub",
+        label: "C822 Interactive Media Studio · 互動媒體工作室",
+        note: "HKIIT Interactive Media Studio (C822 · 互動媒體工作室) — featuring an interactive 3×3 video wall system, live broadcasting production setup, cinematic VR camera & 3D/Unity workstations.",
+        tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_InteractiveMediaStudio/",
+        tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_InteractiveMediaStudio/",
+        tour3dEmbeddable: true,
+      },
     ],
     npc: {
       name: "LEADER SORA", sprite: "./assets/firered/characters/leader.png", col: 38, row: 26,

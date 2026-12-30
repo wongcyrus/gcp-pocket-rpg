@@ -185,6 +185,9 @@
               <div class="dialogue-speaker" id="dialogue-speaker">PROF. CLOUD</div>
             </div>
             <div class="dialogue-header-actions">
+              <button id="btn-dialogue-tour3d" class="btn btn-sm btn-tour3d hidden" type="button">
+                🔭 3D Real Lab Tour · 3D 實景參觀
+              </button>
               <button id="btn-close-npc-chat" class="btn-close-mini hidden" type="button" aria-label="End NPC Chat">&times;</button>
             </div>
           </div>
@@ -676,6 +679,59 @@
         <div class="champion-footer no-print">
           <button id="btn-print-champion" class="btn btn-primary" type="button">🖨 Print / Save Certificate</button>
           <button id="btn-close-champion" class="btn btn-secondary" type="button">Continue Exploring</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: 3D Real Lab Tour · 3D 實景參觀 -->
+  <div id="modal-tour3d" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tour3d-title">
+    <div class="modal-card modal-tour3d-card">
+      <div class="gcp-top-stripe" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <div class="tour3d-kicker">🔭 3D REAL LAB TOUR · 3D 實景參觀</div>
+          <h2 id="tour3d-title">HKIIT Lee Wai Lee Lab</h2>
+          <p class="modal-sub" id="tour3d-subtitle"></p>
+        </div>
+        <div class="tour3d-header-actions">
+          <div id="tour3d-lang-toggle" class="tour3d-lang-toggle hidden" role="group" aria-label="3D Tour Language">
+            <button id="btn-tour3d-lang-en" class="btn btn-sm tour3d-lang-btn active" type="button">EN</button>
+            <button id="btn-tour3d-lang-tc" class="btn btn-sm tour3d-lang-btn" type="button">繁中</button>
+          </div>
+          <a id="btn-tour3d-external" class="btn btn-sm btn-primary" href="#" target="_blank" rel="noopener noreferrer">
+            Open Fullscreen 3D Tour ↗
+          </a>
+          <button class="btn-close" data-close="modal-tour3d" type="button" aria-label="Close 3D Tour">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body tour3d-body">
+        <div id="tour3d-frame-wrap" class="tour3d-frame-wrap">
+          <iframe
+            id="tour3d-iframe"
+            class="tour3d-iframe"
+            title="3D Real Lab Virtual Tour"
+            allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer"
+            allowfullscreen
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
+        </div>
+        <div id="tour3d-fallback" class="tour3d-fallback hidden">
+          <div class="tour3d-fallback-icon">🔭</div>
+          <h3 id="tour3d-fallback-title">Interactive 3D Virtual Lab Tour</h3>
+          <p id="tour3d-fallback-desc">
+            Explore the real HKIIT (Lee Wai Lee) facility in interactive 360° / 3D space.
+          </p>
+          <a id="btn-tour3d-fallback-open" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">
+            Open Fullscreen 3D Tour ↗
+          </a>
+        </div>
+        <div class="tour3d-footer">
+          <span class="tour3d-url-hint" id="tour3d-url-hint"></span>
+          <a id="btn-tour3d-footer-open" class="btn btn-sm btn-accent" href="#" target="_blank" rel="noopener noreferrer">
+            Open Fullscreen 3D Tour ↗
+          </a>
         </div>
       </div>
     </div>

@@ -122,18 +122,54 @@ test("all scene NPC sprites and GCP icons reference existing files on disk (zero
       }
     }
   }
-  // Verify all 24 handcrafted campus interior & lift/escalator sprites exist on disk (zero 404s)
-  const campusProps = [
-    "pc_desk", "audio_console", "server_rack", "fm200",
-    "drafting_table", "fashion_table", "workbench", "whiteboard",
-    "bookshelf", "study_table", "office_desk", "sofa",
-    "cafe_table", "vending", "pedestal", "plant",
-    "treadmill", "cinema_seats", "bbq_grill", "conference_table",
-    "escalator", "elevator_doors", "reception_desk", "gym_weights",
-  ];
-  for (const name of campusProps) {
+  // Verify EVERY sprite in assets/campus-sprites/ and EVERY tile in assets/campus-tiles/ referenced by app.js exists on disk (zero 404s)
+  const appSrc = fs.readFileSync(path.join(webRoot, "app.js"), "utf8");
+  const extractQuotedList = (constName) => {
+    const m = appSrc.match(new RegExp(`const\\s+${constName}\\s*=\\s*\\[([\\s\\S]*?)\\];`));
+    assert.ok(m, `app.js must define ${constName}`);
+    return [...m[1].matchAll(/"([a-z0-9_-]+)"/gi)].map((x) => x[1]);
+  };
+  const spriteRefs = new Set(extractQuotedList("CAMPUS_PROP_NAMES"));
+  for (const re of [
+    /drawCampusProp\(\s*"([a-z0-9_-]+)"/gi,
+    /placeProp\(\s*"([a-z0-9_-]+)"/gi,
+    /placeGrid\(\s*"([a-z0-9_-]+)"/gi,
+    /assets\/campus-sprites\/([a-z0-9_-]+)\.png/gi,
+  ]) {
+    for (const m of appSrc.matchAll(re)) spriteRefs.add(m[1]);
+  }
+  assert.ok(spriteRefs.size >= 40, `expected >=40 campus sprite references in app.js, got ${spriteRefs.size}`);
+  for (const name of spriteRefs) {
     const spritePath = path.join(webRoot, "assets", "campus-sprites", `${name}.png`);
-    assert.ok(fs.existsSync(spritePath), `missing campus prop sprite ${name}.png`);
+    assert.ok(fs.existsSync(spritePath), `missing campus prop sprite ${name}.png referenced by app.js`);
+  }
+
+  const tileRefs = new Set(extractQuotedList("CAMPUS_TILE_NAMES"));
+  for (const re of [
+    /drawCampusTileImg\(\s*"([a-z0-9_-]+)"/gi,
+    /assets\/campus-tiles\/([a-z0-9_-]+)\.png/gi,
+  ]) {
+    for (const m of appSrc.matchAll(re)) tileRefs.add(m[1]);
+  }
+  assert.ok(tileRefs.size >= 8, `expected >=8 campus tile references in app.js, got ${tileRefs.size}`);
+  for (const name of tileRefs) {
+    const tilePath = path.join(webRoot, "assets", "campus-tiles", `${name}.png`);
+    assert.ok(fs.existsSync(tilePath), `missing campus tile texture ${name}.png referenced by app.js`);
+  }
+
+  // Verify any tour3dUrl on rooms or landmarks uses safe https:// URLs
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    for (const rm of sc.rooms || []) {
+      if (rm.tour3dUrl) {
+        assert.match(rm.tour3dUrl, /^https:\/\//, `${sid}: room ${rm.code} tour3dUrl must use https://`);
+      }
+    }
+    for (const lm of sc.gcpLandmarks || []) {
+      if (lm.tour3dUrl) {
+        assert.match(lm.tour3dUrl, /^https:\/\//, `${sid}: landmark ${lm.id} tour3dUrl must use https://`);
+      }
+    }
   }
 });
 

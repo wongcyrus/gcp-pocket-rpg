@@ -980,7 +980,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   // Modal helpers
   function isAnyModalOpen() {
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -1052,6 +1052,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       stopSessionStatusPolling();
       if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
     }
+    if (id === "modal-tour3d") {
+      const frame = document.getElementById("tour3d-iframe");
+      if (frame) frame.src = "about:blank";
+    }
     const prevFocus = lastFocusedByModal[id];
     delete lastFocusedByModal[id];
     if (prevFocus && document.body.contains(prevFocus) && typeof prevFocus.focus === "function" && !prevFocus.disabled) {
@@ -1061,11 +1065,147 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  function showDialogue(speaker, text, iconPath = "./assets/gcp-icons/gcp-cloud.svg") {
+  // 3D Real Lab Tour (HKIIT / VTC Marzipano 360° viewer — HTTP 200, iframe-embeddable per #592)
+  const TOUR3D_DEFAULT_EMBEDDABLE = true;
+  let activeDialogueTour3d = null;
+  let activeModalTour3d = null;
+
+  function setDialogueTour3d(tourInfo = null) {
+    const btn = document.getElementById("btn-dialogue-tour3d");
+    if (tourInfo && tourInfo.url && isSafeHttpUrl(tourInfo.url)) {
+      activeDialogueTour3d = tourInfo;
+      if (btn) {
+        btn.classList.remove("hidden");
+        btn.title = `Open 3D Real Lab Tour: ${tourInfo.title || "HKIIT Lab"}`;
+      }
+    } else {
+      activeDialogueTour3d = null;
+      if (btn) btn.classList.add("hidden");
+    }
+  }
+
+  function applyTour3dUrlToModal(url, { title, subtitle, embeddable }) {
+    if (!url || !isSafeHttpUrl(url)) return;
+    const frameWrap = document.getElementById("tour3d-frame-wrap");
+    const iframeEl = document.getElementById("tour3d-iframe");
+    const fallbackEl = document.getElementById("tour3d-fallback");
+    const fallbackTitleEl = document.getElementById("tour3d-fallback-title");
+    const fallbackDescEl = document.getElementById("tour3d-fallback-desc");
+    const urlHintEl = document.getElementById("tour3d-url-hint");
+    const extBtns = [
+      document.getElementById("btn-tour3d-external"),
+      document.getElementById("btn-tour3d-fallback-open"),
+      document.getElementById("btn-tour3d-footer-open"),
+    ];
+    if (urlHintEl) urlHintEl.textContent = url;
+    for (const a of extBtns) {
+      if (a) a.href = url;
+    }
+    const allowEmbed = embeddable !== false;
+    if (frameWrap && iframeEl && fallbackEl) {
+      if (allowEmbed) {
+        frameWrap.classList.remove("hidden");
+        fallbackEl.classList.add("hidden");
+        iframeEl.src = url;
+      } else {
+        iframeEl.src = "about:blank";
+        frameWrap.classList.add("hidden");
+        fallbackEl.classList.remove("hidden");
+        if (fallbackTitleEl) fallbackTitleEl.textContent = title;
+        if (fallbackDescEl) {
+          fallbackDescEl.textContent =
+            subtitle || "This HKIIT / VTC 3D virtual lab tour opens in a full interactive 360° viewer in a new tab.";
+        }
+      }
+    }
+  }
+
+  function openTour3dModal({
+    url,
+    urlTc = null,
+    title = "HKIIT Lee Wai Lee Lab",
+    subtitle = "",
+    embeddable = TOUR3D_DEFAULT_EMBEDDABLE,
+  } = {}) {
+    if (!url || !isSafeHttpUrl(url)) return;
+    const safeUrlTc = urlTc && isSafeHttpUrl(urlTc) ? urlTc : null;
+    activeModalTour3d = { url, urlTc: safeUrlTc, title, subtitle, embeddable };
+    const titleEl = document.getElementById("tour3d-title");
+    const subEl = document.getElementById("tour3d-subtitle");
+    if (titleEl) titleEl.textContent = title;
+    if (subEl) subEl.textContent = subtitle || "HKIIT & IVE (Lee Wai Lee) Interactive 3D Virtual Lab Tour";
+
+    const langWrap = document.getElementById("tour3d-lang-toggle");
+    const btnEn = document.getElementById("btn-tour3d-lang-en");
+    const btnTc = document.getElementById("btn-tour3d-lang-tc");
+    if (langWrap && btnEn && btnTc) {
+      if (safeUrlTc) {
+        langWrap.classList.remove("hidden");
+        btnEn.classList.add("active");
+        btnTc.classList.remove("active");
+      } else {
+        langWrap.classList.add("hidden");
+      }
+    }
+    applyTour3dUrlToModal(url, { title, subtitle, embeddable });
+    playSfx("click");
+    openModal("modal-tour3d");
+  }
+
+  function showDialogue(speaker, text, iconPath = "./assets/gcp-icons/gcp-cloud.svg", tourInfo = null) {
     elDialogueSpeaker.textContent = speaker;
     elDialogueText.textContent = text;
     const spIcon = document.getElementById("dialogue-speaker-icon");
     if (spIcon && iconPath) spIcon.src = iconPath;
+    setDialogueTour3d(tourInfo);
+  }
+
+  function getRoomAt(col, row, sc = getScene()) {
+    return (sc && sc.rooms ? sc.rooms : []).find(
+      (rm) => col >= rm.col && col < rm.col + rm.wCols && row >= rm.row && row < rm.row + rm.hRows
+    ) || null;
+  }
+
+  function inspectLandmark(lm, { openTour = false } = {}) {
+    if (!lm) return;
+    playSfx("talk");
+    const hasTour = Boolean(lm.tour3dUrl && isSafeHttpUrl(lm.tour3dUrl));
+    const tourInfo = hasTour
+      ? {
+          url: lm.tour3dUrl,
+          urlTc: lm.tour3dUrlTc || null,
+          title: lm.label || "HKIIT Lee Wai Lee Lab",
+          subtitle: lm.note || "",
+          embeddable: lm.tour3dEmbeddable !== undefined ? lm.tour3dEmbeddable : TOUR3D_DEFAULT_EMBEDDABLE,
+        }
+      : null;
+    showDialogue(lm.label.toUpperCase(), lm.note, getServiceIconPath(lm.svc), tourInfo);
+    if (openTour && tourInfo) {
+      openTour3dModal(tourInfo);
+    }
+  }
+
+  function inspectRoomTour(rm, { openTour = true } = {}) {
+    if (!rm || !rm.tour3dUrl || !isSafeHttpUrl(rm.tour3dUrl)) return false;
+    const title = rm.title ? `${rm.code} · ${rm.title}` : rm.code;
+    const subtitle = rm.tour3dNote || `${title} — HKIIT & IVE (Lee Wai Lee) 3D Real Lab Tour`;
+    const tourInfo = {
+      url: rm.tour3dUrl,
+      urlTc: rm.tour3dUrlTc || null,
+      title,
+      subtitle,
+      embeddable: rm.tour3dEmbeddable !== undefined ? rm.tour3dEmbeddable : TOUR3D_DEFAULT_EMBEDDABLE,
+    };
+    showDialogue(
+      title.toUpperCase(),
+      rm.tour3dNote || `Inspecting ${title}. Click "🔭 3D Real Lab Tour · 3D 實景參觀" to explore the real HKIIT lab in 3D!`,
+      getServiceIconPath(rm.gcpIcon || "gcp-cloud"),
+      tourInfo
+    );
+    if (openTour) {
+      openTour3dModal(tourInfo);
+    }
+    return true;
   }
 
   function isActiveMissionPending() {
@@ -1171,6 +1311,18 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.classList.remove("hidden");
       return;
     }
+    const sc = getScene();
+    const nearLm = (sc.gcpLandmarks || []).find(
+      (lm) => Math.abs(lm.col - p.col) + Math.abs(lm.row - p.row) <= 1
+    );
+    if (nearLm) {
+      const hasTour = Boolean(nearLm.tour3dUrl && isSafeHttpUrl(nearLm.tour3dUrl));
+      el.textContent = hasTour
+        ? `[Space] 🔭 3D Real Lab Tour · ${nearLm.label}`
+        : `[Space] Inspect ${nearLm.label}`;
+      el.classList.remove("hidden");
+      return;
+    }
     const adjNpc = getAdjacentNpc();
     if (adjNpc) {
       el.textContent = `[Space] Talk to ${adjNpc.name}`;
@@ -1183,8 +1335,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.classList.remove("hidden");
       return;
     }
+    const curRoom = getRoomAt(p.col, p.row, sc);
+    if (curRoom && curRoom.tour3dUrl && isSafeHttpUrl(curRoom.tour3dUrl)) {
+      el.textContent = `[Space] 🔭 3D Real Lab Tour · ${curRoom.code} ${curRoom.title || ""}`.trim();
+      el.classList.remove("hidden");
+      return;
+    }
     if (scGridChar(p.row, p.col) === "t") {
-      const sc = getScene();
       const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
       el.textContent = isOutdoor
         ? "[Space] Scan Campus Lawn · 搜尋草地"
@@ -3941,8 +4098,7 @@ terraform init && terraform apply -auto-approve`;
       (lm) => Math.abs(lm.col - p.col) + Math.abs(lm.row - p.row) <= 1
     );
     if (nearLm) {
-      playSfx("talk");
-      showDialogue(nearLm.label.toUpperCase(), nearLm.note, getServiceIconPath(nearLm.svc));
+      inspectLandmark(nearLm, { openTour: Boolean(nearLm.tour3dUrl && isSafeHttpUrl(nearLm.tour3dUrl)) });
       return;
     }
     const npc = getActiveNpcs().find((n) => n.col === fc && n.row === fr) || getAdjacentNpc();
@@ -3956,6 +4112,11 @@ terraform init && terraform apply -auto-approve`;
         encounterToken: nearEnt.encounterToken || nearEnt.mon.encounter_token || null,
         encounterSource: "overworld_sprite",
       });
+      return;
+    }
+    const curRoom = getRoomAt(p.col, p.row, sc);
+    if (curRoom && curRoom.tour3dUrl && isSafeHttpUrl(curRoom.tour3dUrl)) {
+      inspectRoomTour(curRoom, { openTour: true });
       return;
     }
     if (sc.grid[p.row] && sc.grid[p.row][p.col] === "t") {
@@ -4128,9 +4289,15 @@ terraform init && terraform apply -auto-approve`;
                 });
               }
               else if (pending.type === "landmark") {
-                playSfx("click");
-                showDialogue(pending.ref.label.toUpperCase(), pending.ref.note, getServiceIconPath(pending.ref.svc));
+                inspectLandmark(pending.ref, { openTour: Boolean(pending.ref && pending.ref.tour3dUrl && isSafeHttpUrl(pending.ref.tour3dUrl)) });
               }
+            }
+          }
+          // If the player stepped into a room with a 3D Real Lab Tour, surface the dialogue CTA automatically
+          const enteredRoom = getRoomAt(state.player.col, state.player.row, getScene());
+          if (enteredRoom && enteredRoom.tour3dUrl && isSafeHttpUrl(enteredRoom.tour3dUrl)) {
+            if (!activeDialogueTour3d || activeDialogueTour3d.url !== enteredRoom.tour3dUrl) {
+              inspectRoomTour(enteredRoom, { openTour: false });
             }
           }
         }
@@ -4156,6 +4323,30 @@ terraform init && terraform apply -auto-approve`;
     L: { fill: "#f1f5f9", tileLine: "#e2e8f0", border: "#475569", badge: "#334155", tag: "IVE (LWL)" },
   };
 
+  const CAMPUS_TILE_NAMES = [
+    "wall_hkdi", "diagrid_sky", "floor_corridor", "floor_studio",
+    "floor_plaza", "floor_lawn", "floor_bridge", "floor_lab",
+  ];
+  for (const tileName of CAMPUS_TILE_NAMES) {
+    getImg(`./assets/campus-tiles/${tileName}.png`);
+  }
+
+  function drawCampusTileImg(tileName, dx, dy, c, r, full = false) {
+    const img = getImg(`./assets/campus-tiles/${tileName}.png`);
+    if (!img) return false;
+    const S = TILE_SIZE;
+    if (full || img.naturalWidth <= S || img.naturalHeight <= S) {
+      ctx.drawImage(img, dx, dy, S, S);
+    } else {
+      const halfW = Math.floor(img.naturalWidth / 2);
+      const halfH = Math.floor(img.naturalHeight / 2);
+      const sx = ((c % 2) + 2) % 2 * halfW;
+      const sy = ((r % 2) + 2) % 2 * halfH;
+      ctx.drawImage(img, sx, sy, halfW, halfH, dx, dy, S, S);
+    }
+    return true;
+  }
+
   function drawCampusTile(ch, c, r, sc) {
     const dx = c * TILE_SIZE;
     const dy = r * TILE_SIZE;
@@ -4163,6 +4354,9 @@ terraform init && terraform apply -auto-approve`;
 
     if (ch === "#") {
       // Coldefy "Floating White Sheet" atrium void with white diagonal steel diagrid (斜交鋼桁架)
+      if (drawCampusTileImg("diagrid_sky", dx, dy, c, r)) {
+        return;
+      }
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
@@ -4180,7 +4374,13 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "=") {
-      // Clean 2.5D architectural glass & white concrete wall
+      // Clean 2.5D HKDI Coldefy white concrete & glass curtain wall
+      if (drawCampusTileImg("wall_hkdi", dx, dy, c, r, true)) {
+        ctx.strokeStyle = "rgba(30, 41, 59, 0.32)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+        return;
+      }
       ctx.fillStyle = "#64748b";
       ctx.fillRect(dx, dy, S, S);
       ctx.fillStyle = "#f8fafc";
@@ -4195,6 +4395,15 @@ terraform init && terraform apply -auto-approve`;
 
     if (CAMPUS_TOWER_STYLES[ch]) {
       const st = CAMPUS_TOWER_STYLES[ch];
+      const baseTile = ch === "L" ? "floor_lab" : "floor_studio";
+      if (drawCampusTileImg(baseTile, dx, dy, c, r)) {
+        ctx.save();
+        ctx.fillStyle = st.fill;
+        ctx.globalAlpha = 0.22;
+        ctx.fillRect(dx, dy, S, S);
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = st.fill;
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = st.tileLine;
@@ -4205,6 +4414,9 @@ terraform init && terraform apply -auto-approve`;
 
     if (ch === ":" || ch === "G") {
       // Polished terrazzo Design Boulevard / interior corridor
+      if (drawCampusTileImg("floor_corridor", dx, dy, c, r)) {
+        return;
+      }
       ctx.fillStyle = (c + r) % 2 === 0 ? "#e2e8f0" : "#dbe3ed";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
@@ -4214,7 +4426,10 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === ".") {
-      // Open-air concrete campus plaza / rooftop deck
+      // Open-air granite campus plaza / rooftop deck
+      if (drawCampusTileImg("floor_plaza", dx, dy, c, r)) {
+        return;
+      }
       ctx.fillStyle = (c + r) % 2 === 0 ? "#cbd5e1" : "#c4d0df";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(100, 116, 139, 0.25)";
@@ -4225,6 +4440,14 @@ terraform init && terraform apply -auto-approve`;
 
     if (ch === "K") {
       // Glass & Steel Skybridge (天橋)
+      if (drawCampusTileImg("floor_bridge", dx, dy, c, r)) {
+        const upK = sc.grid[r - 1] && sc.grid[r - 1][c] === "K";
+        const dnK = sc.grid[r + 1] && sc.grid[r + 1][c] === "K";
+        ctx.fillStyle = "rgba(14, 165, 233, 0.72)";
+        if (!upK) ctx.fillRect(dx, dy, S, 3);
+        if (!dnK) ctx.fillRect(dx, dy + S - 3, S, 3);
+        return;
+      }
       ctx.fillStyle = "#e0f2fe";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "#38bdf8";
@@ -4304,35 +4527,47 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "Q") {
-      // Sports Court: C112 Basketball (hardwood) or LW998 Rooftop Tennis (tournament blue-green)
+      // Sports Court: C112 Basketball (hardwood, cols 26..45, rows 44..48) or LW998 Rooftop Tennis (cols 57..64, rows 8..22)
       const isTennis = sc.courtType === "tennis";
       ctx.fillStyle = isTennis ? "#0f766e" : "#c2783c";
       ctx.fillRect(dx, dy, S, S);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
       ctx.lineWidth = 2;
       if (isTennis) {
-        if (c === 38 || c === 45) {
+        if (c === 57 || c === 64) {
           ctx.beginPath();
-          ctx.moveTo(c === 38 ? dx + 4 : dx + S - 4, dy);
-          ctx.lineTo(c === 38 ? dx + 4 : dx + S - 4, dy + S);
+          ctx.moveTo(c === 57 ? dx + 4 : dx + S - 4, dy);
+          ctx.lineTo(c === 57 ? dx + 4 : dx + S - 4, dy + S);
           ctx.stroke();
         }
-        if (r === 12) {
-          // Center tennis net
-          ctx.fillStyle = "#f8fafc";
-          ctx.fillRect(dx, dy + S / 2 - 2, S, 4);
+        if (r === 8 || r === 22) {
+          ctx.beginPath();
+          ctx.moveTo(dx, r === 8 ? dy + 4 : dy + S - 4);
+          ctx.lineTo(dx + S, r === 8 ? dy + 4 : dy + S - 4);
+          ctx.stroke();
+        }
+        if (r === 15) {
+          // Center service line under the rooftop tennis net
+          ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
+          ctx.fillRect(dx, dy + S / 2 - 1.5, S, 3);
         }
       } else {
-        if (r === 27 || r === 33) {
+        if (r === 44 || r === 48) {
           ctx.beginPath();
-          ctx.moveTo(dx, r === 27 ? dy + 4 : dy + S - 4);
-          ctx.lineTo(dx + S, r === 27 ? dy + 4 : dy + S - 4);
+          ctx.moveTo(dx, r === 44 ? dy + 4 : dy + S - 4);
+          ctx.lineTo(dx + S, r === 44 ? dy + 4 : dy + S - 4);
           ctx.stroke();
         }
-        if (c === 27) {
+        if (c === 26 || c === 45) {
           ctx.beginPath();
-          ctx.moveTo(dx + S / 2, dy);
-          ctx.lineTo(dx + S / 2, dy + S);
+          ctx.moveTo(c === 26 ? dx + 4 : dx + S - 4, dy);
+          ctx.lineTo(c === 26 ? dx + 4 : dx + S - 4, dy + S);
+          ctx.stroke();
+        }
+        if (c === 35) {
+          ctx.beginPath();
+          ctx.moveTo(dx + S - 1, dy);
+          ctx.lineTo(dx + S - 1, dy + S);
           ctx.stroke();
         }
       }
@@ -4340,8 +4575,18 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "t") {
-      // Encounter Zone: landscaped green campus lawn / glowing tech-lab study carpet
+      // Encounter Zone: landscaped green campus lawn (outdoor) / glowing anti-static tech-lab floor (indoor)
       const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
+      if (drawCampusTileImg(isOutdoor ? "floor_lawn" : "floor_lab", dx, dy, c, r)) {
+        if (!isOutdoor) {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+          ctx.fillRect(dx, dy, S, S);
+        }
+        ctx.strokeStyle = isOutdoor ? "rgba(21, 128, 61, 0.28)" : "rgba(56, 189, 248, 0.32)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+        return;
+      }
       ctx.fillStyle = isOutdoor ? "#4ade80" : "#bae6fd";
       ctx.fillRect(dx, dy, S, S);
       ctx.fillStyle = isOutdoor ? "#22c55e" : "#7dd3fc";
@@ -4365,12 +4610,17 @@ terraform init && terraform apply -auto-approve`;
     "cafe_table", "vending", "pedestal", "plant",
     "treadmill", "cinema_seats", "bbq_grill", "conference_table",
     "escalator", "elevator_doors", "reception_desk", "gym_weights",
+    "mtr_exit_a2", "hkdi_sculpture", "optical_display", "jewellery_bench",
+    "photo_studio", "corridor_bench", "plaza_tree", "ceramic_kiln",
+    "lw332_blue_pod", "lw332_banner", "lw332_cloud_logo",
+    "basketball_hoop", "pool_props", "tennis_net",
+    "b004_stage_console", "c822_videowall",
   ];
   for (const propName of CAMPUS_PROP_NAMES) {
     getImg(`./assets/campus-sprites/${propName}.png`);
   }
 
-  function drawCampusProp(name, cx, cy, maxW, maxH, withShadow = true) {
+  function drawCampusProp(name, cx, cy, maxW, maxH, withShadow = true, flipX = false) {
     const img = getImg(`./assets/campus-sprites/${name}.png`);
     if (!img) return;
     const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
@@ -4384,7 +4634,15 @@ terraform init && terraform apply -auto-approve`;
       ctx.ellipse(cx, dy + dh - 3, dw * 0.42, Math.max(4, dh * 0.1), 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.drawImage(img, dx, dy, dw, dh);
+    if (flipX) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
   }
 
   function drawCampusRooms(sc) {
@@ -4397,21 +4655,66 @@ terraform init && terraform apply -auto-approve`;
       const compact = rw < 190 || rh < 120;
       const headerH = compact ? 20 : 26;
       const isWaterOrCourt = rm.style === "pool_deck" || rm.style === "court";
+      const roomCodeUpper = String(rm.code || "").toUpperCase();
+      const isLW332 = roomCodeUpper === "LW332";
+      const isB004 = roomCodeUpper === "B004";
+      const isC822 = roomCodeUpper === "C822";
 
       ctx.save();
       if (!isWaterOrCourt) {
-        // Warm cozy indoor flooring (no harsh spreadsheet grid!)
-        ctx.fillStyle = st.fill;
-        ctx.globalAlpha = 0.86;
-        ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
-        ctx.globalAlpha = 1;
+        // Textured architectural room flooring (warm studio timber / anti-static lab tile / polished terrazzo)
+        const roomTileName =
+          rm.style === "lab" || rm.style === "server" || rm.style === "workshop"
+            ? "floor_lab"
+            : rm.style === "gallery" || rm.style === "cafe"
+              ? "floor_corridor"
+              : "floor_studio";
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx + 2, ry + 2, rw - 4, rh - 4);
+        ctx.clip();
+        let drewAnyTile = false;
+        for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
+          for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
+            const tileCh = sc.grid[rr] ? sc.grid[rr][cc] : null;
+            if (tileCh === "=") continue;
+            if (drawCampusTileImg(roomTileName, cc * TILE_SIZE, rr * TILE_SIZE, cc, rr)) {
+              drewAnyTile = true;
+            }
+          }
+        }
+        if (!drewAnyTile) {
+          ctx.fillStyle = st.fill;
+          ctx.globalAlpha = 0.86;
+          ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
+          ctx.globalAlpha = 1;
+        } else {
+          // Subtle tower color wash so Tower A/B/C/D/IVE identity stays crystal clear over textured tiles
+          ctx.fillStyle = isLW332 ? "#0f3bff" : isB004 ? "#0f172a" : isC822 ? "#1e293b" : st.fill;
+          ctx.globalAlpha = isLW332 ? 0.24 : isB004 ? 0.68 : isC822 ? 0.36 : 0.24;
+          ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
+          ctx.globalAlpha = 1;
+        }
+        // Highlight indoor studyZone encounter tiles ("t") with a soft glowing border
+        for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
+          for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
+            if (sc.grid[rr] && sc.grid[rr][cc] === "t") {
+              ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+              ctx.fillRect(cc * TILE_SIZE, rr * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.32)";
+              ctx.lineWidth = 1;
+              ctx.strokeRect(cc * TILE_SIZE + 0.5, rr * TILE_SIZE + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+            }
+          }
+        }
+        ctx.restore();
         // Soft subtle top interior wall drop-shadow for 2.5D RPG depth
-        ctx.fillStyle = "rgba(15, 23, 42, 0.08)";
+        ctx.fillStyle = isLW332 ? "rgba(3, 105, 161, 0.22)" : "rgba(15, 23, 42, 0.09)";
         ctx.fillRect(rx + 2, ry + headerH + 2, rw - 4, 7);
       }
 
-      ctx.strokeStyle = st.border;
-      ctx.lineWidth = compact ? 1.8 : 2.4;
+      ctx.strokeStyle = isLW332 ? "#0284c7" : st.border;
+      ctx.lineWidth = isLW332 ? 3 : compact ? 1.8 : 2.4;
       ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
 
       const ix = rx + 10;
@@ -4519,31 +4822,71 @@ terraform init && terraform apply -auto-approve`;
             }
           }
         } else if (rm.style === "gallery") {
-          // Spotlit gallery pedestals with soft golden floor spotlight rings
-          const cols = Math.max(1, Math.min(3, Math.floor(iw / 120)));
-          const rows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
-          const gapX = iw / cols;
-          const gapY = ih / rows;
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const cx = ix + gapX * (c + 0.5);
-              const cy = iy + gapY * (r + 0.5);
-              const grad = ctx.createRadialGradient(cx, cy + 8, 4, cx, cy + 8, 36);
-              grad.addColorStop(0, "rgba(254, 240, 138, 0.45)");
-              grad.addColorStop(1, "rgba(254, 240, 138, 0)");
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.arc(cx, cy + 8, 36, 0, Math.PI * 2);
-              ctx.fill();
-              drawCampusProp("pedestal", cx, cy, 62, 82);
+          if (roomCodeUpper === "D001") {
+            // D001 HKDI Gallery: iconic Coldefy "Floating White Sheet" architectural scale model centerpiece + flanking pedestals
+            const cx = ix + iw / 2;
+            const cy = iy + ih * 0.52;
+            const grad = ctx.createRadialGradient(cx, cy + 8, 8, cx, cy + 8, 64);
+            grad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+            grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy + 8, 64, 0, Math.PI * 2);
+            ctx.fill();
+            drawCampusProp("hkdi_sculpture", cx, cy, Math.min(132, iw * 0.36), Math.min(132, ih * 0.56));
+            const sideOffsets = iw >= 320 ? [-0.34, 0.34] : [-0.32, 0.32];
+            for (const ox of sideOffsets) {
+              const px = ix + iw * (0.5 + ox);
+              for (const oy of ih >= 220 ? [0.28, 0.74] : [0.52]) {
+                const py = iy + ih * oy;
+                const pGrad = ctx.createRadialGradient(px, py + 6, 4, px, py + 6, 30);
+                pGrad.addColorStop(0, "rgba(254, 240, 138, 0.4)");
+                pGrad.addColorStop(1, "rgba(254, 240, 138, 0)");
+                ctx.fillStyle = pGrad;
+                ctx.beginPath();
+                ctx.arc(px, py + 6, 30, 0, Math.PI * 2);
+                ctx.fill();
+                drawCampusProp("pedestal", px, py, 56, 74);
+              }
+            }
+          } else {
+            // Spotlit gallery pedestals with soft golden floor spotlight rings
+            const cols = Math.max(1, Math.min(3, Math.floor(iw / 120)));
+            const rows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
+            const gapX = iw / cols;
+            const gapY = ih / rows;
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const cx = ix + gapX * (c + 0.5);
+                const cy = iy + gapY * (r + 0.5);
+                const grad = ctx.createRadialGradient(cx, cy + 8, 4, cx, cy + 8, 36);
+                grad.addColorStop(0, "rgba(254, 240, 138, 0.45)");
+                grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy + 8, 36, 0, Math.PI * 2);
+                ctx.fill();
+                drawCampusProp("pedestal", cx, cy, 62, 82);
+              }
             }
           }
         } else if (rm.style === "workshop") {
-          // Subtle workshop corner safety stripes + timber workbenches with 3D printers & tools
+          // Subtle workshop corner safety stripes + specialized HKDI/IVE craft props
           ctx.fillStyle = "rgba(250, 204, 21, 0.65)";
           ctx.fillRect(ix, iy, 22, 4);
           ctx.fillRect(ix + iw - 22, iy, 22, 4);
-          placeGrid("workbench", 136, 118, 108, 86, 3, 3, 6);
+          const isCeramic = /^LW216/i.test(roomCodeUpper) || /ceramic|kiln|陶藝|窯/.test(labelBlob);
+          const isWatchJewellery =
+            /^LW6M6[56]$/i.test(roomCodeUpper) ||
+            /^LW77[679]$|^LW78[01]$/i.test(roomCodeUpper) ||
+            /watch|jewel|casting|鐘錶|珠寶|鑄造/.test(labelBlob);
+          if (isCeramic) {
+            placeGrid("ceramic_kiln", 132, 114, 108, 92, 3, 2, 6);
+          } else if (isWatchJewellery) {
+            placeGrid("jewellery_bench", 126, 110, 102, 86, 3, 3, 6);
+          } else {
+            placeGrid("workbench", 136, 118, 108, 86, 3, 3, 6);
+          }
         } else if (rm.style === "office") {
           if (iw >= 220 && ih >= 140) {
             drawCampusProp("office_desk", ix + iw * 0.3, iy + ih * 0.45, 108, 88);
@@ -4555,8 +4898,37 @@ terraform init && terraform apply -auto-approve`;
             placeGrid("office_desk", 118, 102, 94, 78, 2, 2, 0);
           }
         } else if (rm.style === "lab") {
+          const isOptical = roomCodeUpper === "LW214" || /optical|光學/.test(labelBlob);
           const isAudio = /audio|music|sound|dub|vocal|master|錄音|音訊|音樂/.test(labelBlob);
-          if (isAudio) {
+          if (isLW332) {
+            // Bespoke LW332 Cloud Innovation Centre (WorldSkills HK Cloud Computing Lab):
+            // Deep cobalt-blue architectural feature wall + WorldSkills HK banner + physical cobalt/cyan acrylic cloud sign + paired cobalt-blue PC pods!
+            const wallBandH = Math.min(78, Math.max(56, ih * 0.35));
+            const wallGrad = ctx.createLinearGradient(rx + 4, ry + headerH + 2, rx + rw - 4, ry + headerH + wallBandH);
+            wallGrad.addColorStop(0, "#0a2266");
+            wallGrad.addColorStop(0.5, "#0f3bff");
+            wallGrad.addColorStop(1, "#0b2265");
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH);
+            // Glowing cyan backlit strip along the base of the cobalt feature wall
+            ctx.fillStyle = "#00b8e6";
+            ctx.fillRect(rx + 4, ry + headerH + wallBandH, rw - 8, 3);
+            const wallMidY = ry + headerH + 2 + wallBandH / 2;
+            drawCampusProp("lw332_banner", ix + iw * 0.33, wallMidY, Math.min(148, iw * 0.34), Math.min(wallBandH - 4, 82), false);
+            drawCampusProp("lw332_cloud_logo", ix + iw * 0.67, wallMidY, Math.min(136, iw * 0.3), Math.min(wallBandH - 4, 82), false);
+            // Paired cobalt-blue Cloud Innovation PC workstation pods with white cabinets & black monitors
+            placeGrid("lw332_blue_pod", 142, 86, 128, 86, 4, 2, wallBandH + 6);
+          } else if (isC822) {
+            // Bespoke C822 Interactive Media Studio (HKIIT 3D-tour lab):
+            // Glowing 3x3 interactive video wall + 360° VR camera + modern dark-industrial workstations
+            const wallBandH = Math.min(118, Math.max(82, ih * 0.48));
+            ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+            ctx.fillRect(rx + 4, ry + headerH + 2, rw - 8, wallBandH * 0.42);
+            drawCampusProp("c822_videowall", ix + iw / 2, iy + wallBandH * 0.46, Math.min(156, iw * 0.56), Math.min(130, wallBandH), false);
+            placeGrid("pc_desk", 112, 88, 86, 72, 3, 1, wallBandH + 4);
+          } else if (isOptical) {
+            placeGrid("optical_display", 136, 110, 112, 92, 3, 2, 0);
+          } else if (isAudio) {
             placeGrid("audio_console", 132, 112, 104, 82, 2, 2, 0);
             if (iw >= 260 && ih >= 220) {
               drawCampusProp("sofa", ix + iw - 58, iy + ih - 44, 92, 74);
@@ -4569,30 +4941,86 @@ terraform init && terraform apply -auto-approve`;
             placeGrid("pc_desk", 112, 96, 86, 76, 3, 3, topOff);
           }
         } else {
-          // Design Studio (architectural drafting tables) vs Fashion Studio (fabric tables + dress mannequins)
-          const isFashion = rm.tower === "D" || /fashion|pattern|image|時裝|紙樣/.test(labelBlob);
-          const prop = isFashion ? "fashion_table" : "drafting_table";
-          const topOff = ih >= 180 && iw >= 200 ? 50 : 0;
-          if (topOff > 0) {
-            drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.48), 44, false);
+          // B004 Black-Box Multimedia Entertainment Studio vs Photo/Film vs Fashion vs Architectural Drafting
+          if (isB004) {
+            // Yellow/amber stage-line perimeter tape & warm amber/cyan cyclorama stage glow
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.78)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
+            ctx.setLineDash([]);
+            const stageGlow = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih * 0.45);
+            stageGlow.addColorStop(0, "rgba(245, 158, 11, 0.24)");
+            stageGlow.addColorStop(0.5, "rgba(56, 189, 248, 0.16)");
+            stageGlow.addColorStop(1, "rgba(168, 85, 247, 0.18)");
+            ctx.fillStyle = stageGlow;
+            ctx.fillRect(ix + 6, iy + 6, iw - 12, Math.min(64, ih * 0.32));
+            drawCampusProp("b004_stage_console", ix + iw * 0.3, iy + ih * 0.52, Math.min(156, iw * 0.34), Math.min(116, ih * 0.62));
+            drawCampusProp("b004_stage_console", ix + iw * 0.68, iy + ih * 0.52, Math.min(156, iw * 0.34), Math.min(116, ih * 0.62));
+            if (iw >= 420) {
+              drawCampusProp("photo_studio", ix + iw * 0.89, iy + ih * 0.56, 86, 86);
+            }
+          } else {
+            const isPhotoFilm =
+              roomCodeUpper === "C005" ||
+              roomCodeUpper === "A005" ||
+              /film|photo|hdtv|攝影|電視/.test(labelBlob);
+            const isFashion = rm.tower === "D" || /fashion|pattern|image|時裝|紙樣/.test(labelBlob);
+            const prop = isPhotoFilm ? "photo_studio" : isFashion ? "fashion_table" : "drafting_table";
+            const topOff = !isPhotoFilm && ih >= 180 && iw >= 200 ? 50 : 0;
+            if (topOff > 0) {
+              drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.48), 44, false);
+            }
+            placeGrid(prop, 134, 118, 102, 92, 3, 3, topOff);
           }
-          placeGrid(prop, 134, 118, 98, 90, 3, 3, topOff);
         }
 
         // Lush potted monstera plant tucked in a quiet corner of spacious rooms!
-        if (iw >= 165 && ih >= 130) {
+        if (!isB004 && iw >= 165 && ih >= 130) {
           drawCampusProp("plant", ix + iw - 24, iy + ih - 28, 44, 52);
+        }
+        ctx.restore();
+      } else if (isWaterOrCourt) {
+        // Sports Facilities: D114 Swimming Pool props, C112 Basketball hoops & scoreboard, LW998 Rooftop Tennis net & umpire chair
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
+        ctx.clip();
+        if (roomCodeUpper === "D114") {
+          drawCampusProp("pool_props", (rm.col + 0.65) * TILE_SIZE, (rm.row + 4.4) * TILE_SIZE, 68, 62);
+          drawCampusProp("pool_props", (rm.col + rm.wCols - 0.65) * TILE_SIZE, (rm.row + 4.4) * TILE_SIZE, 68, 62, true, true);
+          drawCampusProp("pool_props", (rm.col + 3.6) * TILE_SIZE, (rm.row + 1.45) * TILE_SIZE, 74, 64);
+          drawCampusProp("pool_props", (rm.col + rm.wCols - 3.6) * TILE_SIZE, (rm.row + 1.45) * TILE_SIZE, 74, 64);
+        } else if (roomCodeUpper === "C112") {
+          // Center court circle overlay on hardwood floor
+          const courtCx = (rm.col + rm.wCols / 2) * TILE_SIZE;
+          const courtCy = (rm.row + rm.hRows / 2 + 0.5) * TILE_SIZE;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(courtCx, courtCy, 34, 0, Math.PI * 2);
+          ctx.stroke();
+          // Twin baseline basketball hoops with acrylic backboards & LED scoreboards
+          drawCampusProp("basketball_hoop", (rm.col + 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, true);
+          drawCampusProp("basketball_hoop", (rm.col + rm.wCols - 1.65) * TILE_SIZE, courtCy - 6, 76, 108, true, false);
+        } else if (roomCodeUpper === "LW998") {
+          // Rooftop tournament tennis net + umpire high chair spanning center court
+          const netCx = (rm.col + rm.wCols / 2 + 0.15) * TILE_SIZE;
+          const netCy = (rm.row + rm.hRows / 2 + 0.2) * TILE_SIZE;
+          drawCampusProp("tennis_net", netCx, netCy, Math.min(360, rw - 24), 132, true, false);
         }
         ctx.restore();
       }
 
       // Top architectural room plaque ribbon with exact Room Code + Title
-      ctx.fillStyle = st.badge;
+      ctx.fillStyle = isLW332 ? "#0369a1" : st.badge;
       ctx.fillRect(rx + 2, ry + 2, rw - 4, headerH);
       const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
       if (bIcon) {
         ctx.drawImage(bIcon, rx + 7, ry + 5, 18, 18);
       }
+      const hasRoom3dTour = Boolean(rm.tour3dUrl && isSafeHttpUrl(rm.tour3dUrl));
+      const tourBadgeW = hasRoom3dTour ? (compact ? 42 : 54) : 0;
       ctx.fillStyle = "#ffffff";
       ctx.font = compact ? "bold 10.5px Inter, sans-serif" : "bold 12px Inter, sans-serif";
       ctx.textAlign = "left";
@@ -4601,10 +5029,26 @@ terraform init && terraform apply -auto-approve`;
         headerText,
         rx + (bIcon ? 30 : 7),
         ry + (compact ? 15 : 19),
-        Math.max(24, rw - (bIcon ? 36 : 14))
+        Math.max(24, rw - (bIcon ? 36 : 14) - tourBadgeW)
       );
+      if (hasRoom3dTour && rw >= 110) {
+        const bx = rx + rw - tourBadgeW - 4;
+        const by = ry + 4;
+        const bh = headerH - 4;
+        ctx.fillStyle = "rgba(14, 165, 233, 0.95)";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tourBadgeW, bh, 4);
+        ctx.fill();
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = compact ? "bold 9px Inter, sans-serif" : "bold 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("🔭 3D", bx + tourBadgeW / 2, by + bh - (compact ? 3.5 : 5));
+      }
       ctx.restore();
     }
+
+    // Exterior & Concourse HKDI / IVE (LWL) Signature Landmark Props
+    drawCampusExteriorProps(sc);
 
     // Top building name banners (HKDI West Building vs IVE Lee Wai Lee East Building)
     for (const hdr of sc.buildingHeaders || []) {
@@ -4648,6 +5092,44 @@ terraform init && terraform apply -auto-approve`;
         ctx.fillText(ln, bx, by - bh / 2 + 14 + idx * 14);
       });
       ctx.restore();
+    }
+  }
+
+  function drawCampusExteriorProps(sc) {
+    const placeProp = (name, col, row, maxW, maxH, withShadow = true) => {
+      drawCampusProp(name, col * TILE_SIZE, row * TILE_SIZE, maxW, maxH, withShadow);
+    };
+    if (sc.id === "cloudstarter") {
+      // G/F Plaza: Tiu Keng Leng MTR Exit A2 canopy, central HKDI atrium scale model, courtyard trees & HK 3-color recycling benches
+      placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
+      placeProp("hkdi_sculpture", 35.5, 25.6, 94, 94);
+      // Open-air ground courtyard trees (cols 49..53)
+      for (const r of [6.5, 13.0, 32.0, 40.0, 47.0]) {
+        placeProp("plaza_tree", 51.4, r, 92, 102);
+      }
+      // HK 3-color recycling benches in open courtyard & central Design Boulevard
+      placeProp("corridor_bench", 51.4, 18.2, 92, 68);
+      placeProp("corridor_bench", 51.4, 36.2, 92, 68);
+      placeProp("corridor_bench", 40.2, 24.2, 92, 68);
+      placeProp("corridor_bench", 40.2, 28.0, 92, 68);
+    } else if (sc.id === "route1") {
+      // 1/F Podium corridor recycling benches
+      placeProp("corridor_bench", 38.5, 23.2, 92, 68);
+      placeProp("corridor_bench", 44.5, 23.2, 92, 68);
+    } else if (sc.id === "forest") {
+      // 7/F Tabletop corridor bench
+      placeProp("corridor_bench", 42.5, 24.5, 92, 68);
+    } else if (sc.id === "ridge") {
+      // 8/F Tabletop corridor bench
+      placeProp("corridor_bench", 18.5, 25.0, 92, 68);
+    } else if (sc.id === "sanctuary") {
+      // 9/F Roof Garden trees & rooftop benches
+      for (const [c, r] of [[8.5, 8.5], [17.5, 8.5], [8.5, 16.5], [17.5, 16.5], [5.0, 32.5], [5.0, 42.5], [57.5, 36.5], [57.5, 43.0]]) {
+        placeProp("plaza_tree", c, r, 94, 104);
+      }
+      placeProp("corridor_bench", 13.0, 12.5, 92, 68);
+      placeProp("corridor_bench", 13.0, 20.5, 92, 68);
+      placeProp("corridor_bench", 57.5, 30.0, 92, 68);
     }
   }
 
@@ -4882,6 +5364,22 @@ terraform init && terraform apply -auto-approve`;
         ctx.drawImage(lmImg, lx - 12, ly - 12, 24, 24);
       }
 
+      if (lm.tour3dUrl && isSafeHttpUrl(lm.tour3dUrl)) {
+        const badgeText = "🔭 3D TOUR";
+        ctx.font = "bold 8.5px Inter, sans-serif";
+        const bw = ctx.measureText(badgeText).width + 10;
+        ctx.fillStyle = "rgba(2, 132, 199, 0.96)";
+        ctx.beginPath();
+        ctx.roundRect(lx - bw / 2, ly - 30, bw, 13, 6);
+        ctx.fill();
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.fillText(badgeText, lx, ly - 20.5);
+      }
+
       const lbl = lm.label.toUpperCase();
       ctx.font = "bold 9px Inter, sans-serif";
       const tw = ctx.measureText(lbl).width + 10;
@@ -5076,8 +5574,7 @@ terraform init && terraform apply -auto-approve`;
       if (clickedLandmark) {
         if (Math.abs(p.col - clickedLandmark.col) + Math.abs(p.row - clickedLandmark.row) <= 1) {
           clearClickMove();
-          playSfx("talk");
-          showDialogue(clickedLandmark.label.toUpperCase(), clickedLandmark.note, getServiceIconPath(clickedLandmark.svc));
+          inspectLandmark(clickedLandmark, { openTour: Boolean(clickedLandmark.tour3dUrl && isSafeHttpUrl(clickedLandmark.tour3dUrl)) });
           return;
         }
         const path = findPathToAdjacent(clickedLandmark.col, clickedLandmark.row);
@@ -5086,6 +5583,14 @@ terraform init && terraform apply -auto-approve`;
           state.clickTarget = { col: clickedLandmark.col, row: clickedLandmark.row };
           state.clickInteract = { type: "landmark", ref: clickedLandmark };
         }
+        return;
+      }
+
+      // 3c. Clicking the header plaque of a room with a 3D Real Lab Tour opens the 3D tour directly
+      const clickedRoom = getRoomAt(col, row, getScene());
+      if (clickedRoom && clickedRoom.tour3dUrl && isSafeHttpUrl(clickedRoom.tour3dUrl) && row === clickedRoom.row) {
+        clearClickMove();
+        inspectRoomTour(clickedRoom, { openTour: true });
         return;
       }
 
@@ -5145,6 +5650,7 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-battle");
         closeModal("modal-dex");
         closeModal("modal-lift");
+        closeModal("modal-tour3d");
         return;
       }
 
@@ -5194,6 +5700,31 @@ terraform init && terraform apply -auto-approve`;
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
     });
+
+    const btnDialogueTour3d = document.getElementById("btn-dialogue-tour3d");
+    if (btnDialogueTour3d) {
+      btnDialogueTour3d.addEventListener("click", () => {
+        if (activeDialogueTour3d) {
+          openTour3dModal(activeDialogueTour3d);
+        }
+      });
+    }
+    const btnTourEn = document.getElementById("btn-tour3d-lang-en");
+    const btnTourTc = document.getElementById("btn-tour3d-lang-tc");
+    if (btnTourEn && btnTourTc) {
+      btnTourEn.addEventListener("click", () => {
+        if (!activeModalTour3d) return;
+        btnTourEn.classList.add("active");
+        btnTourTc.classList.remove("active");
+        applyTour3dUrlToModal(activeModalTour3d.url, activeModalTour3d);
+      });
+      btnTourTc.addEventListener("click", () => {
+        if (!activeModalTour3d || !activeModalTour3d.urlTc) return;
+        btnTourTc.classList.add("active");
+        btnTourEn.classList.remove("active");
+        applyTour3dUrlToModal(activeModalTour3d.urlTc, activeModalTour3d);
+      });
+    }
 
     document.querySelectorAll(".zone-chip[data-zone]").forEach((chip) => {
       chip.addEventListener("click", () => teleportToZone(chip.dataset.zone));

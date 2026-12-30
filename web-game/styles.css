@@ -3487,6 +3487,146 @@ html, body {
   color: #fecaca;
 }
 
+/* 3D Real Lab Tour · 3D 實景參觀 Modal & Dialogue CTA */
+.btn-tour3d {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #f8fafc;
+  border: 1px solid #38bdf8;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+  white-space: nowrap;
+}
+
+.btn-tour3d:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0369a1, #1d4ed8);
+  border-color: #7dd3fc;
+}
+
+.modal-tour3d-card {
+  width: min(980px, 95vw);
+  max-width: 980px;
+}
+
+.tour3d-kicker {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.tour3d-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.tour3d-lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.tour3d-lang-btn {
+  background: transparent;
+  color: #94a3b8;
+  border: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.tour3d-lang-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.tour3d-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tour3d-frame-wrap {
+  position: relative;
+  width: 100%;
+  height: min(64vh, 540px);
+  min-height: 320px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: #020617;
+}
+
+.tour3d-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #020617;
+}
+
+.tour3d-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 24px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(30, 41, 59, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.tour3d-fallback-icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.tour3d-fallback h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #f8fafc;
+}
+
+.tour3d-fallback p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.tour3d-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.tour3d-url-hint {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 68%;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

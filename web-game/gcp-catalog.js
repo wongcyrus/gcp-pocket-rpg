@@ -447,7 +447,7 @@ export function getServiceIconPath(svcKey) {
 }
 
 export const SCENE_GCP_META = Object.freeze({
-  cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) · G/F", gcpServicesLabel: "A004 綜藝館 · D001 展館 · LW007 Food+ · 無天橋" },
+  cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · G/F", gcpServicesLabel: "A004 綜藝館 · B004 多媒體娛樂 · D001 展館 · LW007 Food+" },
   route1: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI & IVE (LWL) · 1/F", gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋" },
   f2_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 2/F (獨立四方柱)", gcpServicesLabel: "A216 環迴聲 · A217 錄音 · A219–220 音樂" },
   f2_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 2/F (獨立四方柱)", gcpServicesLabel: "B217 數碼特效 VFX · B218 放映室" },
@@ -457,7 +457,7 @@ export const SCENE_GCP_META = Object.freeze({
   f3_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 3/F (獨立塔樓)", gcpServicesLabel: "B319 數碼娛樂 · B320 多媒體網頁室" },
   f3_c: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "HKDI Tower C · 3/F (獨立塔樓)", gcpServicesLabel: "C316 快速原型 · C317 塑膠工場" },
   f3_d: { icon: "./assets/gcp-icons/secretmanager.svg", gcpZone: "HKDI Tower D · 3/F (獨立塔樓)", gcpServicesLabel: "D317 紙樣工場 · D318 時裝科技 1" },
-  harbor: { icon: "./assets/gcp-icons/storage.svg", gcpZone: "IVE (LWL) · 3/F (獨立大樓)", gcpServicesLabel: "LW322–332 電腦室 · LW333 MIT · LW334 LC" },
+  harbor: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "IVE (LWL) / HKIIT · 3/F (獨立大樓)", gcpServicesLabel: "LW332 雲端創新應用中心 · LW322–331 電腦室 · LW333 MIT · LW334 LC" },
   f4_a: { icon: "./assets/gcp-icons/compute.svg", gcpZone: "HKDI Tower A · 4/F (獨立塔樓)", gcpServicesLabel: "A430–432 音訊/定格 · A433 電腦室" },
   f4_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 4/F (獨立塔樓)", gcpServicesLabel: "B421 多媒體廣告製作室" },
   f4_c: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "HKDI Tower C · 4/F (獨立塔樓)", gcpServicesLabel: "C418 噴漆工場" },
@@ -475,7 +475,7 @@ export const SCENE_GCP_META = Object.freeze({
   lw6: { icon: "./assets/gcp-icons/nat.svg", gcpZone: "IVE (LWL) · 6/F (獨立大樓)", gcpServicesLabel: "LW654 CAD/CAM · LW663 應用光學 · LC" },
   lw6m: { icon: "./assets/gcp-icons/firestore.svg", gcpZone: "IVE (LWL) · 6M/F (獨立閣樓)", gcpServicesLabel: "LW6M66 鐘錶技術 · LW6M74–75 EMT" },
   forest: { icon: "./assets/gcp-icons/iam.svg", gcpZone: "HKDI & IVE (LWL) · 7/F Tabletop", gcpServicesLabel: "D724 LRC 學習資源中心 · 天梯 · LW779 珠寶 · 7/F 天橋" },
-  ridge: { icon: "./assets/gcp-icons/gke.svg", gcpZone: "HKDI & IVE (LWL) · 8/F Tabletop", gcpServicesLabel: "B817 中央伺服器房 · LW896 MIT 系 · 8/F 天橋" },
+  ridge: { icon: "./assets/gcp-icons/gke.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · 8/F Tabletop", gcpServicesLabel: "B817 中央伺服器房 · C822 互動媒體 · LW896 MIT · 8/F 天橋" },
   sanctuary: { icon: "./assets/gcp-icons/gemma.svg", gcpZone: "HKDI & IVE (LWL) · 9/F Roof", gcpServicesLabel: "LW998 網球場及燒烤場 · B940/C936/D938 · 9/F 天橋" },
   floor_10f: { icon: "./assets/gcp-icons/vertexai.svg", gcpZone: "HKDI · 10/F Top (IVE止於9/F)", gcpServicesLabel: "B1041 DFS · C1038 CDM · D1039 會議室" },
 });
