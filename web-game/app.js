@@ -4758,22 +4758,23 @@ terraform init && terraform apply -auto-approve`;
         ctx.restore();
       }
 
-      const ix = rx + 10;
-      const iy = ry + headerH + 10;
-      const iw = rw - 20;
-      const ih = rh - headerH - 18;
+      const pillH = compact ? 18 : 22;
+      const ix = rx + (compact ? 6 : 10);
+      const iy = ry + (compact ? pillH + 4 : headerH + 8);
+      const iw = rw - (compact ? 12 : 20);
+      const ih = rh - (compact ? pillH + 8 : headerH + 16);
       const labelBlob = `${rm.code || ""} ${rm.title || ""}`.toLowerCase();
 
-      if (!isWaterOrCourt && iw >= 48 && ih >= 40) {
+      if (!isWaterOrCourt && iw >= 36 && ih >= 22) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
+        ctx.rect(rx + 4, ry + (compact ? 4 : headerH + 2), rw - 8, Math.max(12, rh - (compact ? 8 : headerH + 6)));
         ctx.clip();
 
-        // Helper: place sprites with generous RPG walking aisles (capped so rooms never feel crammed!)
+        // Helper: place sprites with generous RPG walking aisles (scales gracefully down for compact IVE rooms so zero rooms ever look empty!)
         const placeGrid = (propName, cellW, cellH, spriteW, spriteH, maxCols = 4, maxRows = 3, topOffset = 0) => {
           const availH = ih - topOffset;
-          if (availH < 32) return;
+          if (availH < 18) return;
           const cols = Math.max(1, Math.min(maxCols, Math.floor(iw / cellW)));
           const rows = Math.max(1, Math.min(maxRows, Math.floor(availH / cellH)));
           const gapX = iw / cols;
@@ -4782,7 +4783,7 @@ terraform init && terraform apply -auto-approve`;
             for (let c = 0; c < cols; c++) {
               const cx = ix + gapX * (c + 0.5);
               const cy = iy + topOffset + gapY * (r + 0.5);
-              drawCampusProp(propName, cx, cy, Math.min(spriteW, gapX - 8), Math.min(spriteH, gapY - 6));
+              drawCampusProp(propName, cx, cy, Math.min(spriteW, Math.max(24, gapX - 6)), Math.min(spriteH, Math.max(22, gapY - 4)));
             }
           }
         };
@@ -4954,14 +4955,21 @@ terraform init && terraform apply -auto-approve`;
             placeGrid("workbench", 136, 118, 108, 86, 3, 3, 6);
           }
         } else if (rm.style === "office") {
-          if (iw >= 220 && ih >= 140) {
-            drawCampusProp("office_desk", ix + iw * 0.3, iy + ih * 0.45, 108, 88);
-            drawCampusProp("sofa", ix + iw * 0.72, iy + ih * 0.6, 102, 84);
-            if (iw >= 320) {
+          const isMeeting = /meeting|conference|會議/.test(labelBlob);
+          const isExec = /principal|head|manager|院長|主任|經理/.test(labelBlob);
+          if (isMeeting) {
+            drawCampusProp("conference_table", ix + iw / 2, iy + ih * 0.54, Math.min(180, iw * 0.78), Math.min(110, ih * 0.74));
+          } else if (iw >= 220 && ih >= 140) {
+            drawCampusProp("office_desk", ix + iw * 0.3, iy + ih * 0.48, 108, 88);
+            drawCampusProp("sofa", ix + iw * 0.72, iy + ih * 0.62, 102, 84);
+            if (iw >= 300) {
               drawCampusProp("bookshelf", ix + iw * 0.72, iy + 36, 72, 68);
             }
+          } else if (isExec && iw >= 140) {
+            drawCampusProp("office_desk", ix + iw * 0.34, iy + ih * 0.54, Math.min(96, iw * 0.52), Math.min(76, ih * 0.8));
+            drawCampusProp("bookshelf", ix + iw * 0.76, iy + ih * 0.52, Math.min(64, iw * 0.34), Math.min(70, ih * 0.8));
           } else {
-            placeGrid("office_desk", 118, 102, 94, 78, 2, 2, 0);
+            placeGrid("office_desk", 112, 96, 92, 76, 2, 2, 0);
           }
         } else if (rm.style === "lab") {
           const isOptical = roomCodeUpper === "LW214" || /optical|光學/.test(labelBlob);
@@ -5199,7 +5207,7 @@ terraform init && terraform apply -auto-approve`;
       placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
       placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
       // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D (Tower A directly above G/F Sky Escalator; Tower D at Entrance D between D001 & D002!)
-      placeProp("tower_letter_a", 13.0, 22.8, 60, 84);
+      placeProp("tower_letter_a", 13.0, 23.2, 60, 84);
       placeProp("tower_letter_b", 31.2, 23.6, 58, 82);
       placeProp("tower_letter_c", 31.2, 28.4, 58, 82);
       placeProp("tower_letter_d", 18.0, 28.8, 58, 82);
@@ -5231,14 +5239,14 @@ terraform init && terraform apply -auto-approve`;
       // 7/F Tabletop corridor bench (clear of Tower C lift at 43,22)
       placeProp("corridor_bench", 38.5, 24.5, 92, 68);
     } else if (sc.id === "ridge") {
-      // 8/F Tabletop corridor bench
-      placeProp("corridor_bench", 18.5, 25.0, 92, 68);
+      // 8/F Tabletop corridor bench (clear of new central lightwell voids #)
+      placeProp("corridor_bench", 42.5, 25.5, 92, 68);
     } else if (sc.id === "sanctuary") {
-      // 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938!)
-      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 8.5], [27.2, 15.0], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
+      // 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938 and north/south skylight voids!)
+      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
         placeProp("plaza_tree", c, r, 86, 96);
       }
-      placeProp("corridor_bench", 27.2, 11.8, 90, 66);
+      placeProp("corridor_bench", 27.2, 20.5, 90, 66);
       placeProp("corridor_bench", 27.2, 41.0, 90, 66);
       placeProp("corridor_bench", 57.5, 30.0, 90, 66);
     }
@@ -5421,9 +5429,19 @@ terraform init && terraform apply -auto-approve`;
       const gh = gate.h * TILE_SIZE;
       const isEsc = /天梯|escalator/i.test(gate.label || "");
       const isLift = !isEsc && /lift|電梯|升降機/i.test(gate.label || "");
+      const isStairs = !isEsc && !isLift && /stair|樓梯/i.test(gate.label || "");
 
       if (isLift) {
         drawTwinElevatorBank(gx, gy, gw, gh);
+      } else if (isStairs) {
+        drawCampusProp(
+          "hkdi_podium_stairs",
+          gx + gw / 2,
+          gy + gh / 2 - 4,
+          Math.min(gw + 12, 128),
+          Math.min(gh + 14, 114),
+          true
+        );
       }
 
       const lx = gx + gw / 2;
@@ -5995,6 +6013,40 @@ terraform init && terraform apply -auto-approve`;
             <div class="lift-void-cell">IVE ends 9/F</div>
           </div>`;
         }
+        if (row.span === "hkdi_towers") {
+          const cols = ["A", "B", "C", "D"].map((k) => {
+            const sid = row.cells[k];
+            const sc = SCENES[sid];
+            const isCur = state.currentScene === sid;
+            const ok = canLiftReachScene(state.currentScene, sid);
+            const cls = `lift-btn-${k.toLowerCase()}`;
+            const label = sc ? sc.floorCode : `10${k}`;
+            const tip = ok
+              ? (sc ? sc.name : sid)
+              : `10/F 各座獨立天台 — 請先搭升降機去 9/F 或本柱再上 10${k}`;
+            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+          }).join("");
+          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
+        }
+        if (row.span === "mf_towers") {
+          const mfLabels = { B: "BM06–09", C: "DM11", D: "DM11", LW: "LWM08–09" };
+          const cols = ["A", "B", "C", "D", "LW"].map((k) => {
+            const sid = row.cells[k];
+            if (!sid) {
+              return `<div class="lift-void-cell" title="Tower A 升降機不停 M/F 閣樓">No M/F</div>`;
+            }
+            const sc = SCENES[sid];
+            const isCur = state.currentScene === sid;
+            const ok = canLiftReachScene(state.currentScene, sid);
+            const cls = `lift-btn-${k.toLowerCase()}`;
+            const label = mfLabels[k] || (sc ? sc.floorCode : sid);
+            const tip = ok
+              ? (sc ? sc.name : sid)
+              : `M/F 三區不相通 — 請先搭本柱升降機去 G/F 或 1/F 再轉柱`;
+            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+          }).join("");
+          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}</div>`;
+        }
         if (row.span === "split") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
           const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId);
@@ -6019,11 +6071,21 @@ terraform init && terraform apply -auto-approve`;
         }
         const cols = ["A", "B", "C", "D", "LW"].map((k) => {
           const sid = row.cells[k];
+          if (!sid) {
+            return `<div class="lift-void-cell">—</div>`;
+          }
           const sc = SCENES[sid];
           const isCur = state.currentScene === sid;
           const ok = canLiftReachScene(state.currentScene, sid);
           const cls = `lift-btn-${k.toLowerCase()}`;
-          const label = sc ? sc.floorCode : sid;
+          const label =
+            sid === "floor_2f"
+              ? k === "LW"
+                ? "LW2↔2B"
+                : `2${k}↔LW2`
+              : sc
+                ? sc.floorCode
+                : sid;
           const tip = ok
             ? (sc ? sc.name : sid)
             : `唔可以直接跳柱 — 請先搭本柱升降機去 G/F、1/F 或 7/F–9/F 再轉柱`;

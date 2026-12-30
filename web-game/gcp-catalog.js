@@ -447,14 +447,14 @@ export function getServiceIconPath(svcKey) {
 }
 
 export const SCENE_GCP_META = Object.freeze({
-  cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · G/F", gcpServicesLabel: "A004 綜藝館 · B004 多媒體娛樂 · D001 展館 · LW007 Food+" },
-  floor_mf_hkdi: { icon: "./assets/gcp-icons/compute.svg", gcpZone: "HKDI · M/F 閣樓 (無天橋)", gcpServicesLabel: "AM09 放映室 · BM06–09 多媒體/辦公 · DM11 企業中心" },
+  cloudstarter: { icon: "./assets/gcp-icons/gcp-cloud.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · G/F", gcpServicesLabel: "A004 綜藝館 · B002 Pacific Coffee · B004 多媒體娛樂 · LW004–007" },
+  floor_mf_b: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI Tower B · M/F 閣樓 (A座無閣樓)", gcpServicesLabel: "BM06 多媒體製作 1 · BM07 策劃 · BM08 檔案 · BM09 會議" },
+  floor_mf_cd: { icon: "./assets/gcp-icons/compute.svg", gcpZone: "HKDI South C/D · M/F 閣樓", gcpServicesLabel: "DM11 Enterprise Centre 企業中心 (C/D座升降機直達)" },
   floor_mf_ive: { icon: "./assets/gcp-icons/iam.svg", gcpZone: "IVE (LWL) · M/F 閣樓 (無天橋)", gcpServicesLabel: "LWM08 會議室 · LWM09 校務/院長室 · LWM09g FSO" },
-  route1: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI & IVE (LWL) · 1/F", gcpServicesLabel: "A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋" },
-  f2_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 2/F (獨立四方柱)", gcpServicesLabel: "A216 環迴聲 · A217 錄音 · A219–220 音樂" },
-  f2_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 2/F (獨立四方柱)", gcpServicesLabel: "B217 數碼特效 VFX · B218 放映室" },
-  floor_2f: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "2C ↔ LW2 (二樓天橋連接)", gcpServicesLabel: "C213 木工 ↔ 2/F 天橋 ↔ LW214 光學 · LW216 陶藝" },
-  f2_d: { icon: "./assets/gcp-icons/secretmanager.svg", gcpZone: "HKDI Tower D · 2/F (獨立四方柱)", gcpServicesLabel: "D215 針織工場" },
+  route1: { icon: "./assets/gcp-icons/run.svg", gcpZone: "HKDI & IVE (LWL) · 1/F", gcpServicesLabel: "南北天梯橋 · A112 Apple · C112 籃球場 · D114 泳池 · 1/F 天橋" },
+  floor_2f: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "2A·2B ↔ LW2 (二樓北平台及天橋)", gcpServicesLabel: "A216–220 音訊 · B217–218 特效放映 ↔ 2/F 天橋 ↔ LW214–221" },
+  f2_c: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "HKDI Tower C · 2/F (獨立四方柱)", gcpServicesLabel: "C213 木工工場 Wood Workshop" },
+  f2_d: { icon: "./assets/gcp-icons/secretmanager.svg", gcpZone: "HKDI Tower D · 2/F (獨立四方柱)", gcpServicesLabel: "D215 針織工場 Knitwear Workshop" },
   f3_a: { icon: "./assets/gcp-icons/pubsub.svg", gcpZone: "HKDI Tower A · 3/F (獨立塔樓)", gcpServicesLabel: "A321–329 音訊 · A327 互動媒體室" },
   f3_b: { icon: "./assets/gcp-icons/vpc.svg", gcpZone: "HKDI Tower B · 3/F (獨立塔樓)", gcpServicesLabel: "B319 數碼娛樂 · B320 多媒體網頁室" },
   f3_c: { icon: "./assets/gcp-icons/artifactregistry.svg", gcpZone: "HKDI Tower C · 3/F (獨立塔樓)", gcpServicesLabel: "C316 快速原型 · C317 塑膠工場" },
@@ -479,7 +479,10 @@ export const SCENE_GCP_META = Object.freeze({
   forest: { icon: "./assets/gcp-icons/iam.svg", gcpZone: "HKDI & IVE (LWL) · 7/F Tabletop", gcpServicesLabel: "D724 LRC 學習資源中心 · 天梯 · LW779 珠寶 · 7/F 天橋" },
   ridge: { icon: "./assets/gcp-icons/gke.svg", gcpZone: "HKDI & IVE (LWL) / HKIIT · 8/F Tabletop", gcpServicesLabel: "B817 中央伺服器房 · C822 互動媒體 · LW896 MIT · 8/F 天橋" },
   sanctuary: { icon: "./assets/gcp-icons/gemma.svg", gcpZone: "HKDI & IVE (LWL) · 9/F Roof", gcpServicesLabel: "LW998 網球場及燒烤場 · A9F/B940/C936/D938 · 9/F 天橋" },
-  floor_10f: { icon: "./assets/gcp-icons/vertexai.svg", gcpZone: "HKDI · 10/F Top (IVE止於9/F)", gcpServicesLabel: "A10F 頂層 · B1041 DFS · C1038 CDM · D1039 會議室" },
+  f10_a: { icon: "./assets/gcp-icons/compute.svg", gcpZone: "HKDI Tower A · 10/F (獨立頂層)", gcpServicesLabel: "A10F Tower A Top Pavilion (IVE 止於 9/F)" },
+  f10_b: { icon: "./assets/gcp-icons/monitoring.svg", gcpZone: "HKDI Tower B · 10/F (獨立頂層)", gcpServicesLabel: "B1041 DFS 設計基礎學系 · B1041b/c" },
+  f10_c: { icon: "./assets/gcp-icons/logging.svg", gcpZone: "HKDI Tower C · 10/F (獨立頂層)", gcpServicesLabel: "C1038 CDM 傳意及數碼媒體系 · C1038a/b/c" },
+  f10_d: { icon: "./assets/gcp-icons/vertexai.svg", gcpZone: "HKDI Tower D · 10/F (獨立頂層)", gcpServicesLabel: "D1039 HKDI 會議室 · D1039e–f 會議室" },
 });
 
 export function getServiceInfo(svcKey) {
