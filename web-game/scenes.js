@@ -98,7 +98,7 @@ function getPillarLobbySpawn(towerCode) {
   if (towerCode === "A") return { col: 25, row: 25 };
   if (towerCode === "B" || towerCode === "D") return { col: 49, row: 26 };
   if (towerCode === "C") return { col: 37, row: 11 };
-  return { col: 37, row: 26 }; // IVE (L)
+  return { col: 38, row: 26 }; // IVE (L) central corridor
 }
 
 // ===========================================================================
@@ -200,8 +200,13 @@ function buildCustomPillarScene({
   };
 }
 
-// Helper for IVE (Lee Wai Lee) Tall Rectangular Wing (LW3, LW4, LW5, LW6, LW6M)
-// Exact PDF architecture: West classroom column + Central N-S corridor + East classroom column
+// Helper for IVE (Lee Wai Lee) Tall Slender Wing (M/F IVE, LW3, LW4, LW5, LW6, LW6M)
+// Exact official PDF architecture (media_1798621524002_edeaad54.png):
+//   - Pure "#" exterior void (ZERO stray unwalled "L" strips!)
+//   - Slender wing footprint: West column (cols 26..36) | Central N-S Corridor (cols 37..39) | East column (cols 40..50)
+//   - Tight shared 1-tile interior partition walls between stacked labs/classrooms
+//   - IVE Lift Core flush directly against upper-east lab south wall right beside corridor (col 41, row upperEastEnd + 1)
+//   - Authentic West & East restroom/service recesses (#) + SE office stepped 2 rows lower than SW office
 function buildIveWingScene({
   id,
   apiScene,
@@ -225,43 +230,69 @@ function buildIveWingScene({
 }) {
   const g = createVoidGrid("#");
   const rooms = [];
-  // IVE Wing shell: cols 19..56, rows 3..50 (central corridor cols 36..39)
-  stampRoom(g, 19, 3, 56, 50, "L", []);
-  fillRect(g, 36, 4, 39, 49, ":");
 
-  // Stamp exact West column rooms (doors open East into col 36 corridor)
+  const allSpecs = [...westRooms, ...eastRooms];
+  const minTop = Math.min(...allSpecs.map((r) => r.r1));
+  const maxWestR2 = Math.max(...westRooms.map((r) => r.r2));
+  const maxEastR2 = Math.max(...eastRooms.map((r) => r.r2));
+  const maxDoorEnd = Math.max(
+    ...allSpecs.map((r) => {
+      const midR = Math.floor((r.r1 + r.r2) / 2);
+      return Math.min(r.r2 - 1, midR + 1);
+    })
+  );
+  // Central N-S corridor ends cleanly between SW & SE offices with ZERO stray corridor tail
+  const corridorEnd = Math.min(Math.max(maxWestR2, maxEastR2), Math.max(Math.min(maxWestR2, maxEastR2), maxDoorEnd + 1));
+
+  // Compute exact IVE Lift Lobby right below upper-east room block (r2 < 36)
+  const upperEastEnd = Math.max(...eastRooms.filter((r) => r.r2 < 36).map((r) => r.r2));
+  const southEastRooms = eastRooms.filter((r) => r.r1 >= 36);
+  const southEastStart = southEastRooms.length ? Math.min(...southEastRooms.map((r) => r.r1)) : 49;
+  const liftRow = upperEastEnd + 1;
+  const liftLobbyEnd = Math.min(liftRow + 4, southEastStart);
+
+  // 1. Stamp enclosed central N-S corridor (cols 37..39 interior, = walls on col 36 & col 40)
+  stampRoom(g, 36, minTop, 40, corridorEnd, ":", []);
+  // 2. Stamp compact IVE Lift Lobby (cols 40..45, rows liftRow..liftLobbyEnd - 1) opening West into corridor
+  stampRoom(g, 40, liftRow - 1, 45, liftLobbyEnd, ":", [
+    { c1: 40, r1: liftRow, c2: 40, r2: liftLobbyEnd - 1 },
+  ]);
+
+  // 3. Stamp West column rooms (default cols 26..36, optional per-room c1/c2; doors open East on col 36 into central corridor)
   for (const r of westRooms) {
     const midR = Math.floor((r.r1 + r.r2) / 2);
+    const c1 = r.c1 ?? 26;
+    const c2 = r.c2 ?? 36;
     addRoom(g, rooms, {
-      c1: 20, r1: r.r1, c2: 36, r2: r.r2,
+      c1, r1: r.r1, c2, r2: r.r2,
       tower: "L", code: r.code, title: r.title || "", style: r.style || "lab", gcpIcon: r.gcpIcon || "storage",
-      doors: [{ c1: 36, r1: Math.max(r.r1 + 1, midR - 1), c2: 36, r2: Math.min(r.r2 - 1, midR + 1) }],
+      doors: [{ c1: c2, r1: Math.max(r.r1 + 1, midR - 1), c2: c2, r2: Math.min(r.r2 - 1, midR + 1) }],
       studyZone: Boolean(r.studyZone),
       tour3dUrl: r.tour3dUrl || null,
       tour3dUrlTc: r.tour3dUrlTc || null,
       tour3dEmbeddable: Boolean(r.tour3dEmbeddable),
     });
   }
-  // Stamp exact East column rooms (doors open West into col 39 corridor)
+  // 4. Stamp East column rooms (default cols 40..50, optional per-room c1/c2 for real stepped East facade; doors open West on col 40)
   for (const r of eastRooms) {
     const midR = Math.floor((r.r1 + r.r2) / 2);
+    const c1 = r.c1 ?? 40;
+    const c2 = r.c2 ?? 50;
     addRoom(g, rooms, {
-      c1: 39, r1: r.r1, c2: 55, r2: r.r2,
+      c1, r1: r.r1, c2, r2: r.r2,
       tower: "L", code: r.code, title: r.title || "", style: r.style || "lab", gcpIcon: r.gcpIcon || "vpc",
-      doors: [{ c1: 39, r1: Math.max(r.r1 + 1, midR - 1), c2: 39, r2: Math.min(r.r2 - 1, midR + 1) }],
+      doors: [{ c1, r1: Math.max(r.r1 + 1, midR - 1), c2: c1, r2: Math.min(r.r2 - 1, midR + 1) }],
       studyZone: Boolean(r.studyZone),
       tour3dUrl: r.tour3dUrl || null,
       tour3dUrlTc: r.tour3dUrlTc || null,
       tour3dEmbeddable: Boolean(r.tour3dEmbeddable),
     });
   }
+  // Re-open the Lift Lobby West entry (col 40) cleanly after eastRooms (in case an upper room shared row liftRow-1)
+  fillRect(g, 40, liftRow, 40, liftLobbyEnd - 1, ":");
 
-  // Official PDF IVE (LWL) Lift Core: recessed in the central-south structural alcove
-  // separating the North room wing (r2 < 38) from the South offices (r1 >= 38), keeping
-  // the central N-S corridor (cols 36..39) 100% open and unobstructed.
-  const upperEastEnd = Math.max(...eastRooms.filter((r) => r.r2 < 38).map((r) => r.r2));
-  const liftRow = upperEastEnd + 1;
-  fillRect(g, 39, liftRow, 54, 37, ":");
+  const minC1 = Math.min(...westRooms.map((r) => r.c1 ?? 26));
+  const maxC2 = Math.max(...eastRooms.map((r) => r.c2 ?? 50));
 
   const defaultIve = getPillarLobbySpawn("L");
   const gates = [];
@@ -269,8 +300,9 @@ function buildIveWingScene({
     const targetScene = upScene || downScene;
     const targetCol = upScene ? (upCol ?? defaultIve.col) : (downCol ?? defaultIve.col);
     const targetRow = upScene ? (upRow ?? defaultIve.row) : (downRow ?? defaultIve.row);
+    // Single IVE Lift door flush directly against upper-east room south wall right beside corridor!
     gates.push({
-      col: 45, row: liftRow, w: 2, h: 2,
+      col: 41, row: liftRow, w: 2, h: 2,
       gateType: "lift", shaft: "LW", facing: "south",
       targetScene, targetCol, targetRow,
       label: SHAFT_LIFT_LABELS.LW,
@@ -288,16 +320,16 @@ function buildIveWingScene({
     badgeName: `${floorLabel} Badge`,
     accent,
     courtType: null,
-    buildingHeaders: [{ col: 19, wCols: 38, text: headerText }],
-    bridgeLabels: [{ col: 37.5, row: 22, text: `${floorLabel} IVE CORRIDOR\n李惠利獨立翼` }],
+    buildingHeaders: [{ col: minC1, wCols: maxC2 - minC1 + 1, text: headerText }],
+    bridgeLabels: [{ col: 38, row: 21, text: `${floorLabel} IVE CORRIDOR\n李惠利獨立翼` }],
     grid: finalizeGrid(g, gates),
     buildings: [],
     rooms,
     gates,
-    spawn: { col: 37, row: 26 },
-    cloudStop: { id: `stop-${id}`, name: `${floorLabel} Lift Stop 補給站`, col: 37, row: 19 },
+    spawn: { col: 38, row: liftRow + 2 },
+    cloudStop: { id: `stop-${id}`, name: `${floorLabel} Lift Stop 補給站`, col: 38, row: 19 },
     gcpLandmarks: [{ ...landmark, col: 38, row: 24 }, ...extraLandmarks],
-    npc: { ...npc, col: 38, row: 30 },
+    npc: { ...npc, col: 38, row: liftRow + 3 },
   };
 }
 
@@ -401,7 +433,7 @@ function buildCampusGF() {
     // Stage 1 Sky Escalator directly below Tower A (G/F -> 1/F vertical N-S bridge)
     { col: 11, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 11, targetRow: 25, label: "↗ 天梯(1段) · 1/F 一樓平台" },
     // Shaft LW: inside IVE G/F foyer south of LW003, facing SOUTH (↓)
-    { col: 66, row: 23, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "floor_mf_ive", targetCol: 45, targetRow: 35, label: SHAFT_LIFT_LABELS.LW },
+    { col: 66, row: 23, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "floor_mf_ive", targetCol: 41, targetRow: 26, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -526,24 +558,55 @@ function buildCampusMFCD() {
 }
 
 function buildCampusMFIve() {
-  return buildIveWingScene({
-    id: "floor_mf_ive", apiScene: "cloudstarter", floorLabel: "M/F",
-    name: "M/F IVE · 李惠利閣樓", accent: "#0284c7",
-    headerText: "IVE (LWL) · M/F 閣樓 (LWM08 · LWM09 校務處 · LWM09b 院長室 · LWM09g FSO · LWM09k)",
-    upScene: "route1", upLabel: "▲ IVE LIFT · 1/F 一樓", upCol: 67, upRow: 25,
-    downScene: "cloudstarter", downLabel: "▼ IVE LIFT · G/F 地下", downCol: 66, downRow: 25,
-    westRooms: [
-      { r1: 4, r2: 18, code: "LWM08", title: "Conference Room 會議室", style: "auditorium", gcpIcon: "iam", studyZone: true },
-      { r1: 18, r2: 32, code: "LWM09k", title: "Foundation Design Office 基礎設計室", style: "office", gcpIcon: "scheduler" },
-      { r1: 38, r2: 49, code: "LWM09g", title: "Finance & Supplies (FSO) 財務及物資供應處", style: "office", gcpIcon: "storage", studyZone: true },
+  // Exact official M/F IVE PDF silhouette (media_1798621490087_79b6799a.png — NOT a symmetric rectangle!):
+  //   - Top-West (NW): EMPTY DOUBLE-HEIGHT VOID (#) above LW001–LW003 Lecture Theatres!
+  //   - Top-East (NE): ONLY LWM08 Conference Room (cols 40..49, rows 6..23)
+  //   - Central corridor (cols 37..39) running along LWM08 west wall down to IVE LIFT (41, 24) flush on LWM08 south wall
+  //   - South block: LWM09k (mid-west), LWM09g FSO (mid-east), LWM09 Secretariat (bottom-west), LWM09b Principal (stepped SE!)
+  const g = createVoidGrid("#");
+  const rooms = [];
+
+  // 1. Enclosed central N-S corridor (cols 37..39 interior, rows 6..46) + compact Lift Lobby (cols 40..45, rows 24..28)
+  stampRoom(g, 36, 6, 40, 46, ":", []);
+  stampRoom(g, 40, 23, 45, 29, ":", [{ c1: 40, r1: 24, c2: 40, r2: 28 }]);
+
+  // 2. Top-East (NE) ONLY: LWM08 Conference Room (NW stays pure "#" void above LW001–LW003!)
+  addRoom(g, rooms, { c1: 40, r1: 6, c2: 49, r2: 23, tower: "L", code: "LWM08", title: "Conference Room 會議室", style: "auditorium", gcpIcon: "iam", studyZone: true, doors: [{ c1: 40, r1: 13, c2: 40, r2: 15 }] });
+
+  // 3. South block below the Lift Lobby (stepped non-rectangular silhouette)
+  addRoom(g, rooms, { c1: 27, r1: 29, c2: 36, r2: 36, tower: "L", code: "LWM09k", title: "Foundation Design Office 基礎設計室", style: "office", gcpIcon: "scheduler", doors: [{ c1: 36, r1: 32, c2: 36, r2: 33 }] });
+  addRoom(g, rooms, { c1: 27, r1: 36, c2: 36, r2: 46, tower: "L", code: "LWM09", title: "Campus Secretariat 校務處", style: "office", gcpIcon: "iam", studyZone: true, doors: [{ c1: 36, r1: 40, c2: 36, r2: 42 }] });
+  addRoom(g, rooms, { c1: 40, r1: 30, c2: 49, r2: 40, tower: "L", code: "LWM09g", title: "Finance & Supplies (FSO) 財務及物資供應處", style: "office", gcpIcon: "storage", studyZone: true, doors: [{ c1: 40, r1: 34, c2: 40, r2: 36 }] });
+  addRoom(g, rooms, { c1: 40, r1: 40, c2: 47, r2: 48, tower: "L", code: "LWM09b", title: "IVE (LWL) Principal Office 院長室", style: "office", gcpIcon: "gcp-cloud", doors: [{ c1: 40, r1: 43, c2: 40, r2: 45 }] });
+
+  // Re-open Lift Lobby West entry cleanly into corridor
+  fillRect(g, 40, 24, 40, 28, ":");
+
+  const gates = [
+    // Single IVE Lift door flush directly against LWM08 south wall row 23!
+    { col: 41, row: 24, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "route1", targetCol: 67, targetRow: 25, label: SHAFT_LIFT_LABELS.LW },
+  ];
+
+  return {
+    id: "floor_mf_ive", apiScene: "cloudstarter", building: "IVE", shafts: ["LW"], pillarShaft: "LW",
+    name: "M/F IVE · 李惠利閣樓", floorCode: "M/F",
+    badgeName: "M/F Badge", accent: "#0284c7", courtType: null,
+    buildingHeaders: [{ col: 27, wCols: 23, text: "IVE (LWL) · M/F 閣樓 (LWM08 · LWM09 校務處 · LWM09b 院長室 · LWM09g FSO · LWM09k)" }],
+    bridgeLabels: [
+      { col: 31, row: 15, text: "LT UPPER VOID\nLW001–003 挑空" },
+      { col: 38, row: 20, text: "M/F IVE CORRIDOR\n李惠利閣樓" },
     ],
-    eastRooms: [
-      { r1: 4, r2: 18, code: "LWM09", title: "Campus Secretariat 校務處", style: "office", gcpIcon: "iam", studyZone: true },
-      { r1: 18, r2: 32, code: "LWM09b", title: "IVE (LWL) Principal Office 院長室", style: "office", gcpIcon: "gcp-cloud" },
+    grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
+    spawn: { col: 38, row: 26 },
+    cloudStop: { id: "stop-floor_mf_ive", name: "M/F Lift Stop 補給站", col: 38, row: 18 },
+    gcpLandmarks: [
+      { id: "lm-mf-ive-1", col: 38, row: 32, svc: "iam", label: "LWM08–LWM09 · 李惠利閣樓及行政處", note: "IVE (LWL) M/F Mezzanine Wing: LWM08 Conference Room (NE), NW double-height void above LW001–003, LWM09k, LWM09g FSO, LWM09 Secretariat, LWM09b Principal." },
     ],
-    landmark: { id: "lm-mf-ive-1", svc: "iam", label: "LWM08–LWM09 · 李惠利閣樓及行政處", note: "IVE (LWL) M/F Mezzanine Wing: LWM08 Conference Room, LWM09 Campus Secretariat, LWM09b Principal Office, LWM09g FSO, LWM09k Foundation Design Office." },
-    npc: { name: "FSO OFFICER", sprite: "./assets/firered/characters/scout.png", dialogue: "歡迎嚟到李惠利閣樓 (IVE M/F)！呢層有 LWM08 會議室、LWM09 校務處、LWM09b 院長室、LWM09g 財務及物資供應處 (FSO) 同 LWM09k 基礎設計室！" },
-  });
+    npc: {
+      name: "FSO OFFICER", sprite: "./assets/firered/characters/scout.png", col: 38, row: 28,
+      dialogue: "歡迎嚟到李惠利閣樓 (IVE M/F)！西北面係 LW001–003 演講廳挑空空間，東北有 LWM08 會議室，南面有 LWM09k、LWM09g FSO、LWM09 校務處同 LWM09b 院長室！",
+    },
+  };
 }
 
 // ===========================================================================
@@ -759,7 +822,7 @@ function build2ABLW2() {
     { col: 38, row: 16, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f3_b", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.B },
     // Real SE staircase down to 1/F C110
     { col: 38, row: 32, w: 3, h: 2, gateType: "stairs", targetScene: "route1", targetCol: 42, targetRow: 29, label: "▼ STAIRS · 1/F C110" },
-    { col: 66, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 45, targetRow: 35, label: SHAFT_LIFT_LABELS.LW },
+    { col: 66, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 41, targetRow: 31, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -904,27 +967,27 @@ function buildLW3() {
       { r1: 10, r2: 16, code: "LW325", title: "Computer Lab", style: "lab", gcpIcon: "storage" },
       { r1: 16, r2: 22, code: "LW324", title: "Computer Lab", style: "lab", gcpIcon: "vpc", studyZone: true },
       { r1: 22, r2: 28, code: "LW323", title: "Computer Lab", style: "lab", gcpIcon: "vpc" },
-      { r1: 28, r2: 35, code: "LW322", title: "Computer Lab", style: "lab", gcpIcon: "nat" },
-      { r1: 38, r2: 49, code: "LW334", title: "Language Centre 語文中心", style: "office", gcpIcon: "iam" },
+      { r1: 28, r2: 34, code: "LW322", title: "Computer Lab", style: "lab", gcpIcon: "nat" },
+      { r1: 36, r2: 46, code: "LW334", title: "Language Centre 語文中心", style: "office", gcpIcon: "iam" },
     ],
     eastRooms: [
-      { r1: 4, r2: 11, code: "LW329", title: "Computer Lab", style: "lab", gcpIcon: "vpc" },
-      { r1: 11, r2: 18, code: "LW330", title: "Computer Lab", style: "lab", gcpIcon: "storage", studyZone: true },
-      { r1: 18, r2: 25, code: "LW331", title: "Computer Lab", style: "lab", gcpIcon: "nat" },
+      { r1: 4, r2: 10, c2: 52, code: "LW329", title: "Computer Lab", style: "lab", gcpIcon: "vpc" },
+      { r1: 10, r2: 16, c2: 49, code: "LW330", title: "Computer Lab", style: "lab", gcpIcon: "storage", studyZone: true },
+      { r1: 16, r2: 22, c2: 49, code: "LW331", title: "Computer Lab", style: "lab", gcpIcon: "nat" },
       {
-        r1: 25, r2: 32, code: "LW332",
+        r1: 22, r2: 28, c2: 52, code: "LW332",
         title: "Cloud Innovation Centre 雲端創新應用中心",
         style: "lab", gcpIcon: "gcp-cloud",
         tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_CloudInnovationCentre/",
         tour3dUrlTc: "https://hkiit.edu.hk/themes/hkiit/360/360tour/LWL_CloudInnovationCentre/",
         tour3dEmbeddable: true,
       },
-      { r1: 38, r2: 49, code: "LW333", title: "HKIIT Dept Office 資訊科技", style: "office", gcpIcon: "gke", studyZone: true },
+      { r1: 38, r2: 49, c2: 51, code: "LW333", title: "HKIIT Dept Office 資訊科技", style: "office", gcpIcon: "gke", studyZone: true },
     ],
     landmark: { id: "lm-lw3-1", svc: "storage", label: "LW322–334 · HKIIT 雲端創新應用中心 & 學院辦公室", note: "All 11 individual rooms on IVE (LWL) / HKIIT 3/F: LW322–326, LW329–331, LW332 Cloud Innovation Centre (雲端創新應用中心), LW333 HKIIT, LW334 LC." },
     extraLandmarks: [
       {
-        id: "lm-lw332", col: 42, row: 28, roomCode: "LW332", svc: "gcp-cloud",
+        id: "lm-lw332", col: 45, row: 25, roomCode: "LW332", svc: "gcp-cloud",
         label: "LW332 Cloud Innovation Centre · 雲端創新應用中心",
         note: "HKIIT Cloud Innovation Centre (LW332 · 雲端創新應用中心) — WorldSkills HK Cloud Computing Lab featuring cobalt-blue workstation pods, Blade Servers, VMware Workstations, Network Routers, Switches & Firewalls.",
         tour3dUrl: "https://hkiit.edu.hk/themes/hkiit/360/360tour_en/LWL_CloudInnovationCentre/",
@@ -1043,14 +1106,14 @@ function buildLW4() {
       { r1: 4, r2: 14, code: "LW437", title: "Precision & Instrument", style: "workshop", gcpIcon: "compute", studyZone: true },
       { r1: 14, r2: 24, code: "LW436", title: "Applied Mechanics 力學", style: "workshop", gcpIcon: "compute", studyZone: true },
       { r1: 24, r2: 34, code: "LW435", title: "Model Office 模擬辦公", style: "office", gcpIcon: "nat" },
-      { r1: 38, r2: 49, code: "LW442", title: "BA Dept 工商管理系", style: "office", gcpIcon: "vpc" },
+      { r1: 37, r2: 47, code: "LW442", title: "BA Dept 工商管理系", style: "office", gcpIcon: "vpc" },
     ],
     eastRooms: [
-      { r1: 4, r2: 14, code: "LW438", title: "Marketing Workshop 市場", style: "studio", gcpIcon: "storage", studyZone: true },
-      { r1: 14, r2: 24, code: "LW439", title: "Sales Mart 銷售實習", style: "studio", gcpIcon: "storage" },
-      { r1: 24, r2: 34, code: "LW440", title: "Creative Studio 創意室", style: "studio", gcpIcon: "pubsub" },
-      { r1: 38, r2: 44, code: "LW441", title: "BA Dept Office 工商管理系", style: "office", gcpIcon: "vpc" },
-      { r1: 44, r2: 49, code: "LW441a", title: "Head BA 工商管理系主任", style: "office", gcpIcon: "iam" },
+      { r1: 4, r2: 13, c2: 52, code: "LW438", title: "Marketing Workshop 市場", style: "studio", gcpIcon: "storage", studyZone: true },
+      { r1: 13, r2: 22, c2: 49, code: "LW439", title: "Sales Mart 銷售實習", style: "studio", gcpIcon: "storage" },
+      { r1: 22, r2: 31, c2: 52, code: "LW440", title: "Creative Studio 創意室", style: "studio", gcpIcon: "pubsub" },
+      { r1: 39, r2: 44, c2: 51, code: "LW441", title: "BA Dept Office 工商管理系", style: "office", gcpIcon: "vpc" },
+      { r1: 44, r2: 49, c1: 40, c2: 46, code: "LW441a", title: "Head BA 工商管理系主任", style: "office", gcpIcon: "iam" },
     ],
     landmark: { id: "lm-lw4-1", svc: "vpc", label: "LW435–442 · 力學及工商管理", note: "All 8 individual rooms on IVE (LWL) 4/F: LW435–442." },
     npc: { name: "BA LECTURER", sprite: "./assets/firered/characters/prof.png", dialogue: "李惠利四樓 (LW4) 全部 8 間房：LW435–437 模擬辦公及應用力學、LW438–440 市場創意、LW441–442 工商管理系！" },
@@ -1160,18 +1223,18 @@ function buildLW5() {
     upScene: "lw6", upLabel: "▲ IVE LIFT · LW6 六樓",
     downScene: "lw4", downLabel: "▼ IVE LIFT · LW4 四樓",
     westRooms: [
-      { r1: 4, r2: 16, code: "LW545", title: "CAE Workshop 電腦輔助", style: "workshop", gcpIcon: "compute", studyZone: true },
-      { r1: 16, r2: 27, code: "LW544", title: "Machine Workshop 機械", style: "workshop", gcpIcon: "nat", studyZone: true },
-      { r1: 27, r2: 34, code: "LW543", title: "Machine 機械", style: "workshop", gcpIcon: "storage" },
-      { r1: 39, r2: 49, code: "LW553", title: "Language Centre 語文中心", style: "office", gcpIcon: "iam" },
+      { r1: 4, r2: 15, code: "LW545", title: "CAE Workshop 電腦輔助", style: "workshop", gcpIcon: "compute", studyZone: true },
+      { r1: 15, r2: 25, code: "LW544", title: "Machine Workshop 機械", style: "workshop", gcpIcon: "nat", studyZone: true },
+      { r1: 25, r2: 34, code: "LW543", title: "Machine 機械", style: "workshop", gcpIcon: "storage" },
+      { r1: 37, r2: 47, code: "LW553", title: "Language Centre 語文中心", style: "office", gcpIcon: "iam" },
     ],
     eastRooms: [
-      { r1: 4, r2: 10, code: "LW547", title: "Classroom", style: "lab", gcpIcon: "vpc" },
-      { r1: 10, r2: 15, code: "LW548", title: "Classroom", style: "lab", gcpIcon: "vpc" },
-      { r1: 15, r2: 20, code: "LW549", title: "Classroom", style: "lab", gcpIcon: "storage" },
-      { r1: 20, r2: 25, code: "LW550", title: "Classroom", style: "lab", gcpIcon: "storage" },
-      { r1: 25, r2: 31, code: "LW551", title: "Classroom", style: "lab", gcpIcon: "nat" },
-      { r1: 38, r2: 49, code: "LW552", title: "Print Making 印刷室", style: "studio", gcpIcon: "artifactregistry", studyZone: true },
+      { r1: 4, r2: 10, c2: 52, code: "LW547", title: "Classroom", style: "lab", gcpIcon: "vpc" },
+      { r1: 10, r2: 15, c2: 49, code: "LW548", title: "Classroom", style: "lab", gcpIcon: "vpc" },
+      { r1: 15, r2: 20, c2: 49, code: "LW549", title: "Classroom", style: "lab", gcpIcon: "storage" },
+      { r1: 20, r2: 25, c2: 49, code: "LW550", title: "Classroom", style: "lab", gcpIcon: "storage" },
+      { r1: 25, r2: 30, c2: 52, code: "LW551", title: "Classroom", style: "lab", gcpIcon: "nat" },
+      { r1: 39, r2: 49, c2: 51, code: "LW552", title: "Print Making 印刷室", style: "studio", gcpIcon: "artifactregistry", studyZone: true },
     ],
     landmark: { id: "lm-lw5-1", svc: "compute", label: "LW543–553 · 機械與印刷工場", note: "Exact 10 individual rooms from 5/F IVE plan: LW545, LW544, LW543, LW553 LC, LW547–551, LW552." },
     npc: { name: "CAE ENGINEER", sprite: "./assets/firered/characters/hiker.png", dialogue: "跟足 5/F 平面圖：左邊 LW545/544/543 機械工場同 LW553 語文中心，右邊 LW547–551 五間課室同 LW552 印刷室！" },
@@ -1285,16 +1348,16 @@ function buildLW6() {
       { r1: 4, r2: 11, code: "LW657", title: "Optical Fab 光學製造", style: "lab", gcpIcon: "storage", studyZone: true },
       { r1: 11, r2: 18, code: "LW656", title: "Lens Glazing 配鏡", style: "workshop", gcpIcon: "nat" },
       { r1: 18, r2: 25, code: "LW655", title: "Electro-optics 電光", style: "lab", gcpIcon: "vpc" },
-      { r1: 25, r2: 32, code: "LW654", title: "CAD/CAM Studio", style: "lab", gcpIcon: "compute" },
-      { r1: 38, r2: 49, code: "LW664", title: "Language Centre 語文", style: "office", gcpIcon: "iam" },
+      { r1: 25, r2: 33, code: "LW654", title: "CAD/CAM Studio", style: "lab", gcpIcon: "compute" },
+      { r1: 37, r2: 47, code: "LW664", title: "Language Centre 語文", style: "office", gcpIcon: "iam" },
     ],
     eastRooms: [
-      { r1: 4, r2: 10, code: "LW658", title: "Classroom", style: "lab", gcpIcon: "vpc" },
-      { r1: 10, r2: 16, code: "LW659", title: "Classroom", style: "lab", gcpIcon: "vpc" },
-      { r1: 16, r2: 22, code: "LW660", title: "Classroom", style: "lab", gcpIcon: "storage" },
-      { r1: 22, r2: 27, code: "LW661", title: "Classroom", style: "lab", gcpIcon: "storage" },
-      { r1: 27, r2: 33, code: "LW662", title: "Classroom", style: "lab", gcpIcon: "nat" },
-      { r1: 38, r2: 49, code: "LW663", title: "Applied Optics 應用光學", style: "workshop", gcpIcon: "nat", studyZone: true },
+      { r1: 4, r2: 10, c2: 52, code: "LW658", title: "Classroom", style: "lab", gcpIcon: "vpc" },
+      { r1: 10, r2: 16, c2: 49, code: "LW659", title: "Classroom", style: "lab", gcpIcon: "vpc" },
+      { r1: 16, r2: 22, c2: 49, code: "LW660", title: "Classroom", style: "lab", gcpIcon: "storage" },
+      { r1: 22, r2: 27, c2: 52, code: "LW661", title: "Classroom", style: "lab", gcpIcon: "storage" },
+      { r1: 27, r2: 32, c2: 52, code: "LW662", title: "Classroom", style: "lab", gcpIcon: "nat" },
+      { r1: 39, r2: 49, c2: 51, code: "LW663", title: "Applied Optics 應用光學", style: "workshop", gcpIcon: "nat", studyZone: true },
     ],
     landmark: { id: "lm-lw6-1", svc: "nat", label: "LW654–664 · 應用光學樓層", note: "All 11 real rooms on IVE 6/F: LW654–664." },
     npc: { name: "OPTICS EXPERT", sprite: "./assets/firered/characters/hiker.png", dialogue: "李惠利六樓 (LW6) 齊晒全部 11 間光學實驗室同教室（LW654–664）！上一層係 LW6M 鐘錶閣樓。" },
@@ -1306,22 +1369,22 @@ function buildLW6M() {
     id: "lw6m", apiScene: "forest", floorLabel: "LW6M",
     name: "6M/F IVE LWL · 李惠利六樓閣樓", accent: "#14b8a6",
     headerText: "IVE (LWL) · 6M/F (LW6M65–66 鐘錶 · LW6M67–73 教室 · LW6M74–75 EMT)",
-    upScene: "forest", upLabel: "▲ IVE LIFT · 7/F 七樓平台", upCol: 68, upRow: 26,
+    upScene: "forest", upLabel: "▲ IVE LIFT · 7/F 七樓平台", upCol: 67, upRow: 26,
     downScene: "lw6", downLabel: "▼ IVE LIFT · LW6 六樓",
     westRooms: [
       { r1: 4, r2: 14, code: "LW6M67", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
       { r1: 14, r2: 24, code: "LW6M66", title: "Watch Tech 鐘錶工場", style: "workshop", gcpIcon: "firestore", studyZone: true },
       { r1: 24, r2: 34, code: "LW6M65", title: "Watch PDC 鐘錶中心", style: "workshop", gcpIcon: "firestore", studyZone: true },
-      { r1: 38, r2: 49, code: "LW6M75", title: "EMT · Jewellery 珠寶", style: "office", gcpIcon: "pubsub" },
+      { r1: 37, r2: 47, code: "LW6M75", title: "EMT · Jewellery 珠寶", style: "office", gcpIcon: "pubsub" },
     ],
     eastRooms: [
-      { r1: 4, r2: 10, code: "LW6M69", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
-      { r1: 10, r2: 16, code: "LW6M70", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
-      { r1: 16, r2: 21, code: "LW6M71", title: "Classroom", style: "lab", gcpIcon: "iam" },
-      { r1: 21, r2: 27, code: "LW6M72", title: "Classroom", style: "lab", gcpIcon: "iam" },
-      { r1: 27, r2: 33, code: "LW6M73", title: "Classroom", style: "lab", gcpIcon: "pubsub" },
-      { r1: 38, r2: 44, code: "LW6M74", title: "EMT Dept 工程管理系", style: "office", gcpIcon: "iam" },
-      { r1: 44, r2: 49, code: "LW6M74a", title: "Head EMT 工程管理系主任", style: "office", gcpIcon: "firestore" },
+      { r1: 4, r2: 10, c2: 52, code: "LW6M69", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
+      { r1: 10, r2: 16, c2: 49, code: "LW6M70", title: "Classroom", style: "lab", gcpIcon: "bigquery" },
+      { r1: 16, r2: 21, c2: 49, code: "LW6M71", title: "Classroom", style: "lab", gcpIcon: "iam" },
+      { r1: 21, r2: 27, c2: 49, code: "LW6M72", title: "Classroom", style: "lab", gcpIcon: "iam" },
+      { r1: 27, r2: 33, c2: 52, code: "LW6M73", title: "Classroom", style: "lab", gcpIcon: "pubsub" },
+      { r1: 39, r2: 44, c2: 51, code: "LW6M74", title: "EMT Dept 工程管理系", style: "office", gcpIcon: "iam" },
+      { r1: 44, r2: 49, c1: 40, c2: 46, code: "LW6M74a", title: "Head EMT 工程管理系主任", style: "office", gcpIcon: "firestore" },
     ],
     landmark: { id: "lm-lw6m-1", svc: "firestore", label: "LW6M65–75 · 鐘錶及工程管理", note: "All 10 real rooms on IVE 6M/F: LW6M65–67, LW6M69–75." },
     npc: { name: "WATCHMASTER", sprite: "./assets/firered/characters/rival.png", dialogue: "李惠利 6M/F 齊晒全部 10 間鐘錶工場同 EMT 課室（LW6M65–75）！上一層就係 7/F 珠寶翼！" },

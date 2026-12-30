@@ -1101,6 +1101,210 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
+  function renderCampusLiftModal(shaft = null) {
+    const body = document.getElementById("lift-matrix-body");
+    if (!body) return;
+    const pCol = state.player.col;
+    const fromCtx = getActiveBuildingContext(state.currentScene, pCol);
+    const effectiveBuilding = shaft ? (shaft === "LW" ? "IVE" : "HKDI") : fromCtx.building;
+    const noticeEl = document.getElementById("lift-shaft-notice");
+    if (noticeEl) {
+      noticeEl.textContent = getLiftShaftNotice(state.currentScene, pCol, shaft);
+    }
+    const canReachFloor = (sid, colKey = null) => {
+      if (!sid || !SCENES[sid]) return false;
+      if (shaft) {
+        if (colKey && colKey !== shaft) return false;
+        return canShaftReachScene(shaft, sid);
+      }
+      return canLiftReachScene(state.currentScene, sid, pCol);
+    };
+    const renderLinkCell = (linkType) => {
+      if (linkType === "bridge") {
+        return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (可直接步行過天橋)">🌉</div>`;
+      }
+      if (linkType === "courtyard") {
+        return `<div class="lift-link-cell lift-link-courtyard" title="地面露天廣場貫通 HKDI ↔ IVE (無天橋)">🚶</div>`;
+      }
+      return `<div class="lift-link-cell lift-link-gap" title="兩座大樓此層不相通">—</div>`;
+    };
+    body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
+      if (row.span === "dual") {
+        const hkdiCur = state.currentScene === row.hkdiSceneId;
+        const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
+        const iveCur = state.currentScene === row.iveSceneId;
+        const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
+        const hkdiTip = hkdiOk ? row.hkdiLabel : "你現正位於 IVE 李惠利大樓 — 請行地面廣場或天橋過 HKDI 再搭電梯";
+        const iveTip = iveOk ? row.iveLabel : "你現正位於 HKDI 大樓 — 請行地面廣場或天橋過 IVE 李惠利再搭電梯";
+        return `<div class="lift-row">
+          <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+          <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${escapeHtml(hkdiTip)}">
+            <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
+          </button>
+          ${renderLinkCell(row.linkType)}
+          <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${escapeHtml(iveTip)}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
+        </div>`;
+      }
+      if (row.span === "full") {
+        const isCur = state.currentScene === row.sceneId;
+        const ok = canReachFloor(row.sceneId);
+        const sideBadge = shaft
+          ? `<span class="lift-bridge-pill">${shaft === "LW" ? "IVE 電梯" : `LIFT ${shaft}`}</span>`
+          : effectiveBuilding === "IVE"
+            ? `<span class="lift-bridge-pill">IVE 電梯落客</span>`
+            : `<span class="lift-bridge-pill">HKDI 電梯</span>`;
+        const linkBadge =
+          row.linkType === "courtyard" || !row.bridge
+            ? `<span class="lift-bridge-pill" style="opacity:0.8">🚶 Open Courtyard 露天廣場</span>`
+            : `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋相通</span>`;
+        return `<div class="lift-row">
+          <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+          <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || (effectiveBuilding === "IVE" ? "LW" : ""))}">
+            <span>${escapeHtml(row.label)}</span><span style="display:inline-flex;gap:6px;align-items:center;">${sideBadge}${linkBadge}</span>
+          </button>
+        </div>`;
+      }
+      if (row.span === "hkdi_towers") {
+        const cols = ["A", "B", "C", "D"].map((k) => {
+          const sid = row.cells[k];
+          const sc = SCENES[sid];
+          const isCur = state.currentScene === sid;
+          const ok = canReachFloor(sid, k);
+          const cls = `lift-btn-${k.toLowerCase()}`;
+          const label = sc ? sc.floorCode : `10${k}`;
+          const tip = ok
+            ? (sc ? sc.name : sid)
+            : `10/F 各座獨立天台 — 請乘搭 ${k} 座升降機直上 10${k}`;
+          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+        }).join("");
+        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}${renderLinkCell(null)}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
+      }
+      if (row.span === "mf_towers") {
+        const mfLabels = { B: "BM06–09", C: "DM11", D: "DM11", LW: "LWM08–09" };
+        const hkdiCols = ["A", "B", "C", "D"].map((k) => {
+          const sid = row.cells[k];
+          if (!sid) {
+            return `<div class="lift-void-cell" title="Tower A 升降機不停 M/F 閣樓">No M/F</div>`;
+          }
+          const sc = SCENES[sid];
+          const isCur = state.currentScene === sid;
+          const ok = canReachFloor(sid, k);
+          const cls = `lift-btn-${k.toLowerCase()}`;
+          const label = mfLabels[k] || (sc ? sc.floorCode : sid);
+          const tip = ok
+            ? (sc ? sc.name : sid)
+            : `M/F 各區不相通 — 請乘搭 ${k} 座升降機前往`;
+          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+        }).join("");
+        const lwSid = row.cells.LW;
+        const lwSc = SCENES[lwSid];
+        const lwCur = state.currentScene === lwSid;
+        const lwOk = canReachFloor(lwSid, "LW");
+        const lwLabel = mfLabels.LW;
+        const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
+        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
+      }
+      if (row.span === "hkdi") {
+        const isCur = state.currentScene === row.sceneId;
+        const ok = canReachFloor(row.sceneId);
+        return `<div class="lift-row">
+          <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+          <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
+            <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
+          </button>
+          ${renderLinkCell(null)}
+          <div class="lift-void-cell">IVE ends 9/F</div>
+        </div>`;
+      }
+      if (row.span === "split") {
+        const hkdiCur = state.currentScene === row.hkdiSceneId;
+        const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
+        const iveCur = state.currentScene === row.iveSceneId;
+        const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
+        return `<div class="lift-row">
+          <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+          <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
+            <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
+          </button>
+          ${renderLinkCell(null)}
+          <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
+        </div>`;
+      }
+      if (row.span === "ive_only") {
+        const isCur = state.currentScene === row.sceneId;
+        const ok = canReachFloor(row.sceneId, "LW");
+        return `<div class="lift-row">
+          <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+          <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
+          ${renderLinkCell(null)}
+          <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="LW" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
+        </div>`;
+      }
+      const hkdiCols = ["A", "B", "C", "D"].map((k) => {
+        const sid = row.cells[k];
+        if (!sid) {
+          return `<div class="lift-void-cell">—</div>`;
+        }
+        const sc = SCENES[sid];
+        const isCur = state.currentScene === sid && (sc.building !== "BOTH" || effectiveBuilding === "HKDI") && (!shaft || shaft === k);
+        const ok = effectiveBuilding === "HKDI" && canReachFloor(sid, k);
+        const cls = `lift-btn-${k.toLowerCase()}`;
+        const label = sid === "floor_2f" ? `2${k}·北平台` : sc ? sc.floorCode : sid;
+        const tip = ok
+          ? (sc ? sc.name : sid)
+          : `唔可以直接跳柱或跨大樓 — 請先搭本座升降機至大平台或行天橋`;
+        return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+      }).join("");
+      const lwSid = row.cells.LW;
+      const lwSc = SCENES[lwSid];
+      const lwCur = state.currentScene === lwSid && (lwSc.building !== "BOTH" || effectiveBuilding === "IVE") && (!shaft || shaft === "LW");
+      const lwOk = effectiveBuilding === "IVE" && canReachFloor(lwSid, "LW");
+      const lwLabel = lwSid === "floor_2f" ? "LW2↔2B" : lwSc ? lwSc.floorCode : lwSid;
+      const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
+      return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
+    }).join("");
+
+    body.querySelectorAll("[data-lift-scene]:not([disabled])").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sid = btn.dataset.liftScene;
+        const targetSc = sid && SCENES[sid];
+        const chosenShaft = activeLiftShaft || btn.dataset.liftShaft || (effectiveBuilding === "IVE" ? "LW" : null);
+        const allowed = activeLiftShaft
+          ? canShaftReachScene(activeLiftShaft, sid)
+          : canLiftReachScene(state.currentScene, sid, state.player.col);
+        if (targetSc && allowed) {
+          const curBuilding = effectiveBuilding;
+          activeLiftShaft = null;
+          dismissedLiftGate = null;
+          closeModal("modal-lift");
+          const landing = chosenShaft ? getShaftLandingPos(sid, chosenShaft) : null;
+          if (sid === state.currentScene) {
+            if (landing && isWalkable(landing.col, landing.row)) {
+              state.player.col = landing.col;
+              state.player.row = landing.row;
+              state.player.targetCol = landing.col;
+              state.player.targetRow = landing.row;
+              state.player.x = landing.col * TILE_SIZE;
+              state.player.y = landing.row * TILE_SIZE;
+            }
+          } else if (landing) {
+            switchScene(sid, landing.col, landing.row);
+          } else if (targetSc.building === "BOTH" && curBuilding === "IVE" && targetSc.iveSpawn) {
+            switchScene(sid, targetSc.iveSpawn.col, targetSc.iveSpawn.row);
+          } else {
+            switchScene(sid);
+          }
+        }
+      });
+    });
+  }
+
+  function openLiftModal(shaft = null) {
+    activeLiftShaft = shaft || null;
+    renderCampusLiftModal(activeLiftShaft);
+    openModal("modal-lift");
+  }
+
   // 3D Real Lab Tour (HKIIT / VTC Marzipano 360° viewer — HTTP 200, iframe-embeddable per #592)
   const TOUR3D_DEFAULT_EMBEDDABLE = true;
   let activeDialogueTour3d = null;
@@ -6239,210 +6443,6 @@ terraform init && terraform apply -auto-approve`;
         focusGameCanvas();
       });
     });
-
-    function renderCampusLiftModal(shaft = null) {
-      const body = document.getElementById("lift-matrix-body");
-      if (!body) return;
-      const pCol = state.player.col;
-      const fromCtx = getActiveBuildingContext(state.currentScene, pCol);
-      const effectiveBuilding = shaft ? (shaft === "LW" ? "IVE" : "HKDI") : fromCtx.building;
-      const noticeEl = document.getElementById("lift-shaft-notice");
-      if (noticeEl) {
-        noticeEl.textContent = getLiftShaftNotice(state.currentScene, pCol, shaft);
-      }
-      const canReachFloor = (sid, colKey = null) => {
-        if (!sid || !SCENES[sid]) return false;
-        if (shaft) {
-          if (colKey && colKey !== shaft) return false;
-          return canShaftReachScene(shaft, sid);
-        }
-        return canLiftReachScene(state.currentScene, sid, pCol);
-      };
-      const renderLinkCell = (linkType) => {
-        if (linkType === "bridge") {
-          return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (可直接步行過天橋)">🌉</div>`;
-        }
-        if (linkType === "courtyard") {
-          return `<div class="lift-link-cell lift-link-courtyard" title="地面露天廣場貫通 HKDI ↔ IVE (無天橋)">🚶</div>`;
-        }
-        return `<div class="lift-link-cell lift-link-gap" title="兩座大樓此層不相通">—</div>`;
-      };
-      body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
-        if (row.span === "dual") {
-          const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
-          const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
-          const hkdiTip = hkdiOk ? row.hkdiLabel : "你現正位於 IVE 李惠利大樓 — 請行地面廣場或天橋過 HKDI 再搭電梯";
-          const iveTip = iveOk ? row.iveLabel : "你現正位於 HKDI 大樓 — 請行地面廣場或天橋過 IVE 李惠利再搭電梯";
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${escapeHtml(hkdiTip)}">
-              <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
-            </button>
-            ${renderLinkCell(row.linkType)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${escapeHtml(iveTip)}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
-          </div>`;
-        }
-        if (row.span === "full") {
-          const isCur = state.currentScene === row.sceneId;
-          const ok = canReachFloor(row.sceneId);
-          const sideBadge = shaft
-            ? `<span class="lift-bridge-pill">${shaft === "LW" ? "IVE 電梯" : `LIFT ${shaft}`}</span>`
-            : effectiveBuilding === "IVE"
-              ? `<span class="lift-bridge-pill">IVE 電梯落客</span>`
-              : `<span class="lift-bridge-pill">HKDI 電梯</span>`;
-          const linkBadge =
-            row.linkType === "courtyard" || !row.bridge
-              ? `<span class="lift-bridge-pill" style="opacity:0.8">🚶 Open Courtyard 露天廣場</span>`
-              : `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋相通</span>`;
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || (effectiveBuilding === "IVE" ? "LW" : ""))}">
-              <span>${escapeHtml(row.label)}</span><span style="display:inline-flex;gap:6px;align-items:center;">${sideBadge}${linkBadge}</span>
-            </button>
-          </div>`;
-        }
-        if (row.span === "hkdi_towers") {
-          const cols = ["A", "B", "C", "D"].map((k) => {
-            const sid = row.cells[k];
-            const sc = SCENES[sid];
-            const isCur = state.currentScene === sid;
-            const ok = canReachFloor(sid, k);
-            const cls = `lift-btn-${k.toLowerCase()}`;
-            const label = sc ? sc.floorCode : `10${k}`;
-            const tip = ok
-              ? (sc ? sc.name : sid)
-              : `10/F 各座獨立天台 — 請乘搭 ${k} 座升降機直上 10${k}`;
-            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
-          }).join("");
-          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}${renderLinkCell(null)}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
-        }
-        if (row.span === "mf_towers") {
-          const mfLabels = { B: "BM06–09", C: "DM11", D: "DM11", LW: "LWM08–09" };
-          const hkdiCols = ["A", "B", "C", "D"].map((k) => {
-            const sid = row.cells[k];
-            if (!sid) {
-              return `<div class="lift-void-cell" title="Tower A 升降機不停 M/F 閣樓">No M/F</div>`;
-            }
-            const sc = SCENES[sid];
-            const isCur = state.currentScene === sid;
-            const ok = canReachFloor(sid, k);
-            const cls = `lift-btn-${k.toLowerCase()}`;
-            const label = mfLabels[k] || (sc ? sc.floorCode : sid);
-            const tip = ok
-              ? (sc ? sc.name : sid)
-              : `M/F 各區不相通 — 請乘搭 ${k} 座升降機前往`;
-            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
-          }).join("");
-          const lwSid = row.cells.LW;
-          const lwSc = SCENES[lwSid];
-          const lwCur = state.currentScene === lwSid;
-          const lwOk = canReachFloor(lwSid, "LW");
-          const lwLabel = mfLabels.LW;
-          const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
-          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
-        }
-        if (row.span === "hkdi") {
-          const isCur = state.currentScene === row.sceneId;
-          const ok = canReachFloor(row.sceneId);
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
-              <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
-            </button>
-            ${renderLinkCell(null)}
-            <div class="lift-void-cell">IVE ends 9/F</div>
-          </div>`;
-        }
-        if (row.span === "split") {
-          const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
-          const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
-              <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
-            </button>
-            ${renderLinkCell(null)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
-          </div>`;
-        }
-        if (row.span === "ive_only") {
-          const isCur = state.currentScene === row.sceneId;
-          const ok = canReachFloor(row.sceneId, "LW");
-          return `<div class="lift-row">
-            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
-            ${renderLinkCell(null)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="LW" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
-          </div>`;
-        }
-        const hkdiCols = ["A", "B", "C", "D"].map((k) => {
-          const sid = row.cells[k];
-          if (!sid) {
-            return `<div class="lift-void-cell">—</div>`;
-          }
-          const sc = SCENES[sid];
-          const isCur = state.currentScene === sid && (sc.building !== "BOTH" || effectiveBuilding === "HKDI") && (!shaft || shaft === k);
-          const ok = effectiveBuilding === "HKDI" && canReachFloor(sid, k);
-          const cls = `lift-btn-${k.toLowerCase()}`;
-          const label = sid === "floor_2f" ? `2${k}·北平台` : sc ? sc.floorCode : sid;
-          const tip = ok
-            ? (sc ? sc.name : sid)
-            : `唔可以直接跳柱或跨大樓 — 請先搭本座升降機至大平台或行天橋`;
-          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
-        }).join("");
-        const lwSid = row.cells.LW;
-        const lwSc = SCENES[lwSid];
-        const lwCur = state.currentScene === lwSid && (lwSc.building !== "BOTH" || effectiveBuilding === "IVE") && (!shaft || shaft === "LW");
-        const lwOk = effectiveBuilding === "IVE" && canReachFloor(lwSid, "LW");
-        const lwLabel = lwSid === "floor_2f" ? "LW2↔2B" : lwSc ? lwSc.floorCode : lwSid;
-        const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
-        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
-      }).join("");
-
-      body.querySelectorAll("[data-lift-scene]:not([disabled])").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const sid = btn.dataset.liftScene;
-          const targetSc = sid && SCENES[sid];
-          const chosenShaft = activeLiftShaft || btn.dataset.liftShaft || (effectiveBuilding === "IVE" ? "LW" : null);
-          const allowed = activeLiftShaft
-            ? canShaftReachScene(activeLiftShaft, sid)
-            : canLiftReachScene(state.currentScene, sid, state.player.col);
-          if (targetSc && allowed) {
-            const curBuilding = effectiveBuilding;
-            activeLiftShaft = null;
-            dismissedLiftGate = null;
-            closeModal("modal-lift");
-            const landing = chosenShaft ? getShaftLandingPos(sid, chosenShaft) : null;
-            if (sid === state.currentScene) {
-              if (landing && isWalkable(landing.col, landing.row)) {
-                state.player.col = landing.col;
-                state.player.row = landing.row;
-                state.player.targetCol = landing.col;
-                state.player.targetRow = landing.row;
-                state.player.x = landing.col * TILE_SIZE;
-                state.player.y = landing.row * TILE_SIZE;
-              }
-            } else if (landing) {
-              switchScene(sid, landing.col, landing.row);
-            } else if (targetSc.building === "BOTH" && curBuilding === "IVE" && targetSc.iveSpawn) {
-              switchScene(sid, targetSc.iveSpawn.col, targetSc.iveSpawn.row);
-            } else {
-              switchScene(sid);
-            }
-          }
-        });
-      });
-    }
-
-    function openLiftModal(shaft = null) {
-      activeLiftShaft = shaft || null;
-      renderCampusLiftModal(activeLiftShaft);
-      openModal("modal-lift");
-    }
 
     const btnOpenLift = document.getElementById("btn-open-lift");
     if (btnOpenLift) {

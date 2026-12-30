@@ -499,6 +499,30 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
   for (const [c, r] of [[68, 14], [68, 19], [69, 16], [71, 16]]) {
     assert.ok(seen9.has(`${c},${r}`), `9/F BBQ walkway (${c},${r}) must be reachable around grills`);
   }
+
+  // 7. All 6 IVE independent wing floors have ZERO stray unwalled 'L' tiles outside rooms
+  //    and LW3 (harbor) matches the slender PDF silhouette (cols 26..50, Lift flush under LW332, SE LW333 stepped lower than SW LW334)
+  for (const iveId of ["floor_mf_ive", "harbor", "lw4", "lw5", "lw6", "lw6m"]) {
+    const sc = SCENES[iveId];
+    for (let r = 0; r < SCENE_ROWS; r++) {
+      for (let c = 0; c < SCENE_COLS; c++) {
+        if (sc.grid[r][c] === "L") {
+          const insideRoom = (sc.rooms || []).some(
+            (rm) => c >= rm.col - 1 && c <= rm.col + rm.wCols && r >= rm.row - 1 && r <= rm.row + rm.hRows
+          );
+          assert.ok(insideRoom, `${iveId}: stray unwalled 'L' tile outside any room at (${c},${r})`);
+        }
+      }
+    }
+  }
+  const lw3 = SCENES.harbor;
+  const lw3Lift = lw3.gates.find((g) => g.gateType === "lift");
+  const lw332 = lw3.rooms.find((r) => r.code === "LW332");
+  const lw333 = lw3.rooms.find((r) => r.code === "LW333");
+  const lw334 = lw3.rooms.find((r) => r.code === "LW334");
+  assert.equal(lw3Lift.col, 41, "LW3 IVE lift must sit flush beside corridor at col 41");
+  assert.equal(lw3Lift.row, lw332.row + lw332.hRows + 1, "LW3 IVE lift must sit directly flush against LW332 south wall");
+  assert.ok(lw333.row > lw334.row, "LW3 SE office (LW333) must step lower than SW office (LW334)");
 });
 
 test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floors) & G/F indoor tower lobbies (ZERO street lifts)", () => {
