@@ -186,12 +186,95 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     },
     storySlide: 0,
     keys: new Map(),
+    shiftHeld: false,
+    autoRun: (() => {
+      try {
+        return localStorage.getItem("gcp_rpg_autorun") === "true";
+      } catch {
+        return false;
+      }
+    })(),
+    dustPuffs: [],
     clickPath: [],
     clickTarget: null,
     clickInteract: null,
     encounterLocked: false,
     tick: 0,
   };
+
+  function isPlayerRunning() {
+    return state.autoRun ? !state.shiftHeld : state.shiftHeld;
+  }
+
+  function updateRunToggleUi() {
+    const btn = document.getElementById("btn-run-toggle");
+    if (!btn) return;
+    const running = isPlayerRunning();
+    btn.classList.toggle("is-running", running);
+    btn.setAttribute("aria-pressed", state.autoRun ? "true" : "false");
+    btn.textContent = running ? "⚡ Run" : "👟 Walk";
+    btn.title = state.autoRun
+      ? "Running Shoes: Auto-Run ON (press R / click to turn off, hold Shift to walk)"
+      : "Running Shoes: Walk mode (hold Shift to run, or press R / click for Auto-Run)";
+  }
+
+  function toggleAutoRun(announce = true) {
+    state.autoRun = !state.autoRun;
+    try {
+      localStorage.setItem("gcp_rpg_autorun", state.autoRun ? "true" : "false");
+    } catch {
+      // ignore storage quota errors
+    }
+    updateRunToggleUi();
+    playSfx("click");
+    if (announce) {
+      showDialogue(
+        "RUNNING SHOES",
+        state.autoRun
+          ? "⚡ Auto-Run ON (2× speed)! Hold Shift to walk, or press R to toggle."
+          : "👟 Walk Mode restored. Hold Shift to sprint, or press R for Auto-Run."
+      );
+    }
+  }
+
+  function spawnRunDustPuff() {
+    if (prefersReducedMotion()) return;
+    const dirOffsets = {
+      up: { ox: 0, oy: 12, vx: 0, vy: 0.45 },
+      down: { ox: 0, oy: -4, vx: 0, vy: -0.45 },
+      left: { ox: 12, oy: 6, vx: 0.45, vy: 0 },
+      right: { ox: -12, oy: 6, vx: -0.45, vy: 0 },
+    };
+    const d = dirOffsets[state.player.dir] || dirOffsets.down;
+    const jitterX = (Math.random() - 0.5) * 6;
+    const jitterY = (Math.random() - 0.5) * 4;
+    state.dustPuffs.push({
+      x: state.player.x + TILE_SIZE / 2 + d.ox + jitterX,
+      y: state.player.y + TILE_SIZE - 8 + d.oy * 0.35 + jitterY,
+      vx: d.vx + (Math.random() - 0.5) * 0.25,
+      vy: d.vy - 0.12,
+      age: 0,
+      maxAge: 14,
+      size: 3.2 + Math.random() * 2.2,
+    });
+    if (state.dustPuffs.length > 18) {
+      state.dustPuffs.shift();
+    }
+  }
+
+  function updateDustPuffs() {
+    if (state.dustPuffs.length === 0) return;
+    for (let i = state.dustPuffs.length - 1; i >= 0; i--) {
+      const p = state.dustPuffs[i];
+      p.age += 1;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.size += 0.18;
+      if (p.age >= p.maxAge) {
+        state.dustPuffs.splice(i, 1);
+      }
+    }
+  }
 
   function clearClickMove() {
     state.clickPath = [];
@@ -201,6 +284,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function clearMovementKeys() {
     state.keys.clear();
+    if (state.shiftHeld) {
+      state.shiftHeld = false;
+      updateRunToggleUi();
+    }
   }
 
   function pressMovementKey(dir, isRepeat) {
@@ -716,6 +803,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (!sc) return;
     clearMovementKeys();
     clearClickMove();
+    state.dustPuffs.length = 0;
     if (state.replacementTimer) {
       clearTimeout(state.replacementTimer);
       state.replacementTimer = null;
@@ -1088,6 +1176,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function openModal(id) {
     clearMovementKeys();
     clearClickMove();
+    state.dustPuffs.length = 0;
     const modal = document.getElementById(id);
     if (!modal) return;
     if (document.activeElement && !modal.contains(document.activeElement)) {
@@ -2328,6 +2417,7 @@ terraform init && terraform apply -auto-approve`;
     }
     clearMovementKeys();
     clearClickMove();
+    state.dustPuffs.length = 0;
     playSfx("encounter");
     if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("battle");
     const reusingActive =
@@ -4555,13 +4645,22 @@ terraform init && terraform apply -auto-approve`;
       }
     }
 
-    // Smooth interpolation
+    // Smooth interpolation (Running Shoes: 2x tile traversal speed with exact grid alignment)
     if (state.player.moving) {
+      const running = isPlayerRunning();
       const tx = state.player.targetCol * TILE_SIZE;
       const ty = state.player.targetRow * TILE_SIZE;
-      const speed = 6;
+      const speed = running ? 12 : 6;
       const dx = tx - state.player.x;
       const dy = ty - state.player.y;
+      if (running) {
+        if (state.tick % 2 === 0) {
+          state.player.stepFrame = (state.player.stepFrame + 1) % 4;
+        }
+        if (state.tick % 3 === 0) {
+          spawnRunDustPuff();
+        }
+      }
       if (Math.abs(dx) <= speed && Math.abs(dy) <= speed) {
         state.player.x = tx;
         state.player.y = ty;
@@ -4635,6 +4734,7 @@ terraform init && terraform apply -auto-approve`;
       }
     }
 
+    updateDustPuffs();
     updateNpcs();
     updateMapEntities();
     drawWorld();
@@ -5574,7 +5674,6 @@ terraform init && terraform apply -auto-approve`;
     } else if (sc.id === "route1") {
       // Unified 1/F Podium & Elevated Bridges (112x78): every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
       placeProp("hkdi_footbridge_arch", 6.0, 56.0, 120, 120);
-      placeProp("hkdi_podium_stairs", 42.5, 51.5, 104, 104);
       placeProp("hkdi_campus_board", 39.5, 46.5, 56, 94);
       placeProp("corridor_bench", 42.5, 56.5, 90, 66);
       placeProp("corridor_bench", 88.5, 37.5, 90, 66);
@@ -5971,6 +6070,19 @@ terraform init && terraform apply -auto-approve`;
         npc.moving ? npc.stepFrame : 0,
         npc.name
       );
+    }
+
+    // 5b. Running Shoes footstep dust puffs
+    if (state.dustPuffs.length > 0 && !prefersReducedMotion()) {
+      ctx.save();
+      for (const puff of state.dustPuffs) {
+        const alpha = Math.max(0, 1 - puff.age / puff.maxAge) * 0.55;
+        ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(puff.x, puff.y, puff.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // 6. Player (4x4 FireRed RMXP sprite sheet)
@@ -6423,6 +6535,14 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+        if (!state.shiftHeld) {
+          state.shiftHeld = true;
+          updateRunToggleUi();
+        }
+        return;
+      }
+
       const activeEl = document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
       if (activeTag === "INPUT" || activeTag === "TEXTAREA" || (activeEl && activeEl.isContentEditable)) {
@@ -6434,6 +6554,16 @@ terraform init && terraform apply -auto-approve`;
       }
 
       if (isAnyModalOpen()) return;
+
+      // Running Shoes Auto-Run toggle (physical KeyR, IME-safe, ignore inside inputs/selects/modals)
+      if (e.code === "KeyR" && activeTag !== "SELECT") {
+        if (!e.repeat) {
+          e.preventDefault();
+          if (activeTag === "BUTTON") focusGameCanvas();
+          toggleAutoRun(true);
+        }
+        return;
+      }
 
       // Check physical movement keys (e.code KeyW/A/S/D & Arrow keys) BEFORE e.isComposing so Chinese IME never blocks WASD walking!
       const dir = keyToDir(e);
@@ -6463,6 +6593,13 @@ terraform init && terraform apply -auto-approve`;
     }, { capture: true });
 
     window.addEventListener("keyup", (e) => {
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+        if (state.shiftHeld) {
+          state.shiftHeld = false;
+          updateRunToggleUi();
+        }
+        return;
+      }
       const dir = keyToDir(e);
       if (dir) {
         releaseMovementKey(dir);
@@ -6472,6 +6609,15 @@ terraform init && terraform apply -auto-approve`;
         clearMovementKeys();
       }
     }, { capture: true });
+
+    const btnRunToggle = document.getElementById("btn-run-toggle");
+    if (btnRunToggle) {
+      btnRunToggle.addEventListener("click", () => {
+        toggleAutoRun(true);
+        focusGameCanvas();
+      });
+    }
+    updateRunToggleUi();
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
