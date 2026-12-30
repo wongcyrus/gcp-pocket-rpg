@@ -4376,6 +4376,50 @@ terraform init && terraform apply -auto-approve`;
       ctx.fillText(headerText, rx + (bIcon ? 36 : 12), ry + 22, rw - (bIcon ? 46 : 22));
       ctx.restore();
     }
+
+    // Top building name banners (HKDI West Building vs IVE Lee Wai Lee East Building)
+    for (const hdr of sc.buildingHeaders || []) {
+      const hx = hdr.col * TILE_SIZE;
+      const hw = hdr.wCols * TILE_SIZE;
+      const hy = 6;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(hx, hy, hw, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(hdr.text, hx + hw / 2, hy + 17, hw - 16);
+      ctx.restore();
+    }
+
+    // Link-bridge / open-air gap callout badges between the 2 buildings
+    for (const bl of sc.bridgeLabels || []) {
+      const bx = (bl.col + 0.5) * TILE_SIZE;
+      const by = (bl.row + 0.5) * TILE_SIZE - 34;
+      const lines = String(bl.text || "").split("\n");
+      ctx.save();
+      ctx.font = "bold 10px Inter, sans-serif";
+      const maxW = Math.max(...lines.map((ln) => ctx.measureText(ln).width)) + 16;
+      const bh = lines.length * 14 + 8;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx - maxW / 2, by - bh / 2, maxW, bh, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#7dd3fc";
+      ctx.textAlign = "center";
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, bx, by - bh / 2 + 14 + idx * 14);
+      });
+      ctx.restore();
+    }
   }
 
   function drawWorld() {
