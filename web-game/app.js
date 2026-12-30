@@ -4245,17 +4245,40 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "E") {
-      // Iconic diagonal Sky Escalator (全港最長室外天梯) with moving metallic steps
-      ctx.fillStyle = "#0f172a";
+      // Iconic HKDI 60m Glass-and-Steel Sky Escalator (室外天梯) — bright metallic steps + cyan glass balustrades + animated chevrons
+      const anim = state.reducedMotion ? 0 : (state.tick * 0.55) % 12;
+      // Brushed steel escalator deck (NOT a dark shadow!)
+      ctx.fillStyle = "#e2e8f0";
       ctx.fillRect(dx, dy, S, S);
-      const shift = Math.floor((state.tick * 0.45) % 8);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(dx, dy, S, 4);
-      ctx.fillRect(dx, dy + S - 4, S, 4);
-      for (let off = -8; off < S; off += 8) {
-        const yStep = dy + 5 + ((off + shift + 64) % (S - 10));
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(dx + 3, yStep, S - 6, 3);
+      // Translucent cyan glass side balustrades + brushed aluminum trim
+      ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
+      ctx.fillRect(dx, dy, S, 7);
+      ctx.fillRect(dx, dy + S - 7, S, 7);
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(dx, dy, S, 2.5);
+      ctx.fillRect(dx, dy + S - 2.5, S, 2.5);
+      // Warm architectural handrail LED strip
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(dx, dy + 6, S, 1.5);
+      ctx.fillRect(dx, dy + S - 7.5, S, 1.5);
+      // Animated brushed-steel escalator treads moving diagonally up-right
+      ctx.fillStyle = "#94a3b8";
+      for (let off = -12; off < S + 12; off += 12) {
+        const xStep = dx + ((off + anim + 72) % S);
+        ctx.fillRect(xStep, dy + 9, 4, S - 18);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(xStep + 4, dy + 9, 2, S - 18);
+        ctx.fillStyle = "#94a3b8";
+      }
+      // Subtle glowing directional chevron (↗) on alternating tiles
+      if ((c + r) % 2 === 0) {
+        ctx.strokeStyle = "rgba(2, 132, 199, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(dx + S * 0.34, dy + S * 0.62);
+        ctx.lineTo(dx + S * 0.54, dy + S * 0.5);
+        ctx.lineTo(dx + S * 0.34, dy + S * 0.38);
+        ctx.stroke();
       }
       return;
     }
@@ -4335,7 +4358,25 @@ terraform init && terraform apply -auto-approve`;
     ctx.fillRect(dx, dy, S, S);
   }
 
+  function drawPottedPlant(px, py) {
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(px - 5, py + 2, 10, 8);
+    ctx.fillStyle = "#d97706";
+    ctx.fillRect(px - 6, py, 12, 3);
+    ctx.fillStyle = "#15803d";
+    ctx.beginPath();
+    ctx.arc(px, py - 4, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(px - 3, py - 6, 4.5, 0, Math.PI * 2);
+    ctx.arc(px + 3, py - 5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawCampusRooms(sc) {
+    const blinkPhase = state.reducedMotion ? 0 : Math.floor(state.tick / 18);
+
     for (const rm of sc.rooms || []) {
       const st = CAMPUS_TOWER_STYLES[rm.tower] || CAMPUS_TOWER_STYLES.L;
       const rx = rm.col * TILE_SIZE;
@@ -4344,52 +4385,435 @@ terraform init && terraform apply -auto-approve`;
       const rh = rm.hRows * TILE_SIZE;
       const compact = rw < 190 || rh < 120;
       const headerH = compact ? 20 : 26;
+      const isWaterOrCourt = rm.style === "pool_deck" || rm.style === "court";
 
       ctx.save();
-      // Crisp translucent architectural room fill & border inside real 2.5D walls
-      ctx.fillStyle = st.fill;
-      ctx.globalAlpha = 0.86;
-      ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
-      ctx.globalAlpha = 1;
+      // Keep D114 Swimming Pool & C112/LW998 Courts crystal-clear underneath!
+      if (!isWaterOrCourt) {
+        ctx.fillStyle = st.fill;
+        ctx.globalAlpha = 0.88;
+        ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
+        ctx.globalAlpha = 1;
+
+        // Subtle warm indoor floor tile/plank grid & soft top-wall RPG drop shadow
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.055)";
+        ctx.lineWidth = 1;
+        for (let gx = rx + 24; gx < rx + rw - 4; gx += 24) {
+          ctx.beginPath();
+          ctx.moveTo(gx, ry + headerH + 2);
+          ctx.lineTo(gx, ry + rh - 4);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(15, 23, 42, 0.09)";
+        ctx.fillRect(rx + 2, ry + headerH + 2, rw - 4, 6);
+      }
+
       ctx.strokeStyle = st.border;
       ctx.lineWidth = compact ? 1.8 : 2.4;
       ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
 
-      // Architectural interior furniture motifs (only when room has comfortable interior height)
-      if (rh >= 110 && rw >= 130) {
+      // Interior usable area below room title plaque (clipped so props never spill outside walls!)
+      const ix = rx + 8;
+      const iy = ry + headerH + 8;
+      const iw = rw - 16;
+      const ih = rh - headerH - 14;
+      const labelBlob = `${rm.code || ""} ${rm.title || ""}`.toLowerCase();
+
+      if (!isWaterOrCourt && iw >= 48 && ih >= 38) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
+        ctx.clip();
+
         if (rm.style === "server") {
-          const cols = Math.max(2, Math.floor((rw - 28) / 38));
-          for (let i = 0; i < cols; i++) {
-            const sx = rx + 14 + i * 38;
-            const sy = ry + headerH + 12;
-            const sh = Math.max(22, rh - headerH - 24);
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(sx, sy, 22, sh);
-            const blink = (Math.floor(state.tick / 20) + i) % 2 === 0;
-            ctx.fillStyle = blink ? "#22c55e" : "#38bdf8";
-            ctx.fillRect(sx + 4, sy + 5, 4, 4);
-            ctx.fillStyle = "#94a3b8";
-            ctx.fillRect(sx + 11, sy + 5, 7, 4);
+          // Raised data-center tiles + glowing cold-aisle floor + detailed GCP server racks
+          ctx.fillStyle = "rgba(14, 165, 233, 0.12)";
+          ctx.fillRect(ix, iy + ih * 0.42, iw, Math.max(16, ih * 0.22));
+          if (labelBlob.includes("fm200")) {
+            // B818 FM200 fire-suppression gas cylinders
+            const cyls = Math.max(2, Math.min(5, Math.floor(iw / 28)));
+            for (let i = 0; i < cyls; i++) {
+              const cx = ix + 14 + i * 26;
+              const cy = iy + Math.min(26, ih * 0.4);
+              ctx.fillStyle = "#dc2626";
+              ctx.beginPath();
+              ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#fca5a5";
+              ctx.fillRect(cx - 3, cy - 3, 6, 4);
+              ctx.fillStyle = "#facc15";
+              ctx.fillRect(cx - 2, cy - 11, 4, 3);
+            }
+          } else {
+            const rCols = Math.max(2, Math.floor(iw / 40));
+            const rRows = ih >= 150 ? 2 : 1;
+            const rackH = rRows === 2 ? Math.min(52, (ih - 28) / 2) : Math.min(68, ih - 10);
+            for (let rr = 0; rr < rRows; rr++) {
+              for (let i = 0; i < rCols; i++) {
+                const sx = ix + 6 + i * 40;
+                const sy = iy + 4 + rr * (rackH + 22);
+                ctx.fillStyle = "#0f172a";
+                ctx.fillRect(sx, sy, 28, rackH);
+                ctx.strokeStyle = "#475569";
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(sx, sy, 28, rackH);
+                // Multi-bay server blades + blinking LEDs
+                for (let b = 0; b < Math.min(4, Math.floor((rackH - 6) / 11)); b++) {
+                  const by = sy + 4 + b * 11;
+                  ctx.fillStyle = "#1e293b";
+                  ctx.fillRect(sx + 3, by, 22, 8);
+                  const on = (blinkPhase + i + b + rr) % 3;
+                  ctx.fillStyle = on === 0 ? "#22c55e" : on === 1 ? "#38bdf8" : "#f59e0b";
+                  ctx.fillRect(sx + 5, by + 2, 3, 3);
+                  ctx.fillStyle = "#64748b";
+                  ctx.fillRect(sx + 10, by + 3, 12, 2);
+                }
+              }
+            }
           }
         } else if (rm.style === "library") {
-          const rows = Math.max(2, Math.floor((rh - headerH - 18) / 28));
-          for (let i = 0; i < rows; i++) {
-            ctx.fillStyle = "rgba(180, 83, 9, 0.28)";
-            ctx.fillRect(rx + 14, ry + headerH + 12 + i * 28, rw - 28, 12);
+          // Warm oak bookshelves packed with colorful books + reading tables with warm lamps
+          const shelfW = Math.min(iw - 12, 220);
+          const shelfRows = Math.max(1, Math.min(4, Math.floor((ih - 12) / 38)));
+          const bookPalette = ["#ef4444", "#3b82f6", "#f59e0b", "#10b981", "#8b5cf6", "#f8fafc", "#ec4899"];
+          for (let r = 0; r < shelfRows; r++) {
+            const sy = iy + 6 + r * 38;
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(ix + 6, sy, shelfW, 18);
+            ctx.fillStyle = "#92400e";
+            ctx.fillRect(ix + 8, sy + 2, shelfW - 4, 14);
+            for (let bx = ix + 11, idx = r * 7; bx < ix + shelfW - 8; bx += 7, idx++) {
+              ctx.fillStyle = bookPalette[idx % bookPalette.length];
+              ctx.fillRect(bx, sy + 3, 5, 11);
+            }
           }
-        } else if (rm.style === "auditorium" || rm.style === "lecture") {
-          const rows = Math.max(2, Math.floor((rh - headerH - 18) / 24));
-          for (let i = 0; i < rows; i++) {
-            ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
-            ctx.fillRect(rx + 16, ry + headerH + 12 + i * 24, rw - 32, 9);
+          // Reading study tables with warm glowing desk lamps on the right side if wide
+          if (iw >= 260) {
+            const tx = ix + shelfW + 24;
+            const tCount = Math.max(1, Math.min(3, Math.floor(ih / 56)));
+            for (let t = 0; t < tCount; t++) {
+              const ty = iy + 12 + t * 54;
+              ctx.fillStyle = "#d97706";
+              ctx.fillRect(tx, ty, Math.min(110, iw - shelfW - 36), 28);
+              ctx.strokeStyle = "#92400e";
+              ctx.strokeRect(tx, ty, Math.min(110, iw - shelfW - 36), 28);
+              // Glowing reading lamp
+              ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
+              ctx.beginPath();
+              ctx.arc(tx + 24, ty + 14, 11, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#facc15";
+              ctx.beginPath();
+              ctx.arc(tx + 24, ty + 14, 4, 0, Math.PI * 2);
+              ctx.fill();
+              // Chairs
+              ctx.fillStyle = "#334155";
+              ctx.fillRect(tx + 12, ty - 7, 14, 6);
+              ctx.fillRect(tx + 44, ty - 7, 14, 6);
+              ctx.fillRect(tx + 12, ty + 29, 14, 6);
+              ctx.fillRect(tx + 44, ty + 29, 14, 6);
+            }
           }
-        } else if (rm.style === "lab" || rm.style === "studio") {
-          const cols = Math.max(1, Math.floor((rw - 24) / 48));
-          for (let i = 0; i < cols; i++) {
-            ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
-            ctx.fillRect(rx + 14 + i * 48, ry + headerH + 14, 32, 16);
+        } else if (rm.style === "auditorium" || rm.style === "lecture" || rm.style === "hall") {
+          if (labelBlob.includes("conference") || labelBlob.includes("會議")) {
+            // D1039 Executive Conference Room: glowing screen + oval mahogany table + executive chairs
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(ix + iw * 0.2, iy + 2, iw * 0.6, 10);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(ix + iw * 0.24, iy + 4, iw * 0.52, 6);
+            const tx = ix + iw * 0.18;
+            const ty = iy + 28;
+            const tw = iw * 0.64;
+            const th = Math.max(46, ih - 50);
+            ctx.fillStyle = "#7c2d12";
+            ctx.beginPath();
+            ctx.roundRect(tx, ty, tw, th, 18);
+            ctx.fill();
+            ctx.strokeStyle = "#d97706";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = "#1e293b";
+            const seats = Math.max(3, Math.floor(tw / 34));
+            for (let i = 0; i < seats; i++) {
+              const cx = tx + 16 + i * ((tw - 32) / Math.max(1, seats - 1));
+              ctx.fillRect(cx - 7, ty - 11, 14, 9);
+              ctx.fillRect(cx - 7, ty + th + 2, 14, 9);
+            }
+          } else {
+            // Stage + projection screen + tiered crimson cinema/lecture seating rows
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(ix + 10, iy + 2, iw - 20, 14);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(ix + 24, iy + 5, Math.max(24, iw - 48), 7);
+            const rows = Math.max(2, Math.min(6, Math.floor((ih - 24) / 24)));
+            for (let r = 0; r < rows; r++) {
+              const sy = iy + 24 + r * 24;
+              const seatCols = Math.max(3, Math.floor((iw - 28) / 22));
+              for (let c = 0; c < seatCols; c++) {
+                if (seatCols >= 6 && c === Math.floor(seatCols / 2)) continue; // Center aisle
+                const sx = ix + 14 + c * 22;
+                ctx.fillStyle = "#9f1239";
+                ctx.fillRect(sx, sy, 16, 13);
+                ctx.fillStyle = "#e11d48";
+                ctx.fillRect(sx + 2, sy + 2, 12, 7);
+              }
+            }
+          }
+        } else if (rm.style === "cafe") {
+          if (labelBlob.includes("bbq") || labelBlob.includes("燒烤")) {
+            // 9/F BBQ Pits with glowing orange charcoal + wooden picnic tables
+            const pits = Math.max(2, Math.min(4, Math.floor(ih / 52)));
+            for (let i = 0; i < pits; i++) {
+              const py = iy + 14 + i * 50;
+              ctx.fillStyle = "#475569";
+              ctx.fillRect(ix + 10, py, 28, 22);
+              ctx.fillStyle = (blinkPhase + i) % 2 === 0 ? "#f97316" : "#ef4444";
+              ctx.fillRect(ix + 15, py + 5, 18, 12);
+              ctx.fillStyle = "#facc15";
+              ctx.fillRect(ix + 19, py + 8, 10, 6);
+              if (iw >= 95) {
+                ctx.fillStyle = "#b45309";
+                ctx.fillRect(ix + 50, py + 2, Math.min(60, iw - 62), 18);
+              }
+            }
+          } else {
+            // Serving counter + round café tables with 4 chairs
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(ix + 4, iy + 2, iw - 8, 16);
+            ctx.fillStyle = "#fde68a";
+            ctx.fillRect(ix + 12, iy + 6, Math.min(60, iw - 24), 7);
+            const tCols = Math.max(1, Math.floor(iw / 58));
+            const tRows = Math.max(1, Math.floor((ih - 26) / 56));
+            for (let r = 0; r < tRows; r++) {
+              for (let c = 0; c < tCols; c++) {
+                const cx = ix + 28 + c * 58;
+                const cy = iy + 42 + r * 54;
+                ctx.fillStyle = "#475569";
+                ctx.fillRect(cx - 17, cy - 4, 6, 8);
+                ctx.fillRect(cx + 11, cy - 4, 6, 8);
+                ctx.fillRect(cx - 4, cy - 17, 8, 6);
+                ctx.fillRect(cx - 4, cy + 11, 8, 6);
+                ctx.fillStyle = "#f8fafc";
+                ctx.beginPath();
+                ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+              }
+            }
+          }
+        } else if (rm.style === "gym") {
+          // Dark rubber gym mat + treadmills + weight bench & dumbbell rack
+          ctx.fillStyle = "rgba(30, 41, 59, 0.22)";
+          ctx.fillRect(ix, iy, iw, ih);
+          const tCount = Math.max(2, Math.min(6, Math.floor(iw / 42)));
+          for (let i = 0; i < tCount; i++) {
+            const tx = ix + 10 + i * 42;
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(tx, iy + 10, 24, 42);
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(tx + 4, iy + 20, 16, 28);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(tx + 5, iy + 12, 14, 5);
+          }
+          if (ih >= 90) {
+            // Exercise mats + dumbbell rack along lower half
+            ctx.fillStyle = "#0ea5e9";
+            ctx.fillRect(ix + 12, iy + 66, 36, 18);
+            ctx.fillStyle = "#14b8a6";
+            ctx.fillRect(ix + 58, iy + 66, 36, 18);
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(ix + 110, iy + 68, Math.min(90, Math.max(30, iw - 124)), 14);
+          }
+        } else if (rm.style === "gallery") {
+          // Spotlit museum pedestals with colorful art pieces + wall frames
+          ctx.fillStyle = "#334155";
+          const frames = Math.max(2, Math.min(5, Math.floor(iw / 54)));
+          for (let f = 0; f < frames; f++) {
+            const fx = ix + 14 + f * 52;
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(fx, iy + 2, 32, 10);
+            ctx.fillStyle = ["#f43f5e", "#38bdf8", "#facc15", "#a855f7", "#10b981"][f % 5];
+            ctx.fillRect(fx + 3, iy + 4, 26, 6);
+          }
+          const pCols = Math.max(1, Math.min(4, Math.floor(iw / 70)));
+          const pRows = Math.max(1, Math.min(3, Math.floor((ih - 22) / 62)));
+          for (let r = 0; r < pRows; r++) {
+            for (let c = 0; c < pCols; c++) {
+              const px = ix + 34 + c * 70;
+              const py = iy + 40 + r * 60;
+              ctx.fillStyle = "rgba(254, 240, 138, 0.32)";
+              ctx.beginPath();
+              ctx.arc(px, py, 20, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillRect(px - 11, py - 11, 22, 22);
+              ctx.strokeStyle = "#94a3b8";
+              ctx.strokeRect(px - 11, py - 11, 22, 22);
+              ctx.fillStyle = ["#ec4899", "#0ea5e9", "#f59e0b", "#8b5cf6"][(r + c) % 4];
+              ctx.beginPath();
+              ctx.arc(px, py, 6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (rm.style === "workshop") {
+          // Yellow/black safety stripes + heavy timber/steel workbenches + CNC / 3D printer machines
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(ix, iy, 18, 4);
+          ctx.fillRect(ix + iw - 18, iy, 18, 4);
+          const bCols = Math.max(1, Math.floor(iw / 68));
+          const bRows = Math.max(1, Math.floor((ih - 10) / 56));
+          for (let r = 0; r < bRows; r++) {
+            for (let c = 0; c < bCols; c++) {
+              const bx = ix + 8 + c * 68;
+              const by = iy + 12 + r * 54;
+              // Timber workbench
+              ctx.fillStyle = "#b45309";
+              ctx.fillRect(bx, by, 52, 26);
+              ctx.fillStyle = "#d97706";
+              ctx.fillRect(bx + 2, by + 2, 48, 22);
+              // Machine / 3D printer / lathe unit on bench with blinking LED
+              ctx.fillStyle = "#334155";
+              ctx.fillRect(bx + 6, by + 5, 18, 16);
+              ctx.fillStyle = (blinkPhase + r + c) % 2 === 0 ? "#22c55e" : "#f59e0b";
+              ctx.fillRect(bx + 20, by + 7, 3, 3);
+              // Blueprint / material piece on right side of bench
+              ctx.fillStyle = "#e2e8f0";
+              ctx.fillRect(bx + 30, by + 7, 15, 12);
+            }
+          }
+        } else if (rm.style === "office") {
+          // Executive desks with glowing laptops + cozy sofa & coffee table
+          const dCols = Math.max(1, Math.floor(iw / 66));
+          const dRows = Math.max(1, Math.floor((ih - 10) / 54));
+          for (let r = 0; r < dRows; r++) {
+            for (let c = 0; c < dCols; c++) {
+              const dx2 = ix + 8 + c * 66;
+              const dy2 = iy + 10 + r * 52;
+              ctx.fillStyle = "#92400e";
+              ctx.fillRect(dx2, dy2, 48, 22);
+              ctx.fillStyle = "#b45309";
+              ctx.fillRect(dx2 + 2, dy2 + 2, 44, 18);
+              // Laptop with glowing screen
+              ctx.fillStyle = "#1e293b";
+              ctx.fillRect(dx2 + 14, dy2 + 5, 16, 10);
+              ctx.fillStyle = "#38bdf8";
+              ctx.fillRect(dx2 + 16, dy2 + 6, 12, 6);
+              // Swivel chair
+              ctx.fillStyle = "#334155";
+              ctx.beginPath();
+              ctx.arc(dx2 + 22, dy2 + 30, 7, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (rm.style === "lab") {
+          const isAudio = /audio|music|sound|dub|vocal|master|錄音|音訊|音樂/.test(labelBlob);
+          if (isAudio) {
+            // Audio / Music Studio: mixing console with animated VU meters + twin studio monitors + keyboard
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(ix + 10, iy + 8, Math.min(120, iw - 20), 26);
+            const bars = Math.max(4, Math.min(10, Math.floor((Math.min(120, iw - 20) - 12) / 10)));
+            for (let b = 0; b < bars; b++) {
+              const h = 6 + ((blinkPhase * 3 + b * 5) % 12);
+              ctx.fillStyle = h > 14 ? "#ef4444" : h > 10 ? "#facc15" : "#22c55e";
+              ctx.fillRect(ix + 16 + b * 10, iy + 30 - h, 6, h);
+            }
+            // Twin black speaker monitors
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(ix + 6, iy + 44, 16, 16);
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath();
+            ctx.arc(ix + 14, iy + 52, 4, 0, Math.PI * 2);
+            ctx.fill();
+            if (iw >= 90) {
+              // MIDI keyboard
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillRect(ix + 34, iy + 44, Math.min(72, iw - 44), 14);
+              ctx.fillStyle = "#0f172a";
+              for (let k = ix + 38; k < ix + Math.min(100, iw - 14); k += 8) {
+                ctx.fillRect(k, iy + 44, 4, 8);
+              }
+            }
+          } else {
+            // Computer / Optics / Classroom Lab: Whiteboard on top wall + glowing dual-monitor PC workstations
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(ix + 12, iy, Math.min(iw - 24, 140), 7);
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(ix + 12, iy, Math.min(iw - 24, 140), 7);
+
+            const stepX = iw < 110 ? 44 : 56;
+            const stepY = ih < 95 ? 40 : 48;
+            const cols = Math.max(1, Math.floor((iw - 4) / stepX));
+            const rows = Math.max(1, Math.floor((ih - 12) / stepY));
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const dx2 = ix + 4 + c * stepX;
+                const dy2 = iy + 14 + r * stepY;
+                // Desk
+                ctx.fillStyle = "#e2e8f0";
+                ctx.fillRect(dx2, dy2, stepX - 10, 18);
+                ctx.strokeStyle = "#94a3b8";
+                ctx.strokeRect(dx2, dy2, stepX - 10, 18);
+                // Glowing cyan monitor
+                ctx.fillStyle = "#0f172a";
+                ctx.fillRect(dx2 + 6, dy2 + 2, stepX - 22, 9);
+                ctx.fillStyle = (c + r) % 2 === 0 ? "#38bdf8" : "#60a5fa";
+                ctx.fillRect(dx2 + 8, dy2 + 3.5, stepX - 26, 6);
+                // Swivel chair
+                ctx.fillStyle = "#1e293b";
+                ctx.beginPath();
+                ctx.arc(dx2 + (stepX - 10) / 2, dy2 + 25, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        } else {
+          // Design / Fashion / Architecture Studio: Drafting tables with crisp blueprints + stools (or fashion fabric rolls!)
+          const isFashion = rm.tower === "D" || /fashion|pattern|image|時裝|紙樣/.test(labelBlob);
+          const stepX = iw < 110 ? 48 : 64;
+          const stepY = ih < 95 ? 42 : 52;
+          const cols = Math.max(1, Math.floor((iw - 4) / stepX));
+          const rows = Math.max(1, Math.floor((ih - 6) / stepY));
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const dx2 = ix + 4 + c * stepX;
+              const dy2 = iy + 8 + r * stepY;
+              // Studio table
+              ctx.fillStyle = "#cbd5e1";
+              ctx.fillRect(dx2, dy2, stepX - 12, 24);
+              ctx.strokeStyle = "#64748b";
+              ctx.strokeRect(dx2, dy2, stepX - 12, 24);
+              if (isFashion) {
+                // Colorful fabric bolts & cutting mat
+                ctx.fillStyle = "#0d9488";
+                ctx.fillRect(dx2 + 4, dy2 + 4, stepX - 28, 15);
+                ctx.fillStyle = ["#f43f5e", "#f59e0b", "#a855f7"][(r + c) % 3];
+                ctx.fillRect(dx2 + stepX - 22, dy2 + 4, 7, 16);
+              } else {
+                // White architectural blueprint sheet with blue grid lines
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(dx2 + 4, dy2 + 4, stepX - 22, 16);
+                ctx.fillStyle = "#38bdf8";
+                ctx.fillRect(dx2 + 7, dy2 + 7, stepX - 30, 3);
+                ctx.fillStyle = "#94a3b8";
+                ctx.fillRect(dx2 + 7, dy2 + 12, stepX - 34, 2);
+              }
+              // Round wooden studio stool
+              ctx.fillStyle = "#b45309";
+              ctx.beginPath();
+              ctx.arc(dx2 + (stepX - 12) / 2, dy2 + 31, 5, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
+
+        // Cozy potted corner plant in roomy interiors!
+        if (iw >= 140 && ih >= 110) {
+          drawPottedPlant(ix + iw - 12, iy + ih - 12);
+        }
+        ctx.restore();
       }
 
       // Top architectural room plaque ribbon with exact Room Code + Title
