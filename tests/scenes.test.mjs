@@ -360,7 +360,7 @@ test("global portal & lift-shaft graph is strongly connected across all 36/36 sc
   }
 });
 
-test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, wall-recessed lift cores, and solid 9/F tennis net & BBQ", () => {
+test("all 256 rooms across 36 scenes have intact 4-sided walls, zero overlaps, enclosed lift cores (zero floating lifts), and solid 9/F tennis net & BBQ", () => {
   const isWall = (ch) => ch === "=" || ch === "#";
   let totalRooms = 0;
 
@@ -457,10 +457,34 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
           assert.ok(isWall(g[r]?.[gate.col + gate.w]), `${sid}: west-facing lift '${gate.label}' at (${gate.col},${gate.row}) missing east wall at (${gate.col + gate.w},${r})`);
         }
       }
+
+      // 3b. ZERO FLOATING LIFTS invariant: every lift door must be backed by a real multi-tile structural wall/core
+      //     (>= 5 solid '=' wall tiles in its immediate 6x6 surrounding core [col-2..col+w+1]x[row-2..row+h+1], NOT a 2-tile nub!).
+      //     On 7/F (forest) & 8/F (ridge) HKDI Floating Tabletops, all 4 Tower A/B/C/D lifts must sit embedded in
+      //     full multi-tile enclosed Tower structural cores (>= 6 '=' tiles AND >= 12 total '='/'#' core tiles).
+      let coreEqWalls = 0;
+      let coreAllWalls = 0;
+      for (let r = gate.row - 2; r <= gate.row + gate.h + 1; r++) {
+        for (let c = gate.col - 2; c <= gate.col + gate.w + 1; c++) {
+          const ch = g[r]?.[c];
+          if (ch === "=") coreEqWalls++;
+          if (isWall(ch)) coreAllWalls++;
+        }
+      }
+      assert.ok(
+        coreEqWalls >= 5,
+        `${sid}: floating lift '${gate.label}' at (${gate.col},${gate.row}) only has ${coreEqWalls} '=' wall tiles in surrounding core (must be >= 5!)`
+      );
+      if ((sid === "forest" || sid === "ridge") && gate.shaft !== "LW") {
+        assert.ok(
+          coreEqWalls >= 6 && coreAllWalls >= 12,
+          `${sid}: Tabletop HKDI lift '${gate.label}' at (${gate.col},${gate.row}) must be embedded inside an enclosed Tower core (>= 6 '=' & >= 12 '='/'#', got eq=${coreEqWalls}, wall=${coreAllWalls})!`
+        );
+      }
     }
   }
 
-  assert.equal(totalRooms, 254, `expected 254 rooms across 36 scenes, got ${totalRooms}`);
+  assert.ok(totalRooms >= 254 && totalRooms === 256, `expected 256 rooms (>= 254) across 36 scenes, got ${totalRooms}`);
 
   // 4. Verify all official PDF rooms across the 36 unified & independent scenes
   for (const code of ["BM06", "BM07", "BM08", "BM09"]) {
@@ -476,7 +500,8 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
   assert.ok(SCENES.lw4.rooms.some((r) => r.code === "LW441a"), "4/F must include LW441a");
   assert.ok(SCENES.lw6m.rooms.some((r) => r.code === "LW6M74a"), "6M/F must include LW6M74a");
   assert.ok(SCENES.forest.rooms.some((r) => r.code === "LW782a"), "7/F must include LW782a");
-  for (const code of ["LW883", "LW884", "LW885", "LW886", "LW887", "LW888", "LW896a", "LW896b"]) {
+  assert.ok(SCENES.forest.rooms.some((r) => r.code === "C714a"), "7/F must include East Wing C714a");
+  for (const code of ["LW883", "LW884", "LW885", "LW886", "LW887", "LW888", "LW896a", "LW896b", "C819e"]) {
     assert.ok(SCENES.ridge.rooms.some((r) => r.code === code), `8/F must include individual ${code}`);
   }
   assert.ok(SCENES.sanctuary.rooms.some((r) => r.code === "A9F" && r.tower === "A"), "9/F must include Tower A (A9F)");

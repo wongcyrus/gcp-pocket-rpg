@@ -5582,8 +5582,8 @@ terraform init && terraform apply -auto-approve`;
       // Unified 7/F Tabletop corridor bench (112x78, clear of Tower C lift & lightwells)
       placeProp("corridor_bench", 56.5, 35.5, 94, 70);
     } else if (sc.id === "ridge") {
-      // Unified 8/F Tabletop corridor bench (112x78, clear of central lightwell voids # and spawn at 58,36)
-      placeProp("corridor_bench", 64.5, 35.5, 94, 70);
+      // Unified 8/F Tabletop corridor bench (112x78, clear of Tower B south # lightwell, spawn 58,37 & cloudStop 63,37)
+      placeProp("corridor_bench", 68.5, 36.5, 94, 70);
     } else if (sc.id === "sanctuary") {
       // Unified 9/F Roof Garden trees & rooftop benches (112x78, strictly outside all 4 symmetric towers A9F/B940/C936/D938, skylight voids, LW998 & BBQ!)
       for (const [c, r] of [[6.8, 12.0], [6.8, 22.0], [6.8, 52.0], [6.8, 63.0], [40.5, 8.0], [40.5, 54.0], [40.5, 65.0], [85.5, 52.0], [85.5, 62.0]]) {
