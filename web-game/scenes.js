@@ -364,13 +364,13 @@ function buildCampusGF() {
   addRoom(g, rooms, { c1: 55, r1: 36, c2: 65, r2: 43, tower: "L", code: "LW005", title: "First Aid 急救室", style: "office", gcpIcon: "monitoring", doors: [{ c1: 59, r1: 43, c2: 61, r2: 43 }] });
   addRoom(g, rooms, { c1: 65, r1: 27, c2: 72, r2: 49, tower: "L", code: "LW007", title: "Food+ 餐廳", style: "cafe", gcpIcon: "gcp-cloud", studyZone: true, doors: [{ c1: 65, r1: 44, c2: 65, r2: 47 }, { c1: 67, r1: 27, c2: 70, r2: 27 }] });
 
-  // Diagonal 60m Sky Escalator across central concourse (G/F -> 1/F & 7/F)
-  stampDiagonalEscalator(g, 8, 28, 23, 23);
+  // Diagonal 60m Sky Escalator (Stage 1: G/F below Tower A -> 1/F Podium)
+  stampDiagonalEscalator(g, 10, 27, 15, 25);
 
   const gates = [
     // Tower B SE structural lift core wall (flush against B002 south wall row 22)
-    { col: 44, row: 23, w: 3, h: 2, targetScene: "route1", targetCol: 34, targetRow: 23, label: "▲ HKDI LIFT · 1/F 一樓平台" },
-    { col: 21, row: 23, w: 3, h: 2, targetScene: "forest", targetCol: 28, targetRow: 24, label: "↗ 天梯 SKY ESCALATOR · 7/F" },
+    { col: 44, row: 23, w: 3, h: 2, targetScene: "route1", targetCol: 34, targetRow: 22, label: "▲ HKDI LIFT · 1/F 一樓平台" },
+    { col: 12, row: 25, w: 3, h: 2, targetScene: "route1", targetCol: 15, targetRow: 24, label: "↗ 天梯(1段) · 1/F 一樓天梯橋" },
     // IVE central-south lift core wall (flush against LW003 south wall row 22)
     { col: 66, row: 23, w: 3, h: 2, targetScene: "route1", targetCol: 68, targetRow: 24, label: "▲ IVE LIFT · 1/F 李惠利" },
   ];
@@ -389,7 +389,7 @@ function buildCampusGF() {
     gcpLandmarks: [
       { id: "lm-mtr", col: 4, row: 25, svc: "gcp-cloud", label: "MTR Exit A2 · 調景嶺站", note: "Tiu Keng Leng MTR Exit A2 entrance leading into HKDI & IVE (LWL)." },
       { id: "lm-gallery", col: 18, row: 32, svc: "gemma", label: "D001 HKDI Gallery · 知專展館", note: "HKDI Gallery (D001) & d-mart (D002)." },
-      { id: "lm-escalator", col: 15, row: 26, svc: "workflows", label: "Sky Escalator · 60m 天梯", note: "60m diagonal Sky Escalator from G/F Plaza straight to 1/F & 7/F!" },
+      { id: "lm-escalator", col: 16, row: 26, svc: "workflows", label: "Sky Escalator · 60m 天梯 (1段)", note: "HKDI 2-stage 60m Sky Escalator below Tower A: Stage 1 climbs from G/F Plaza to 1/F Podium, then Stage 2 continues from 1/F straight up to 7/F!" },
       { id: "lm-lw007", col: 69, row: 25, svc: "iam", label: "LW007 Food+ & LW004 Secretariat", note: "IVE (Lee Wai Lee) Ground Wing: LW001–LW007." },
       {
         id: "lm-b004", col: 40, row: 7, roomCode: "B004", svc: "run",
@@ -408,14 +408,40 @@ function buildCampusGF() {
 }
 
 // ===========================================================================
-// 2. 1/F Podium · 一樓平台 (Exact PDF 65938564.jpg Top-Middle — Solid Podium + 1/F Bridge)
+// 2. 1/F Podium & Elevated Bridges · 一樓平台及空中過道橋
+// Real HKDI 1/F architecture: 4 distinct tower decks separated by open double-height
+// atrium void (#), connected by elevated glass-railing bridges (K) including the
+// 2-stage Sky Escalator Transfer Bridge below Tower A & lowered 1/F Link-Bridge to IVE!
 // ===========================================================================
 function buildCampus1F() {
   const g = createVoidGrid("#");
   const rooms = [];
 
-  // Solid enclosed HKDI 1/F Podium Deck (cols 2..48, rows 2..51)
-  stampRoom(g, 2, 2, 48, 51, ":", [{ c1: 48, r1: 23, c2: 48, r2: 26 }]);
+  // 1. Four distinct HKDI 1/F Tower Decks (leaving central double-height atrium as # void!)
+  // Tower A Deck (NW: A111c, A111, A112 + east/south foyers)
+  fillRect(g, 3, 3, 16, 21, ":");
+  fillRect(g, 14, 11, 25, 21, ":");
+  // Tower B Deck (NE: B114, B113, B115-116 + west/south foyers)
+  fillRect(g, 31, 3, 47, 22, ":");
+  // Tower D Deck (SW: D113, D112, D114 Pool + north/west/south walkways + east lift core)
+  fillRect(g, 4, 30, 26, 40, ":");
+  fillRect(g, 5, 41, 23, 50, ":");
+  // Tower C Deck (SE: C110, C111, C112 Court + west/east corridors + NE lift core)
+  fillRect(g, 27, 28, 47, 40, ":");
+  fillRect(g, 24, 41, 47, 50, ":");
+
+  // 2. Elevated Glass-Balustrade Bridges (K) spanning the open double-height atrium void (#):
+  // North Skybridge (Tower A <-> Tower B)
+  fillRect(g, 17, 6, 30, 8, "K");
+  // Escalator Transfer Bridge (一條橋 below Tower A: Stage 1 G/F <-> 1/F + Stage 2 1/F <-> 7/F)
+  fillRect(g, 9, 23, 23, 26, "K");
+  fillRect(g, 14, 22, 16, 22, "K"); // North connector to Tower A (A112/A111)
+  fillRect(g, 14, 27, 16, 29, "K"); // South connector to Tower D (D113/D112/D114)
+  // East Skybridge (Tower B SE <-> Tower C & Lowered 1/F Link-Bridge)
+  fillRect(g, 44, 23, 47, 27, "K");
+  // Central-South Skybridge (Tower D <-> Tower C north frontage & East Skybridge)
+  fillRect(g, 27, 26, 47, 27, "K");
+  fillRect(g, 27, 28, 31, 32, "K");
 
   // --- Tower A (NW): A111c, A111 SAO, A112 Apple Shop ---
   addRoom(g, rooms, { c1: 3, r1: 3, c2: 14, r2: 10, tower: "A", code: "A111c", title: "Student Union 學生會", style: "office", gcpIcon: "iam", doors: [{ c1: 14, r1: 6, c2: 14, r2: 8 }] });
@@ -439,18 +465,16 @@ function buildCampus1F() {
   addRoom(g, rooms, { c1: 24, r1: 41, c2: 47, r2: 50, tower: "C", code: "C112", title: "Basketball Court 籃球場", style: "court", gcpIcon: "run", doors: [{ c1: 27, r1: 41, c2: 31, r2: 41 }] });
   fillRect(g, 26, 44, 45, 48, "Q"); // Real Basketball Court inside C112!
 
-  // --- 1/F Link-Bridge + IVE (LWL) 1/F: LW110, LW111, LW112, LW113 ---
-  stampRoom(g, 54, 3, 73, 50, ":", [{ c1: 54, r1: 23, c2: 54, r2: 26 }]);
-  fillRect(g, 48, 23, 54, 26, "K");
+  // --- Lowered 1/F Link-Bridge (rows 27..30, aligned with C110) + IVE (LWL) 1/F ---
+  stampRoom(g, 54, 3, 73, 50, ":", [{ c1: 54, r1: 27, c2: 54, r2: 30 }]);
+  fillRect(g, 48, 27, 54, 30, "K");
   addRoom(g, rooms, { c1: 55, r1: 4, c2: 63, r2: 21, tower: "L", code: "LW110", title: "Foundation 基礎設計", style: "studio", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 63, r1: 12, c2: 63, r2: 15 }] });
   addRoom(g, rooms, { c1: 65, r1: 4, c2: 72, r2: 10, tower: "L", code: "LW111", title: "Design Studio", style: "studio", gcpIcon: "storage", doors: [{ c1: 65, r1: 6, c2: 65, r2: 8 }] });
   addRoom(g, rooms, { c1: 65, r1: 10, c2: 72, r2: 21, tower: "L", code: "LW112", title: "Design Studio", style: "studio", gcpIcon: "vpc", doors: [{ c1: 65, r1: 14, c2: 65, r2: 17 }] });
   addRoom(g, rooms, { c1: 56, r1: 31, c2: 72, r2: 48, tower: "L", code: "LW113", title: "Career Dev 發展中心", style: "office", gcpIcon: "scheduler", studyZone: true, doors: [{ c1: 62, r1: 31, c2: 66, r2: 31 }] });
 
-  stampDiagonalEscalator(g, 8, 29, 24, 24);
-
-  // Structural lift-core walls for Tower C (NE of C110) and Tower D (East of D112)
-  fillRect(g, 44, 28, 46, 28, "=");
+  // Structural lift-core walls for Tower C (NE of C110 below lowered bridge) & Tower D (East of D112)
+  fillRect(g, 44, 31, 46, 31, "=");
   fillRect(g, 24, 32, 26, 32, "=");
 
   const gates = [
@@ -460,12 +484,13 @@ function buildCampus1F() {
     { col: 4, row: 20, w: 3, h: 2, targetScene: "f2_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 2A" },
     // Tower B east/SE lift core (flush against B115-116 SE wall row 20)
     { col: 43, row: 21, w: 3, h: 2, targetScene: "f2_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 2B" },
-    // Tower C NE lift core (flush against C110 NE core wall row 28)
-    { col: 44, row: 29, w: 3, h: 2, targetScene: "floor_2f", targetCol: 18, targetRow: 18, label: "▲ LIFT C · 2C↔LW2" },
+    // Tower C NE lift core (flush against C110 east core wall row 31)
+    { col: 44, row: 32, w: 3, h: 2, targetScene: "floor_2f", targetCol: 18, targetRow: 18, label: "▲ LIFT C · 2C↔LW2" },
     // Tower D east/NE lift core (flush against D112 east core wall row 32)
     { col: 24, row: 33, w: 3, h: 2, targetScene: "f2_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 2D" },
-    { col: 18, row: 23, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 24, targetRow: 25, label: "↙ 天梯 · G/F 地下" },
-    { col: 22, row: 23, w: 3, h: 2, targetScene: "forest", targetCol: 28, targetRow: 24, label: "↗ 天梯 · 7/F LRC" },
+    // Two distinct staged Sky Escalator segments on the 1/F Escalator Transfer Bridge (一條橋)
+    { col: 10, row: 24, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 13, targetRow: 27, label: "↙ 天梯(1段) · G/F 地下" },
+    { col: 19, row: 24, w: 3, h: 2, targetScene: "forest", targetCol: 25, targetRow: 26, label: "↗ 天梯(2段) · 7/F 平台" },
     // IVE 1/F twin lift core (flush against LW112 south wall row 21)
     { col: 65, row: 22, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 67, targetRow: 25, label: "▼ IVE LIFT · G/F 地下" },
     { col: 69, row: 22, w: 3, h: 2, targetScene: "floor_2f", targetCol: 60, targetRow: 34, label: "▲ IVE LIFT · LW2" },
@@ -475,22 +500,25 @@ function buildCampus1F() {
     id: "route1", pillarShaft: "ALL", name: "1/F Podium · 一樓平台", floorCode: "1/F",
     badgeName: "Podium Badge 平台徽章", accent: "#22c55e", courtType: "basketball",
     buildingHeaders: [
-      { col: 2, wCols: 46, text: "HKDI 1/F PODIUM · 一樓平台 (A111–112 · B113–116 · C110–112 · D112–114)" },
+      { col: 2, wCols: 46, text: "HKDI 1/F BRIDGES & DECKS · 一樓空中過道橋 (A111–112 · B113–116 · C110–112 · D112–114)" },
       { col: 54, wCols: 20, text: "IVE (LWL) · 1/F (LW110–113)" },
     ],
-    bridgeLabels: [{ col: 51, row: 24, text: "1/F LINK BRIDGE\n一樓連接天橋" }],
+    bridgeLabels: [
+      { col: 16, row: 26.2, text: "1/F ESCALATOR BRIDGE\n一樓天梯過道橋" },
+      { col: 51, row: 28.5, text: "1/F LINK BRIDGE\n一樓連接天橋" },
+    ],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
-    spawn: { col: 26, row: 25 },
-    cloudStop: { id: "stop-route1", name: "A111 SAO Stop 學生事務補給站", col: 27, row: 21 },
+    spawn: { col: 15, row: 24 },
+    cloudStop: { id: "stop-route1", name: "A112 / Bridge Stop 天梯橋補給站", col: 15, row: 21 },
     gcpLandmarks: [
       { id: "lm-sao", col: 19, row: 21, svc: "compute", label: "A112 Apple Shop · 蘋果中心", note: "A111 SAO, A111c Student Union & A112 Apple Shop." },
       { id: "lm-pool", col: 14, row: 42, svc: "pubsub", label: "D114 Swimming Pool · 游泳池", note: "D114 Swimming Pool, D112 QA Lab & D113 Accessories Studio." },
       { id: "lm-bball", col: 29, row: 42, svc: "run", label: "C112 Basketball Court · 籃球場", note: "C112 Basketball Court, C111 Metal Workshop & C110 Lockers." },
-      { id: "lm-lw113", col: 60, row: 25, svc: "scheduler", label: "LW110–113 · 1/F 天橋", note: "IVE (LWL) 1/F across the 1/F Link-Bridge." },
+      { id: "lm-lw113", col: 60, row: 28, svc: "scheduler", label: "LW110–113 · 1/F 連接天橋", note: "IVE (LWL) 1/F across the lowered 1/F Link-Bridge beside C110." },
     ],
     npc: {
-      name: "RANGER MEI", sprite: "./assets/firered/characters/scout.png", col: 29, row: 25,
-      dialogue: "一樓平台 (1/F Podium) 有泳池 (D114)、籃球場 (C112)、Apple Shop (A112) 同 1/F 天橋！由呢度揀各座升降機就可以垂直上 A/B/C/D 獨立柱！",
+      name: "RANGER MEI", sprite: "./assets/firered/characters/scout.png", col: 16, row: 25,
+      dialogue: "歡迎嚟到一樓空中天梯橋 (1/F Escalator Bridge)！西邊落第1段天梯返 G/F，東邊搭第2段天梯直上 7/F，中間中庭係挑空空間，行橋就可以通去各座同李惠利 1/F 天橋！",
     },
   };
 }
@@ -507,7 +535,7 @@ function build2A() {
     bounds: { c1: 22, r1: 10, c2: 53, r2: 41 },
     lobbyRect: { c1: 23, r1: 11, c2: 27, r2: 40 },
     upScene: "f3_a", upLabel: "▲ LIFT A · 3A (三樓)",
-    downScene: "route1", downLabel: "▼ LIFT A · 1/F 一樓", downCol: 5, downRow: 22,
+    downScene: "route1", downLabel: "▼ LIFT A · 1/F 一樓", downCol: 8, downRow: 21,
     upGate: { col: 23, row: 11, w: 3, h: 2 },
     downGate: { col: 23, row: 39, w: 3, h: 2 },
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
@@ -532,7 +560,7 @@ function build2B() {
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
     upScene: "f3_b", upLabel: "▲ LIFT B · 3B (三樓)",
-    downScene: "route1", downLabel: "▼ LIFT B · 1/F 一樓", downCol: 44, downRow: 23,
+    downScene: "route1", downLabel: "▼ LIFT B · 1/F 一樓", downCol: 42, downRow: 22,
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
@@ -602,7 +630,7 @@ function build2CLW2() {
   const gates = [
     // Tower C north edge lift core (flush against row 12 north wall)
     { col: 10, row: 13, w: 4, h: 2, targetScene: "f3_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 3C" },
-    { col: 21, row: 13, w: 4, h: 2, targetScene: "route1", targetCol: 45, targetRow: 31, label: "▼ LIFT C · 1/F" },
+    { col: 21, row: 13, w: 4, h: 2, targetScene: "route1", targetCol: 45, targetRow: 34, label: "▼ LIFT C · 1/F" },
     // IVE LW2 central-south lift core (flush against LW220 south wall row 31)
     { col: 57, row: 32, w: 3, h: 2, targetScene: "harbor", targetCol: 37, targetRow: 26, label: "▲ IVE · LW3" },
     { col: 62, row: 32, w: 3, h: 2, targetScene: "route1", targetCol: 68, targetRow: 24, label: "▼ IVE · 1/F" },
@@ -1212,8 +1240,8 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 38, r1: 38, c2: 47, r2: 43, tower: "C", code: "C719", title: "Studio", style: "studio", gcpIcon: "firestore", studyZone: true, doors: [{ c1: 38, r1: 40, c2: 38, r2: 41 }] });
   addRoom(g, rooms, { c1: 38, r1: 44, c2: 48, r2: 50, tower: "C", code: "C714", title: "Corner Studio", style: "studio", gcpIcon: "pubsub", doors: [{ c1: 38, r1: 46, c2: 38, r2: 48 }] });
 
-  // Diagonal Sky Escalator Landing (G/F & 1/F <-> 7/F)
-  stampDiagonalEscalator(g, 13, 28, 30, 23);
+  // Diagonal Sky Escalator Top Landing (Stage 2: 7/F <-> 1/F Podium)
+  stampDiagonalEscalator(g, 13, 28, 26, 24);
 
   // --- 7/F Link-Bridge + IVE (LWL) 7/F Jewellery Wing: LW776–LW782 ---
   stampRoom(g, 54, 4, 73, 46, ":", [{ c1: 54, r1: 21, c2: 54, r2: 24 }]);
@@ -1227,8 +1255,7 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 65, r1: 31, c2: 72, r2: 44, tower: "L", code: "LW781", title: "Jewellery", style: "workshop", gcpIcon: "iam", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 39 }] });
 
   const gates = [
-    { col: 24, row: 25, w: 3, h: 2, targetScene: "route1", targetCol: 23, targetRow: 25, label: "↙ 天梯 · 1/F 一樓平台" },
-    { col: 28, row: 25, w: 3, h: 2, targetScene: "cloudstarter", targetCol: 24, targetRow: 25, label: "↙ 天梯 · G/F 地下廣場" },
+    { col: 23, row: 24, w: 3, h: 2, targetScene: "route1", targetCol: 17, targetRow: 24, label: "↙ 天梯(2段) · 1/F 一樓天梯橋" },
     // Tower A lift core (flush against A707 south wall row 18, beside A705/A706/A707)
     { col: 13, row: 19, w: 3, h: 2, targetScene: "f6_a", targetCol: 25, targetRow: 25, label: "▼ LIFT A · 6A" },
     // Tower B NE lift core (flush against B708 south wall row 7, above B712)

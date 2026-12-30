@@ -4483,31 +4483,57 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "K") {
-      // Glass & Steel Skybridge (天橋)
-      if (drawCampusTileImg("floor_bridge", dx, dy, c, r)) {
-        const upK = sc.grid[r - 1] && sc.grid[r - 1][c] === "K";
-        const dnK = sc.grid[r + 1] && sc.grid[r + 1][c] === "K";
-        ctx.fillStyle = "rgba(14, 165, 233, 0.72)";
-        if (!upK) ctx.fillRect(dx, dy, S, 3);
-        if (!dnK) ctx.fillRect(dx, dy + S - 3, S, 3);
-        return;
+      // Elevated Glass & Steel Skybridge (天橋 / 1/F Elevated Bridge) with 4-sided glass balustrades wherever bordering atrium void "#"
+      const isVoid = (rr, cc) => (sc.grid[rr] ? sc.grid[rr][cc] === "#" : true);
+      const upVoid = isVoid(r - 1, c);
+      const dnVoid = isVoid(r + 1, c);
+      const ltVoid = isVoid(r, c - 1);
+      const rtVoid = isVoid(r, c + 1);
+      if (!drawCampusTileImg("floor_bridge", dx, dy, c, r)) {
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(dx, dy, S, S);
       }
-      ctx.fillStyle = "#e0f2fe";
-      ctx.fillRect(dx, dy, S, S);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(dx, dy + 4);
-      ctx.lineTo(dx + S, dy + 4);
-      ctx.moveTo(dx, dy + S - 4);
-      ctx.lineTo(dx + S, dy + S - 4);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(14, 165, 233, 0.35)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(dx + S / 2, dy + 4);
-      ctx.lineTo(dx + S / 2, dy + S - 4);
-      ctx.stroke();
+      // Crisp translucent cyan glass balustrades + brushed-steel handrail posts along every edge overlooking atrium void
+      if (upVoid) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+        ctx.fillRect(dx, dy, S, 6);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(dx, dy, S, 2.5);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.fillRect(dx, dy + 2.5, S, 1);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(dx + 2, dy, 3, 6);
+        ctx.fillRect(dx + S - 5, dy, 3, 6);
+      }
+      if (dnVoid) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+        ctx.fillRect(dx, dy + S - 6, S, 6);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(dx, dy + S - 2.5, S, 2.5);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.fillRect(dx, dy + S - 3.5, S, 1);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(dx + 2, dy + S - 6, 3, 6);
+        ctx.fillRect(dx + S - 5, dy + S - 6, 3, 6);
+      }
+      if (ltVoid) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+        ctx.fillRect(dx, dy, 6, S);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(dx, dy, 2.5, S);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(dx, dy + 2, 6, 3);
+        ctx.fillRect(dx, dy + S - 5, 6, 3);
+      }
+      if (rtVoid) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+        ctx.fillRect(dx + S - 6, dy, 6, S);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(dx + S - 2.5, dy, 2.5, S);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(dx + S - 6, dy + 2, 6, 3);
+        ctx.fillRect(dx + S - 6, dy + S - 5, 6, 3);
+      }
       return;
     }
 
@@ -5173,14 +5199,14 @@ terraform init && terraform apply -auto-approve`;
       // G/F Plaza: MTR Exit A2 canopy, King Ling Rd monoliths, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
       placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
       placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
-      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D
-      placeProp("tower_letter_a", 13.0, 23.6, 58, 82);
+      // Iconic giant 3D white standing Tower Letters outside Towers A, B, C, D (Tower A directly above G/F Sky Escalator Stage 1!)
+      placeProp("tower_letter_a", 13.0, 23.0, 60, 84);
       placeProp("tower_letter_b", 31.2, 23.6, 58, 82);
       placeProp("tower_letter_c", 31.2, 28.4, 58, 82);
-      placeProp("tower_letter_d", 14.2, 28.6, 58, 82);
-      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth
-      placeProp("hkdi_green_umbrella", 17.6, 24.0, 96, 94);
-      placeProp("hkdi_campus_board", 24.2, 24.4, 54, 96);
+      placeProp("tower_letter_d", 8.4, 28.6, 58, 82);
+      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 12..14)
+      placeProp("hkdi_green_umbrella", 20.6, 24.0, 96, 94);
+      placeProp("hkdi_campus_board", 24.6, 24.4, 54, 96);
       // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of col 36 hallway, B002 door & Tower B lift)
       placeProp("hkdi_digital_wall", 38.2, 23.6, 66, 92);
       placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
@@ -5196,13 +5222,13 @@ terraform init && terraform apply -auto-approve`;
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
       placeProp("corridor_bench", 41.5, 28.2, 92, 68);
     } else if (sc.id === "route1") {
-      // 1/F Podium: SW Metro Town/MTR footbridge arch, podium stairs & umbrella by Sky Escalator, campus map kiosk & corridor benches
-      placeProp("hkdi_footbridge_arch", 4.8, 26.2, 118, 118);
-      placeProp("hkdi_podium_stairs", 15.6, 25.5, 112, 112);
-      placeProp("hkdi_green_umbrella", 10.6, 22.8, 94, 92);
-      placeProp("hkdi_campus_board", 30.2, 22.2, 54, 96);
-      placeProp("corridor_bench", 38.8, 23.2, 92, 68);
-      placeProp("corridor_bench", 38.8, 26.8, 92, 68);
+      // 1/F Podium & Elevated Bridges: every prop strictly anchored on solid tower decks/bridges (zero props floating in # atrium void!)
+      placeProp("hkdi_footbridge_arch", 5.5, 31.2, 108, 108);
+      placeProp("hkdi_green_umbrella", 10.2, 30.8, 86, 84);
+      placeProp("hkdi_podium_stairs", 29.0, 35.8, 102, 102);
+      placeProp("hkdi_campus_board", 31.6, 19.4, 52, 90);
+      placeProp("corridor_bench", 36.2, 26.8, 88, 64);
+      placeProp("corridor_bench", 59.0, 25.0, 88, 64);
     } else if (sc.id === "forest") {
       // 7/F Tabletop corridor bench (clear of Tower C lift at 43,22)
       placeProp("corridor_bench", 38.5, 24.5, 92, 68);
@@ -5352,22 +5378,42 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     };
 
-    // Draw one unified freestanding transparent Sky Escalator across clustered escalator gates (so paired Up/Down escalator portals never double-draw!)
-    const escGates = (sc.gates || []).filter((g) => /天梯|escalator/i.test(g.label || ""));
-    if (escGates.length > 0) {
+    // Render each distinct Sky Escalator segment as its own freestanding transparent escalator sprite
+    // (only merge escalator gates if they are tightly adjacent < 5 cols apart; 1/F Stage 1 col 11 & Stage 2 col 18 draw as 2 distinct stages!)
+    const escGates = (sc.gates || [])
+      .filter((g) => /天梯|escalator/i.test(g.label || ""))
+      .sort((a, b) => a.col - b.col);
+    const escClusters = [];
+    for (const eg of escGates) {
+      const prev = escClusters[escClusters.length - 1];
+      if (prev && Math.abs(eg.col - prev[prev.length - 1].col) < 5) {
+        prev.push(eg);
+      } else {
+        escClusters.push([eg]);
+      }
+    }
+    for (const cluster of escClusters) {
       let minX = Infinity;
       let maxX = -Infinity;
       let minY = Infinity;
       let maxY = -Infinity;
-      for (const eg of escGates) {
+      for (const eg of cluster) {
         minX = Math.min(minX, eg.col * TILE_SIZE);
         maxX = Math.max(maxX, (eg.col + eg.w) * TILE_SIZE);
         minY = Math.min(minY, eg.row * TILE_SIZE);
         maxY = Math.max(maxY, (eg.row + eg.h) * TILE_SIZE);
       }
-      const escCx = (minX + maxX) / 2 - (escGates.length === 1 ? 18 : 0);
-      const escCy = (minY + maxY) / 2 - 8;
-      drawCampusProp("escalator", escCx, escCy, escGates.length > 1 ? 216 : 196, escGates.length > 1 ? 196 : 184, true);
+      const escCx = (minX + maxX) / 2;
+      const escCy = (minY + maxY) / 2 - 6;
+      const isMultiStage = escClusters.length > 1;
+      drawCampusProp(
+        "escalator",
+        escCx,
+        escCy,
+        cluster.length > 1 ? 216 : isMultiStage ? 182 : 196,
+        cluster.length > 1 ? 196 : isMultiStage ? 172 : 184,
+        true
+      );
     }
 
     for (const gate of sc.gates || []) {
