@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene } from "../web-game/scenes.js";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -306,13 +306,23 @@ test("position-aware two-building lift isolation (ZERO HKDI<->IVE lift teleports
   }
 });
 
-test("global portal graph is strongly connected across all 36/36 scenes (every scene reachable from & back to cloudstarter)", () => {
+test("global portal & lift-shaft graph is strongly connected across all 36/36 scenes (every scene reachable from & back to cloudstarter)", () => {
   const fwd = new Map(SCENE_ORDER.map((id) => [id, new Set()]));
   const rev = new Map(SCENE_ORDER.map((id) => [id, new Set()]));
   for (const sid of SCENE_ORDER) {
     for (const gt of SCENES[sid].gates || []) {
+      // Direct physical transitions (escalators / stairs / default gate targets)
       fwd.get(sid).add(gt.targetScene);
       rev.get(gt.targetScene).add(sid);
+      // Real Lift Floor Picker edges: stepping into a shaft lift reaches every scene served by that shaft!
+      if (gt.gateType === "lift" && gt.shaft) {
+        for (const dst of SCENE_ORDER) {
+          if (dst !== sid && canShaftReachScene(gt.shaft, dst)) {
+            fwd.get(sid).add(dst);
+            rev.get(dst).add(sid);
+          }
+        }
+      }
     }
   }
   const bfs = (adj, start) => {
@@ -522,10 +532,49 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
     }
   }
 
+  // Enforce EXACTLY 1 single lift gate per active shaft on EVERY ONE of the 36 scenes,
+  // plus guaranteed walkable non-gate `getShaftLandingPos(sceneId, shaft)` reachable from spawn!
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
+    const lifts = (sc.gates || []).filter((g) => g.gateType === "lift");
+    const shaftCounts = new Map();
+    for (const lift of lifts) {
+      assert.ok(lift.shaft && CANONICAL_SHAFTS[lift.shaft], `${sid}: lift '${lift.label}' missing valid shaft`);
+      shaftCounts.set(lift.shaft, (shaftCounts.get(lift.shaft) || 0) + 1);
+      assert.equal(
+        shaftCounts.get(lift.shaft),
+        1,
+        `${sid}: Shaft ${lift.shaft} MUST have at most 1 single lift door (no paired up/down duplicates!)`
+      );
+      const land = getShaftLandingPos(sid, lift.shaft);
+      assert.ok(isWalkable(sc, land.col, land.row), `${sid}: getShaftLandingPos(${lift.shaft})=(${land.col},${land.row}) must be walkable`);
+      assert.notEqual(sc.grid[land.row][land.col], "G", `${sid}: getShaftLandingPos(${lift.shaft})=(${land.col},${land.row}) must NOT sit on a gate tile 'G'`);
+      assert.ok(seen.has(`${land.col},${land.row}`), `${sid}: getShaftLandingPos(${lift.shaft})=(${land.col},${land.row}) must be BFS-reachable from spawn`);
+    }
+    const expectedShafts = sc.building === "BOTH"
+      ? [...(sc.hkdiShafts || []), ...(sc.iveShafts || [])]
+      : (sc.shafts || []);
+    for (const sh of expectedShafts) {
+      assert.equal(shaftCounts.get(sh), 1, `${sid}: expected exactly 1 lift door for active shaft ${sh}`);
+      assert.equal(canShaftReachScene(sh, sid), true, `canShaftReachScene(${sh}, ${sid}) must be true`);
+    }
+  }
+
+  // Verify shaft-level isolation rules in `canShaftReachScene`
+  assert.equal(canShaftReachScene("A", "floor_mf_b"), false, "Shaft A skips M/F B");
+  assert.equal(canShaftReachScene("A", "floor_mf_cd"), false, "Shaft A skips M/F C/D");
+  assert.equal(canShaftReachScene("A", "harbor"), false, "Shaft A cannot reach IVE LW3");
+  assert.equal(canShaftReachScene("LW", "f10_a"), false, "IVE Shaft LW ends at 9/F");
+  assert.equal(canShaftReachScene("LW", "f3_a"), false, "IVE Shaft LW cannot reach HKDI 3A");
+  assert.equal(canShaftReachScene("LW", "lw6m"), true, "IVE Shaft LW serves 6M/F");
+  assert.equal(canShaftReachScene("C", "floor_2f"), false, "Shaft C skips 2A+2B north deck");
+  assert.equal(canShaftReachScene("C", "f2_c"), true, "Shaft C serves standalone 2C");
+
   // On G/F (cloudstarter): EXACTLY 5 single directional lifts (1 per shaft: A east, B south, C north, D east, LW south)
   // and ZERO HKDI lifts on outdoor boulevard (rows 23..29)!
   const gf = SCENES.cloudstarter;
-  const gfLifts = (gf.gates || []).filter((g) => g.gateType !== "escalator");
+  const gfLifts = (gf.gates || []).filter((g) => g.gateType === "lift");
   assert.equal(gfLifts.length, 5, `G/F must have exactly 5 single directional lifts (1 per shaft), got ${gfLifts.length}`);
   const expectedGfFacing = { A: "east", B: "south", C: "north", D: "east", LW: "south" };
   for (const gate of gfLifts) {

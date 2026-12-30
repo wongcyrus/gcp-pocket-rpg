@@ -709,7 +709,10 @@ function renderCards() {
       const tgt = sceneById[g.targetScene];
       const tgtLabel = tgt ? ((tgt.building === "BOTH" ? "Unified" : tgt.building) + " " + tgt.floorCode) : g.targetScene;
       const faceArrow = gt === "lift" && g.facing ? ({ north: " ↑N", south: " ↓S", east: " →E", west: " ←W" }[g.facing] || "") : "";
-      return \`<button class="portal-chip \${gt}" onclick="jumpToScene('\${g.targetScene}')" title="Jump to \${escapeHtml(tgt ? tgt.name : g.targetScene)}\${faceArrow ? " (Door facing " + g.facing + ")" : ""}">\${escapeHtml(g.label || gt.toUpperCase())}\${faceArrow} → \${escapeHtml(tgtLabel)}</button>\`;
+      const chipText = gt === "lift" && g.shaft
+        ? escapeHtml(g.label || ("LIFT " + g.shaft)) + faceArrow + " (Shaft " + escapeHtml(g.shaft) + ")"
+        : escapeHtml(g.label || gt.toUpperCase()) + " → " + escapeHtml(tgtLabel);
+      return \`<button class="portal-chip \${gt}" onclick="jumpToScene('\${g.targetScene}')" title="Jump to \${escapeHtml(tgt ? tgt.name : g.targetScene)}\${faceArrow ? " (Door facing " + g.facing + ")" : ""}">\${chipText}</button>\`;
     }).join("");
     const roomsHtml = sc.rooms.map(r => \`<span class="room-chip"><b>\${escapeHtml(r.code)}</b>\${r.title ? " " + escapeHtml(r.title) : ""}</span>\`).join("");
     return \`<article class="floor-card" id="card-\${sc.id}">

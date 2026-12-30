@@ -138,6 +138,9 @@ def clean_gate_label(gate: dict, scene_lookup: dict) -> str:
         arrow = "↗" if "↗" in cleaned or "▲" in cleaned else "↙"
         return f"ESC {arrow} {target_fc}"
     arrow = "▲" if "▲" in cleaned else ("▼" if "▼" in cleaned else "")
+    shaft_code = (gate.get("shaft") or "").upper().strip()
+    if shaft_code and not arrow:
+        return "IVE LIFT" if shaft_code == "LW" else f"LIFT {shaft_code}"
     shaft = ""
     upper = cleaned.upper()
     for pat in ("LIFT C/D", "LIFT A", "LIFT B", "LIFT C", "LIFT D", "IVE LIFT", "LIFT"):

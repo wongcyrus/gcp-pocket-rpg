@@ -26,6 +26,8 @@ import {
   CAMPUS_LIFT_ROWS,
   getActiveBuildingContext,
   canLiftReachScene,
+  canShaftReachScene,
+  getShaftLandingPos,
   getLiftShaftNotice,
 } from "./scenes.js";
 import { createSoundEngine } from "./sound-engine.js";
@@ -991,6 +993,17 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   const lastFocusedByModal = Object.create(null);
   let arenaFeedbackTimer = null;
+  let activeLiftShaft = null;
+  let dismissedLiftGate = null;
+
+  function isLiftGate(gate) {
+    if (!gate) return false;
+    if (gate.gateType === "lift") return true;
+    if (gate.gateType) return false;
+    const lbl = gate.label || "";
+    if (/天梯|escalator|stair|樓梯|天橋|bridge|廣場|courtyard/i.test(lbl)) return false;
+    return /lift|電梯|升降機/i.test(lbl);
+  }
 
   function prefersReducedMotion() {
     return (
@@ -1059,12 +1072,32 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const frame = document.getElementById("tour3d-iframe");
       if (frame) frame.src = "about:blank";
     }
+    if (id === "modal-lift") {
+      const nearLift = getNearGate();
+      const shaftToExit = activeLiftShaft || (nearLift && nearLift.shaft) || null;
+      activeLiftShaft = null;
+      if (nearLift && isLiftGate(nearLift)) {
+        dismissedLiftGate = nearLift;
+        if (shaftToExit) {
+          const exitPos = getShaftLandingPos(state.currentScene, shaftToExit);
+          if (exitPos && isWalkable(exitPos.col, exitPos.row)) {
+            state.player.col = exitPos.col;
+            state.player.row = exitPos.row;
+            state.player.targetCol = exitPos.col;
+            state.player.targetRow = exitPos.row;
+            state.player.x = exitPos.col * TILE_SIZE;
+            state.player.y = exitPos.row * TILE_SIZE;
+            dismissedLiftGate = null;
+          }
+        }
+      }
+    }
     const prevFocus = lastFocusedByModal[id];
     delete lastFocusedByModal[id];
-    if (prevFocus && document.body.contains(prevFocus) && typeof prevFocus.focus === "function" && !prevFocus.disabled) {
-      prevFocus.focus({ preventScroll: true });
-    } else if (!isAnyModalOpen() && canvas) {
+    if (!isAnyModalOpen() && canvas) {
       canvas.focus({ preventScroll: true });
+    } else if (prevFocus && document.body.contains(prevFocus) && typeof prevFocus.focus === "function" && !prevFocus.disabled) {
+      prevFocus.focus({ preventScroll: true });
     }
   }
 
@@ -1308,6 +1341,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (p.dir === "left") fc -= 1;
     if (p.dir === "right") fc += 1;
 
+    const nearGate = getNearGate();
+    if (nearGate && isLiftGate(nearGate)) {
+      el.textContent = `[Space] 🛗 Select Floor · ${nearGate.label}`;
+      el.classList.remove("hidden");
+      return;
+    }
     const nearStop = getNearCloudStop();
     if (nearStop) {
       el.textContent = `[Space] Spin ${nearStop.name}`;
@@ -4091,6 +4130,11 @@ terraform init && terraform apply -auto-approve`;
     if (p.dir === "left") fc -= 1;
     if (p.dir === "right") fc += 1;
 
+    const nearGate = getNearGate();
+    if (nearGate && isLiftGate(nearGate)) {
+      openLiftModal(nearGate.shaft || null);
+      return;
+    }
     const nearStop = getNearCloudStop();
     if (nearStop) {
       spinCloudStop(nearStop);
@@ -4216,12 +4260,16 @@ terraform init && terraform apply -auto-approve`;
   function updateLoop() {
     state.tick++;
 
-    // Auto-release stuck movement keys if keyup was missed (e.g. IME, focus loss, Alt+Tab, browser shortcut)
+    // Auto-release stuck movement keys if window lost focus or keyup was genuinely missed
     if (state.keys.size > 0) {
-      const now = performance.now();
-      for (const [dir, info] of state.keys.entries()) {
-        if ((!info.repeated && now - info.downAt > 650) || (info.repeated && now - info.lastSeenAt > 250)) {
-          state.keys.delete(dir);
+      if (!document.hasFocus()) {
+        clearMovementKeys();
+      } else {
+        const now = performance.now();
+        for (const [dir, info] of state.keys.entries()) {
+          if ((!info.repeated && now - info.downAt > 2500) || (info.repeated && now - info.lastSeenAt > 1200)) {
+            state.keys.delete(dir);
+          }
         }
       }
     }
@@ -4260,8 +4308,19 @@ terraform init && terraform apply -auto-approve`;
 
         const gate = getNearGate();
         if (gate) {
-          switchScene(gate.targetScene, gate.targetCol, gate.targetRow);
+          if (isLiftGate(gate)) {
+            if (dismissedLiftGate !== gate) {
+              clearMovementKeys();
+              clearClickMove();
+              playSfx("click");
+              openLiftModal(gate.shaft || null);
+            }
+          } else {
+            dismissedLiftGate = null;
+            switchScene(gate.targetScene, gate.targetCol, gate.targetRow);
+          }
         } else {
+          dismissedLiftGate = null;
           const activeTarget = state.clickInteract;
           const steppedEnt = state.mapEntities.find(
             (ent) => ent.col === state.player.col && ent.row === state.player.row
@@ -6052,11 +6111,28 @@ terraform init && terraform apply -auto-approve`;
         }
       }
     };
+    const focusGameCanvas = () => {
+      if (isAnyModalOpen()) return;
+      const ae = document.activeElement;
+      if (ae && ae !== canvas && ae !== document.body && typeof ae.blur === "function") {
+        ae.blur();
+      }
+      if (canvas && typeof canvas.focus === "function") {
+        canvas.focus({ preventScroll: true });
+      }
+    };
+
     window.addEventListener("blur", syncAudioFocus);
     window.addEventListener("focus", syncAudioFocus);
     document.addEventListener("visibilitychange", syncAudioFocus);
     window.addEventListener("contextmenu", clearMovementKeys);
-    window.addEventListener("compositionstart", clearMovementKeys);
+    window.addEventListener("compositionstart", () => {
+      const ae = document.activeElement;
+      const tag = ae ? ae.tagName : "";
+      if (isAnyModalOpen() || tag === "INPUT" || tag === "TEXTAREA" || (ae && ae.isContentEditable)) {
+        clearMovementKeys();
+      }
+    });
     window.addEventListener("pointerdown", clearMovementKeys);
 
     window.addEventListener("keydown", (e) => {
@@ -6070,15 +6146,17 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-dex");
         closeModal("modal-lift");
         closeModal("modal-tour3d");
+        focusGameCanvas();
         return;
       }
 
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
 
-      const activeTag = document.activeElement ? document.activeElement.tagName : "";
-      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+      const activeEl = document.activeElement;
+      const activeTag = activeEl ? activeEl.tagName : "";
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || (activeEl && activeEl.isContentEditable)) {
         return;
       }
 
@@ -6088,13 +6166,21 @@ terraform init && terraform apply -auto-approve`;
 
       if (isAnyModalOpen()) return;
 
+      // Check physical movement keys (e.code KeyW/A/S/D & Arrow keys) BEFORE e.isComposing so Chinese IME never blocks WASD walking!
       const dir = keyToDir(e);
       if (dir) {
+        if (activeTag === "SELECT" || activeTag === "BUTTON") {
+          focusGameCanvas();
+        }
         e.preventDefault();
         clearClickMove();
         const isRepeat = Boolean(e.repeat);
         pressMovementKey(dir, isRepeat);
         if (!isRepeat) tryStep(dir);
+        return;
+      }
+
+      if (e.isComposing || activeTag === "SELECT") {
         return;
       }
 
@@ -6108,12 +6194,14 @@ terraform init && terraform apply -auto-approve`;
     }, { capture: true });
 
     window.addEventListener("keyup", (e) => {
-      if (e.key === "Process" || e.key === "Unidentified") {
-        clearMovementKeys();
+      const dir = keyToDir(e);
+      if (dir) {
+        releaseMovementKey(dir);
         return;
       }
-      const dir = keyToDir(e);
-      if (dir) releaseMovementKey(dir);
+      if (e.key === "Process" || e.key === "Unidentified") {
+        clearMovementKeys();
+      }
     }, { capture: true });
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -6146,18 +6234,30 @@ terraform init && terraform apply -auto-approve`;
     }
 
     document.querySelectorAll(".zone-chip[data-zone]").forEach((chip) => {
-      chip.addEventListener("click", () => teleportToZone(chip.dataset.zone, chip.dataset.scene || null));
+      chip.addEventListener("click", () => {
+        teleportToZone(chip.dataset.zone, chip.dataset.scene || null);
+        focusGameCanvas();
+      });
     });
 
-    function renderCampusLiftModal() {
+    function renderCampusLiftModal(shaft = null) {
       const body = document.getElementById("lift-matrix-body");
       if (!body) return;
       const pCol = state.player.col;
       const fromCtx = getActiveBuildingContext(state.currentScene, pCol);
+      const effectiveBuilding = shaft ? (shaft === "LW" ? "IVE" : "HKDI") : fromCtx.building;
       const noticeEl = document.getElementById("lift-shaft-notice");
       if (noticeEl) {
-        noticeEl.textContent = getLiftShaftNotice(state.currentScene, pCol);
+        noticeEl.textContent = getLiftShaftNotice(state.currentScene, pCol, shaft);
       }
+      const canReachFloor = (sid, colKey = null) => {
+        if (!sid || !SCENES[sid]) return false;
+        if (shaft) {
+          if (colKey && colKey !== shaft) return false;
+          return canShaftReachScene(shaft, sid);
+        }
+        return canLiftReachScene(state.currentScene, sid, pCol);
+      };
       const renderLinkCell = (linkType) => {
         if (linkType === "bridge") {
           return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (可直接步行過天橋)">🌉</div>`;
@@ -6170,25 +6270,26 @@ terraform init && terraform apply -auto-approve`;
       body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
         if (row.span === "dual") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId, pCol);
+          const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
           const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId, pCol);
+          const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
           const hkdiTip = hkdiOk ? row.hkdiLabel : "你現正位於 IVE 李惠利大樓 — 請行地面廣場或天橋過 HKDI 再搭電梯";
           const iveTip = iveOk ? row.iveLabel : "你現正位於 HKDI 大樓 — 請行地面廣場或天橋過 IVE 李惠利再搭電梯";
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${escapeHtml(hkdiTip)}">
+            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${escapeHtml(hkdiTip)}">
               <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
             </button>
             ${renderLinkCell(row.linkType)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" title="${escapeHtml(iveTip)}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${escapeHtml(iveTip)}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
           </div>`;
         }
         if (row.span === "full") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
-          const sideBadge =
-            fromCtx.building === "IVE"
+          const ok = canReachFloor(row.sceneId);
+          const sideBadge = shaft
+            ? `<span class="lift-bridge-pill">${shaft === "LW" ? "IVE 電梯" : `LIFT ${shaft}`}</span>`
+            : effectiveBuilding === "IVE"
               ? `<span class="lift-bridge-pill">IVE 電梯落客</span>`
               : `<span class="lift-bridge-pill">HKDI 電梯</span>`;
           const linkBadge =
@@ -6197,7 +6298,7 @@ terraform init && terraform apply -auto-approve`;
               : `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋相通</span>`;
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}">
+            <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || (effectiveBuilding === "IVE" ? "LW" : ""))}">
               <span>${escapeHtml(row.label)}</span><span style="display:inline-flex;gap:6px;align-items:center;">${sideBadge}${linkBadge}</span>
             </button>
           </div>`;
@@ -6207,13 +6308,13 @@ terraform init && terraform apply -auto-approve`;
             const sid = row.cells[k];
             const sc = SCENES[sid];
             const isCur = state.currentScene === sid;
-            const ok = canLiftReachScene(state.currentScene, sid, pCol);
+            const ok = canReachFloor(sid, k);
             const cls = `lift-btn-${k.toLowerCase()}`;
             const label = sc ? sc.floorCode : `10${k}`;
             const tip = ok
               ? (sc ? sc.name : sid)
-              : `10/F 各座獨立天台 — 請先在 HKDI 9/F 或本柱轉搭 10${k} 電梯`;
-            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+              : `10/F 各座獨立天台 — 請乘搭 ${k} 座升降機直上 10${k}`;
+            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
           }).join("");
           return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}${renderLinkCell(null)}<div class="lift-void-cell">${escapeHtml(row.iveNote || "IVE ends 9/F")}</div></div>`;
         }
@@ -6226,28 +6327,28 @@ terraform init && terraform apply -auto-approve`;
             }
             const sc = SCENES[sid];
             const isCur = state.currentScene === sid;
-            const ok = canLiftReachScene(state.currentScene, sid, pCol);
+            const ok = canReachFloor(sid, k);
             const cls = `lift-btn-${k.toLowerCase()}`;
             const label = mfLabels[k] || (sc ? sc.floorCode : sid);
             const tip = ok
               ? (sc ? sc.name : sid)
-              : `M/F 各區不相通 — 請先於 HKDI 同座升降機至 G/F 或 1/F 再轉`;
-            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+              : `M/F 各區不相通 — 請乘搭 ${k} 座升降機前往`;
+            return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
           }).join("");
           const lwSid = row.cells.LW;
           const lwSc = SCENES[lwSid];
           const lwCur = state.currentScene === lwSid;
-          const lwOk = canLiftReachScene(state.currentScene, lwSid, pCol);
+          const lwOk = canReachFloor(lwSid, "LW");
           const lwLabel = mfLabels.LW;
           const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
-          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
+          return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
         }
         if (row.span === "hkdi") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
+          const ok = canReachFloor(row.sceneId);
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
+            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
               <span>${ok ? "" : "🔒 "}${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
             </button>
             ${renderLinkCell(null)}
@@ -6256,26 +6357,26 @@ terraform init && terraform apply -auto-approve`;
         }
         if (row.span === "split") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId, pCol);
+          const hkdiOk = effectiveBuilding === "HKDI" && canReachFloor(row.hkdiSceneId);
           const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId, pCol);
+          const iveOk = effectiveBuilding === "IVE" && canReachFloor(row.iveSceneId);
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
-            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
+            <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" data-lift-shaft="${escapeHtml(shaft || "")}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
               <span>${hkdiOk ? "" : "🔒 "}${escapeHtml(row.hkdiLabel)}</span><span class="lift-bridge-pill">HKDI</span>
             </button>
             ${renderLinkCell(null)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${iveCur ? " is-current" : ""}${iveOk ? "" : " is-locked"}" ${iveOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.iveSceneId)}" data-lift-shaft="LW" title="${iveOk ? escapeHtml(row.iveLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">${iveOk ? escapeHtml(row.iveLabel) : `🔒 ${escapeHtml(row.iveLabel)}`}</button>
           </div>`;
         }
         if (row.span === "ive_only") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
+          const ok = canReachFloor(row.sceneId, "LW");
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
             ${renderLinkCell(null)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" data-lift-shaft="LW" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
           </div>`;
         }
         const hkdiCols = ["A", "B", "C", "D"].map((k) => {
@@ -6284,32 +6385,50 @@ terraform init && terraform apply -auto-approve`;
             return `<div class="lift-void-cell">—</div>`;
           }
           const sc = SCENES[sid];
-          const isCur = state.currentScene === sid && (sc.building !== "BOTH" || fromCtx.building === "HKDI");
-          const ok = fromCtx.building === "HKDI" && canLiftReachScene(state.currentScene, sid, pCol);
+          const isCur = state.currentScene === sid && (sc.building !== "BOTH" || effectiveBuilding === "HKDI") && (!shaft || shaft === k);
+          const ok = effectiveBuilding === "HKDI" && canReachFloor(sid, k);
           const cls = `lift-btn-${k.toLowerCase()}`;
           const label = sid === "floor_2f" ? `2${k}·北平台` : sc ? sc.floorCode : sid;
           const tip = ok
             ? (sc ? sc.name : sid)
             : `唔可以直接跳柱或跨大樓 — 請先搭本座升降機至大平台或行天橋`;
-          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
+          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" data-lift-shaft="${k}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
         }).join("");
         const lwSid = row.cells.LW;
         const lwSc = SCENES[lwSid];
-        const lwCur = state.currentScene === lwSid && (lwSc.building !== "BOTH" || fromCtx.building === "IVE");
-        const lwOk = fromCtx.building === "IVE" && canLiftReachScene(state.currentScene, lwSid, pCol);
+        const lwCur = state.currentScene === lwSid && (lwSc.building !== "BOTH" || effectiveBuilding === "IVE") && (!shaft || shaft === "LW");
+        const lwOk = effectiveBuilding === "IVE" && canReachFloor(lwSid, "LW");
         const lwLabel = lwSid === "floor_2f" ? "LW2↔2B" : lwSc ? lwSc.floorCode : lwSid;
         const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
-        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
+        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" data-lift-shaft="LW" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
       }).join("");
 
       body.querySelectorAll("[data-lift-scene]:not([disabled])").forEach((btn) => {
         btn.addEventListener("click", () => {
           const sid = btn.dataset.liftScene;
           const targetSc = sid && SCENES[sid];
-          if (targetSc && canLiftReachScene(state.currentScene, sid, state.player.col)) {
-            const curCtx = getActiveBuildingContext(state.currentScene, state.player.col);
+          const chosenShaft = activeLiftShaft || btn.dataset.liftShaft || (effectiveBuilding === "IVE" ? "LW" : null);
+          const allowed = activeLiftShaft
+            ? canShaftReachScene(activeLiftShaft, sid)
+            : canLiftReachScene(state.currentScene, sid, state.player.col);
+          if (targetSc && allowed) {
+            const curBuilding = effectiveBuilding;
+            activeLiftShaft = null;
+            dismissedLiftGate = null;
             closeModal("modal-lift");
-            if (targetSc.building === "BOTH" && curCtx.building === "IVE" && targetSc.iveSpawn) {
+            const landing = chosenShaft ? getShaftLandingPos(sid, chosenShaft) : null;
+            if (sid === state.currentScene) {
+              if (landing && isWalkable(landing.col, landing.row)) {
+                state.player.col = landing.col;
+                state.player.row = landing.row;
+                state.player.targetCol = landing.col;
+                state.player.targetRow = landing.row;
+                state.player.x = landing.col * TILE_SIZE;
+                state.player.y = landing.row * TILE_SIZE;
+              }
+            } else if (landing) {
+              switchScene(sid, landing.col, landing.row);
+            } else if (targetSc.building === "BOTH" && curBuilding === "IVE" && targetSc.iveSpawn) {
               switchScene(sid, targetSc.iveSpawn.col, targetSc.iveSpawn.row);
             } else {
               switchScene(sid);
@@ -6319,12 +6438,15 @@ terraform init && terraform apply -auto-approve`;
       });
     }
 
+    function openLiftModal(shaft = null) {
+      activeLiftShaft = shaft || null;
+      renderCampusLiftModal(activeLiftShaft);
+      openModal("modal-lift");
+    }
+
     const btnOpenLift = document.getElementById("btn-open-lift");
     if (btnOpenLift) {
-      btnOpenLift.addEventListener("click", () => {
-        renderCampusLiftModal();
-        openModal("modal-lift");
-      });
+      btnOpenLift.addEventListener("click", () => openLiftModal(null));
     }
     const btnCloseLift = document.getElementById("btn-close-lift");
     if (btnCloseLift) {
@@ -6868,6 +6990,10 @@ terraform init && terraform apply -auto-approve`;
     if (gameSelect) {
       gameSelect.addEventListener("change", (e) => {
         switchGame(String(e.target.value || "").trim());
+        gameSelect.blur();
+        if (canvas && typeof canvas.focus === "function") {
+          canvas.focus({ preventScroll: true });
+        }
       });
     }
     setLoadingStatus("Connecting to GCP Pocket RPG...");

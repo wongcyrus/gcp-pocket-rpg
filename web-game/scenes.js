@@ -107,6 +107,14 @@ function getPillarLobbySpawn(towerCode) {
 // real PDF Lift Lobby on the exact side (A=West, B/D=East, C=North), and lets
 // each floor draw its EXACT individual rooms from the official floorplans!
 // ===========================================================================
+const SHAFT_LIFT_LABELS = Object.freeze({
+  A:  "🛗 LIFT A · A座升降機",
+  B:  "🛗 LIFT B · B座升降機",
+  C:  "🛗 LIFT C · C座升降機",
+  D:  "🛗 LIFT D · D座升降機",
+  LW: "🛗 IVE LIFT · 李惠利升降機",
+});
+
 function buildCustomPillarScene({
   id,
   apiScene,
@@ -142,12 +150,19 @@ function buildCustomPillarScene({
   fillRect(g, lobbyRect.c1, lobbyRect.r1, lobbyRect.c2, lobbyRect.r2, ":");
   buildRooms(g, rooms);
 
+  const shaft = towerCode === "L" ? "LW" : towerCode;
+  const baseGate = upGate || downGate;
   const gates = [];
-  if (upScene) {
-    gates.push({ ...upGate, shaft: towerCode === "L" ? "LW" : towerCode, facing: "south", targetScene: upScene, targetCol: upCol ?? defaultLobby.col, targetRow: upRow ?? defaultLobby.row, label: upLabel });
-  }
-  if (downScene) {
-    gates.push({ ...downGate, shaft: towerCode === "L" ? "LW" : towerCode, facing: "south", targetScene: downScene, targetCol: downCol ?? defaultLobby.col, targetRow: downRow ?? defaultLobby.row, label: downLabel });
+  if (baseGate && (upScene || downScene)) {
+    const targetScene = upScene || downScene;
+    const targetCol = upScene ? (upCol ?? defaultLobby.col) : (downCol ?? defaultLobby.col);
+    const targetRow = upScene ? (upRow ?? defaultLobby.row) : (downRow ?? defaultLobby.row);
+    gates.push({
+      col: baseGate.col, row: baseGate.row, w: 2, h: 2,
+      gateType: "lift", shaft, facing: "south",
+      targetScene, targetCol, targetRow,
+      label: SHAFT_LIFT_LABELS[shaft],
+    });
   }
   // Recess every pillar lift gate flush against a solid north structural wall
   for (const gate of gates) {
@@ -250,11 +265,16 @@ function buildIveWingScene({
 
   const defaultIve = getPillarLobbySpawn("L");
   const gates = [];
-  if (upScene) {
-    gates.push({ col: 42, row: liftRow, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: upScene, targetCol: upCol ?? defaultIve.col, targetRow: upRow ?? defaultIve.row, label: upLabel });
-  }
-  if (downScene) {
-    gates.push({ col: 48, row: liftRow, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: downScene, targetCol: downCol ?? defaultIve.col, targetRow: downRow ?? defaultIve.row, label: downLabel });
+  if (upScene || downScene) {
+    const targetScene = upScene || downScene;
+    const targetCol = upScene ? (upCol ?? defaultIve.col) : (downCol ?? defaultIve.col);
+    const targetRow = upScene ? (upRow ?? defaultIve.row) : (downRow ?? defaultIve.row);
+    gates.push({
+      col: 45, row: liftRow, w: 2, h: 2,
+      gateType: "lift", shaft: "LW", facing: "south",
+      targetScene, targetCol, targetRow,
+      label: SHAFT_LIFT_LABELS.LW,
+    });
   }
 
   return {
@@ -373,19 +393,15 @@ function buildCampusGF() {
   fillRect(g, 39, 12, 40, 12, "="); // Tower B indoor shaft backing wall
 
   const gates = [
-    // 5 Single Directional Lifts (2x2 each) matching real G/F PDF facing directions:
-    // Shaft A: flush on A001 east wall, facing EAST (→) into Entrance A corridor (Tower A skips M/F!)
-    { col: 11, row: 14, w: 2, h: 2, shaft: "A", facing: "east", targetScene: "route1", targetCol: 13, targetRow: 16, label: "▲ LIFT A · 1/F 一樓" },
-    // Shaft B: inside Entrance B lobby north of B002 Pacific Coffee, facing SOUTH (↓)
-    { col: 39, row: 13, w: 2, h: 2, shaft: "B", facing: "south", targetScene: "floor_mf_b", targetCol: 48, targetRow: 32, label: "▲ LIFT B · M/F (B)" },
-    // Shaft C: flush on C001 north edge inside Entrance C, facing NORTH (↑)
-    { col: 37, row: 30, w: 2, h: 2, shaft: "C", facing: "north", targetScene: "floor_mf_cd", targetCol: 52, targetRow: 15, label: "▲ LIFT C · M/F (CD)" },
-    // Shaft D: flush on D001 east wall, facing EAST (→) into Entrance D corridor
-    { col: 18, row: 34, w: 2, h: 2, shaft: "D", facing: "east", targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: "▲ LIFT D · M/F (CD)" },
+    // 5 Single Directional Lifts (2x2 each) — stepping in opens the Shaft Floor Picker (#modal-lift):
+    { col: 11, row: 14, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "route1", targetCol: 13, targetRow: 14, label: SHAFT_LIFT_LABELS.A },
+    { col: 39, row: 13, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_mf_b", targetCol: 50, targetRow: 31, label: SHAFT_LIFT_LABELS.B },
+    { col: 37, row: 30, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "north", targetScene: "floor_mf_cd", targetCol: 53, targetRow: 15, label: SHAFT_LIFT_LABELS.C },
+    { col: 18, row: 34, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "east", targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: SHAFT_LIFT_LABELS.D },
     // Stage 1 Sky Escalator directly below Tower A (G/F -> 1/F vertical N-S bridge)
     { col: 11, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 11, targetRow: 25, label: "↗ 天梯(1段) · 1/F 一樓平台" },
     // Shaft LW: inside IVE G/F foyer south of LW003, facing SOUTH (↓)
-    { col: 66, row: 23, w: 2, h: 2, shaft: "LW", facing: "south", targetScene: "floor_mf_ive", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · M/F" },
+    { col: 66, row: 23, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "floor_mf_ive", targetCol: 45, targetRow: 35, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -446,9 +462,8 @@ function buildCampusMFB() {
   addRoom(g, rooms, { c1: 49, r1: 19, c2: 61, r2: 28, tower: "B", code: "BM06", title: "Multimedia Prod. 1 多媒體製作室 1", style: "lab", gcpIcon: "run", studyZone: true, doors: [{ c1: 54, r1: 19, c2: 56, r2: 19 }, { c1: 54, r1: 28, c2: 56, r2: 28 }] });
 
   const gates = [
-    // Tower B SE Twin Lift Core (flush against BM06 south wall row 28)
-    { col: 50, row: 29, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "route1", targetCol: 39, targetRow: 14, label: "▲ LIFT B · 1/F 一樓" },
-    { col: 58, row: 29, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "cloudstarter", targetCol: 39, targetRow: 15, label: "▼ LIFT B · G/F 地下" },
+    // Tower B single lift door (flush against BM06 south wall row 28, facing south)
+    { col: 50, row: 29, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "route1", targetCol: 39, targetRow: 14, label: SHAFT_LIFT_LABELS.B },
   ];
 
   return {
@@ -483,12 +498,10 @@ function buildCampusMFCD() {
   addRoom(g, rooms, { c1: 14, r1: 26, c2: 38, r2: 44, tower: "D", code: "DM11", title: "Enterprise Centre 企業中心", style: "office", gcpIcon: "compute", studyZone: true, doors: [{ c1: 24, r1: 26, c2: 28, r2: 26 }, { c1: 38, r1: 34, c2: 38, r2: 36 }] });
 
   const gates = [
-    // Tower D Lift Core (flush against north outer wall row 12)
-    { col: 15, row: 13, w: 3, h: 2, shaft: "D", facing: "south", targetScene: "route1", targetCol: 23, targetRow: 35, label: "▲ LIFT D · 1/F 一樓" },
-    { col: 19, row: 13, w: 3, h: 2, shaft: "D", facing: "south", targetScene: "cloudstarter", targetCol: 20, targetRow: 35, label: "▼ LIFT D · G/F 地下" },
-    // Tower C Lift Core (flush against north outer wall row 12)
-    { col: 51, row: 13, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "route1", targetCol: 41, targetRow: 34, label: "▲ LIFT C · 1/F 一樓" },
-    { col: 56, row: 13, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "cloudstarter", targetCol: 38, targetRow: 29, label: "▼ LIFT C · G/F 地下" },
+    // Tower D single lift door (flush against north outer wall row 12, facing south)
+    { col: 17, row: 13, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "south", targetScene: "route1", targetCol: 23, targetRow: 33, label: SHAFT_LIFT_LABELS.D },
+    // Tower C single lift door (flush against north outer wall row 12, facing south)
+    { col: 53, row: 13, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "route1", targetCol: 40, targetRow: 34, label: SHAFT_LIFT_LABELS.C },
   ];
 
   return {
@@ -517,8 +530,8 @@ function buildCampusMFIve() {
     id: "floor_mf_ive", apiScene: "cloudstarter", floorLabel: "M/F",
     name: "M/F IVE · 李惠利閣樓", accent: "#0284c7",
     headerText: "IVE (LWL) · M/F 閣樓 (LWM08 · LWM09 校務處 · LWM09b 院長室 · LWM09g FSO · LWM09k)",
-    upScene: "route1", upLabel: "▲ IVE LIFT · 1/F 一樓", upCol: 68, upRow: 25,
-    downScene: "cloudstarter", downLabel: "▼ IVE LIFT · G/F 地下", downCol: 66, downRow: 26,
+    upScene: "route1", upLabel: "▲ IVE LIFT · 1/F 一樓", upCol: 67, upRow: 25,
+    downScene: "cloudstarter", downLabel: "▼ IVE LIFT · G/F 地下", downCol: 66, downRow: 25,
     westRooms: [
       { r1: 4, r2: 18, code: "LWM08", title: "Conference Room 會議室", style: "auditorium", gcpIcon: "iam", studyZone: true },
       { r1: 18, r2: 32, code: "LWM09k", title: "Foundation Design Office 基礎設計室", style: "office", gcpIcon: "scheduler" },
@@ -603,34 +616,21 @@ function buildCampus1F() {
     doors: [{ c1: 55, r1: 30, c2: 55, r2: 32 }, { c1: 63, r1: 29, c2: 66, r2: 29 }],
   });
 
-  // Structural 3D-aligned lift-core north walls for Shafts A, C & D (Shaft B flush against B114/B113 row 11; Shaft LW flush against LW112 row 22)
-  fillRect(g, 11, 13, 16, 13, "="); // Shaft A core wall
-  fillRect(g, 39, 31, 44, 31, "="); // Shaft C core wall
-  fillRect(g, 21, 32, 26, 32, "="); // Shaft D upper core wall
-  fillRect(g, 21, 36, 23, 36, "="); // Shaft D lower core wall
+  // Structural 3D-aligned lift-core backing wall for Shaft C (Shaft A backs onto A111 east col 10; Shaft B onto B114/113 row 11; Shaft D onto D112 east col 20; Shaft LW onto LW112 row 22!)
+  fillRect(g, 40, 31, 41, 31, "="); // Shaft C north backing wall
 
   const gates = [
-    // Shaft A: INSIDE Tower A 1/F Lobby (flush on A111 east wall -> facing east; companion facing south)
-    { col: 11, row: 14, w: 3, h: 2, shaft: "A", facing: "east", targetScene: "cloudstarter", targetCol: 13, targetRow: 15, label: "▼ LIFT A · G/F 地下" },
-    { col: 14, row: 14, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "floor_2f", targetCol: 12, targetRow: 17, label: "▲ LIFT A · 2A↔2B" },
-    // Shaft B: INSIDE Tower B 1/F Lobby (flush against B114/B113 south wall row 11, facing south)
-    { col: 37, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "cloudstarter", targetCol: 39, targetRow: 15, label: "▼ LIFT B · G/F 地下" },
-    { col: 41, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "floor_2f", targetCol: 39, targetRow: 18, label: "▲ LIFT B · 2B↔2A" },
+    // 5 Single Directional Lifts (2x2 each) — 3D-aligned with G/F..9/F:
+    { col: 11, row: 14, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "floor_2f", targetCol: 11, targetRow: 17, label: SHAFT_LIFT_LABELS.A },
+    { col: 39, row: 12, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_2f", targetCol: 38, targetRow: 18, label: SHAFT_LIFT_LABELS.B },
     // Real 1/F <-> 2/F staircase just NE of C110 leading up to 2/F connected north deck
     { col: 44, row: 28, w: 3, h: 2, gateType: "stairs", targetScene: "floor_2f", targetCol: 39, targetRow: 30, label: "▲ STAIRS · 2/F 北平台" },
-    // Shaft C: East of C110 (facing south against row 31 core wall)
-    { col: 39, row: 32, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "f2_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 2C" },
-    { col: 42, row: 32, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "cloudstarter", targetCol: 38, targetRow: 29, label: "▼ LIFT C · G/F 地下" },
-    // Shaft D: East of D112 (flush on D112 east wall col 20 -> facing east; companion facing south)
-    { col: 21, row: 33, w: 3, h: 2, shaft: "D", facing: "east", targetScene: "f2_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 2D" },
-    { col: 24, row: 33, w: 3, h: 2, shaft: "D", facing: "south", targetScene: "floor_mf_cd", targetCol: 17, targetRow: 15, label: "▼ LIFT D · M/F (DM11)" },
-    { col: 21, row: 37, w: 3, h: 2, shaft: "D", facing: "east", targetScene: "cloudstarter", targetCol: 20, targetRow: 35, label: "▼ LIFT D · G/F 地下" },
+    { col: 40, row: 32, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "f2_c", targetCol: 28, targetRow: 11, label: SHAFT_LIFT_LABELS.C },
+    { col: 21, row: 33, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "east", targetScene: "f2_d", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.D },
     // Vertical N-S Escalator Bridge: Stage 1 (West, G/F <-> 1/F) & Stage 2 (East, 1/F <-> 7/F)
     { col: 7, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "cloudstarter", targetCol: 12, targetRow: 26, label: "↙ 天梯(1段) · G/F 地下" },
     { col: 13, row: 23, w: 3, h: 2, gateType: "escalator", targetScene: "forest", targetCol: 24, targetRow: 26, label: "↗ 天梯(2段) · 7/F 平台" },
-    // Shaft LW: IVE 1/F twin lift core (flush against LW112 south wall row 22, facing south)
-    { col: 65, row: 23, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "cloudstarter", targetCol: 66, targetRow: 26, label: "▼ IVE LIFT · G/F 地下" },
-    { col: 69, row: 23, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "floor_2f", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · LW2" },
+    { col: 67, row: 23, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "floor_2f", targetCol: 66, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -651,7 +651,7 @@ function buildCampus1F() {
     ],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 11, row: 25 },
-    iveSpawn: { col: 68, row: 25 },
+    iveSpawn: { col: 67, row: 25 },
     cloudStop: { id: "stop-route1", name: "1/F Podium Stop 一樓平台補給站", col: 28, row: 31 },
     gcpLandmarks: [
       { id: "lm-sao", col: 19, row: 21, svc: "compute", label: "A112 Apple Shop · 蘋果中心", note: "A/B North Lower Deck (北翼平台較低): A111 SAO, A111c Student Union & A112 Apple Shop." },
@@ -754,17 +754,12 @@ function build2ABLW2() {
   addRoom(g, rooms, { c1: 63, r1: 22, c2: 72, r2: 27, tower: "L", code: "LW220", title: "Classroom", style: "studio", gcpIcon: "iam", doors: [{ c1: 63, r1: 24, c2: 63, r2: 25 }] });
 
   const gates = [
-    // Shaft A: flush against A216/A217 south wall row 14 (facing south)
-    { col: 10, row: 15, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "f3_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 3A" },
-    { col: 13, row: 15, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "route1", targetCol: 13, targetRow: 16, label: "▼ LIFT A · 1/F" },
-    // Shaft B: flush against B217 south wall row 15 (facing south)
-    { col: 37, row: 16, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "f3_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 3B" },
-    { col: 40, row: 16, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "route1", targetCol: 39, targetRow: 14, label: "▼ LIFT B · 1/F" },
+    // 3 Single Directional Lifts (2x2 each) — Shafts A, B & LW (2C & 2D are standalone):
+    { col: 11, row: 15, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "f3_a", targetCol: 23, targetRow: 11, label: SHAFT_LIFT_LABELS.A },
+    { col: 38, row: 16, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f3_b", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.B },
     // Real SE staircase down to 1/F C110
     { col: 38, row: 32, w: 3, h: 2, gateType: "stairs", targetScene: "route1", targetCol: 42, targetRow: 29, label: "▼ STAIRS · 1/F C110" },
-    // Shaft LW: IVE LW2 central-south lift core (flush against LW220 south wall row 27, facing south)
-    { col: 64, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 37, targetRow: 26, label: "▲ IVE LIFT · LW3" },
-    { col: 68, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "route1", targetCol: 68, targetRow: 25, label: "▼ IVE LIFT · 1/F" },
+    { col: 66, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 45, targetRow: 35, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -779,7 +774,7 @@ function build2ABLW2() {
     bridgeLabels: [{ col: 45.5, row: 20.5, text: "2/F LINK BRIDGE\n2A·2B ↔ 李惠利天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 33, row: 22 },
-    iveSpawn: { col: 67, row: 30 },
+    iveSpawn: { col: 66, row: 30 },
     cloudStop: { id: "stop-2f", name: "2/F Bridge Stop 二樓天橋補給站", col: 45, row: 21 },
     gcpLandmarks: [
       { id: "lm-2a-1", col: 22, row: 25, svc: "pubsub", label: "2A Audio · A216–A220", note: "2/F Tower A connected deck: A216 Surround Sound, A217 Recording, A219 Audio Equip, A220 Music Practice." },
@@ -1395,23 +1390,17 @@ function buildCampus7F() {
   addRoom(g, rooms, { c1: 65, r1: 31, c2: 72, r2: 44, tower: "L", code: "LW781", title: "Jewellery", style: "workshop", gcpIcon: "iam", studyZone: true, doors: [{ c1: 65, r1: 36, c2: 65, r2: 39 }] });
 
   // Structural 3D-aligned lift-core north walls for Shaft B & Shaft C (Shaft A flush against A707 row 15; Shaft D flush against lightwell row 31; Shaft LW flush against LW780 row 23)
-  fillRect(g, 38, 11, 44, 11, "="); // Shaft B core wall
-  fillRect(g, 37, 30, 39, 30, "="); // Shaft C core wall
+  fillRect(g, 39, 11, 40, 11, "="); // Shaft B core wall
+  fillRect(g, 38, 30, 39, 30, "="); // Shaft C core wall
 
   const gates = [
     { col: 23, row: 24, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 12, targetRow: 25, label: "↙ 天梯(2段) · 1/F 天橋" },
-    // Shaft A: flush against A707 south wall row 15 (facing south)
-    { col: 13, row: 16, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "f6_a", targetCol: 25, targetRow: 25, label: "▼ LIFT A · 6A" },
-    // Shaft B: central Tower B core (facing south)
-    { col: 38, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "ridge", targetCol: 40, targetRow: 14, label: "▲ LIFT B · 8/F 八樓" },
-    { col: 42, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "f6_b", targetCol: 49, targetRow: 26, label: "▼ LIFT B · 6B" },
-    // Shaft C: west of C715 (facing south)
-    { col: 37, row: 31, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "f6_c", targetCol: 37, targetRow: 11, label: "▼ LIFT C · 6C" },
-    // Shaft D: between D721/D722 & D724 LRC, flush against lightwell row 31 (facing south)
-    { col: 20, row: 32, w: 3, h: 2, shaft: "D", facing: "south", targetScene: "f6_d", targetCol: 49, targetRow: 26, label: "▼ LIFT D · 6D" },
-    // Shaft LW: IVE 7/F central-south lift core (flush against LW780 south wall row 23, facing south)
-    { col: 65, row: 24, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "lw6m", targetCol: 37, targetRow: 26, label: "▼ IVE LIFT · LW6M" },
-    { col: 69, row: 24, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 8/F HKIIT" },
+    // 5 Single Directional Lifts (2x2 each) — 3D-aligned with G/F..9/F:
+    { col: 13, row: 16, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "ridge", targetCol: 13, targetRow: 19, label: SHAFT_LIFT_LABELS.A },
+    { col: 39, row: 12, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "ridge", targetCol: 39, targetRow: 14, label: SHAFT_LIFT_LABELS.B },
+    { col: 38, row: 31, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "ridge", targetCol: 38, targetRow: 33, label: SHAFT_LIFT_LABELS.C },
+    { col: 21, row: 32, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "south", targetScene: "ridge", targetCol: 21, targetRow: 34, label: SHAFT_LIFT_LABELS.D },
+    { col: 67, row: 24, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -1426,7 +1415,7 @@ function buildCampus7F() {
     bridgeLabels: [{ col: 51.5, row: 22, text: "7/F LINK BRIDGE\n七樓連接天橋" }],
     grid: finalizeGrid(g, gates), buildings: [], rooms, gates,
     spawn: { col: 28, row: 24 },
-    iveSpawn: { col: 68, row: 26 },
+    iveSpawn: { col: 67, row: 26 },
     cloudStop: { id: "stop-forest", name: "D724 LRC Stop 學習資源補給站", col: 31, row: 28 },
     gcpLandmarks: [
       { id: "lm-lrc", col: 28, row: 36, svc: "bigquery", label: "D724 LRC · 學習資源中心", note: "Exact 7/F Tabletop floorplan: A701–707, B708–712, C714–719, D721–724 LRC." },
@@ -1525,23 +1514,17 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 65, r1: 43, c2: 72, r2: 47, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 65, r1: 44, c2: 65, r2: 45 }] });
 
   // Structural 3D-aligned lift-core north walls for Shafts B, C & D (Shaft A flush against A809 row 16; Shaft LW flush against LW895 row 27)
-  fillRect(g, 38, 11, 44, 11, "="); // Shaft B core wall
-  fillRect(g, 37, 30, 39, 30, "="); // Shaft C core wall
-  fillRect(g, 20, 31, 22, 31, "="); // Shaft D core wall
+  fillRect(g, 39, 11, 40, 11, "="); // Shaft B core wall
+  fillRect(g, 38, 30, 39, 30, "="); // Shaft C core wall
+  fillRect(g, 21, 31, 22, 31, "="); // Shaft D core wall
 
   const gates = [
-    // Shaft A: flush against A809 south wall row 16 (facing south)
-    { col: 13, row: 17, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "sanctuary", targetCol: 12, targetRow: 19, label: "▲ LIFT A · 9/F 九樓天台" },
-    // Shaft B: central Tower B core (facing south)
-    { col: 38, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "forest", targetCol: 40, targetRow: 14, label: "▼ LIFT B · 7/F 七樓平台" },
-    { col: 42, row: 12, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 39, targetRow: 18, label: "▲ LIFT B · 9/F 九樓天台" },
-    // Shaft C: west of C820 (facing south)
-    { col: 37, row: 31, w: 3, h: 2, shaft: "C", facing: "south", targetScene: "sanctuary", targetCol: 39, targetRow: 32, label: "▲ LIFT C · 9/F 九樓天台" },
-    // Shaft D: north of D829 between D827 & D830 (facing south)
-    { col: 20, row: 32, w: 3, h: 2, shaft: "D", facing: "south", targetScene: "forest", targetCol: 21, targetRow: 34, label: "▼ LIFT D · 7/F 七樓平台" },
-    // Shaft LW: IVE 8/F lift core (flush against LW895 south wall row 27, facing south)
-    { col: 65, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "forest", targetCol: 68, targetRow: 26, label: "▼ IVE LIFT · 7/F 珠寶翼" },
-    { col: 69, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "sanctuary", targetCol: 67, targetRow: 30, label: "▲ IVE LIFT · 9/F 天台球場" },
+    // 5 Single Directional Lifts (2x2 each) — 3D-aligned with G/F..9/F:
+    { col: 13, row: 17, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "sanctuary", targetCol: 12, targetRow: 19, label: SHAFT_LIFT_LABELS.A },
+    { col: 39, row: 12, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 39, targetRow: 18, label: SHAFT_LIFT_LABELS.B },
+    { col: 38, row: 31, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "sanctuary", targetCol: 38, targetRow: 32, label: SHAFT_LIFT_LABELS.C },
+    { col: 21, row: 32, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "south", targetScene: "sanctuary", targetCol: 22, targetRow: 34, label: SHAFT_LIFT_LABELS.D },
+    { col: 67, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "sanctuary", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -1612,24 +1595,15 @@ function buildCampus9F() {
   addRoom(g, rooms, { c1: 62, r1: 33, c2: 72, r2: 45, tower: "L", code: "LW999", title: "Staff Common Rm", style: "office", gcpIcon: "gemma", studyZone: true, doors: [{ c1: 62, r1: 38, c2: 62, r2: 41 }] });
 
   // Structural 3D-aligned lift-core wall for Shaft LW (Shaft A backs onto A9F row 16; Shaft B onto B940 row 15; Shaft C onto C936 north wall row 35; Shaft D onto D938 east wall col 19!)
-  fillRect(g, 64, 27, 72, 27, "="); // Shaft LW above LW999
+  fillRect(g, 66, 27, 69, 27, "="); // Shaft LW above LW999
 
   const gates = [
-    // Shaft A: flush against A9F south wall row 16 (facing south)
-    { col: 10, row: 17, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "f10_a", targetCol: 25, targetRow: 25, label: "▲ LIFT A · 10A 頂層" },
-    { col: 14, row: 17, w: 3, h: 2, shaft: "A", facing: "south", targetScene: "ridge", targetCol: 14, targetRow: 19, label: "▼ LIFT A · 8/F 八樓" },
-    // Shaft B: flush against B940 south wall row 15 (facing south)
-    { col: 37, row: 16, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "ridge", targetCol: 40, targetRow: 14, label: "▼ LIFT B · 8/F 八樓" },
-    { col: 41, row: 16, w: 3, h: 2, shaft: "B", facing: "south", targetScene: "f10_b", targetCol: 49, targetRow: 26, label: "▲ LIFT B · 10B DFS" },
-    // Shaft D: flush on D938 east wall col 19, facing EAST (→) into central terrace
-    { col: 20, row: 34, w: 3, h: 2, shaft: "D", facing: "east", targetScene: "f10_d", targetCol: 49, targetRow: 26, label: "▲ LIFT D · 10D 會議室" },
-    { col: 20, row: 37, w: 3, h: 2, shaft: "D", facing: "east", targetScene: "ridge", targetCol: 21, targetRow: 34, label: "▼ LIFT D · 8/F 八樓" },
-    // Shaft C: flush on C936 north wall row 35, facing NORTH (↑) into rooftop terrace
-    { col: 37, row: 33, w: 3, h: 2, shaft: "C", facing: "north", targetScene: "f10_c", targetCol: 37, targetRow: 11, label: "▲ LIFT C · 10C CDM" },
-    { col: 40, row: 33, w: 3, h: 2, shaft: "C", facing: "north", targetScene: "ridge", targetCol: 38, targetRow: 33, label: "▼ LIFT C · 8/F 八樓" },
-    // Shaft LW: IVE 9/F lift core (flush against core wall row 27, facing south)
-    { col: 65, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: "▼ IVE LIFT · 8/F 八樓" },
-    { col: 69, row: 28, w: 3, h: 2, shaft: "LW", facing: "south", targetScene: "cloudstarter", targetCol: 66, targetRow: 26, label: "▼ IVE LIFT · G/F 地下" },
+    // 5 Single Directional Lifts (2x2 each) — 3D-aligned with G/F..8/F:
+    { col: 12, row: 17, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "f10_a", targetCol: 23, targetRow: 13, label: SHAFT_LIFT_LABELS.A },
+    { col: 39, row: 16, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f10_b", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.B },
+    { col: 20, row: 34, w: 2, h: 2, gateType: "lift", shaft: "D", facing: "east", targetScene: "f10_d", targetCol: 50, targetRow: 17, label: SHAFT_LIFT_LABELS.D },
+    { col: 38, row: 33, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "north", targetScene: "f10_c", targetCol: 44, targetRow: 11, label: SHAFT_LIFT_LABELS.C },
+    { col: 67, row: 28, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "ridge", targetCol: 67, targetRow: 30, label: SHAFT_LIFT_LABELS.LW },
   ];
 
   return {
@@ -1670,7 +1644,7 @@ function build10A() {
     bounds: { c1: 22, r1: 10, c2: 53, r2: 41 },
     lobbyRect: { c1: 23, r1: 11, c2: 27, r2: 40 },
     downScene: "sanctuary", downLabel: "▼ LIFT A · 9/F 九樓天台", downCol: 12, downRow: 19,
-    downGate: { col: 23, row: 39, w: 3, h: 2 },
+    downGate: { col: 23, row: 11, w: 2, h: 2 },
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-10a-1", col: 26, row: 23, svc: "compute", label: "10A Top Pavilion · A10F", note: "10/F Tower A standalone top pavilion (no horizontal crossing to 10B/10C/10D; descend to 9/F)." },
@@ -1690,7 +1664,7 @@ function build10B() {
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
     downScene: "sanctuary", downLabel: "▼ LIFT B · 9/F 九樓天台", downCol: 39, downRow: 18,
-    downGate: { col: 50, row: 36, w: 3, h: 2 },
+    downGate: { col: 50, row: 15, w: 2, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-b1041", col: 48, row: 24, svc: "monitoring", label: "10B DFS · B1041 / B1041b / B1041c", note: "10/F Tower B standalone pavilion: B1041 Dept of Foundation Studies (DFS), B1041b Head DFS, B1041c Principal Lecturer." },
@@ -1734,8 +1708,8 @@ function build10D() {
     headerText: "HKDI TOWER D · 10/F (獨立頂層大樓 — D1039 CONFERENCE · D1039e–f MEETING)",
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
-    downScene: "sanctuary", downLabel: "▼ LIFT D · 9/F 九樓天台", downCol: 23, downRow: 36,
-    downGate: { col: 50, row: 36, w: 3, h: 2 },
+    downScene: "sanctuary", downLabel: "▼ LIFT D · 9/F 九樓天台", downCol: 22, downRow: 34,
+    downGate: { col: 50, row: 15, w: 2, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-d1039", col: 48, row: 24, svc: "vertexai", label: "10D Conference · D1039 & D1039e–f", note: "10/F Tower D standalone pavilion: D1039 HKDI Conference Room & D1039e–f Meeting Room." },
@@ -1867,9 +1841,79 @@ export function canLiftReachScene(fromSceneId, toSceneId, playerCol = null) {
   return fromCtx.shafts.some((s) => tShafts.includes(s));
 }
 
-export function getLiftShaftNotice(sceneId, playerCol = null) {
+// Check whether a specific vertical lift shaft ("A"|"B"|"C"|"D"|"LW") serves `toSceneId`.
+// Used when stepping directly into a single Lift door to open the shaft-focused floor picker!
+export function canShaftReachScene(shaft, toSceneId) {
+  const to = SCENES[toSceneId];
+  if (!to || !shaft) return false;
+  if (to.building === "BOTH") {
+    const allShafts = [...(to.hkdiShafts || []), ...(to.iveShafts || [])];
+    return allShafts.includes(shaft);
+  }
+  return (to.shafts || []).includes(shaft);
+}
+
+const NON_LANDING_TILES = new Set(["#", "=", "T", "W", "f", "s", "N", "P", "G"]);
+
+// Returns a guaranteed walkable non-gate tile 1 tile outside the matching `shaft` lift opening on `sceneId`.
+export function getShaftLandingPos(sceneId, shaft) {
+  const sc = SCENES[sceneId];
+  if (!sc) return { col: 10, row: 10 };
+  const lift = (sc.gates || []).find((g) => g.gateType === "lift" && g.shaft === shaft);
+  if (lift) {
+    const facing = lift.facing || "south";
+    const midC = lift.col + Math.floor((lift.w - 1) / 2);
+    const midR = lift.row + Math.floor((lift.h - 1) / 2);
+    const candidates = [];
+    if (facing === "south") {
+      candidates.push(
+        { col: midC, row: lift.row + lift.h },
+        { col: lift.col + lift.w - 1, row: lift.row + lift.h },
+        { col: lift.col, row: lift.row + lift.h },
+      );
+    } else if (facing === "north") {
+      candidates.push(
+        { col: midC, row: lift.row - 1 },
+        { col: lift.col + lift.w - 1, row: lift.row - 1 },
+        { col: lift.col, row: lift.row - 1 },
+      );
+    } else if (facing === "east") {
+      candidates.push(
+        { col: lift.col + lift.w, row: midR },
+        { col: lift.col + lift.w, row: lift.row + lift.h - 1 },
+        { col: lift.col + lift.w, row: lift.row },
+      );
+    } else if (facing === "west") {
+      candidates.push(
+        { col: lift.col - 1, row: midR },
+        { col: lift.col - 1, row: lift.row + lift.h - 1 },
+        { col: lift.col - 1, row: lift.row },
+      );
+    }
+    for (const pt of candidates) {
+      const ch = sc.grid?.[pt.row]?.[pt.col];
+      if (ch && !NON_LANDING_TILES.has(ch)) return pt;
+    }
+  }
+  if (shaft === "LW" && sc.iveSpawn) return { ...sc.iveSpawn };
+  return { ...sc.spawn };
+}
+
+export function getLiftShaftNotice(sceneId, playerCol = null, activeShaft = null) {
   const sc = SCENES[sceneId];
   if (!sc) return "";
+  if (activeShaft && CANONICAL_SHAFTS[activeShaft]) {
+    if (activeShaft === "LW") {
+      return "🛗 IVE 李惠利升降機（LW 電梯槽）— 請選擇要前往嘅樓層（服務 G/F、M/F、1/F–6/F、6M/F、7/F–9/F；不達 10/F）。";
+    }
+    if (activeShaft === "A") {
+      return "🛗 Tower A Lift · A 座升降機 — 請選擇要前往嘅樓層（服務 G/F、1/F–10A；A 座不設 M/F 閣樓）。";
+    }
+    if (activeShaft === "B") {
+      return "🛗 Tower B Lift · B 座升降機 — 請選擇要前往嘅樓層（服務 G/F、M/F B、1/F、2A·2B、3B–10B）。";
+    }
+    return `🛗 Tower ${activeShaft} Lift · ${activeShaft} 座升降機 — 請選擇要前往嘅樓層（服務 G/F、M/F C·D、1/F、2${activeShaft}–10${activeShaft}）。`;
+  }
   const ctx = getActiveBuildingContext(sceneId, playerCol);
   if (ctx.building === "IVE") {
     if (sc.building === "BOTH") {
