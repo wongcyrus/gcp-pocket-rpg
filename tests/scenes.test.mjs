@@ -81,6 +81,23 @@ test("all 31 HKDI & IVE (LWL) single-floor scenes (incl. 2A/2B/2Câ†”LW2/2D & 3Aâ
         `${sid}: landmark ${lm.id} (${lm.col},${lm.row}) unreachable`
       );
     }
+
+    // Verify EVERY individual walled room on the floorplan is reachable from spawn via BFS!
+    for (const rm of sc.rooms || []) {
+      let roomReachable = false;
+      for (let r = rm.row; r < rm.row + rm.hRows && !roomReachable; r++) {
+        for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+          if (seen.has(`${c},${r}`)) {
+            roomReachable = true;
+            break;
+          }
+        }
+      }
+      assert.ok(
+        roomReachable,
+        `${sid}: room '${rm.code} (${rm.title})' at (${rm.col},${rm.row} ${rm.wCols}x${rm.hRows}) is sealed/unreachable!`
+      );
+    }
   }
 });
 

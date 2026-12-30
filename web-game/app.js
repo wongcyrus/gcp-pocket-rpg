@@ -4342,69 +4342,73 @@ terraform init && terraform apply -auto-approve`;
       const ry = rm.row * TILE_SIZE;
       const rw = rm.wCols * TILE_SIZE;
       const rh = rm.hRows * TILE_SIZE;
+      const compact = rw < 190 || rh < 120;
+      const headerH = compact ? 20 : 26;
 
       ctx.save();
-      // Subtle translucent architectural zone card with crisp colored accent frame
+      // Crisp translucent architectural room fill & border inside real 2.5D walls
       ctx.fillStyle = st.fill;
-      ctx.globalAlpha = 0.85;
-      ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
+      ctx.globalAlpha = 0.86;
+      ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
       ctx.globalAlpha = 1;
       ctx.strokeStyle = st.border;
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(rx + 4, ry + 4, rw - 8, rh - 8);
+      ctx.lineWidth = compact ? 1.8 : 2.4;
+      ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
 
-      // Architectural interior furniture motifs (readable at a glance!)
-      ctx.fillStyle = "rgba(30, 41, 59, 0.16)";
-      if (rm.style === "server") {
-        // B817 Server Racks with tiny green/cyan status LEDs
-        const cols = Math.max(2, Math.floor((rw - 36) / 42));
-        for (let i = 0; i < cols; i++) {
-          const sx = rx + 20 + i * 42;
-          const sy = ry + 42;
-          const sh = Math.max(26, rh - 62);
-          ctx.fillStyle = "#1e293b";
-          ctx.fillRect(sx, sy, 26, sh);
-          const blink = (Math.floor(state.tick / 20) + i) % 2 === 0;
-          ctx.fillStyle = blink ? "#22c55e" : "#38bdf8";
-          ctx.fillRect(sx + 5, sy + 6, 5, 4);
-          ctx.fillStyle = "#94a3b8";
-          ctx.fillRect(sx + 13, sy + 6, 8, 4);
-        }
-      } else if (rm.style === "library") {
-        // D724 LRC Bookshelves
-        const rows = Math.max(2, Math.floor((rh - 52) / 30));
-        for (let i = 0; i < rows; i++) {
-          ctx.fillStyle = "rgba(180, 83, 9, 0.28)";
-          ctx.fillRect(rx + 18, ry + 44 + i * 30, rw - 36, 14);
-        }
-      } else if (rm.style === "auditorium" || rm.style === "lecture") {
-        // Tiered lecture / auditorium seating rows
-        const rows = Math.max(2, Math.floor((rh - 56) / 26));
-        for (let i = 0; i < rows; i++) {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
-          ctx.fillRect(rx + 22, ry + 44 + i * 26, rw - 44, 10);
-        }
-      } else if (rm.style === "lab" || rm.style === "studio") {
-        // Workstation desks
-        const cols = Math.max(2, Math.floor((rw - 36) / 52));
-        for (let i = 0; i < cols; i++) {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.15)";
-          ctx.fillRect(rx + 20 + i * 52, ry + 46, 36, 18);
+      // Architectural interior furniture motifs (only when room has comfortable interior height)
+      if (rh >= 110 && rw >= 130) {
+        if (rm.style === "server") {
+          const cols = Math.max(2, Math.floor((rw - 28) / 38));
+          for (let i = 0; i < cols; i++) {
+            const sx = rx + 14 + i * 38;
+            const sy = ry + headerH + 12;
+            const sh = Math.max(22, rh - headerH - 24);
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(sx, sy, 22, sh);
+            const blink = (Math.floor(state.tick / 20) + i) % 2 === 0;
+            ctx.fillStyle = blink ? "#22c55e" : "#38bdf8";
+            ctx.fillRect(sx + 4, sy + 5, 4, 4);
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillRect(sx + 11, sy + 5, 7, 4);
+          }
+        } else if (rm.style === "library") {
+          const rows = Math.max(2, Math.floor((rh - headerH - 18) / 28));
+          for (let i = 0; i < rows; i++) {
+            ctx.fillStyle = "rgba(180, 83, 9, 0.28)";
+            ctx.fillRect(rx + 14, ry + headerH + 12 + i * 28, rw - 28, 12);
+          }
+        } else if (rm.style === "auditorium" || rm.style === "lecture") {
+          const rows = Math.max(2, Math.floor((rh - headerH - 18) / 24));
+          for (let i = 0; i < rows; i++) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+            ctx.fillRect(rx + 16, ry + headerH + 12 + i * 24, rw - 32, 9);
+          }
+        } else if (rm.style === "lab" || rm.style === "studio") {
+          const cols = Math.max(1, Math.floor((rw - 24) / 48));
+          for (let i = 0; i < cols; i++) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+            ctx.fillRect(rx + 14 + i * 48, ry + headerH + 14, 32, 16);
+          }
         }
       }
 
-      // Top architectural header ribbon with Tower badge + Room Code + Bilingual Title
+      // Top architectural room plaque ribbon with exact Room Code + Title
       ctx.fillStyle = st.badge;
-      ctx.fillRect(rx + 4, ry + 4, rw - 8, 28);
-      const bIcon = rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
+      ctx.fillRect(rx + 2, ry + 2, rw - 4, headerH);
+      const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
       if (bIcon) {
-        ctx.drawImage(bIcon, rx + 10, ry + 8, 20, 20);
+        ctx.drawImage(bIcon, rx + 7, ry + 5, 18, 18);
       }
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.font = compact ? "bold 10.5px Inter, sans-serif" : "bold 12px Inter, sans-serif";
       ctx.textAlign = "left";
-      const headerText = `${rm.code} · ${rm.title}`;
-      ctx.fillText(headerText, rx + (bIcon ? 36 : 12), ry + 22, rw - (bIcon ? 46 : 22));
+      const headerText = compact && !rm.title ? rm.code : rm.title ? `${rm.code} · ${rm.title}` : rm.code;
+      ctx.fillText(
+        headerText,
+        rx + (bIcon ? 30 : 7),
+        ry + (compact ? 15 : 19),
+        Math.max(24, rw - (bIcon ? 36 : 14))
+      );
       ctx.restore();
     }
 
