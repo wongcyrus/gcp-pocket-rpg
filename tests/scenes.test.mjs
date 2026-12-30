@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
-import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta } from "../web-game/gcp-world-data.js";
+import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, CAMPUS_LORE_EGGS, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta, getLoreEggsForScene, getFloorLoreHint } from "../web-game/gcp-world-data.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -1133,5 +1133,69 @@ test("Living GCP Architecture data (gcp-world-data.js): all 36 floor domains, 10
       assertSvg(meta.svc, `NPC ${npc.name} in ${sid}`);
       assert.ok(Array.isArray(meta.quickPrompts) && meta.quickPrompts.length === 3, `NPC ${npc.name}: expected 3 quickPrompts`);
     }
+  }
+
+  // 6. All 8 Hidden Campus Lore Easter Eggs (CAMPUS_LORE_EGGS) + getFloorLoreHint:
+  //    Valid walkable, non-solid, non-overlapping, BFS-reachable WITH all solid props + furniture blocking,
+  //    AND strictly lighthearted/apolitical (ZERO political or social-incident terms!).
+  assert.equal(CAMPUS_LORE_EGGS.length, 8, `expected 8 CAMPUS_LORE_EGGS, got ${CAMPUS_LORE_EGGS.length}`);
+  const forbiddenLorePattern = /小台灣|小台湾|國民黨|国民党|KMT|2019|反修例|抗爭|抗争|示威|protest|riot|CCTV|墜樓|坠楼|tragedy|政治|politic|社會事件|社会事件|陳彥霖|陈彦霖/i;
+  const seenEggIds = new Set();
+
+  for (const egg of CAMPUS_LORE_EGGS) {
+    assert.ok(egg.id && !seenEggIds.has(egg.id), `duplicate/missing lore egg id '${egg.id}'`);
+    seenEggIds.add(egg.id);
+    const sc = SCENES[egg.sceneId];
+    assert.ok(sc, `lore egg '${egg.id}' references unknown sceneId '${egg.sceneId}'`);
+    assert.ok(egg.icon && egg.title && egg.titleZh && egg.summary && egg.gcpTieIn, `lore egg '${egg.id}' missing required fields`);
+    assert.ok(egg.xpReward > 0, `lore egg '${egg.id}' must grant positive xpReward`);
+
+    const textBlob = `${egg.title} ${egg.titleZh} ${egg.summary} ${egg.gcpTieIn}`;
+    assert.equal(forbiddenLorePattern.test(textBlob), false, `lore egg '${egg.id}' contains forbidden political/social-incident term!`);
+
+    assert.ok(Number.isInteger(egg.col) && Number.isInteger(egg.row), `lore egg '${egg.id}' must use integer (col,row)`);
+    const ch = sc.grid[egg.row]?.[egg.col];
+    assert.ok(isWalkable(sc, egg.col, egg.row) && ch !== "G", `lore egg '${egg.id}' at (${egg.col},${egg.row}) tile='${ch}' must be walkable non-gate`);
+
+    const unifiedSolid = getSceneSolidTileKeys(sc, 48);
+    const k = `${egg.col},${egg.row}`;
+    assert.ok(!unifiedSolid.has(k), `lore egg '${egg.id}' at (${k}) overlaps solid prop or room furniture!`);
+
+    const reserved = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    if (sc.iveSpawn) reserved.add(`${sc.iveSpawn.col},${sc.iveSpawn.row}`);
+    if (sc.cloudStop) reserved.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const lm of sc.gcpLandmarks || []) reserved.add(`${lm.col},${lm.row}`);
+    for (const npc of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) reserved.add(`${npc.col},${npc.row}`);
+    for (const it of sc.itemPickups || []) reserved.add(`${it.col},${it.row}`);
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) reserved.add(`${c},${r}`);
+      }
+    }
+    assert.ok(!reserved.has(k), `lore egg '${egg.id}' at (${k}) overlaps spawn/iveSpawn/cloudStop/landmark/gate/NPC/pickup!`);
+
+    // BFS reachability WITH all solid props + solid indoor furniture blocking
+    const canStep = (c, r) => isWalkable(sc, c, r) && !unifiedSolid.has(`${c},${r}`);
+    const seen = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    const q = [[sc.spawn.col, sc.spawn.row]];
+    while (q.length > 0) {
+      const [c, r] = q.shift();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr, nk = `${nc},${nr}`;
+        if (!seen.has(nk) && canStep(nc, nr)) {
+          seen.add(nk);
+          q.push([nc, nr]);
+        }
+      }
+    }
+    assert.ok(seen.has(k), `lore egg '${egg.id}' at (${k}) is unreachable from spawn with solid props/furniture blocking!`);
+    assert.ok(getLoreEggsForScene(egg.sceneId).some((e) => e.id === egg.id), `getLoreEggsForScene('${egg.sceneId}') missing '${egg.id}'`);
+  }
+
+  // Verify getFloorLoreHint for all 36 scenes is non-empty and strictly apolitical
+  for (const sid of SCENE_ORDER) {
+    const hint = getFloorLoreHint(sid);
+    assert.ok(typeof hint === "string" && hint.length >= 20, `getFloorLoreHint('${sid}') returned empty/short string`);
+    assert.equal(forbiddenLorePattern.test(hint), false, `getFloorLoreHint('${sid}') contains forbidden political/social-incident term!`);
   }
 });

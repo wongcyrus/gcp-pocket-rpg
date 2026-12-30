@@ -34,9 +34,12 @@ import { computeSceneRoomFurniture, getSceneSolidTileKeys } from "./room-furnitu
 import {
   FLOOR_GCP_DOMAINS,
   ALL_GCP_CONCEPT_CATALOG,
+  CAMPUS_LORE_EGGS,
   getPickupGcpConcept,
   getQuizForProp,
   getLandmarkGcpCard,
+  getLoreEggsForScene,
+  getFloorLoreHint,
 } from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
@@ -138,6 +141,47 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         return {};
       }
     })(),
+    collectedLoreEggs: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_lore_eggs") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    konamiUnlocked: (() => {
+      try {
+        return localStorage.getItem("gcp_rpg_konami") === "true";
+      } catch {
+        return false;
+      }
+    })(),
+    konamiCrown: (() => {
+      try {
+        return localStorage.getItem("gcp_rpg_konami") === "true";
+      } catch {
+        return false;
+      }
+    })(),
+    escalatorChamp: (() => {
+      try {
+        return localStorage.getItem("gcp_rpg_escalator_champ") === "true";
+      } catch {
+        return false;
+      }
+    })(),
+    escalatorChainStage: 0,
+    funEggsFound: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_fun_eggs") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    espressoUntil: 0,
+    lastEspressoAutoAt: 0,
+    funFxCooldowns: {},
+    confettiParticles: [],
+    sceneFunAnims: [],
     solvedQuizzes: (() => {
       try {
         return JSON.parse(localStorage.getItem("gcp_rpg_solved_quizzes") || "{}");
@@ -262,8 +306,166 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
+  function isEspressoTurboActive() {
+    return Date.now() < state.espressoUntil;
+  }
+
+  function updateTurboPillUi() {
+    const pill = document.getElementById("hud-turbo-pill");
+    if (!pill) return;
+    const remMs = state.espressoUntil - Date.now();
+    if (remMs > 0) {
+      const secs = Math.max(1, Math.ceil(remMs / 1000));
+      pill.textContent = `☕ Turbo ${secs}s`;
+      pill.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+    }
+  }
+
+  function triggerEspressoTurbo(reason = "Pacific Coffee Espresso Overdrive!") {
+    state.espressoUntil = Date.now() + 15000;
+    updateTurboPillUi();
+    playSfx("spin");
+    spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 16, ["#f59e0b", "#fde047", "#ffffff", "#fb923c"]);
+    showDialogue("☕ ESPRESSO OVERDRIVE!", `${reason} 15s Turbo Speed boost active (16px/frame — zero latency!).`, "./assets/gcp-icons/cdn.svg");
+  }
+
+  function spawnGcpConfetti(cx, cy, count = 32, palette = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"]) {
+    if (prefersReducedMotion()) return;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 1.6 + Math.random() * 3.4;
+      state.confettiParticles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.6,
+        color: palette[i % palette.length],
+        size: 3 + Math.random() * 2.5,
+        age: 0,
+        maxAge: 36 + Math.floor(Math.random() * 24),
+      });
+    }
+    if (state.confettiParticles.length > 96) {
+      state.confettiParticles.splice(0, state.confettiParticles.length - 96);
+    }
+  }
+
+  function awardFunEggOnce(eggKey, xp = 10) {
+    if (state.funEggsFound[eggKey]) return false;
+    state.funEggsFound[eggKey] = true;
+    state.bonusXp += xp;
+    try {
+      localStorage.setItem("gcp_rpg_fun_eggs", JSON.stringify(state.funEggsFound));
+      localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+    } catch {
+      // ignore
+    }
+    updateHud();
+    return true;
+  }
+
+  function triggerKonamiEasterEgg() {
+    state.konamiCrown = !state.konamiCrown;
+    const firstTime = !state.konamiUnlocked;
+    if (firstTime) {
+      state.konamiUnlocked = true;
+      state.konamiCrown = true;
+      state.cloudBalls += 3;
+      state.bonusXp += 50;
+      try {
+        localStorage.setItem("gcp_rpg_konami", "true");
+        localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+        localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+      } catch {
+        // ignore
+      }
+      updateHud();
+    }
+    playSfx("spin");
+    spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 38);
+    showDialogue(
+      "👑 KONAMI CLOUD CROWN!",
+      firstTime
+        ? "Secret code accepted! +3 CloudBalls & +50 Bonus XP — enjoy your golden Cloud Architect Crown!"
+        : state.konamiCrown
+          ? "👑 Golden Cloud Architect Crown equipped!"
+          : "Crown tucked away — enter the Konami Code anytime to wear it again!",
+      "./assets/gcp-icons/gcp-cloud.svg"
+    );
+  }
+
+  function triggerFacilityFunEgg(kind, sc, rm) {
+    const now = Date.now();
+    if (now - (state.funFxCooldowns[kind] || 0) < 5000) return false;
+    state.funFxCooldowns[kind] = now;
+    playSfx("spin");
+    const firstTime = awardFunEggOnce(kind, 10);
+    const xpTag = firstTime ? " (+10 Bonus XP!)" : "";
+
+    if (kind === "basketball" && rm) {
+      const startX = (rm.col + rm.wCols / 2) * TILE_SIZE;
+      const startY = (rm.row + rm.hRows / 2 + 0.5) * TILE_SIZE;
+      const endX = (rm.col + rm.wCols - 1.5) * TILE_SIZE;
+      const endY = startY - 12;
+      state.sceneFunAnims.push({ type: "basketball", sceneId: sc.id, startX, startY, endX, endY, age: 0, maxAge: 46 });
+      showDialogue("🏀 SWISH! ZERO-LATENCY SHOT!", `Clean 3-pointer at C112 Basketball Court${xpTag} — smooth like Cloud CDN edge delivery!`, "./assets/gcp-icons/cdn.svg");
+      return true;
+    }
+    if (kind === "tennis" && rm) {
+      const cx = (rm.col + rm.wCols / 2) * TILE_SIZE;
+      const topY = (rm.row + 4) * TILE_SIZE;
+      const botY = (rm.row + rm.hRows - 4) * TILE_SIZE;
+      state.sceneFunAnims.push({ type: "tennis", sceneId: sc.id, cx, topY, botY, age: 0, maxAge: 90 });
+      showDialogue("🎾 ACE! MULTI-REGION SERVE!", `Fast rally across LW998 Rooftop Tennis Court${xpTag} — sub-10ms cross-zone ping!`, "./assets/gcp-icons/loadbalancing.svg");
+      return true;
+    }
+    if (kind === "bbq" && rm) {
+      const grillPts = [];
+      for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
+        for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
+          if (sc.grid[rr]?.[cc] === "P") grillPts.push({ x: (cc + 0.5) * TILE_SIZE, y: (rr + 0.5) * TILE_SIZE });
+        }
+      }
+      if (grillPts.length === 0) grillPts.push({ x: (rm.col + rm.wCols / 2) * TILE_SIZE, y: (rm.row + rm.hRows / 2) * TILE_SIZE });
+      state.sceneFunAnims.push({ type: "bbq", sceneId: sc.id, grills: grillPts, age: 0, maxAge: 84 });
+      showDialogue("🍖 SIZZLE! HOT COMPUTE READY!", `Warm embers rising on the 9/F Rooftop BBQ Terrace${xpTag} — autoscale grill warmed up!`, "./assets/gcp-icons/compute.svg");
+      return true;
+    }
+    if (kind === "lw332" && rm) {
+      const cx = (rm.col + rm.wCols / 2) * TILE_SIZE;
+      const cy = (rm.row + rm.hRows / 2) * TILE_SIZE;
+      state.sceneFunAnims.push({ type: "lw332", sceneId: sc.id, cx, cy, maxR: Math.max(rm.wCols, rm.hRows) * TILE_SIZE * 0.58, age: 0, maxAge: 60 });
+      showDialogue("🏆 WORLDSKILLS HK CLOUD LAB ACTIVATED!", `Cobalt circuit pulse engaged inside LW332 Cloud Innovation Centre${xpTag}!`, "./assets/gcp-icons/gke.svg");
+      return true;
+    }
+    return false;
+  }
+
+  function updateFunEffects() {
+    if (state.espressoUntil > 0) {
+      updateTurboPillUi();
+      if (Date.now() >= state.espressoUntil) state.espressoUntil = 0;
+    }
+    for (let i = state.confettiParticles.length - 1; i >= 0; i--) {
+      const p = state.confettiParticles[i];
+      p.age += 1;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      if (p.age >= p.maxAge) state.confettiParticles.splice(i, 1);
+    }
+    for (let i = state.sceneFunAnims.length - 1; i >= 0; i--) {
+      const a = state.sceneFunAnims[i];
+      a.age += 1;
+      if (a.age >= a.maxAge) state.sceneFunAnims.splice(i, 1);
+    }
+  }
+
   function spawnRunDustPuff() {
     if (prefersReducedMotion()) return;
+    const turbo = isEspressoTurboActive();
     const dirOffsets = {
       up: { ox: 0, oy: 12, vx: 0, vy: 0.45 },
       down: { ox: 0, oy: -4, vx: 0, vy: -0.45 },
@@ -277,12 +479,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       x: state.player.x + TILE_SIZE / 2 + d.ox + jitterX,
       y: state.player.y + TILE_SIZE - 8 + d.oy * 0.35 + jitterY,
       vx: d.vx + (Math.random() - 0.5) * 0.25,
-      vy: d.vy - 0.12,
+      vy: d.vy - (turbo ? 0.32 : 0.12),
       age: 0,
-      maxAge: 14,
-      size: 3.2 + Math.random() * 2.2,
+      maxAge: turbo ? 18 : 14,
+      size: (turbo ? 4.2 : 3.2) + Math.random() * 2.2,
+      golden: turbo,
     });
-    if (state.dustPuffs.length > 18) {
+    if (state.dustPuffs.length > 22) {
       state.dustPuffs.shift();
     }
   }
@@ -340,6 +543,40 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function getActiveItemPickups(sc = getScene()) {
     if (!sc || !Array.isArray(sc.itemPickups)) return [];
     return sc.itemPickups.filter((it) => it && it.id && !state.collectedItems[it.id]);
+  }
+
+  function getActiveLoreEggs(sc = getScene()) {
+    if (!sc) return [];
+    return getLoreEggsForScene(sc.id).filter((egg) => egg && egg.id && !state.collectedLoreEggs[egg.id]);
+  }
+
+  function collectLoreEgg(egg) {
+    if (!egg || !egg.id || state.collectedLoreEggs[egg.id]) return false;
+    state.collectedLoreEggs[egg.id] = true;
+    const xpAmt = Math.max(1, Number(egg.xpReward || 25));
+    state.bonusXp += xpAmt;
+    try {
+      localStorage.setItem("gcp_rpg_lore_eggs", JSON.stringify(state.collectedLoreEggs));
+      localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+    } catch {
+      // ignore storage errors
+    }
+    updateHud();
+    playSfx("spin");
+    const foundCount = CAMPUS_LORE_EGGS.filter((e) => Boolean(state.collectedLoreEggs[e.id])).length;
+    const titlePart = egg.titleZh ? `${egg.title} · ${egg.titleZh}` : egg.title;
+    const tieInPart = egg.gcpTieIn ? ` ☁️ ${egg.gcpTieIn}` : "";
+    showDialogue(
+      `🥚 CAMPUS EASTER EGG FOUND! (${foundCount} / ${CAMPUS_LORE_EGGS.length})`,
+      `${egg.icon || "📜"} ${titlePart} (+${xpAmt} Bonus XP) — ${egg.summary}${tieInPart}`,
+      "./assets/gcp-icons/gcp-cloud.svg"
+    );
+    if (egg.id === "egg-design-night-owl") {
+      state.espressoUntil = Date.now() + 15000;
+      updateTurboPillUi();
+      spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 18, ["#f59e0b", "#fde047", "#ffffff", "#fb923c"]);
+    }
+    return true;
   }
 
   function collectItemPickup(item) {
@@ -1935,6 +2172,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.textContent = hasTour
         ? `[Space] 🔭 3D Real Lab Tour · ${nearLm.label}`
         : `[Space] Inspect ${nearLm.label}`;
+      el.classList.remove("hidden");
+      return;
+    }
+    const nearEgg = getActiveLoreEggs(sc).find(
+      (egg) => Math.abs(egg.col - p.col) + Math.abs(egg.row - p.row) <= 1
+    );
+    if (nearEgg) {
+      el.textContent = `[Space] 🥚 Discover Campus Lore · ${nearEgg.title}`;
       el.classList.remove("hidden");
       return;
     }
@@ -4160,6 +4405,35 @@ terraform init && terraform apply -auto-approve`;
     const unlockedCount = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.collectedItems[c.id])).length;
     if (countEl) countEl.textContent = `${unlockedCount} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
 
+    const loreStripEl = document.getElementById("dex-lore-strip");
+    if (loreStripEl) {
+      const eggsFound = CAMPUS_LORE_EGGS.filter((e) => Boolean(state.collectedLoreEggs[e.id])).length;
+      loreStripEl.innerHTML = `
+        <div class="dex-lore-strip-head">
+          <span>🥚 Campus Lore Easter Eggs (${eggsFound} / ${CAMPUS_LORE_EGGS.length})</span>
+          <span style="font-weight:600;color:#cbd5e1;font-size:11px;">HKDI &amp; IVE (LWL) Architecture &amp; Folklore</span>
+        </div>
+        <div class="dex-lore-grid">
+          ${CAMPUS_LORE_EGGS.map((egg) => {
+            const found = Boolean(state.collectedLoreEggs[egg.id]);
+            const sc = SCENES[egg.sceneId];
+            const floorName = sc ? sc.name : egg.sceneId;
+            if (found) {
+              return `<div class="lore-egg-card">
+                <div class="lore-egg-title">${escapeHtml(egg.icon || "📜")} ${escapeHtml(egg.titleZh || egg.title)}</div>
+                <div class="lore-egg-body">${escapeHtml(egg.summary)}</div>
+                <div class="lore-egg-tiein">☁️ ${escapeHtml(egg.gcpTieIn || "")}</div>
+              </div>`;
+            }
+            return `<div class="lore-egg-card is-locked">
+              <div class="lore-egg-title">🔒 Hidden Campus Lore</div>
+              <div class="lore-egg-body">Look for a golden ★ scroll on <strong>${escapeHtml(floorName)}</strong>!</div>
+            </div>`;
+          }).join("")}
+        </div>
+      `;
+    }
+
     const filtersEl = document.getElementById("dex-concepts-filters");
     const gridEl = document.getElementById("dex-concepts-grid");
     if (!filtersEl || !gridEl) return;
@@ -4544,6 +4818,12 @@ terraform init && terraform apply -auto-approve`;
         ? `${bio} I'm right here at ${campusLoc} — ask me about nearby rooms, campus life, or GCP hints!`
         : `Hello from ${campusLoc}! Explore the floor, grab glowing Cloud Supply Capsules, or ask for a GCP tip.`;
     }
+    if (/(傳說|彩蛋|冷知識|故事|天梯|迷宮|白紙|照鏡灣|\blore\b|\beaster\b|\bsecret\b|\btrivia\b|\bhistory\b)/i.test(q)) {
+      const loreHint = getFloorLoreHint(scene ? scene.id : "cloudstarter");
+      if (loreHint) {
+        return `${loreHint} Look for sparkling golden ★ scrolls across HKDI & IVE (LWL) to unlock all ${CAMPUS_LORE_EGGS.length} Campus Lore Easter Eggs!`;
+      }
+    }
     if (q.includes("coffee") || q.includes("espresso") || q.includes("food") || q.includes("eat") || q.includes("drink") || q.includes("咖啡") || q.includes("食")) {
       return `Need caffeine? Head to B002 Pacific Coffee on G/F HKDI or LW007 Food+ on G/F IVE — and keep an eye out for Espresso Supply Capsules around campus!`;
     }
@@ -4681,6 +4961,7 @@ terraform init && terraform apply -auto-approve`;
             npcRole,
             npcBio,
             campusLocation,
+            floorLoreHint: getFloorLoreHint(sc ? sc.id : "cloudstarter"),
             zone: state.currentZone,
             caughtCount,
             totalTasks,
@@ -4705,6 +4986,11 @@ terraform init && terraform apply -auto-approve`;
       state.npcHistory.push({ role: "npc", text: replyText, source: replySource });
       renderNpcChatLog();
       showDialogue(npc.name, replyText, speakerIcon, null, replySource);
+      if (/barista|coffee/i.test(String(npc.name || "")) && /(espresso|coffee|latte|turbo|咖啡|飲)/i.test(msg)) {
+        state.espressoUntil = Date.now() + 15000;
+        updateTurboPillUi();
+        spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 16, ["#f59e0b", "#fde047", "#ffffff", "#fb923c"]);
+      }
     } finally {
       if (btn) btn.disabled = false;
       if (inp && state.chattingNpc) inp.focus();
@@ -4754,6 +5040,7 @@ terraform init && terraform apply -auto-approve`;
           npcRole: getNpcRole(npc),
           npcBio: String(npc.dialogue || ""),
           campusLocation: getNpcCampusLocation(npc, sc),
+          floorLoreHint: getFloorLoreHint(sc ? sc.id : "cloudstarter"),
           zone: state.currentZone,
           caughtCount,
           totalTasks,
@@ -5120,6 +5407,13 @@ terraform init && terraform apply -auto-approve`;
       inspectLandmark(nearLm, { openTour: Boolean(nearLm.tour3dUrl && isSafeHttpUrl(nearLm.tour3dUrl)) });
       return;
     }
+    const nearEgg = getActiveLoreEggs(sc).find(
+      (egg) => Math.abs(egg.col - p.col) + Math.abs(egg.row - p.row) <= 1
+    );
+    if (nearEgg) {
+      collectLoreEgg(nearEgg);
+      return;
+    }
     const nearPickup = getActiveItemPickups(sc).find(
       (it) => Math.abs(it.col - p.col) + Math.abs(it.row - p.row) <= 1
     );
@@ -5270,19 +5564,20 @@ terraform init && terraform apply -auto-approve`;
       }
     }
 
-    // Smooth interpolation (Running Shoes: 2x tile traversal speed with exact grid alignment)
+    // Smooth interpolation (Espresso Turbo: 16px/frame [3 frames/tile]; Running Shoes: 12px/frame; Walk: 6px/frame)
     if (state.player.moving) {
-      const running = isPlayerRunning();
+      const turbo = isEspressoTurboActive();
+      const running = turbo || isPlayerRunning();
       const tx = state.player.targetCol * TILE_SIZE;
       const ty = state.player.targetRow * TILE_SIZE;
-      const speed = running ? 12 : 6;
+      const speed = turbo ? 16 : running ? 12 : 6;
       const dx = tx - state.player.x;
       const dy = ty - state.player.y;
       if (running) {
         if (state.tick % 2 === 0) {
           state.player.stepFrame = (state.player.stepFrame + 1) % 4;
         }
-        if (state.tick % 3 === 0) {
+        if (state.tick % (turbo ? 2 : 3) === 0) {
           spawnRunDustPuff();
         }
       }
@@ -5308,10 +5603,51 @@ terraform init && terraform apply -auto-approve`;
             }
           } else {
             dismissedLiftGate = null;
+            const prevSceneId = state.currentScene;
+            const isEscGate = gate.gateType === "escalator" || /天梯|escalator/i.test(gate.label || "");
             switchScene(gate.targetScene, gate.targetCol, gate.targetRow);
+            if (isEscGate) {
+              if (prevSceneId === "cloudstarter" && gate.targetScene === "route1") {
+                state.escalatorChainStage = 1;
+              } else if (prevSceneId === "route1" && gate.targetScene === "forest" && state.escalatorChainStage === 1) {
+                state.escalatorChainStage = 0;
+                const firstChamp = !state.escalatorChamp;
+                if (firstChamp) {
+                  state.escalatorChamp = true;
+                  state.bonusXp += 50;
+                  try {
+                    localStorage.setItem("gcp_rpg_escalator_champ", "true");
+                    localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+                  } catch {
+                    // ignore
+                  }
+                  updateHud();
+                }
+                playSfx("spin");
+                spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 34);
+                showDialogue(
+                  "🚀 SKY ESCALATOR CHAMPION!",
+                  firstChamp
+                    ? "Zero-downtime ride from G/F → 1/F → 7/F without looking down! +50 Bonus XP — true Cloud Run autoscaling!"
+                    : "Zero-downtime Sky Escalator run complete! G/F → 1/F → 7/F without a single hiccup!",
+                  "./assets/gcp-icons/run.svg"
+                );
+              } else {
+                state.escalatorChainStage = 0;
+              }
+            } else {
+              state.escalatorChainStage = 0;
+            }
           }
         } else {
           dismissedLiftGate = null;
+          // Auto-collect hidden Campus Lore Easter Egg when stepping onto its tile
+          const steppedEgg = getActiveLoreEggs().find(
+            (egg) => egg.col === state.player.col && egg.row === state.player.row
+          );
+          if (steppedEgg) {
+            collectLoreEgg(steppedEgg);
+          }
           // Auto-collect campus item pickup when stepping directly onto its tile
           const steppedPickup = getActiveItemPickups().find(
             (it) => it.col === state.player.col && it.row === state.player.row
@@ -5362,13 +5698,32 @@ terraform init && terraform apply -auto-approve`;
               else if (pending.type === "pickup") {
                 collectItemPickup(pending.ref);
               }
+              else if (pending.type === "lore_egg") {
+                collectLoreEgg(pending.ref);
+              }
             }
           }
-          // If the player stepped into a room with a 3D Real Lab Tour, surface the dialogue CTA automatically
-          const enteredRoom = getRoomAt(state.player.col, state.player.row, getScene());
-          if (enteredRoom && enteredRoom.tour3dUrl && isSafeHttpUrl(enteredRoom.tour3dUrl)) {
-            if (!activeDialogueTour3d || activeDialogueTour3d.url !== enteredRoom.tour3dUrl) {
-              inspectRoomTour(enteredRoom, { openTour: false });
+          // If the player stepped into a special Easter-egg room (B002 Espresso Turbo, C112 Basketball, LW998 Tennis, BBQ, LW332) or 3D tour room
+          const curSc = getScene();
+          const enteredRoom = getRoomAt(state.player.col, state.player.row, curSc);
+          if (enteredRoom) {
+            const codeUp = String(enteredRoom.code || "").toUpperCase();
+            if (curSc.id === "cloudstarter" && codeUp === "B002" && Date.now() - state.lastEspressoAutoAt > 20000) {
+              state.lastEspressoAutoAt = Date.now();
+              triggerEspressoTurbo("Fresh double-shot from B002 Pacific Coffee!");
+            } else if (curSc.id === "route1" && codeUp === "C112") {
+              triggerFacilityFunEgg("basketball", curSc, enteredRoom);
+            } else if (curSc.id === "sanctuary" && codeUp === "LW998") {
+              triggerFacilityFunEgg("tennis", curSc, enteredRoom);
+            } else if (curSc.id === "sanctuary" && codeUp === "BBQ") {
+              triggerFacilityFunEgg("bbq", curSc, enteredRoom);
+            } else if (curSc.id === "harbor" && codeUp === "LW332") {
+              triggerFacilityFunEgg("lw332", curSc, enteredRoom);
+            }
+            if (enteredRoom.tour3dUrl && isSafeHttpUrl(enteredRoom.tour3dUrl)) {
+              if (!activeDialogueTour3d || activeDialogueTour3d.url !== enteredRoom.tour3dUrl) {
+                inspectRoomTour(enteredRoom, { openTour: false });
+              }
             }
           }
         }
@@ -5379,6 +5734,7 @@ terraform init && terraform apply -auto-approve`;
     }
 
     updateDustPuffs();
+    updateFunEffects();
     updateNpcs();
     updateMapEntities();
     drawWorld();
@@ -6465,12 +6821,14 @@ terraform init && terraform apply -auto-approve`;
       );
     }
 
-    // 5b. Running Shoes footstep dust puffs
+    // 5b. Running Shoes / Espresso Turbo footstep dust puffs
     if (state.dustPuffs.length > 0 && !prefersReducedMotion()) {
       ctx.save();
       for (const puff of state.dustPuffs) {
-        const alpha = Math.max(0, 1 - puff.age / puff.maxAge) * 0.55;
-        ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
+        const alpha = Math.max(0, 1 - puff.age / puff.maxAge) * (puff.golden ? 0.78 : 0.55);
+        ctx.fillStyle = puff.golden
+          ? `rgba(253, 224, 71, ${alpha.toFixed(3)})`
+          : `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(puff.x, puff.y, puff.size, 0, Math.PI * 2);
         ctx.fill();
@@ -6478,7 +6836,93 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
-    // 6. Player (4x4 FireRed RMXP sprite sheet)
+    // 5c. Interactive Campus Sports / BBQ / LW332 Mini-Animations
+    if (state.sceneFunAnims.length > 0 && !prefersReducedMotion()) {
+      ctx.save();
+      for (const anim of state.sceneFunAnims) {
+        if (anim.sceneId !== sc.id) continue;
+        const t = Math.min(1, anim.age / anim.maxAge);
+        if (anim.type === "basketball") {
+          const bx = anim.startX + (anim.endX - anim.startX) * t;
+          const by = anim.startY + (anim.endY - anim.startY) * t - Math.sin(t * Math.PI) * 96;
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.arc(bx, by, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#7c2d12";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          if (t > 0.8) {
+            const rt = (t - 0.8) / 0.2;
+            ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - rt).toFixed(2)})`;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(anim.endX, anim.endY, 10 + rt * 22, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (anim.type === "tennis") {
+          const phase = (t * 4) % 2;
+          const seg = phase <= 1 ? phase : 2 - phase;
+          const ty = anim.topY + (anim.botY - anim.topY) * seg;
+          const tx = anim.cx + Math.sin(t * Math.PI * 4) * 34;
+          ctx.fillStyle = "rgba(163, 230, 53, 0.3)";
+          ctx.beginPath();
+          ctx.arc(tx, ty + (phase <= 1 ? -8 : 8), 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#bef264";
+          ctx.beginPath();
+          ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#365314";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else if (anim.type === "bbq") {
+          for (const g of anim.grills || []) {
+            for (let k = 0; k < 4; k++) {
+              const pt = ((anim.age * 0.05 + k * 0.25) % 1);
+              const sx = g.x + Math.sin(anim.age * 0.14 + k * 2) * 8;
+              const sy = g.y - 6 - pt * 36;
+              ctx.fillStyle = k % 2 === 0
+                ? `rgba(251, 146, 60, ${((1 - pt) * 0.85).toFixed(2)})`
+                : `rgba(226, 232, 240, ${((1 - pt) * 0.55).toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(sx, sy, 3 + pt * 5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (anim.type === "lw332") {
+          const r = 18 + t * anim.maxR;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${((1 - t) * 0.85).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(anim.cx, anim.cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(125, 211, 252, ${((1 - t) * 0.55).toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(anim.cx, anim.cy, r * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 6. Player (4x4 FireRed RMXP sprite sheet + optional Konami Cloud Architect Crown & aura!)
+    if (state.konamiCrown) {
+      const pcx = state.player.x + TILE_SIZE / 2;
+      const pcy = state.player.y + TILE_SIZE - 6;
+      const auraColors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const a0 = (i * Math.PI) / 2 + (prefersReducedMotion() ? 0 : state.tick * 0.05);
+        ctx.strokeStyle = auraColors[i];
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, 19, a0, a0 + Math.PI / 2 - 0.15);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     drawCharacter(
       state.player.x,
       state.player.y,
@@ -6487,6 +6931,27 @@ terraform init && terraform apply -auto-approve`;
       state.player.moving ? state.player.stepFrame : 0,
       "YOU"
     );
+    if (state.konamiCrown) {
+      const pcx = state.player.x + TILE_SIZE / 2;
+      const bob = prefersReducedMotion() ? 0 : Math.sin(state.tick * 0.14) * 1.8;
+      ctx.save();
+      ctx.font = "15px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("👑", pcx, state.player.y - 20 + bob);
+      ctx.restore();
+    }
+
+    // 6b. 4-Color Google Cloud Confetti burst particles
+    if (state.confettiParticles.length > 0 && !prefersReducedMotion()) {
+      ctx.save();
+      for (const cp of state.confettiParticles) {
+        const alpha = Math.max(0, 1 - cp.age / cp.maxAge);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = cp.color;
+        ctx.fillRect(cp.x - cp.size / 2, cp.y - cp.size / 2, cp.size, cp.size);
+      }
+      ctx.restore();
+    }
 
     // 7. Click-to-move target marker ring
     if (state.clickTarget) {
@@ -6539,6 +7004,12 @@ terraform init && terraform apply -auto-approve`;
     mctx.fillStyle = sparkleOn ? "#fde047" : "#f59e0b";
     for (const it of getActiveItemPickups(sc)) {
       mctx.fillRect(Math.round(it.col * sx) - 1, Math.round(it.row * sy) - 1, 2, 2);
+    }
+
+    // Hidden Campus Lore Easter Eggs (tiny amber star dot on minimap)
+    mctx.fillStyle = sparkleOn ? "#fef08a" : "#fb923c";
+    for (const egg of getActiveLoreEggs(sc)) {
+      mctx.fillRect(Math.round(egg.col * sx) - 1, Math.round(egg.row * sy) - 1, 3, 3);
     }
 
     // Wild & Boss dots
@@ -6717,6 +7188,47 @@ terraform init && terraform apply -auto-approve`;
         ctx.stroke();
         ctx.drawImage(conceptImg, ix - 7, iy - 29 + bob, 14, 14);
       }
+      ctx.restore();
+    }
+
+    // Hidden Campus Lore Easter Eggs (sparkling golden star/scroll markers)
+    for (const egg of getActiveLoreEggs(activeSc)) {
+      const ex = egg.col * TILE_SIZE + TILE_SIZE / 2;
+      const ey = egg.row * TILE_SIZE + TILE_SIZE / 2;
+      const bob = reduced ? 0 : Math.sin(state.tick * 0.1 + egg.col + egg.row) * 2.6;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + 13, 11, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(0.5 + pulse * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey + 3, 13 + pulse * 3.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(30, 27, 75, 0.9)";
+      ctx.beginPath();
+      ctx.arc(ex, ey + bob, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("★", ex, ey + 4.2 + bob);
+
+      ctx.font = "bold 8px Inter, sans-serif";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(ex - 16, ey + 13, 32, 11, 4);
+      ctx.fill();
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText("LORE", ex, ey + 21);
       ctx.restore();
     }
 
@@ -6927,6 +7439,25 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
+      // 3a0. Hidden Campus Lore Easter Egg on clicked tile
+      const clickedLoreEgg = getActiveLoreEggs().find((egg) => egg.col === col && egg.row === row);
+      if (clickedLoreEgg) {
+        if (Math.abs(p.col - clickedLoreEgg.col) + Math.abs(p.row - clickedLoreEgg.row) <= 1) {
+          clearClickMove();
+          collectLoreEgg(clickedLoreEgg);
+          return;
+        }
+        const path =
+          findPath(p.col, p.row, clickedLoreEgg.col, clickedLoreEgg.row) ||
+          findPathToAdjacent(clickedLoreEgg.col, clickedLoreEgg.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedLoreEgg.col, row: clickedLoreEgg.row };
+          state.clickInteract = { type: "lore_egg", ref: clickedLoreEgg };
+        }
+        return;
+      }
+
       // 3a. Collectible Campus Item Pickup on clicked tile
       const clickedPickup = getActiveItemPickups().find((it) => it.col === col && it.row === row);
       if (clickedPickup) {
@@ -6963,12 +7494,20 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
-      // 3c. Clicking the header plaque of a room with a 3D Real Lab Tour opens the 3D tour directly
+      // 3c. Clicking a special Easter-egg sports/BBQ/LW332/B002 room OR a room header with 3D Real Lab Tour
       const clickedRoom = getRoomAt(col, row, getScene());
       if (clickedRoom && clickedRoom.tour3dUrl && isSafeHttpUrl(clickedRoom.tour3dUrl) && row === clickedRoom.row) {
         clearClickMove();
         inspectRoomTour(clickedRoom, { openTour: true });
         return;
+      }
+      if (clickedRoom) {
+        const cUp = String(clickedRoom.code || "").toUpperCase();
+        const curSc = getScene();
+        if (curSc.id === "route1" && cUp === "C112") triggerFacilityFunEgg("basketball", curSc, clickedRoom);
+        else if (curSc.id === "sanctuary" && cUp === "LW998") triggerFacilityFunEgg("tennis", curSc, clickedRoom);
+        else if (curSc.id === "sanctuary" && cUp === "BBQ") triggerFacilityFunEgg("bbq", curSc, clickedRoom);
+        else if (curSc.id === "harbor" && cUp === "LW332") triggerFacilityFunEgg("lw332", curSc, clickedRoom);
       }
 
       // 4. Walkable tile or Gate
@@ -7033,6 +7572,13 @@ terraform init && terraform apply -auto-approve`;
     });
     window.addEventListener("pointerdown", clearMovementKeys);
 
+    const KONAMI_SEQ = [
+      "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown",
+      "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight",
+      "KeyB", "KeyA",
+    ];
+    let konamiIdx = 0;
+
     window.addEventListener("keydown", (e) => {
       if (e.code === "Escape") {
         clearMovementKeys();
@@ -7072,6 +7618,19 @@ terraform init && terraform apply -auto-approve`;
       }
 
       if (isAnyModalOpen()) return;
+
+      // Classic Konami Code secret Easter egg listener (non-blocking, outside inputs/modals)
+      if (!e.repeat && e.code) {
+        if (e.code === KONAMI_SEQ[konamiIdx]) {
+          konamiIdx += 1;
+          if (konamiIdx === KONAMI_SEQ.length) {
+            konamiIdx = 0;
+            triggerKonamiEasterEgg();
+          }
+        } else {
+          konamiIdx = e.code === KONAMI_SEQ[0] ? 1 : 0;
+        }
+      }
 
       // Running Shoes Auto-Run toggle (physical KeyR, IME-safe, ignore inside inputs/selects/modals)
       if (e.code === "KeyR" && activeTag !== "SELECT") {

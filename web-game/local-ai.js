@@ -436,6 +436,7 @@ export function createLocalAiManager({
     npcRole = "Google Cloud Mentor",
     npcBio = "",
     campusLocation = "",
+    floorLoreHint = "",
     zone = "Cloudlands Town",
     caughtCount = 0,
     totalTasks = 26,
@@ -456,10 +457,13 @@ export function createLocalAiManager({
     const safeRole = String(npcRole || "Campus Guide").trim();
     const safeLocation = String(campusLocation || zone || "HKDI & IVE (Lee Wai Lee)").trim();
     const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
+    const safeLore = String(floorLoreHint || "").replace(/\s+/g, " ").trim().slice(0, 240);
     const systemPrompt = [
       `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Hong Kong inside "GCP Pocket Monster RPG".`,
       safeBio ? `Character vibe & background: "${safeBio}"` : "",
+      safeLore ? `Fun lighthearted campus trivia for this floor: ${safeLore}` : "",
       "Write a FRESH, spontaneous 1-2 sentence opening greeting as the trainer walks up to you.",
+      "Keep all campus trivia lighthearted, architectural, and educational. Never discuss politics, protests, or real-world tragedies/social incidents.",
       "Do NOT repeat your bio verbatim, do NOT prefix your own name, and use zero thinking tags or markdown.",
       `Trainer progress: ${caughtCount}/${totalTasks} CloudMon caught.`,
     ].filter(Boolean).join("\n");
@@ -480,6 +484,7 @@ export function createLocalAiManager({
     npcRole = "Google Cloud Mentor",
     npcBio = "",
     campusLocation = "",
+    floorLoreHint = "",
     zone = "Cloudlands Town",
     caughtCount = 0,
     totalTasks = 26,
@@ -495,11 +500,14 @@ export function createLocalAiManager({
     const safeRole = String(npcRole || "Campus Guide").trim();
     const safeLocation = String(campusLocation || zone || "HKDI & IVE (Lee Wai Lee)").trim();
     const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
+    const safeLore = String(floorLoreHint || "").replace(/\s+/g, " ").trim().slice(0, 240);
     const systemLines = [
       `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Tiu Keng Leng, Hong Kong, inside the educational RPG "GCP Pocket Monster RPG".`,
       safeBio ? `Character persona & opening quote: "${safeBio}"` : "",
+      safeLore ? `Fun lighthearted campus trivia for this floor: ${safeLore}` : "",
       "Stay faithfully in character and match the player's language (Cantonese/Traditional Chinese or English).",
-      "Chat naturally about HKDI / IVE (LWL) / HKIIT campus life, nearby rooms, facilities, and student tips. When asked about Google Cloud (GCP, Pub/Sub, VPC, BigQuery, Cloud Run, GKE, Cloud Monitoring, IAM, Terraform), give concise conceptual hints without giving away exact Terraform solution code.",
+      "Chat naturally about HKDI / IVE (LWL) / HKIIT campus life, architecture, nearby rooms, facilities, and student tips. When asked about Google Cloud (GCP, Pub/Sub, VPC, BigQuery, Cloud Run, GKE, Cloud Monitoring, IAM, Terraform), give concise conceptual hints without giving away exact Terraform solution code.",
+      "Keep all campus trivia lighthearted, architectural, and educational. Never discuss politics, protests, or real-world tragedies/social incidents.",
       "Reply in 1-3 short, vivid sentences with zero thinking tags and zero markdown.",
       `Trainer progress: ${caughtCount}/${totalTasks} CloudMon caught.${activeTask ? ` Active mission: ${activeTask}.` : ""}`,
     ].filter(Boolean);

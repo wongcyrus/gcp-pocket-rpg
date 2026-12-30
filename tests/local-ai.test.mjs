@@ -34,6 +34,7 @@ test("replyAsNpc grounds Gemma 4 systemPrompt with npcRole, npcBio, and campusLo
     npcRole: "Pacific Coffee Barista at HKDI & IVE (Lee Wai Lee)",
     npcBio: "Fresh espresso at B002 Pacific Coffee before your next HKDI studio sprint!",
     campusLocation: "B002 Pacific Coffee · G/F Plaza (HKDI Wing)",
+    floorLoreHint: "French studio Coldefy designed HKDI as a floating white sheet of paper atop 4 towers.",
     zone: "G/F Plaza · 地下廣場",
     caughtCount: 4,
     totalTasks: 26,
@@ -54,6 +55,8 @@ test("replyAsNpc grounds Gemma 4 systemPrompt with npcRole, npcBio, and campusLo
   assert.match(sys, /Pacific Coffee Barista at HKDI & IVE \(Lee Wai Lee\)/);
   assert.match(sys, /B002 Pacific Coffee · G\/F Plaza \(HKDI Wing\)/);
   assert.match(sys, /Fresh espresso at B002 Pacific Coffee/);
+  assert.match(sys, /floating white sheet of paper/i);
+  assert.match(sys, /Never discuss politics, protests, or real-world tragedies/i);
   assert.match(sys, /HKDI & IVE \(Lee Wai Lee\) \/ HKIIT/);
   assert.match(sys, /Cantonese|Traditional Chinese/i);
   assert.match(seenCalls[0].prompt, /What is near here and any Cloud Run tip\?/);
@@ -168,6 +171,7 @@ test("greetAsNpc uses positive temperature, varies greeting angles across calls,
     npcRole: "8/F HKIIT Gym Leader",
     npcBio: "At 8/F Server & HKIIT, Cloud Run awaits!",
     campusLocation: "8/F Tabletop (HKDI Wing)",
+    floorLoreHint: "Towers A/B/C/D stand isolated on 3/F-6/F like physical GCP zones.",
     zone: "8/F Tabletop",
     caughtCount: 5,
     totalTasks: 26,
@@ -178,6 +182,7 @@ test("greetAsNpc uses positive temperature, varies greeting angles across calls,
     npcRole: "8/F HKIIT Gym Leader",
     npcBio: "At 8/F Server & HKIIT, Cloud Run awaits!",
     campusLocation: "8/F Tabletop (HKDI Wing)",
+    floorLoreHint: "Towers A/B/C/D stand isolated on 3/F-6/F like physical GCP zones.",
     zone: "8/F Tabletop",
     caughtCount: 5,
     totalTasks: 26,
@@ -193,6 +198,8 @@ test("greetAsNpc uses positive temperature, varies greeting angles across calls,
   assert.notEqual(calls[0].prompt, calls[1].prompt, "consecutive greetAsNpc calls must vary angle & seed");
   assert.match(calls[0].opts.systemPrompt, /LEADER SORA/);
   assert.match(calls[0].opts.systemPrompt, /8\/F Tabletop/);
+  assert.match(calls[0].opts.systemPrompt, /physical GCP zones/i);
+  assert.match(calls[0].opts.systemPrompt, /Never discuss politics, protests, or real-world tragedies/i);
 
   ai.dispose();
 });

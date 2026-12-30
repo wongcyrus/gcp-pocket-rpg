@@ -936,3 +936,139 @@ export function getNpcGcpMeta(npc, sceneId = "cloudstarter") {
     quickPrompts,
   };
 }
+
+// ===========================================================================
+// 6. Hidden Campus Trivia & Architecture Easter Eggs (`CAMPUS_LORE_EGGS`)
+//    Strictly lighthearted architecture, engineering, design-school folklore,
+//    and local Mirror Bay geography ONLY — ZERO politics or social incidents.
+// ===========================================================================
+export const CAMPUS_LORE_EGGS = Object.freeze([
+  Object.freeze({
+    id: "egg-floating-paper",
+    sceneId: "cloudstarter",
+    col: 24,
+    row: 42,
+    icon: "📄",
+    title: "Floating White Sheet",
+    titleZh: "飄浮半空的白紙 · Coldefy 建築傳奇",
+    summary: "French architectural studio Coldefy & Associés designed HKDI's iconic upper deck as a floating blank sheet of white paper resting lightly atop four glass towers — symbolizing boundless student creativity above an open breezy plaza.",
+    gcpTieIn: "Cloud Analogy: A clean stateless application tier floating effortlessly across 4 independent GCP Zones (a/b/c/d)!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-mirror-bay",
+    sceneId: "cloudstarter",
+    col: 8,
+    row: 36,
+    icon: "🌊",
+    title: "Mirror Bay Geography",
+    titleZh: "照鏡灣古今冷知識 · 調景嶺海灣",
+    summary: "Long before the MTR station and modern university campus rose here, calm sheltered Tseung Kwan O waters earned this cove the poetic name 'Mirror Bay' (照鏡灣) because its glassy surface reflected clouds and hills like a mirror.",
+    gcpTieIn: "Cloud Analogy: Crystal-clear visibility into every layer — just like Cloud Monitoring & Cloud Trace observability!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-sky-escalator",
+    sceneId: "route1",
+    col: 16,
+    row: 39,
+    icon: "🚀",
+    title: "Sky Escalator Legend",
+    titleZh: "60 米空中天梯傳說 · 直飛七樓平台",
+    summary: "One of Hong Kong's longest dramatic open-air escalator spans climbs in two stages from G/F Plaza to the 1/F Escalator Bridge and straight up to the 7/F Floating Tabletop! Student folklore says riding all 60 meters without looking down brings zero-downtime demos.",
+    gcpTieIn: "Cloud Analogy: Instant vertical lift from zero to peak elevation — just like Cloud Run autoscaling under burst traffic!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-floor-maze",
+    sceneId: "floor_2f",
+    col: 72,
+    row: 29,
+    icon: "🧭",
+    title: "Two-Building Floor-Offset Maze",
+    titleZh: "兩棟大樓樓層錯位迷宮 · 建築巧思",
+    summary: "Because HKDI's tall design studios (~4.3m) and IVE Lee Wai Lee's classrooms (~3.7m) have different ceiling heights, the campus features intriguing M/F mezzanines, an IVE-only 6M/F watchmaking floor, split-level 1/F decks (AB lower vs CD higher), and standalone 3/F–6/F towers!",
+    gcpTieIn: "Cloud Analogy: Real-life VPC Network Peering — bridging two distinct networks cleanly via 5 designated Sky Link-Bridges!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-worldskills-lab",
+    sceneId: "harbor",
+    col: 42,
+    row: 24,
+    icon: "🏆",
+    title: "Cloud Champions Hub (LW332)",
+    titleZh: "HKIIT 雲端冠軍搖籃 · LW332 雲端創新應用中心",
+    summary: "Inside LW332 Cloud Innovation Centre's signature cobalt-blue workstation pods, HKIIT students architect live Kubernetes clusters, serverless APIs, and hybrid VPCs while training for WorldSkills Hong Kong Cloud Computing competitions!",
+    gcpTieIn: "Cloud Analogy: Hands-on mastery of GKE Autopilot, Cloud Build CI/CD, and Workload Identity Federation in action!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-design-night-owl",
+    sceneId: "forest",
+    col: 44,
+    row: 48,
+    icon: "☕",
+    title: "LRC Espresso Cache",
+    titleZh: "設計系不眠傳說 · D724 學習資源中心",
+    summary: "Campus folklore jokes that during graduation exhibition season, D724 Learning Resources Centre stays powered by a steady pipeline of B002 Pacific Coffee iced lattes and sketchbooks stacked taller than bookshelves!",
+    gcpTieIn: "Cloud Analogy: Ultra-low-latency caffeine delivery right next to your workload — the campus's finest human Cloud CDN edge cache!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-four-towers",
+    sceneId: "ridge",
+    col: 75,
+    row: 38,
+    icon: "🏙️",
+    title: "City in the Sky & Sunlit Lightwells",
+    titleZh: "四柱空中之城與採光天井 · 8/F 空中平台",
+    summary: "HKDI's four structural towers (A, B, C, D) stand completely separated on 3/F–6/F and 10/F, while huge sculpted lightwells cut through the 7/F–8/F Tabletop to pour natural daylight all the way down to Design Boulevard.",
+    gcpTieIn: "Cloud Analogy: True physical Zonal Isolation (us-central1-a/b/c/d) bridged only where deliberate regional services unite!",
+    xpReward: 25,
+  }),
+  Object.freeze({
+    id: "egg-rooftop-court",
+    sceneId: "sanctuary",
+    col: 87,
+    row: 36,
+    icon: "🎾",
+    title: "9/F Sky Secret Terrace",
+    titleZh: "九樓空中秘境 · 網球場與天台燒烤場",
+    summary: "Tucked nine stories above Tseung Kwan O sits a breezy green rooftop garden, four symmetric HKDI sky pavilions, a tournament-grade tennis court (LW998), and a panoramic BBQ terrace — the ultimate post-lab celebration spot!",
+    gcpTieIn: "Cloud Analogy: The Multi-Region Cloud Summit — where Vertex AI, Gemma, and Cloud Spanner overlook the entire architecture!",
+    xpReward: 25,
+  }),
+]);
+
+export function getLoreEggsForScene(sceneId) {
+  return CAMPUS_LORE_EGGS.filter((egg) => egg.sceneId === sceneId);
+}
+
+const FLOOR_LORE_HINTS = Object.freeze({
+  cloudstarter: "Fun campus fact: HKDI's iconic upper deck was designed by French studio Coldefy as a 'floating blank sheet of white paper' above 4 towers, right beside historic Mirror Bay (照鏡灣)!",
+  route1: "Fun campus fact: HKDI's famous 60m open-air Sky Escalator climbs in two dramatic stages from G/F Plaza through the 1/F split-level bridge straight up to the 7/F Tabletop!",
+  floor_2f: "Fun campus fact: Because HKDI (~4.3m) and IVE LWL (~3.7m) have different ceiling heights, 2/F links Towers A+B across the 2/F skybridge to IVE LW2 while Towers 2C & 2D stand solo!",
+  harbor: "Fun campus fact: IVE LWL 3/F is home to LW332 Cloud Innovation Centre — HKIIT's cobalt-blue WorldSkills HK Cloud Computing training hub!",
+  lw4: "Fun campus fact: IVE LWL 4/F houses applied mechanics, precision instrument labs, and marketing studios — every floor in the East Wing runs vertically on its own LW lift shaft.",
+  lw5: "Fun campus fact: IVE LWL 5/F blends CAE CNC workshops with print-making studios right across from HKDI's four standalone glass towers!",
+  lw6: "Fun campus fact: IVE LWL 6/F is Hong Kong's dedicated applied optics and electro-optics laboratory floor!",
+  lw6m: "Fun campus fact: 6M/F is an IVE-only mezzanine floor famous for its Swiss-grade horology & watchmaking workshops (LW6M65–66)!",
+  forest: "Fun campus fact: 7/F is the start of HKDI's 'Floating Tabletop' — home to the huge D724 Learning Resources Centre (LRC), sunlit atrium lightwells, and the 7/F bridge to IVE's Jewellery Wing!",
+  ridge: "Fun campus fact: 8/F unites HKDI's B817 Server Room, C822 Interactive Media Studio, and sculpted lightwells across the 8/F bridge with HKIIT's 2×3 tutorial rooms and HQ (LW896)!",
+  sanctuary: "Fun campus fact: Hidden 9 floors above Tseung Kwan O are HKDI's green rooftop garden, 4 sky pavilions, and IVE's LW998 rooftop tennis court & BBQ terrace!",
+  floor_mf_b: "Fun campus fact: HKDI's M/F mezzanines exist because of double-height spaces below — Tower B M/F overlooks the VTC Auditorium while Tower A skips M/F completely!",
+  floor_mf_cd: "Fun campus fact: South M/F (DM11 Enterprise Centre) connects Towers C & D right above the Design Boulevard, separate from Tower B and IVE M/F!",
+  floor_mf_ive: "Fun campus fact: IVE's M/F mezzanine wraps around the double-height void above Lecture Theatres LW001–LW003!",
+});
+
+export function getFloorLoreHint(sceneId) {
+  if (FLOOR_LORE_HINTS[sceneId]) return FLOOR_LORE_HINTS[sceneId];
+  if (/^f10_/.test(sceneId)) {
+    return "Fun campus fact: 10/F consists of 4 completely standalone HKDI rooftop pavilions (10A, 10B, 10C, 10D) — while IVE Lee Wai Lee ends at the 9/F rooftop tennis court!";
+  }
+  if (/^f[23456]_/.test(sceneId)) {
+    return "Fun campus fact: Between 3/F and 6/F, HKDI Towers A, B, C, and D stand as 4 completely independent glass pillars — just like isolated GCP Availability Zones!";
+  }
+  return FLOOR_LORE_HINTS.cloudstarter;
+}
