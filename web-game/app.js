@@ -1037,8 +1037,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       modal.classList.add("hidden");
     }
     if (id === "modal-buddy" && state.buddyPickerForEncounter) {
+      // Closing the encounter partner modal without picking a partner cancels the encounter in 1 click
       state.buddyPickerForEncounter = false;
-      triggerPartnerBattleIntro(getActiveBuddy());
+      const battleModal = document.getElementById("modal-battle");
+      if (battleModal && !battleModal.classList.contains("hidden")) {
+        battleModal.classList.add("hidden");
+        stopSessionStatusPolling();
+        if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
+      }
     }
     if (id === "modal-battle") {
       stopSessionStatusPolling();
@@ -1653,11 +1659,27 @@ terraform init && terraform apply -auto-approve`;
     const grid = document.getElementById("buddy-grid");
     if (!grid) return;
     const titleEl = document.getElementById("buddy-modal-title");
+    const subEl = document.getElementById("buddy-modal-sub");
+    const skipBtn = document.getElementById("btn-buddy-skip");
     if (titleEl) {
       titleEl.textContent =
         forEncounter && state.activeMon
-          ? `A wild ${getMonDisplayName(state.activeMon)} appeared! Pick your partner:`
+          ? `A wild ${getMonDisplayName(state.activeMon)} (Lv.${getMonLevel(state.activeMon)}) appeared! Pick your partner:`
           : "Choose Your Partner";
+    }
+    if (subEl) {
+      if (forEncounter && state.activeMon) {
+        const setupSec = Number(state.activeMon.setup_seconds_estimate || 15);
+        const cleanupSec = Number(state.activeMon.cleanup_seconds_estimate || 15);
+        const etaIcon = Math.max(setupSec, cleanupSec) >= 120 ? "🐢" : "⏱";
+        subEl.textContent = `Quest: ${state.activeMon.name} · ${etaIcon} Setup ~${formatEtaSeconds(setupSec)} · Clean ~${formatEtaSeconds(cleanupSec)} — pick a partner to battle, or click Run / Skip.`;
+      } else {
+        subEl.textContent =
+          "Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved & legendary fighters!";
+      }
+    }
+    if (skipBtn) {
+      skipBtn.classList.toggle("hidden", !(forEncounter && state.activeMon));
     }
     const caughtMons = state.dex.filter((m) => m.caught);
     const caughtCount = caughtMons.length;
@@ -4907,6 +4929,7 @@ terraform init && terraform apply -auto-approve`;
         clearClickMove();
         closeNpcChat();
         closeModal("modal-connect");
+        closeModal("modal-buddy");
         closeModal("modal-battle");
         closeModal("modal-dex");
         closeModal("modal-lift");
@@ -5029,6 +5052,16 @@ terraform init && terraform apply -auto-approve`;
     const btnCloseLift = document.getElementById("btn-close-lift");
     if (btnCloseLift) {
       btnCloseLift.addEventListener("click", () => closeModal("modal-lift"));
+    }
+
+    const btnBuddySkip = document.getElementById("btn-buddy-skip");
+    if (btnBuddySkip) {
+      btnBuddySkip.addEventListener("click", () => {
+        playSfx("click");
+        const monName = state.activeMon ? getMonDisplayName(state.activeMon) : "CloudMon";
+        closeModal("modal-buddy");
+        showDialogue("ESCAPED", `Skipped ${monName} — keep exploring the campus!`);
+      });
     }
 
     document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {

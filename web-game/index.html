@@ -610,9 +610,12 @@
       <div class="modal-header">
         <div>
           <h2 id="buddy-modal-title">Choose Your Partner</h2>
-          <p class="modal-sub">Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved &amp; legendary fighters!</p>
+          <p id="buddy-modal-sub" class="modal-sub">Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved &amp; legendary fighters!</p>
         </div>
-        <button class="btn-close" data-close="modal-buddy" type="button" aria-label="Close">&times;</button>
+        <div class="buddy-header-actions">
+          <button id="btn-buddy-skip" class="btn btn-sm btn-secondary hidden" type="button">🏃 Run / Skip · 略過</button>
+          <button class="btn-close" data-close="modal-buddy" type="button" aria-label="Close">&times;</button>
+        </div>
       </div>
       <div class="modal-body">
         <div id="buddy-grid" class="buddy-grid"></div>
