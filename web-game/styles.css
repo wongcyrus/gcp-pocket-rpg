@@ -612,13 +612,6 @@ html, body {
   flex-shrink: 0;
 }
 
-.dpad-gcp-icon {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-  display: block;
-}
-
 .battle-candy-wrap {
   display: inline-flex;
   align-items: center;
@@ -1060,50 +1053,19 @@ html, body {
   word-break: break-word;
 }
 
-/* D-Pad */
-.dpad-cluster {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 36px);
-  grid-template-rows: repeat(3, 36px);
-  gap: 4px;
-}
-
-.dpad-btn {
-  background: rgba(30, 41, 59, 0.9);
-  color: #e2e8f0;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 8px;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.dpad-btn:active {
-  background: #2563eb;
-}
-
-.dpad-up { grid-column: 2; grid-row: 1; }
-.dpad-left { grid-column: 1; grid-row: 2; }
-.dpad-center { grid-column: 2; grid-row: 2; color: var(--accent-amber); }
-.dpad-right { grid-column: 3; grid-row: 2; }
-.dpad-down { grid-column: 2; grid-row: 3; }
-
+/* Desktop Keyboard & Mouse Controls Hint */
 .controls-hint {
+  pointer-events: auto;
   font-size: 11px;
-  color: var(--text-muted);
-  background: rgba(15, 23, 42, 0.8);
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-weight: 500;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 6px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 /* Encounter Flash */
@@ -3373,13 +3335,6 @@ html, body {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 2px;
-}
-
-@media (max-width: 640px) {
-  .champion-meta-row,
-  .champion-stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .stat-pill-game {

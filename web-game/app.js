@@ -5620,7 +5620,6 @@ terraform init && terraform apply -auto-approve`;
     };
     window.addEventListener("pointerdown", unlockAudioOnGesture, { capture: true, passive: true });
     window.addEventListener("keydown", unlockAudioOnGesture, { capture: true, passive: true });
-    window.addEventListener("touchstart", unlockAudioOnGesture, { capture: true, passive: true });
 
     const syncAudioFocus = () => {
       if (!soundEngine.isWindowFocused()) {
@@ -5818,11 +5817,6 @@ terraform init && terraform apply -auto-approve`;
         showDialogue("ESCAPED", `Skipped ${monName} — keep exploring the campus!`);
       });
     }
-
-    document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
-      btn.addEventListener("click", () => tryStep(btn.dataset.dir));
-    });
-    document.querySelector(".dpad-center").addEventListener("click", handleInteract);
 
     btnConnectGcp.addEventListener("click", () => {
       updateConnectUi();
