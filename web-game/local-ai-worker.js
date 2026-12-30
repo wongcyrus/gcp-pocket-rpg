@@ -58,7 +58,13 @@ async function handleInit(msg) {
     }
 
     postProgress(0.15, "Initializing WASM...");
-    await loadLiteRtLm(`${litertCdnBase}/wasm/`);
+    const wasmBase = `${litertCdnBase}/wasm/`;
+    // Inside a Classic Worker there is no document.currentScript.src, so Emscripten
+    // resolves litertlm_wasm_internal.wasm relative to self.location unless locateFile is set.
+    self.Module = {
+      locateFile: (path) => (/^https?:\/\//i.test(path) ? path : `${wasmBase}${path}`),
+    };
+    await loadLiteRtLm(wasmBase);
 
     const totalMb = Math.round(modelBytes / (1024 * 1024));
     let modelInput = null;
