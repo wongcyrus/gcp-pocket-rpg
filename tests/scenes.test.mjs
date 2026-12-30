@@ -122,6 +122,19 @@ test("all scene NPC sprites and GCP icons reference existing files on disk (zero
       }
     }
   }
+  // Verify all 24 handcrafted campus interior & lift/escalator sprites exist on disk (zero 404s)
+  const campusProps = [
+    "pc_desk", "audio_console", "server_rack", "fm200",
+    "drafting_table", "fashion_table", "workbench", "whiteboard",
+    "bookshelf", "study_table", "office_desk", "sofa",
+    "cafe_table", "vending", "pedestal", "plant",
+    "treadmill", "cinema_seats", "bbq_grill", "conference_table",
+    "escalator", "elevator_doors", "reception_desk", "gym_weights",
+  ];
+  for (const name of campusProps) {
+    const spritePath = path.join(webRoot, "assets", "campus-sprites", `${name}.png`);
+    assert.ok(fs.existsSync(spritePath), `missing campus prop sprite ${name}.png`);
+  }
 });
 
 test("vertical lift shaft rules strictly forbid jumping horizontally between independent pillars (e.g. 3A -> 3B)", () => {

@@ -4358,25 +4358,36 @@ terraform init && terraform apply -auto-approve`;
     ctx.fillRect(dx, dy, S, S);
   }
 
-  function drawPottedPlant(px, py) {
-    ctx.fillStyle = "#b45309";
-    ctx.fillRect(px - 5, py + 2, 10, 8);
-    ctx.fillStyle = "#d97706";
-    ctx.fillRect(px - 6, py, 12, 3);
-    ctx.fillStyle = "#15803d";
-    ctx.beginPath();
-    ctx.arc(px, py - 4, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#22c55e";
-    ctx.beginPath();
-    ctx.arc(px - 3, py - 6, 4.5, 0, Math.PI * 2);
-    ctx.arc(px + 3, py - 5, 4, 0, Math.PI * 2);
-    ctx.fill();
+  const CAMPUS_PROP_NAMES = [
+    "pc_desk", "audio_console", "server_rack", "fm200",
+    "drafting_table", "fashion_table", "workbench", "whiteboard",
+    "bookshelf", "study_table", "office_desk", "sofa",
+    "cafe_table", "vending", "pedestal", "plant",
+    "treadmill", "cinema_seats", "bbq_grill", "conference_table",
+    "escalator", "elevator_doors", "reception_desk", "gym_weights",
+  ];
+  for (const propName of CAMPUS_PROP_NAMES) {
+    getImg(`./assets/campus-sprites/${propName}.png`);
+  }
+
+  function drawCampusProp(name, cx, cy, maxW, maxH, withShadow = true) {
+    const img = getImg(`./assets/campus-sprites/${name}.png`);
+    if (!img) return;
+    const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+    const dw = Math.max(12, Math.round(img.naturalWidth * scale));
+    const dh = Math.max(12, Math.round(img.naturalHeight * scale));
+    const dx = Math.round(cx - dw / 2);
+    const dy = Math.round(cy - dh / 2);
+    if (withShadow) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(cx, dy + dh - 3, dw * 0.42, Math.max(4, dh * 0.1), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.drawImage(img, dx, dy, dw, dh);
   }
 
   function drawCampusRooms(sc) {
-    const blinkPhase = state.reducedMotion ? 0 : Math.floor(state.tick / 18);
-
     for (const rm of sc.rooms || []) {
       const st = CAMPUS_TOWER_STYLES[rm.tower] || CAMPUS_TOWER_STYLES.L;
       const rx = rm.col * TILE_SIZE;
@@ -4388,430 +4399,189 @@ terraform init && terraform apply -auto-approve`;
       const isWaterOrCourt = rm.style === "pool_deck" || rm.style === "court";
 
       ctx.save();
-      // Keep D114 Swimming Pool & C112/LW998 Courts crystal-clear underneath!
       if (!isWaterOrCourt) {
+        // Warm cozy indoor flooring (no harsh spreadsheet grid!)
         ctx.fillStyle = st.fill;
-        ctx.globalAlpha = 0.88;
+        ctx.globalAlpha = 0.86;
         ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
         ctx.globalAlpha = 1;
-
-        // Subtle warm indoor floor tile/plank grid & soft top-wall RPG drop shadow
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.055)";
-        ctx.lineWidth = 1;
-        for (let gx = rx + 24; gx < rx + rw - 4; gx += 24) {
-          ctx.beginPath();
-          ctx.moveTo(gx, ry + headerH + 2);
-          ctx.lineTo(gx, ry + rh - 4);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "rgba(15, 23, 42, 0.09)";
-        ctx.fillRect(rx + 2, ry + headerH + 2, rw - 4, 6);
+        // Soft subtle top interior wall drop-shadow for 2.5D RPG depth
+        ctx.fillStyle = "rgba(15, 23, 42, 0.08)";
+        ctx.fillRect(rx + 2, ry + headerH + 2, rw - 4, 7);
       }
 
       ctx.strokeStyle = st.border;
       ctx.lineWidth = compact ? 1.8 : 2.4;
       ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
 
-      // Interior usable area below room title plaque (clipped so props never spill outside walls!)
-      const ix = rx + 8;
-      const iy = ry + headerH + 8;
-      const iw = rw - 16;
-      const ih = rh - headerH - 14;
+      const ix = rx + 10;
+      const iy = ry + headerH + 10;
+      const iw = rw - 20;
+      const ih = rh - headerH - 18;
       const labelBlob = `${rm.code || ""} ${rm.title || ""}`.toLowerCase();
 
-      if (!isWaterOrCourt && iw >= 48 && ih >= 38) {
+      if (!isWaterOrCourt && iw >= 48 && ih >= 40) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(rx + 4, ry + headerH + 3, rw - 8, Math.max(10, rh - headerH - 7));
         ctx.clip();
 
-        if (rm.style === "server") {
-          // Raised data-center tiles + glowing cold-aisle floor + detailed GCP server racks
-          ctx.fillStyle = "rgba(14, 165, 233, 0.12)";
-          ctx.fillRect(ix, iy + ih * 0.42, iw, Math.max(16, ih * 0.22));
-          if (labelBlob.includes("fm200")) {
-            // B818 FM200 fire-suppression gas cylinders
-            const cyls = Math.max(2, Math.min(5, Math.floor(iw / 28)));
-            for (let i = 0; i < cyls; i++) {
-              const cx = ix + 14 + i * 26;
-              const cy = iy + Math.min(26, ih * 0.4);
-              ctx.fillStyle = "#dc2626";
-              ctx.beginPath();
-              ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = "#fca5a5";
-              ctx.fillRect(cx - 3, cy - 3, 6, 4);
-              ctx.fillStyle = "#facc15";
-              ctx.fillRect(cx - 2, cy - 11, 4, 3);
+        // Helper: place sprites with generous RPG walking aisles (capped so rooms never feel crammed!)
+        const placeGrid = (propName, cellW, cellH, spriteW, spriteH, maxCols = 4, maxRows = 3, topOffset = 0) => {
+          const availH = ih - topOffset;
+          if (availH < 32) return;
+          const cols = Math.max(1, Math.min(maxCols, Math.floor(iw / cellW)));
+          const rows = Math.max(1, Math.min(maxRows, Math.floor(availH / cellH)));
+          const gapX = iw / cols;
+          const gapY = availH / rows;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cx = ix + gapX * (c + 0.5);
+              const cy = iy + topOffset + gapY * (r + 0.5);
+              drawCampusProp(propName, cx, cy, Math.min(spriteW, gapX - 8), Math.min(spriteH, gapY - 6));
             }
+          }
+        };
+
+        if (rm.style === "server") {
+          ctx.fillStyle = "rgba(14, 165, 233, 0.11)";
+          ctx.fillRect(ix + 4, iy + ih * 0.4, iw - 8, Math.max(18, ih * 0.24));
+          if (labelBlob.includes("fm200")) {
+            placeGrid("fm200", 86, 86, 76, 76, 3, 2, 0);
           } else {
-            const rCols = Math.max(2, Math.floor(iw / 40));
-            const rRows = ih >= 150 ? 2 : 1;
-            const rackH = rRows === 2 ? Math.min(52, (ih - 28) / 2) : Math.min(68, ih - 10);
-            for (let rr = 0; rr < rRows; rr++) {
-              for (let i = 0; i < rCols; i++) {
-                const sx = ix + 6 + i * 40;
-                const sy = iy + 4 + rr * (rackH + 22);
-                ctx.fillStyle = "#0f172a";
-                ctx.fillRect(sx, sy, 28, rackH);
-                ctx.strokeStyle = "#475569";
-                ctx.lineWidth = 1.2;
-                ctx.strokeRect(sx, sy, 28, rackH);
-                // Multi-bay server blades + blinking LEDs
-                for (let b = 0; b < Math.min(4, Math.floor((rackH - 6) / 11)); b++) {
-                  const by = sy + 4 + b * 11;
-                  ctx.fillStyle = "#1e293b";
-                  ctx.fillRect(sx + 3, by, 22, 8);
-                  const on = (blinkPhase + i + b + rr) % 3;
-                  ctx.fillStyle = on === 0 ? "#22c55e" : on === 1 ? "#38bdf8" : "#f59e0b";
-                  ctx.fillRect(sx + 5, by + 2, 3, 3);
-                  ctx.fillStyle = "#64748b";
-                  ctx.fillRect(sx + 10, by + 3, 12, 2);
-                }
-              }
+            placeGrid("server_rack", 92, 108, 76, 92, 4, 2, 0);
+            if (iw >= 260 && ih >= 180) {
+              drawCampusProp("pc_desk", ix + iw - 44, iy + ih - 36, 72, 62);
             }
           }
         } else if (rm.style === "library") {
-          // Warm oak bookshelves packed with colorful books + reading tables with warm lamps
-          const shelfW = Math.min(iw - 12, 220);
-          const shelfRows = Math.max(1, Math.min(4, Math.floor((ih - 12) / 38)));
-          const bookPalette = ["#ef4444", "#3b82f6", "#f59e0b", "#10b981", "#8b5cf6", "#f8fafc", "#ec4899"];
-          for (let r = 0; r < shelfRows; r++) {
-            const sy = iy + 6 + r * 38;
-            ctx.fillStyle = "#78350f";
-            ctx.fillRect(ix + 6, sy, shelfW, 18);
-            ctx.fillStyle = "#92400e";
-            ctx.fillRect(ix + 8, sy + 2, shelfW - 4, 14);
-            for (let bx = ix + 11, idx = r * 7; bx < ix + shelfW - 8; bx += 7, idx++) {
-              ctx.fillStyle = bookPalette[idx % bookPalette.length];
-              ctx.fillRect(bx, sy + 3, 5, 11);
+          // Oak bookshelves along the left/back + spacious reading tables with golden banker lamps
+          if (iw >= 240) {
+            const shelfRows = Math.max(1, Math.min(3, Math.floor(ih / 96)));
+            for (let r = 0; r < shelfRows; r++) {
+              drawCampusProp("bookshelf", ix + 46, iy + (ih / shelfRows) * (r + 0.5), 76, 84);
             }
-          }
-          // Reading study tables with warm glowing desk lamps on the right side if wide
-          if (iw >= 260) {
-            const tx = ix + shelfW + 24;
-            const tCount = Math.max(1, Math.min(3, Math.floor(ih / 56)));
-            for (let t = 0; t < tCount; t++) {
-              const ty = iy + 12 + t * 54;
-              ctx.fillStyle = "#d97706";
-              ctx.fillRect(tx, ty, Math.min(110, iw - shelfW - 36), 28);
-              ctx.strokeStyle = "#92400e";
-              ctx.strokeRect(tx, ty, Math.min(110, iw - shelfW - 36), 28);
-              // Glowing reading lamp
-              ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
-              ctx.beginPath();
-              ctx.arc(tx + 24, ty + 14, 11, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = "#facc15";
-              ctx.beginPath();
-              ctx.arc(tx + 24, ty + 14, 4, 0, Math.PI * 2);
-              ctx.fill();
-              // Chairs
-              ctx.fillStyle = "#334155";
-              ctx.fillRect(tx + 12, ty - 7, 14, 6);
-              ctx.fillRect(tx + 44, ty - 7, 14, 6);
-              ctx.fillRect(tx + 12, ty + 29, 14, 6);
-              ctx.fillRect(tx + 44, ty + 29, 14, 6);
+            const tAreaX = ix + 96;
+            const tAreaW = iw - 102;
+            const tCols = Math.max(1, Math.min(3, Math.floor(tAreaW / 128)));
+            const tRows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
+            for (let r = 0; r < tRows; r++) {
+              for (let c = 0; c < tCols; c++) {
+                const cx = tAreaX + (tAreaW / tCols) * (c + 0.5);
+                const cy = iy + (ih / tRows) * (r + 0.5);
+                drawCampusProp("study_table", cx, cy, 106, 88);
+              }
             }
+            if (iw >= 420 && ih >= 220) {
+              drawCampusProp("reception_desk", ix + iw - 64, iy + 46, 108, 72);
+            }
+          } else {
+            placeGrid("bookshelf", 86, 92, 74, 80, 2, 2, 0);
           }
         } else if (rm.style === "auditorium" || rm.style === "lecture" || rm.style === "hall") {
           if (labelBlob.includes("conference") || labelBlob.includes("會議")) {
-            // D1039 Executive Conference Room: glowing screen + oval mahogany table + executive chairs
-            ctx.fillStyle = "#0f172a";
-            ctx.fillRect(ix + iw * 0.2, iy + 2, iw * 0.6, 10);
-            ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(ix + iw * 0.24, iy + 4, iw * 0.52, 6);
-            const tx = ix + iw * 0.18;
-            const ty = iy + 28;
-            const tw = iw * 0.64;
-            const th = Math.max(46, ih - 50);
-            ctx.fillStyle = "#7c2d12";
-            ctx.beginPath();
-            ctx.roundRect(tx, ty, tw, th, 18);
-            ctx.fill();
-            ctx.strokeStyle = "#d97706";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = "#1e293b";
-            const seats = Math.max(3, Math.floor(tw / 34));
-            for (let i = 0; i < seats; i++) {
-              const cx = tx + 16 + i * ((tw - 32) / Math.max(1, seats - 1));
-              ctx.fillRect(cx - 7, ty - 11, 14, 9);
-              ctx.fillRect(cx - 7, ty + th + 2, 14, 9);
+            if (ih >= 140) {
+              drawCampusProp("whiteboard", ix + iw / 2, iy + 28, Math.min(130, iw * 0.5), 52, false);
             }
+            drawCampusProp("conference_table", ix + iw / 2, iy + ih * 0.58, Math.min(220, iw * 0.78), Math.min(150, ih * 0.65));
           } else {
-            // Stage + projection screen + tiered crimson cinema/lecture seating rows
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(ix + 10, iy + 2, iw - 20, 14);
-            ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(ix + 24, iy + 5, Math.max(24, iw - 48), 7);
-            const rows = Math.max(2, Math.min(6, Math.floor((ih - 24) / 24)));
-            for (let r = 0; r < rows; r++) {
-              const sy = iy + 24 + r * 24;
-              const seatCols = Math.max(3, Math.floor((iw - 28) / 22));
-              for (let c = 0; c < seatCols; c++) {
-                if (seatCols >= 6 && c === Math.floor(seatCols / 2)) continue; // Center aisle
-                const sx = ix + 14 + c * 22;
-                ctx.fillStyle = "#9f1239";
-                ctx.fillRect(sx, sy, 16, 13);
-                ctx.fillStyle = "#e11d48";
-                ctx.fillRect(sx + 2, sy + 2, 12, 7);
-              }
+            const topOff = ih >= 140 ? 52 : 0;
+            if (topOff > 0) {
+              drawCampusProp("whiteboard", ix + iw / 2, iy + 24, Math.min(136, iw * 0.52), 48, false);
             }
+            placeGrid("cinema_seats", 96, 72, 78, 60, 4, 3, topOff);
           }
         } else if (rm.style === "cafe") {
           if (labelBlob.includes("bbq") || labelBlob.includes("燒烤")) {
-            // 9/F BBQ Pits with glowing orange charcoal + wooden picnic tables
-            const pits = Math.max(2, Math.min(4, Math.floor(ih / 52)));
-            for (let i = 0; i < pits; i++) {
-              const py = iy + 14 + i * 50;
-              ctx.fillStyle = "#475569";
-              ctx.fillRect(ix + 10, py, 28, 22);
-              ctx.fillStyle = (blinkPhase + i) % 2 === 0 ? "#f97316" : "#ef4444";
-              ctx.fillRect(ix + 15, py + 5, 18, 12);
-              ctx.fillStyle = "#facc15";
-              ctx.fillRect(ix + 19, py + 8, 10, 6);
-              if (iw >= 95) {
-                ctx.fillStyle = "#b45309";
-                ctx.fillRect(ix + 50, py + 2, Math.min(60, iw - 62), 18);
-              }
-            }
+            placeGrid("bbq_grill", 110, 104, 84, 78, 2, 3, 0);
           } else {
-            // Serving counter + round café tables with 4 chairs
-            ctx.fillStyle = "#78350f";
-            ctx.fillRect(ix + 4, iy + 2, iw - 8, 16);
-            ctx.fillStyle = "#fde68a";
-            ctx.fillRect(ix + 12, iy + 6, Math.min(60, iw - 24), 7);
-            const tCols = Math.max(1, Math.floor(iw / 58));
-            const tRows = Math.max(1, Math.floor((ih - 26) / 56));
-            for (let r = 0; r < tRows; r++) {
-              for (let c = 0; c < tCols; c++) {
-                const cx = ix + 28 + c * 58;
-                const cy = iy + 42 + r * 54;
-                ctx.fillStyle = "#475569";
-                ctx.fillRect(cx - 17, cy - 4, 6, 8);
-                ctx.fillRect(cx + 11, cy - 4, 6, 8);
-                ctx.fillRect(cx - 4, cy - 17, 8, 6);
-                ctx.fillRect(cx - 4, cy + 11, 8, 6);
-                ctx.fillStyle = "#f8fafc";
-                ctx.beginPath();
-                ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = "#cbd5e1";
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
+            const topOff = ih >= 165 ? 64 : 0;
+            if (topOff > 0) {
+              drawCampusProp("reception_desk", ix + Math.min(72, iw * 0.35), iy + 30, 106, 60);
+              if (iw >= 190) {
+                drawCampusProp("vending", ix + iw - 36, iy + 32, 54, 62);
               }
             }
+            placeGrid("cafe_table", 118, 104, 90, 82, 3, 3, topOff);
           }
         } else if (rm.style === "gym") {
-          // Dark rubber gym mat + treadmills + weight bench & dumbbell rack
-          ctx.fillStyle = "rgba(30, 41, 59, 0.22)";
-          ctx.fillRect(ix, iy, iw, ih);
-          const tCount = Math.max(2, Math.min(6, Math.floor(iw / 42)));
-          for (let i = 0; i < tCount; i++) {
-            const tx = ix + 10 + i * 42;
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(tx, iy + 10, 24, 42);
-            ctx.fillStyle = "#334155";
-            ctx.fillRect(tx + 4, iy + 20, 16, 28);
-            ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(tx + 5, iy + 12, 14, 5);
+          const topRows = ih >= 160 ? 2 : 1;
+          const tCols = Math.max(2, Math.min(4, Math.floor(iw / 108)));
+          for (let c = 0; c < tCols; c++) {
+            const cx = ix + (iw / tCols) * (c + 0.5);
+            drawCampusProp("treadmill", cx, iy + (topRows === 2 ? ih * 0.3 : ih * 0.5), 86, 76);
           }
-          if (ih >= 90) {
-            // Exercise mats + dumbbell rack along lower half
-            ctx.fillStyle = "#0ea5e9";
-            ctx.fillRect(ix + 12, iy + 66, 36, 18);
-            ctx.fillStyle = "#14b8a6";
-            ctx.fillRect(ix + 58, iy + 66, 36, 18);
-            ctx.fillStyle = "#0f172a";
-            ctx.fillRect(ix + 110, iy + 68, Math.min(90, Math.max(30, iw - 124)), 14);
+          if (topRows === 2) {
+            const wCols = Math.max(1, Math.min(3, Math.floor(iw / 130)));
+            for (let c = 0; c < wCols; c++) {
+              const cx = ix + (iw / wCols) * (c + 0.5);
+              drawCampusProp("gym_weights", cx, iy + ih * 0.74, 94, 72);
+            }
           }
         } else if (rm.style === "gallery") {
-          // Spotlit museum pedestals with colorful art pieces + wall frames
-          ctx.fillStyle = "#334155";
-          const frames = Math.max(2, Math.min(5, Math.floor(iw / 54)));
-          for (let f = 0; f < frames; f++) {
-            const fx = ix + 14 + f * 52;
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(fx, iy + 2, 32, 10);
-            ctx.fillStyle = ["#f43f5e", "#38bdf8", "#facc15", "#a855f7", "#10b981"][f % 5];
-            ctx.fillRect(fx + 3, iy + 4, 26, 6);
-          }
-          const pCols = Math.max(1, Math.min(4, Math.floor(iw / 70)));
-          const pRows = Math.max(1, Math.min(3, Math.floor((ih - 22) / 62)));
-          for (let r = 0; r < pRows; r++) {
-            for (let c = 0; c < pCols; c++) {
-              const px = ix + 34 + c * 70;
-              const py = iy + 40 + r * 60;
-              ctx.fillStyle = "rgba(254, 240, 138, 0.32)";
+          // Spotlit gallery pedestals with soft golden floor spotlight rings
+          const cols = Math.max(1, Math.min(3, Math.floor(iw / 120)));
+          const rows = Math.max(1, Math.min(2, Math.floor(ih / 110)));
+          const gapX = iw / cols;
+          const gapY = ih / rows;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cx = ix + gapX * (c + 0.5);
+              const cy = iy + gapY * (r + 0.5);
+              const grad = ctx.createRadialGradient(cx, cy + 8, 4, cx, cy + 8, 36);
+              grad.addColorStop(0, "rgba(254, 240, 138, 0.45)");
+              grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+              ctx.fillStyle = grad;
               ctx.beginPath();
-              ctx.arc(px, py, 20, 0, Math.PI * 2);
+              ctx.arc(cx, cy + 8, 36, 0, Math.PI * 2);
               ctx.fill();
-              ctx.fillStyle = "#f8fafc";
-              ctx.fillRect(px - 11, py - 11, 22, 22);
-              ctx.strokeStyle = "#94a3b8";
-              ctx.strokeRect(px - 11, py - 11, 22, 22);
-              ctx.fillStyle = ["#ec4899", "#0ea5e9", "#f59e0b", "#8b5cf6"][(r + c) % 4];
-              ctx.beginPath();
-              ctx.arc(px, py, 6, 0, Math.PI * 2);
-              ctx.fill();
+              drawCampusProp("pedestal", cx, cy, 62, 82);
             }
           }
         } else if (rm.style === "workshop") {
-          // Yellow/black safety stripes + heavy timber/steel workbenches + CNC / 3D printer machines
-          ctx.fillStyle = "#facc15";
-          ctx.fillRect(ix, iy, 18, 4);
-          ctx.fillRect(ix + iw - 18, iy, 18, 4);
-          const bCols = Math.max(1, Math.floor(iw / 68));
-          const bRows = Math.max(1, Math.floor((ih - 10) / 56));
-          for (let r = 0; r < bRows; r++) {
-            for (let c = 0; c < bCols; c++) {
-              const bx = ix + 8 + c * 68;
-              const by = iy + 12 + r * 54;
-              // Timber workbench
-              ctx.fillStyle = "#b45309";
-              ctx.fillRect(bx, by, 52, 26);
-              ctx.fillStyle = "#d97706";
-              ctx.fillRect(bx + 2, by + 2, 48, 22);
-              // Machine / 3D printer / lathe unit on bench with blinking LED
-              ctx.fillStyle = "#334155";
-              ctx.fillRect(bx + 6, by + 5, 18, 16);
-              ctx.fillStyle = (blinkPhase + r + c) % 2 === 0 ? "#22c55e" : "#f59e0b";
-              ctx.fillRect(bx + 20, by + 7, 3, 3);
-              // Blueprint / material piece on right side of bench
-              ctx.fillStyle = "#e2e8f0";
-              ctx.fillRect(bx + 30, by + 7, 15, 12);
-            }
-          }
+          // Subtle workshop corner safety stripes + timber workbenches with 3D printers & tools
+          ctx.fillStyle = "rgba(250, 204, 21, 0.65)";
+          ctx.fillRect(ix, iy, 22, 4);
+          ctx.fillRect(ix + iw - 22, iy, 22, 4);
+          placeGrid("workbench", 136, 118, 108, 86, 3, 3, 6);
         } else if (rm.style === "office") {
-          // Executive desks with glowing laptops + cozy sofa & coffee table
-          const dCols = Math.max(1, Math.floor(iw / 66));
-          const dRows = Math.max(1, Math.floor((ih - 10) / 54));
-          for (let r = 0; r < dRows; r++) {
-            for (let c = 0; c < dCols; c++) {
-              const dx2 = ix + 8 + c * 66;
-              const dy2 = iy + 10 + r * 52;
-              ctx.fillStyle = "#92400e";
-              ctx.fillRect(dx2, dy2, 48, 22);
-              ctx.fillStyle = "#b45309";
-              ctx.fillRect(dx2 + 2, dy2 + 2, 44, 18);
-              // Laptop with glowing screen
-              ctx.fillStyle = "#1e293b";
-              ctx.fillRect(dx2 + 14, dy2 + 5, 16, 10);
-              ctx.fillStyle = "#38bdf8";
-              ctx.fillRect(dx2 + 16, dy2 + 6, 12, 6);
-              // Swivel chair
-              ctx.fillStyle = "#334155";
-              ctx.beginPath();
-              ctx.arc(dx2 + 22, dy2 + 30, 7, 0, Math.PI * 2);
-              ctx.fill();
+          if (iw >= 220 && ih >= 140) {
+            drawCampusProp("office_desk", ix + iw * 0.3, iy + ih * 0.45, 108, 88);
+            drawCampusProp("sofa", ix + iw * 0.72, iy + ih * 0.6, 102, 84);
+            if (iw >= 320) {
+              drawCampusProp("bookshelf", ix + iw * 0.72, iy + 36, 72, 68);
             }
+          } else {
+            placeGrid("office_desk", 118, 102, 94, 78, 2, 2, 0);
           }
         } else if (rm.style === "lab") {
           const isAudio = /audio|music|sound|dub|vocal|master|錄音|音訊|音樂/.test(labelBlob);
           if (isAudio) {
-            // Audio / Music Studio: mixing console with animated VU meters + twin studio monitors + keyboard
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(ix + 10, iy + 8, Math.min(120, iw - 20), 26);
-            const bars = Math.max(4, Math.min(10, Math.floor((Math.min(120, iw - 20) - 12) / 10)));
-            for (let b = 0; b < bars; b++) {
-              const h = 6 + ((blinkPhase * 3 + b * 5) % 12);
-              ctx.fillStyle = h > 14 ? "#ef4444" : h > 10 ? "#facc15" : "#22c55e";
-              ctx.fillRect(ix + 16 + b * 10, iy + 30 - h, 6, h);
-            }
-            // Twin black speaker monitors
-            ctx.fillStyle = "#0f172a";
-            ctx.fillRect(ix + 6, iy + 44, 16, 16);
-            ctx.fillStyle = "#f59e0b";
-            ctx.beginPath();
-            ctx.arc(ix + 14, iy + 52, 4, 0, Math.PI * 2);
-            ctx.fill();
-            if (iw >= 90) {
-              // MIDI keyboard
-              ctx.fillStyle = "#f8fafc";
-              ctx.fillRect(ix + 34, iy + 44, Math.min(72, iw - 44), 14);
-              ctx.fillStyle = "#0f172a";
-              for (let k = ix + 38; k < ix + Math.min(100, iw - 14); k += 8) {
-                ctx.fillRect(k, iy + 44, 4, 8);
-              }
+            placeGrid("audio_console", 132, 112, 104, 82, 2, 2, 0);
+            if (iw >= 260 && ih >= 220) {
+              drawCampusProp("sofa", ix + iw - 58, iy + ih - 44, 92, 74);
             }
           } else {
-            // Computer / Optics / Classroom Lab: Whiteboard on top wall + glowing dual-monitor PC workstations
-            ctx.fillStyle = "#f8fafc";
-            ctx.fillRect(ix + 12, iy, Math.min(iw - 24, 140), 7);
-            ctx.strokeStyle = "#64748b";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(ix + 12, iy, Math.min(iw - 24, 140), 7);
-
-            const stepX = iw < 110 ? 44 : 56;
-            const stepY = ih < 95 ? 40 : 48;
-            const cols = Math.max(1, Math.floor((iw - 4) / stepX));
-            const rows = Math.max(1, Math.floor((ih - 12) / stepY));
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                const dx2 = ix + 4 + c * stepX;
-                const dy2 = iy + 14 + r * stepY;
-                // Desk
-                ctx.fillStyle = "#e2e8f0";
-                ctx.fillRect(dx2, dy2, stepX - 10, 18);
-                ctx.strokeStyle = "#94a3b8";
-                ctx.strokeRect(dx2, dy2, stepX - 10, 18);
-                // Glowing cyan monitor
-                ctx.fillStyle = "#0f172a";
-                ctx.fillRect(dx2 + 6, dy2 + 2, stepX - 22, 9);
-                ctx.fillStyle = (c + r) % 2 === 0 ? "#38bdf8" : "#60a5fa";
-                ctx.fillRect(dx2 + 8, dy2 + 3.5, stepX - 26, 6);
-                // Swivel chair
-                ctx.fillStyle = "#1e293b";
-                ctx.beginPath();
-                ctx.arc(dx2 + (stepX - 10) / 2, dy2 + 25, 5.5, 0, Math.PI * 2);
-                ctx.fill();
-              }
+            const topOff = ih >= 155 ? 50 : 0;
+            if (topOff > 0) {
+              drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.55), 44, false);
             }
+            placeGrid("pc_desk", 112, 96, 86, 76, 3, 3, topOff);
           }
         } else {
-          // Design / Fashion / Architecture Studio: Drafting tables with crisp blueprints + stools (or fashion fabric rolls!)
+          // Design Studio (architectural drafting tables) vs Fashion Studio (fabric tables + dress mannequins)
           const isFashion = rm.tower === "D" || /fashion|pattern|image|時裝|紙樣/.test(labelBlob);
-          const stepX = iw < 110 ? 48 : 64;
-          const stepY = ih < 95 ? 42 : 52;
-          const cols = Math.max(1, Math.floor((iw - 4) / stepX));
-          const rows = Math.max(1, Math.floor((ih - 6) / stepY));
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const dx2 = ix + 4 + c * stepX;
-              const dy2 = iy + 8 + r * stepY;
-              // Studio table
-              ctx.fillStyle = "#cbd5e1";
-              ctx.fillRect(dx2, dy2, stepX - 12, 24);
-              ctx.strokeStyle = "#64748b";
-              ctx.strokeRect(dx2, dy2, stepX - 12, 24);
-              if (isFashion) {
-                // Colorful fabric bolts & cutting mat
-                ctx.fillStyle = "#0d9488";
-                ctx.fillRect(dx2 + 4, dy2 + 4, stepX - 28, 15);
-                ctx.fillStyle = ["#f43f5e", "#f59e0b", "#a855f7"][(r + c) % 3];
-                ctx.fillRect(dx2 + stepX - 22, dy2 + 4, 7, 16);
-              } else {
-                // White architectural blueprint sheet with blue grid lines
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(dx2 + 4, dy2 + 4, stepX - 22, 16);
-                ctx.fillStyle = "#38bdf8";
-                ctx.fillRect(dx2 + 7, dy2 + 7, stepX - 30, 3);
-                ctx.fillStyle = "#94a3b8";
-                ctx.fillRect(dx2 + 7, dy2 + 12, stepX - 34, 2);
-              }
-              // Round wooden studio stool
-              ctx.fillStyle = "#b45309";
-              ctx.beginPath();
-              ctx.arc(dx2 + (stepX - 12) / 2, dy2 + 31, 5, 0, Math.PI * 2);
-              ctx.fill();
-            }
+          const prop = isFashion ? "fashion_table" : "drafting_table";
+          const topOff = ih >= 180 && iw >= 200 ? 50 : 0;
+          if (topOff > 0) {
+            drawCampusProp("whiteboard", ix + iw / 2, iy + 22, Math.min(126, iw * 0.48), 44, false);
           }
+          placeGrid(prop, 134, 118, 98, 90, 3, 3, topOff);
         }
 
-        // Cozy potted corner plant in roomy interiors!
-        if (iw >= 140 && ih >= 110) {
-          drawPottedPlant(ix + iw - 12, iy + ih - 12);
+        // Lush potted monstera plant tucked in a quiet corner of spacious rooms!
+        if (iw >= 165 && ih >= 130) {
+          drawCampusProp("plant", ix + iw - 24, iy + ih - 28, 44, 52);
         }
         ctx.restore();
       }
@@ -4911,20 +4681,32 @@ terraform init && terraform apply -auto-approve`;
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
 
-    // 3. Floor Transfer Portals (Lifts 電梯 & Sky Escalator 天梯)
+    // 3. Floor Transfer Portals (Handcrafted Pixel-Art Lifts 電梯 & Sky Escalator 天梯)
     const pulse = (Math.sin(state.tick * 0.08) + 1) * 0.5;
     for (const gate of sc.gates || []) {
       const gx = gate.col * TILE_SIZE;
       const gy = gate.row * TILE_SIZE;
       const gw = gate.w * TILE_SIZE;
       const gh = gate.h * TILE_SIZE;
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.22 + pulse * 0.22})`;
+      const isEsc = /天梯|escalator/i.test(gate.label || "");
+
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.14 + pulse * 0.14})`;
       ctx.fillRect(gx, gy, gw, gh);
       ctx.strokeStyle = "#0284c7";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2;
       ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
 
-      // 4-color Google Cloud chevron bar across gate
+      // Draw handcrafted pixel-art Escalator or Elevator Doors right on the portal!
+      drawCampusProp(
+        isEsc ? "escalator" : "elevator_doors",
+        gx + gw / 2,
+        gy + gh / 2 - 4,
+        gw - 6,
+        gh - 6,
+        false
+      );
+
+      // 4-color Google Cloud accent bar along top edge
       const barColors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
       const segW = gw / 4;
       for (let i = 0; i < 4; i++) {
@@ -4933,20 +4715,20 @@ terraform init && terraform apply -auto-approve`;
       }
 
       const lx = gx + gw / 2;
-      const ly = gy + gh / 2;
+      const ly = gy + gh + 8;
       const targetMeta = SCENE_GCP_META[gate.targetScene];
       const gIcon = targetMeta ? getImg(targetMeta.icon) : null;
       ctx.font = "bold 11px Inter, sans-serif";
       const labelW = ctx.measureText(gate.label).width;
-      const bannerW = Math.max(150, labelW + (gIcon ? 30 : 16));
+      const bannerW = Math.max(136, labelW + (gIcon ? 28 : 14));
       ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 20);
+      ctx.fillRect(lx - bannerW / 2, ly - 10, bannerW, 19);
       if (gIcon) {
-        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 15, 15);
+        ctx.drawImage(gIcon, lx - bannerW / 2 + 5, ly - 8, 14, 14);
       }
       ctx.textAlign = "center";
       ctx.fillStyle = "#7dd3fc";
-      ctx.fillText(gate.label, lx + (gIcon ? 8 : 0), ly + 3.5);
+      ctx.fillText(gate.label, lx + (gIcon ? 7 : 0), ly + 3);
     }
 
     // 4. CloudStops & Roaming Wild CloudMon / Bosses
