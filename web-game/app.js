@@ -24,6 +24,7 @@ import {
   SCENE_ORDER,
   BADGE_SCENE_ORDER,
   CAMPUS_LIFT_ROWS,
+  getActiveBuildingContext,
   canLiftReachScene,
   getLiftShaftNotice,
 } from "./scenes.js";
@@ -1344,7 +1345,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return;
     }
     if (scGridChar(p.row, p.col) === "t") {
-      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary" || sc.id === "ive_gf" || sc.id === "ive_9f";
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
       el.textContent = isOutdoor
         ? "[Space] Scan Campus Lawn · 搜尋草地"
         : "[Space] Scan Lab Zone · 掃描實驗區";
@@ -4617,7 +4618,7 @@ terraform init && terraform apply -auto-approve`;
 
     if (ch === "t") {
       // Encounter Zone: landscaped green campus lawn (outdoor) / glowing anti-static tech-lab floor (indoor)
-      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary" || sc.id === "ive_gf" || sc.id === "ive_9f";
+      const isOutdoor = sc.id === "cloudstarter" || sc.id === "sanctuary";
       if (drawCampusTileImg(isOutdoor ? "floor_lawn" : "floor_lab", dx, dy, c, r)) {
         if (!isOutdoor) {
           ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
@@ -5235,8 +5236,8 @@ terraform init && terraform apply -auto-approve`;
       // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of doorways, lifts & East Courtyard portal)
       placeProp("hkdi_digital_wall", 36.2, 28.2, 66, 92);
       placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
-      // Open-air ground courtyard trees & box-hedge planters (cols 49..53, clear of East Courtyard portal to IVE)
-      for (const r of [6.2, 13.0, 40.0, 47.0]) {
+      // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
+      for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
         placeProp("plaza_tree", 51.4, r, 90, 100);
       }
       placeProp("hkdi_hedge_tree", 51.4, 9.6, 74, 98);
@@ -5246,36 +5247,26 @@ terraform init && terraform apply -auto-approve`;
       placeProp("corridor_bench", 51.4, 36.2, 92, 68);
       placeProp("corridor_bench", 41.5, 28.2, 92, 68);
     } else if (sc.id === "route1") {
-      // HKDI 1/F Podium & Elevated Bridges: every prop strictly anchored on grey walkable South Podium / SW Shopping Mall bridge (ZERO in white # atrium void!)
+      // Unified 1/F Podium & Elevated Bridges: every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
       placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
       placeProp("hkdi_podium_stairs", 28.8, 35.6, 100, 100);
       placeProp("hkdi_campus_board", 25.4, 30.4, 52, 90);
       placeProp("corridor_bench", 28.8, 39.2, 88, 64);
+      placeProp("corridor_bench", 59.0, 25.0, 88, 64);
     } else if (sc.id === "forest") {
-      // HKDI 7/F Tabletop corridor bench (clear of Tower C lift & lightwells)
+      // Unified 7/F Tabletop corridor bench (clear of Tower C lift & lightwells)
       placeProp("corridor_bench", 38.5, 24.5, 92, 68);
     } else if (sc.id === "ridge") {
-      // HKDI 8/F Tabletop corridor bench (clear of central lightwell voids #)
+      // Unified 8/F Tabletop corridor bench (clear of central lightwell voids #)
       placeProp("corridor_bench", 42.5, 25.5, 92, 68);
     } else if (sc.id === "sanctuary") {
-      // HKDI 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938 and north/south skylight voids!)
-      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5]]) {
+      // Unified 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938, skylight voids, LW998 & BBQ!)
+      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
         placeProp("plaza_tree", c, r, 86, 96);
       }
       placeProp("corridor_bench", 27.2, 20.5, 90, 66);
       placeProp("corridor_bench", 27.2, 41.0, 90, 66);
-    } else if (sc.id === "ive_gf") {
-      // IVE (Lee Wai Lee) G/F West Courtyard trees & recycling benches
-      placeProp("plaza_tree", 7.5, 16.0, 90, 100);
-      placeProp("plaza_tree", 7.5, 36.0, 90, 100);
-      placeProp("corridor_bench", 11.5, 21.5, 88, 64);
-    } else if (sc.id === "ive_9f") {
-      // IVE (Lee Wai Lee) 9/F Rooftop Terrace trees & seating on spacious SW open terrace (clear of LW998, BBQ & LW999)
-      placeProp("plaza_tree", 23.5, 36.0, 86, 96);
-      placeProp("plaza_tree", 23.5, 44.0, 86, 96);
-      placeProp("plaza_tree", 31.5, 40.0, 86, 96);
-      placeProp("corridor_bench", 28.0, 28.5, 88, 64);
-      placeProp("corridor_bench", 31.5, 45.0, 88, 64);
+      placeProp("corridor_bench", 57.5, 30.0, 90, 66);
     }
   }
 
@@ -6085,13 +6076,15 @@ terraform init && terraform apply -auto-approve`;
     function renderCampusLiftModal() {
       const body = document.getElementById("lift-matrix-body");
       if (!body) return;
+      const pCol = state.player.col;
+      const fromCtx = getActiveBuildingContext(state.currentScene, pCol);
       const noticeEl = document.getElementById("lift-shaft-notice");
       if (noticeEl) {
-        noticeEl.textContent = getLiftShaftNotice(state.currentScene);
+        noticeEl.textContent = getLiftShaftNotice(state.currentScene, pCol);
       }
       const renderLinkCell = (linkType) => {
         if (linkType === "bridge") {
-          return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (請行天橋過對面大樓)">🌉</div>`;
+          return `<div class="lift-link-cell lift-link-bridge" title="天橋貫通 HKDI ↔ IVE (可直接步行過天橋)">🌉</div>`;
         }
         if (linkType === "courtyard") {
           return `<div class="lift-link-cell lift-link-courtyard" title="地面露天廣場貫通 HKDI ↔ IVE (無天橋)">🚶</div>`;
@@ -6101,9 +6094,9 @@ terraform init && terraform apply -auto-approve`;
       body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
         if (row.span === "dual") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId);
+          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId, pCol);
           const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId);
+          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId, pCol);
           const hkdiTip = hkdiOk ? row.hkdiLabel : "你現正位於 IVE 李惠利大樓 — 請行地面廣場或天橋過 HKDI 再搭電梯";
           const iveTip = iveOk ? row.iveLabel : "你現正位於 HKDI 大樓 — 請行地面廣場或天橋過 IVE 李惠利再搭電梯";
           return `<div class="lift-row">
@@ -6117,14 +6110,19 @@ terraform init && terraform apply -auto-approve`;
         }
         if (row.span === "full") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId);
-          const badge = row.bridge
-            ? `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋</span>`
-            : `<span class="lift-bridge-pill" style="opacity:0.75">Open Courtyard 無天橋</span>`;
+          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
+          const sideBadge =
+            fromCtx.building === "IVE"
+              ? `<span class="lift-bridge-pill">IVE 電梯落客</span>`
+              : `<span class="lift-bridge-pill">HKDI 電梯</span>`;
+          const linkBadge =
+            row.linkType === "courtyard" || !row.bridge
+              ? `<span class="lift-bridge-pill" style="opacity:0.8">🚶 Open Courtyard 露天廣場</span>`
+              : `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋相通</span>`;
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}">
-              <span>${escapeHtml(row.label)}</span>${badge}
+              <span>${escapeHtml(row.label)}</span><span style="display:inline-flex;gap:6px;align-items:center;">${sideBadge}${linkBadge}</span>
             </button>
           </div>`;
         }
@@ -6133,7 +6131,7 @@ terraform init && terraform apply -auto-approve`;
             const sid = row.cells[k];
             const sc = SCENES[sid];
             const isCur = state.currentScene === sid;
-            const ok = canLiftReachScene(state.currentScene, sid);
+            const ok = canLiftReachScene(state.currentScene, sid, pCol);
             const cls = `lift-btn-${k.toLowerCase()}`;
             const label = sc ? sc.floorCode : `10${k}`;
             const tip = ok
@@ -6152,25 +6150,25 @@ terraform init && terraform apply -auto-approve`;
             }
             const sc = SCENES[sid];
             const isCur = state.currentScene === sid;
-            const ok = canLiftReachScene(state.currentScene, sid);
+            const ok = canLiftReachScene(state.currentScene, sid, pCol);
             const cls = `lift-btn-${k.toLowerCase()}`;
             const label = mfLabels[k] || (sc ? sc.floorCode : sid);
             const tip = ok
               ? (sc ? sc.name : sid)
-              : `M/F 各區不相通 — 請先搭同座升降機至 G/F 或 1/F 再轉`;
+              : `M/F 各區不相通 — 請先於 HKDI 同座升降機至 G/F 或 1/F 再轉`;
             return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(tip)}">${ok ? escapeHtml(label) : `🔒 ${escapeHtml(label)}`}</button>`;
           }).join("");
           const lwSid = row.cells.LW;
           const lwSc = SCENES[lwSid];
           const lwCur = state.currentScene === lwSid;
-          const lwOk = canLiftReachScene(state.currentScene, lwSid);
+          const lwOk = canLiftReachScene(state.currentScene, lwSid, pCol);
           const lwLabel = mfLabels.LW;
-          const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯";
+          const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
           return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
         }
         if (row.span === "hkdi") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId);
+          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "" : "IVE ends at 9/F — go to 9/F or 7–8/F first"}">
@@ -6182,9 +6180,9 @@ terraform init && terraform apply -auto-approve`;
         }
         if (row.span === "split") {
           const hkdiCur = state.currentScene === row.hkdiSceneId;
-          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId);
+          const hkdiOk = canLiftReachScene(state.currentScene, row.hkdiSceneId, pCol);
           const iveCur = state.currentScene === row.iveSceneId;
-          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId);
+          const iveOk = canLiftReachScene(state.currentScene, row.iveSceneId, pCol);
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <button type="button" class="lift-btn lift-btn-hkdi${hkdiCur ? " is-current" : ""}${hkdiOk ? "" : " is-locked"}" ${hkdiOk ? "" : "disabled"} data-lift-scene="${escapeHtml(row.hkdiSceneId)}" title="${hkdiOk ? escapeHtml(row.hkdiLabel) : "M/F HKDI 與 IVE 無天橋 — 請先搭升降機去 G/F 或 1/F"}">
@@ -6196,12 +6194,12 @@ terraform init && terraform apply -auto-approve`;
         }
         if (row.span === "ive_only") {
           const isCur = state.currentScene === row.sceneId;
-          const ok = canLiftReachScene(state.currentScene, row.sceneId);
+          const ok = canLiftReachScene(state.currentScene, row.sceneId, pCol);
           return `<div class="lift-row">
             <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
             <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
             ${renderLinkCell(null)}
-            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}${ok ? "" : " is-locked"}" ${ok ? "" : "disabled"} data-lift-scene="${escapeHtml(row.sceneId)}" title="${ok ? "IVE (LWL) 6M/F" : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯"}">${ok ? "LW6M" : "🔒 LW6M"}</button>
           </div>`;
         }
         const hkdiCols = ["A", "B", "C", "D"].map((k) => {
@@ -6210,8 +6208,8 @@ terraform init && terraform apply -auto-approve`;
             return `<div class="lift-void-cell">—</div>`;
           }
           const sc = SCENES[sid];
-          const isCur = state.currentScene === sid;
-          const ok = canLiftReachScene(state.currentScene, sid);
+          const isCur = state.currentScene === sid && (sc.building !== "BOTH" || fromCtx.building === "HKDI");
+          const ok = fromCtx.building === "HKDI" && canLiftReachScene(state.currentScene, sid, pCol);
           const cls = `lift-btn-${k.toLowerCase()}`;
           const label = sid === "floor_2f" ? `2${k}·北平台` : sc ? sc.floorCode : sid;
           const tip = ok
@@ -6221,19 +6219,25 @@ terraform init && terraform apply -auto-approve`;
         }).join("");
         const lwSid = row.cells.LW;
         const lwSc = SCENES[lwSid];
-        const lwCur = state.currentScene === lwSid;
-        const lwOk = canLiftReachScene(state.currentScene, lwSid);
-        const lwLabel = lwSc ? lwSc.floorCode : lwSid;
-        const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 再搭電梯";
+        const lwCur = state.currentScene === lwSid && (lwSc.building !== "BOTH" || fromCtx.building === "IVE");
+        const lwOk = fromCtx.building === "IVE" && canLiftReachScene(state.currentScene, lwSid, pCol);
+        const lwLabel = lwSid === "floor_2f" ? "LW2↔2B" : lwSc ? lwSc.floorCode : lwSid;
+        const lwTip = lwOk ? (lwSc ? lwSc.name : lwSid) : "IVE 獨立大樓 — 請行地面廣場或天橋過 IVE 東翼再搭電梯";
         return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${hkdiCols}${renderLinkCell(row.linkType || null)}<button type="button" class="lift-btn lift-btn-ive lift-btn-lw${lwCur ? " is-current" : ""}${lwOk ? "" : " is-locked"}" ${lwOk ? "" : "disabled"} data-lift-scene="${escapeHtml(lwSid)}" title="${escapeHtml(lwTip)}">${lwOk ? escapeHtml(lwLabel) : `🔒 ${escapeHtml(lwLabel)}`}</button></div>`;
       }).join("");
 
       body.querySelectorAll("[data-lift-scene]:not([disabled])").forEach((btn) => {
         btn.addEventListener("click", () => {
           const sid = btn.dataset.liftScene;
-          if (sid && SCENES[sid] && canLiftReachScene(state.currentScene, sid)) {
+          const targetSc = sid && SCENES[sid];
+          if (targetSc && canLiftReachScene(state.currentScene, sid, state.player.col)) {
+            const curCtx = getActiveBuildingContext(state.currentScene, state.player.col);
             closeModal("modal-lift");
-            switchScene(sid);
+            if (targetSc.building === "BOTH" && curCtx.building === "IVE" && targetSc.iveSpawn) {
+              switchScene(sid, targetSc.iveSpawn.col, targetSc.iveSpawn.row);
+            } else {
+              switchScene(sid);
+            }
           }
         });
       });
