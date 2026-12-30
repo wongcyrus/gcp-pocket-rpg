@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
 function isWalkable(sc, c, r) {
-  if (c < 0 || c >= SCENE_COLS || r < 0 || r >= SCENE_ROWS) return false;
+  const cols = sc.cols || sc.grid[0].length;
+  const rows = sc.rows || sc.grid.length;
+  if (c < 0 || c >= cols || r < 0 || r >= rows) return false;
   return !BLOCKED.has(sc.grid[r][c]);
 }
 
@@ -44,9 +46,13 @@ test("all 36 unified HKDI & IVE (LWL) scenes (6 BOTH + 24 HKDI + 6 IVE) have val
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(sc, `Missing scene ${sid}`);
-    assert.equal(sc.grid.length, SCENE_ROWS, `${sid}: row count`);
-    for (let r = 0; r < SCENE_ROWS; r++) {
-      assert.equal(sc.grid[r].length, SCENE_COLS, `${sid}: col count at row ${r}`);
+    const expectedCols = sc.building === "BOTH" ? UNIFIED_COLS : SCENE_COLS;
+    const expectedRows = sc.building === "BOTH" ? UNIFIED_ROWS : SCENE_ROWS;
+    assert.equal(sc.cols, expectedCols, `${sid}: sc.cols mismatch`);
+    assert.equal(sc.rows, expectedRows, `${sid}: sc.rows mismatch`);
+    assert.equal(sc.grid.length, expectedRows, `${sid}: row count`);
+    for (let r = 0; r < expectedRows; r++) {
+      assert.equal(sc.grid[r].length, expectedCols, `${sid}: col count at row ${r}`);
     }
     assert.ok(isWalkable(sc, sc.spawn.col, sc.spawn.row), `${sid}: spawn must be walkable`);
     const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
@@ -72,7 +78,7 @@ test("all 36 unified HKDI & IVE (LWL) scenes (6 BOTH + 24 HKDI + 6 IVE) have val
         for (let c = gate.col; c < gate.col + gate.w; c++) {
           if (seen.has(`${c},${r}`)) anyReachable = true;
           assert.ok(
-            r >= 2 && r <= SCENE_ROWS - 3 && c >= 2 && c <= SCENE_COLS - 3,
+            r >= 2 && r <= expectedRows - 3 && c >= 2 && c <= expectedCols - 3,
             `${sid}: gate '${gate.label}' tile (${c},${r}) sits on outer perimeter in air!`
           );
         }
@@ -262,19 +268,19 @@ test("position-aware two-building lift isolation (ZERO HKDI<->IVE lift teleports
   assert.equal(canLiftReachScene("f3_a", "floor_mf_b"), false);
   assert.equal(canLiftReachScene("f3_a", "floor_mf_cd"), false);
 
-  // Unified 2/F (floor_2f): HKDI side (col < 47) allows A & B vertical lifts only; locks C, D & IVE-only!
-  assert.equal(canLiftReachScene("floor_2f", "f3_a", 33), true);
-  assert.equal(canLiftReachScene("floor_2f", "f3_b", 33), true);
-  assert.equal(canLiftReachScene("floor_2f", "floor_mf_b", 33), true);
-  assert.equal(canLiftReachScene("floor_2f", "f2_c", 33), false);
-  assert.equal(canLiftReachScene("floor_2f", "f3_c", 33), false);
-  assert.equal(canLiftReachScene("floor_2f", "f3_d", 33), false);
-  assert.equal(canLiftReachScene("floor_2f", "floor_mf_cd", 33), false);
-  assert.equal(canLiftReachScene("floor_2f", "harbor", 33), false);
-  // Crossing 2/F Link-Bridge onto IVE side (col >= 47) unlocks LW3 (harbor) & locks 3A/3B!
-  assert.equal(canLiftReachScene("floor_2f", "harbor", 66), true);
-  assert.equal(canLiftReachScene("floor_2f", "f3_a", 66), false);
-  assert.equal(canLiftReachScene("floor_2f", "f3_b", 66), false);
+  // Unified 2/F (floor_2f): HKDI side (col < 71) allows A & B vertical lifts only; locks C, D & IVE-only!
+  assert.equal(canLiftReachScene("floor_2f", "f3_a", 50), true);
+  assert.equal(canLiftReachScene("floor_2f", "f3_b", 50), true);
+  assert.equal(canLiftReachScene("floor_2f", "floor_mf_b", 50), true);
+  assert.equal(canLiftReachScene("floor_2f", "f2_c", 50), false);
+  assert.equal(canLiftReachScene("floor_2f", "f3_c", 50), false);
+  assert.equal(canLiftReachScene("floor_2f", "f3_d", 50), false);
+  assert.equal(canLiftReachScene("floor_2f", "floor_mf_cd", 50), false);
+  assert.equal(canLiftReachScene("floor_2f", "harbor", 50), false);
+  // Crossing 2/F Link-Bridge onto IVE side (col >= 71) unlocks LW3 (harbor) & locks 3A/3B!
+  assert.equal(canLiftReachScene("floor_2f", "harbor", 99), true);
+  assert.equal(canLiftReachScene("floor_2f", "f3_a", 99), false);
+  assert.equal(canLiftReachScene("floor_2f", "f3_b", 99), false);
 
   // Standalone 2C & 2D
   assert.equal(canLiftReachScene("f2_c", "f3_c"), true);
@@ -485,31 +491,53 @@ test("all 254 rooms across 36 scenes have intact 4-sided walls, zero overlaps, w
     assert.ok(SCENES.f10_d.rooms.some((r) => r.code === code), `10D must include ${code}`);
   }
 
-  // 5. Unified 9/F LW998 Tennis Court has solid net 'N' on row 15 cols 58..63, and both halves stay reachable via sidelines
+  // 5. Unified 9/F (112x78) LW998 Tennis Court has solid net 'N' on row 20 cols 85..95, and both halves stay reachable via sidelines
   const sc9 = SCENES.sanctuary;
-  for (let c = 58; c <= 63; c++) {
-    assert.equal(sc9.grid[15][c], "N", `9/F LW998 tennis net missing solid 'N' at (${c},15)`);
-    assert.equal(isWalkable(sc9, c, 15), false, `9/F LW998 tennis net at (${c},15) must block walking`);
+  for (let c = 85; c <= 95; c++) {
+    assert.equal(sc9.grid[20][c], "N", `9/F LW998 tennis net missing solid 'N' at (${c},20)`);
+    assert.equal(isWalkable(sc9, c, 20), false, `9/F LW998 tennis net at (${c},20) must block walking`);
   }
   const seen9 = reachableFrom(sc9, sc9.spawn.col, sc9.spawn.row);
-  assert.ok(seen9.has("60,12"), "9/F LW998 north court half must be reachable around the net");
-  assert.ok(seen9.has("60,18"), "9/F LW998 south court half must be reachable");
+  assert.ok(seen9.has("90,15"), "9/F LW998 north court half must be reachable around the net");
+  assert.ok(seen9.has("90,25"), "9/F LW998 south court half must be reachable");
 
-  // 6. Unified 9/F BBQ area has 2 solid 'P' BBQ grill obstacles at (70,14) & (70,19) with wide walkway around them
-  for (const [c, r] of [[70, 14], [70, 19]]) {
+  // 6. Unified 9/F (112x78) BBQ area has 2 solid 'P' BBQ grill obstacles at (105,20) & (105,27) with wide walkway around them
+  for (const [c, r] of [[105, 20], [105, 27]]) {
     assert.equal(sc9.grid[r][c], "P", `9/F BBQ missing solid 'P' grill at (${c},${r})`);
     assert.equal(isWalkable(sc9, c, r), false, `9/F BBQ grill at (${c},${r}) must block walking`);
   }
-  for (const [c, r] of [[68, 14], [68, 19], [69, 16], [71, 16]]) {
+  for (const [c, r] of [[102, 20], [102, 27], [105, 23], [106, 23]]) {
     assert.ok(seen9.has(`${c},${r}`), `9/F BBQ walkway (${c},${r}) must be reachable around grills`);
+  }
+
+  // 6b. Unified 8/F (112x78) scale & proportion assertions:
+  //     - LW 8 avg interior room area >= 35 cells/room, trimmed cleanly above row 64 (pure '#' void below!)
+  //     - HKDI 8/F avg interior room area >= 38 cells/room
+  const sc8 = SCENES.ridge;
+  const lw8Rooms = sc8.rooms.filter((r) => r.tower === "L");
+  const hkdi8Rooms = sc8.rooms.filter((r) => r.tower !== "L");
+  const lw8Avg = lw8Rooms.reduce((sum, r) => sum + r.wCols * r.hRows, 0) / lw8Rooms.length;
+  const hkdi8Avg = hkdi8Rooms.reduce((sum, r) => sum + r.wCols * r.hRows, 0) / hkdi8Rooms.length;
+  assert.ok(lw8Avg >= 35, `8/F LW 8 avg room interior area ${lw8Avg.toFixed(1)} must be >= 35 cells/room`);
+  assert.ok(hkdi8Avg >= 38, `8/F HKDI avg room interior area ${hkdi8Avg.toFixed(1)} must be >= 38 cells/room`);
+  for (const r of lw8Rooms) {
+    assert.ok(
+      r.row + r.hRows <= 63,
+      `8/F LW room ${r.code} extends to row ${r.row + r.hRows} (> 63); LW 8 must end level with D833/C822`
+    );
+  }
+  for (let r = 64; r < sc8.rows; r++) {
+    for (let c = 79; c < sc8.cols; c++) {
+      assert.equal(sc8.grid[r][c], "#", `8/F south of LW 8 at (${c},${r}) must be pure '#' void`);
+    }
   }
 
   // 7. All 6 IVE independent wing floors have ZERO stray unwalled 'L' tiles outside rooms
   //    and LW3 (harbor) matches the slender PDF silhouette (cols 26..50, Lift flush under LW332, SE LW333 stepped lower than SW LW334)
   for (const iveId of ["floor_mf_ive", "harbor", "lw4", "lw5", "lw6", "lw6m"]) {
     const sc = SCENES[iveId];
-    for (let r = 0; r < SCENE_ROWS; r++) {
-      for (let c = 0; c < SCENE_COLS; c++) {
+    for (let r = 0; r < sc.rows; r++) {
+      for (let c = 0; c < sc.cols; c++) {
         if (sc.grid[r][c] === "L") {
           const insideRoom = (sc.rooms || []).some(
             (rm) => c >= rm.col - 1 && c <= rm.col + rm.wCols && r >= rm.row - 1 && r <= rm.row + rm.hRows
@@ -599,8 +627,8 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
   assert.equal(canShaftReachScene("C", "floor_2f"), false, "Shaft C skips 2A+2B north deck");
   assert.equal(canShaftReachScene("C", "f2_c"), true, "Shaft C serves standalone 2C");
 
-  // On G/F (cloudstarter): EXACTLY 5 single directional lifts (1 per shaft: A east, B south, C north, D east, LW south)
-  // and ZERO HKDI lifts on outdoor boulevard (rows 23..29)!
+  // On G/F (cloudstarter, 112x78): EXACTLY 5 single directional lifts (1 per shaft: A east, B south, C north, D east, LW south)
+  // and ZERO HKDI lifts on outdoor boulevard (rows 33..42)!
   const gf = SCENES.cloudstarter;
   const gfLifts = (gf.gates || []).filter((g) => g.gateType === "lift");
   assert.equal(gfLifts.length, 5, `G/F must have exactly 5 single directional lifts (1 per shaft), got ${gfLifts.length}`);
@@ -608,11 +636,11 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
   for (const gate of gfLifts) {
     assert.equal(gate.facing, expectedGfFacing[gate.shaft], `G/F Shaft ${gate.shaft} must face ${expectedGfFacing[gate.shaft]}`);
     if (gate.shaft === "LW") {
-      assert.ok(gate.col >= 55, `G/F IVE lift '${gate.label}' at col ${gate.col} must be inside IVE building (col >= 55)`);
+      assert.ok(gate.col >= 80, `G/F IVE lift '${gate.label}' at col ${gate.col} must be inside IVE building (col >= 80)`);
     } else {
       assert.ok(
-        gate.row <= 21 || gate.row >= 30,
-        `G/F HKDI Shaft ${gate.shaft} lift '${gate.label}' at (${gate.col},${gate.row}) MUST be inside indoor tower lobby, NOT on outdoor boulevard (rows 23..29)!`
+        gate.row <= 31 || gate.row >= 43,
+        `G/F HKDI Shaft ${gate.shaft} lift '${gate.label}' at (${gate.col},${gate.row}) MUST be inside indoor tower lobby, NOT on outdoor boulevard (rows 33..42)!`
       );
     }
   }

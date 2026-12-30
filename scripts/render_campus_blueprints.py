@@ -163,15 +163,22 @@ def draw_dashed_vline(draw: ImageDraw.ImageDraw, x: int, y0: int, y1: int, color
 
 
 def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup: dict, out_path: str):
-    W, H = 1280, 960
-    TILE = 15
     grid = scene["grid"]
     rows = len(grid)
     cols = len(grid[0]) if rows else 76
-    map_w = cols * TILE  # 1140
-    map_h = rows * TILE  # 810
-    OX = (W - map_w) // 2  # 70
-    OY = 88
+    # Use crisp 4:3 canvas dynamically scaled for 112x78 unified scenes vs 76x54 independent scenes
+    W, H = (1600, 1200) if (cols > 80 or rows > 60) else (1280, 960)
+    HEADER_H = 68
+    LEGEND_H = 52
+    TOP_RULER = 20
+    SIDE_PAD = 42
+    avail_w = W - 2 * SIDE_PAD
+    avail_h = H - HEADER_H - TOP_RULER - LEGEND_H - 10
+    TILE = max(6, min(avail_w // cols, avail_h // rows))
+    map_w = cols * TILE
+    map_h = rows * TILE
+    OX = (W - map_w) // 2
+    OY = HEADER_H + TOP_RULER + max(0, (avail_h - map_h) // 2)
 
     img = Image.new("RGB", (W, H), (15, 23, 42))
     draw = ImageDraw.Draw(img)
@@ -217,10 +224,10 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
         hs = "·".join(scene.get("hkdiShafts") or [])
         ivs = "·".join(scene.get("iveShafts") or [])
         scol = scene.get("iveSplitCol", 53)
-        meta_line = f"ID: {scene['id']}  |  HKDI Shafts: [{hs}]  |  IVE Shafts: [{ivs}]  |  Split Col: {scol}  |  Rooms: {rooms_cnt}  |  Portals: {gates_cnt}"
+        meta_line = f"ID: {scene['id']}  |  Grid: {cols}×{rows}  |  HKDI: [{hs}]  |  IVE: [{ivs}]  |  Split Col: {scol}  |  Rooms: {rooms_cnt}  |  Portals: {gates_cnt}"
     else:
         shafts_str = " · ".join(scene.get("shafts") or [])
-        meta_line = f"Scene ID: {scene['id']}   |   Active Lift Shafts: [{shafts_str}]   |   Rooms: {rooms_cnt}   |   Portals: {gates_cnt}"
+        meta_line = f"Scene ID: {scene['id']}   |   Grid: {cols}×{rows}   |   Active Lift Shafts: [{shafts_str}]   |   Rooms: {rooms_cnt}   |   Portals: {gates_cnt}"
     draw.text((tx, 41), meta_line, font=f_sub, fill=(148, 163, 184))
 
     # Right index badge
@@ -274,11 +281,15 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
                 draw.line([(x0, y0 + TILE // 2), (x1, y0 + TILE // 2)], fill=(255, 255, 255), width=2)
             elif ch == "P":
                 draw.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=(249, 115, 22), outline=(124, 45, 18), width=2)
-                draw.line([(x0 + 4, y0 + 5), (x1 - 4, y0 + 5)], fill=(255, 237, 213), width=1)
-                draw.line([(x0 + 4, y0 + 9), (x1 - 4, y0 + 9)], fill=(255, 237, 213), width=1)
+                g1 = max(2, TILE // 3)
+                g2 = max(g1 + 2, (2 * TILE) // 3)
+                draw.line([(x0 + 3, y0 + g1), (x1 - 3, y0 + g1)], fill=(255, 237, 213), width=1)
+                draw.line([(x0 + 3, y0 + g2), (x1 - 3, y0 + g2)], fill=(255, 237, 213), width=1)
             elif ch == "t":
-                draw.point((x0 + 4, y0 + 4), fill=(148, 163, 184))
-                draw.point((x0 + 10, y0 + 10), fill=(148, 163, 184))
+                d1 = max(2, TILE // 3)
+                d2 = max(d1 + 2, (2 * TILE) // 3)
+                draw.point((x0 + d1, y0 + d1), fill=(148, 163, 184))
+                draw.point((x0 + d2, y0 + d2), fill=(148, 163, 184))
             elif ch in (":", "."):
                 grid_col = (215, 223, 234) if ch == ":" else (228, 234, 242)
                 draw.line([(x0, y1), (x1, y1)], fill=grid_col, width=1)
@@ -500,7 +511,7 @@ def render_blueprint(scene: dict, index_num: int, total_count: int, scene_lookup
         draw.text((chosen[0] + 5, chosen[1] + 2), label, font=f_gate, fill=(255, 255, 255))
 
     # 8. Bottom Legend Bar
-    ly0 = 908
+    ly0 = H - LEGEND_H
     draw.rectangle([0, ly0, W, H], fill=(15, 23, 42))
     draw.line([(0, ly0), (W, ly0)], fill=(51, 65, 85), width=2)
     f_leg = get_font(11, bold=False)
@@ -607,7 +618,7 @@ def main():
 
     render_overview(
         title="Unified Continuous Campus Floors — All 6 Connected Levels (G/F, 1/F, 2/F, 7/F, 8/F, 9/F)",
-        subtitle="Walk continuously between HKDI (West) & IVE LWL (East) across Open Plaza or 5 Link-Bridges · Position-Aware Lift Split Marked",
+        subtitle="Walk continuously between HKDI (West) & IVE LWL (East) across Open Plaza or 5 Link-Bridges · 112×78 Unified Grid · Position-Aware Lift Split Marked",
         accent_rgb=(13, 148, 136),
         items=unified_items,
         cols=3,

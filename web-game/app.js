@@ -36,8 +36,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 (() => {
   "use strict";
 
-  const MAP_COLS = SCENE_COLS;
-  const MAP_ROWS = SCENE_ROWS;
+  function getSceneCols(sc = getScene()) {
+    return (sc && (sc.cols || (sc.grid && sc.grid[0] ? sc.grid[0].length : 0))) || SCENE_COLS;
+  }
+
+  function getSceneRows(sc = getScene()) {
+    return (sc && (sc.rows || (sc.grid ? sc.grid.length : 0))) || SCENE_ROWS;
+  }
+
   const DEFAULT_GAME_ID = "game01";
   const API_BASE = String(window.POCKET_RPG_API_BASE || "").trim().replace(/\/+$/, "");
 
@@ -92,6 +98,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   // App state
+  const INITIAL_SCENE = SCENES.cloudstarter;
+  const INITIAL_SPAWN = (INITIAL_SCENE && INITIAL_SCENE.spawn) || { col: 25, row: 25 };
+
   const state = {
     devUser: sessionStorage.getItem("gcp_rpg_dev_user") || "",
     authConfig: { auth_mode: "firebase", api_key: "", auth_domain: "", allow_self_signup: false, exam_mode: false, allow_student_reset: false },
@@ -165,14 +174,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     cooldownTimer: null,
     replacementTimer: null,
     player: {
-      col: 24,
-      row: 21,
-      x: 24 * TILE_SIZE,
-      y: 21 * TILE_SIZE,
+      col: INITIAL_SPAWN.col,
+      row: INITIAL_SPAWN.row,
+      x: INITIAL_SPAWN.col * TILE_SIZE,
+      y: INITIAL_SPAWN.row * TILE_SIZE,
       dir: "down",
       moving: false,
-      targetCol: 24,
-      targetRow: 21,
+      targetCol: INITIAL_SPAWN.col,
+      targetRow: INITIAL_SPAWN.row,
       stepFrame: 0,
     },
     storySlide: 0,
@@ -450,8 +459,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
 
     const slots = [];
-    for (let r = 2; r < SCENE_ROWS - 2; r++) {
-      for (let c = 2; c < SCENE_COLS - 2; c++) {
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    for (let r = 2; r < scRows - 2; r++) {
+      for (let c = 2; c < scCols - 2; c++) {
         const dist = Math.hypot(c - origin.col, r - origin.row);
         if (
           dist >= 3 &&
@@ -604,12 +615,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function buildMinimapTerrainCache() {
     const sc = getScene();
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
     const mm = document.createElement("canvas");
     mm.width = 160;
     mm.height = 106;
     const mctx = mm.getContext("2d");
-    const sx = mm.width / SCENE_COLS;
-    const sy = mm.height / SCENE_ROWS;
+    const sx = mm.width / scCols;
+    const sy = mm.height / scRows;
     const colorMap = {
       "#": "#0f172a", // Atrium void / diagrid
       "=": "#475569", // Architectural wall
@@ -629,8 +642,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       t: "#22c55e",   // Encounter lawn / lab zone
       G: "#f43f5e",   // Floor transfer gate / lift
     };
-    for (let r = 0; r < SCENE_ROWS; r++) {
-      for (let c = 0; c < SCENE_COLS; c++) {
+    for (let r = 0; r < scRows; r++) {
+      for (let c = 0; c < scCols; c++) {
         const ch = sc.grid[r][c];
         mctx.fillStyle = colorMap[ch] || "#cbd5e1";
         mctx.fillRect(Math.floor(c * sx), Math.floor(r * sy), Math.ceil(sx), Math.ceil(sy));
@@ -640,7 +653,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function isWalkableInScene(sc, col, row) {
-    if (col < 0 || col >= SCENE_COLS || row < 0 || row >= SCENE_ROWS) return false;
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    if (col < 0 || col >= scCols || row < 0 || row >= scRows) return false;
     const ch = sc.grid[row][col];
     if (ch === "#" || ch === "=" || ch === "T" || ch === "W" || ch === "f" || ch === "s" || ch === "N" || ch === "P") return false;
     for (const b of sc.buildings || []) {
@@ -658,6 +673,44 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return true;
   }
 
+  function resolveWalkableTile(sc, col, row) {
+    if (!sc) return { col: col || 0, row: row || 0 };
+    const npcs = sc.npcs || [];
+    const isClear = (c, r) =>
+      isWalkableInScene(sc, c, r) && !npcs.some((n) => n.col === c && n.row === r);
+    if (Number.isInteger(col) && Number.isInteger(row) && isClear(col, row)) {
+      return { col, row };
+    }
+    if (sc.spawn && isClear(sc.spawn.col, sc.spawn.row)) {
+      return { col: sc.spawn.col, row: sc.spawn.row };
+    }
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    const startC = Math.max(0, Math.min(scCols - 1, Number.isInteger(col) ? col : (sc.spawn?.col ?? Math.floor(scCols / 2))));
+    const startR = Math.max(0, Math.min(scRows - 1, Number.isInteger(row) ? row : (sc.spawn?.row ?? Math.floor(scRows / 2))));
+    const visited = new Uint8Array(scCols * scRows);
+    const q = [[startC, startR]];
+    visited[startR * scCols + startC] = 1;
+    let head = 0;
+    while (head < q.length) {
+      const [cc, rr] = q[head++];
+      if (isClear(cc, rr) && sc.grid[rr]?.[cc] !== "G") {
+        return { col: cc, row: rr };
+      }
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = cc + dc;
+        const nr = rr + dr;
+        if (nc < 0 || nc >= scCols || nr < 0 || nr >= scRows) continue;
+        const idx = nr * scCols + nc;
+        if (!visited[idx]) {
+          visited[idx] = 1;
+          q.push([nc, nr]);
+        }
+      }
+    }
+    return sc.spawn ? { col: sc.spawn.col, row: sc.spawn.row } : { col: startC, row: startR };
+  }
+
   function switchScene(sceneId, targetCol = null, targetRow = null) {
     const sc = SCENES[sceneId];
     if (!sc) return;
@@ -669,8 +722,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     state.currentScene = sc.id;
     state.currentZone = sc.name;
-    const c = targetCol !== null ? targetCol : sc.spawn.col;
-    const r = targetRow !== null ? targetRow : sc.spawn.row;
+    const rawCol = targetCol !== null ? targetCol : sc.spawn.col;
+    const rawRow = targetRow !== null ? targetRow : sc.spawn.row;
+    const safePos = resolveWalkableTile(sc, rawCol, rawRow);
+    const c = safePos.col;
+    const r = safePos.row;
     state.player.col = c;
     state.player.row = r;
     state.player.targetCol = c;
@@ -4240,13 +4296,16 @@ terraform init && terraform apply -auto-approve`;
     const localX = ((e.clientX - rect.left - offsetX) / drawW) * canvas.width;
     const localY = ((e.clientY - rect.top - offsetY) / drawH) * canvas.height;
     if (localX < 0 || localX >= canvas.width || localY < 0 || localY >= canvas.height) return null;
-    const worldW = MAP_COLS * TILE_SIZE;
-    const worldH = MAP_ROWS * TILE_SIZE;
-    const camX = Math.max(0, Math.min(worldW - canvas.width, state.player.x - canvas.width / 2 + TILE_SIZE / 2));
-    const camY = Math.max(0, Math.min(worldH - canvas.height, state.player.y - canvas.height / 2 + TILE_SIZE / 2));
+    const sc = getScene();
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    const worldW = scCols * TILE_SIZE;
+    const worldH = scRows * TILE_SIZE;
+    const camX = Math.max(0, Math.min(Math.max(0, worldW - canvas.width), state.player.x - canvas.width / 2 + TILE_SIZE / 2));
+    const camY = Math.max(0, Math.min(Math.max(0, worldH - canvas.height), state.player.y - canvas.height / 2 + TILE_SIZE / 2));
     const col = Math.floor((localX + camX) / TILE_SIZE);
     const row = Math.floor((localY + camY) / TILE_SIZE);
-    if (col < 0 || col >= MAP_COLS || row < 0 || row >= MAP_ROWS) return null;
+    if (col < 0 || col >= scCols || row < 0 || row >= scRows) return null;
     return { col, row };
   }
 
@@ -4254,35 +4313,38 @@ terraform init && terraform apply -auto-approve`;
     if (startCol === goalCol && startRow === goalRow) return [];
     if (!isWalkable(goalCol, goalRow)) return null;
 
+    const sc = getScene();
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
     const dirs = [
       { name: "up", dc: 0, dr: -1 },
       { name: "down", dc: 0, dr: 1 },
       { name: "left", dc: -1, dr: 0 },
       { name: "right", dc: 1, dr: 0 },
     ];
-    const total = MAP_COLS * MAP_ROWS;
+    const total = scCols * scRows;
     const visited = new Uint8Array(total);
     const parentIdx = new Int32Array(total).fill(-1);
     const parentDir = new Array(total);
     const depth = new Int16Array(total);
 
-    const startIdx = startRow * MAP_COLS + startCol;
-    const goalIdx = goalRow * MAP_COLS + goalCol;
+    const startIdx = startRow * scCols + startCol;
+    const goalIdx = goalRow * scCols + goalCol;
     visited[startIdx] = 1;
     const queue = [startIdx];
     let head = 0;
 
     while (head < queue.length) {
       const curIdx = queue[head++];
-      if (depth[curIdx] >= 200) continue;
-      const curCol = curIdx % MAP_COLS;
-      const curRow = Math.floor(curIdx / MAP_COLS);
+      if (depth[curIdx] >= 320) continue;
+      const curCol = curIdx % scCols;
+      const curRow = Math.floor(curIdx / scCols);
 
       for (const d of dirs) {
         const nc = curCol + d.dc;
         const nr = curRow + d.dr;
-        if (nc < 0 || nc >= MAP_COLS || nr < 0 || nr >= MAP_ROWS) continue;
-        const nIdx = nr * MAP_COLS + nc;
+        if (nc < 0 || nc >= scCols || nr < 0 || nr >= scRows) continue;
+        const nIdx = nr * scCols + nc;
         if (visited[nIdx] || !isWalkable(nc, nr)) continue;
 
         visited[nIdx] = 1;
@@ -5485,51 +5547,51 @@ terraform init && terraform apply -auto-approve`;
       drawCampusProp(name, col * TILE_SIZE, row * TILE_SIZE, maxW, maxH, withShadow);
     };
     if (sc.id === "cloudstarter") {
-      // G/F Plaza: MTR Exit A2 canopy, King Ling Rd monoliths, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
-      placeProp("mtr_exit_a2", 5.2, 23.6, 132, 118);
-      placeProp("hkdi_black_monolith", 3.2, 27.6, 72, 102);
+      // G/F Plaza (112x78): MTR Exit A2 canopy, King Ling Rd monolith, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
+      placeProp("mtr_exit_a2", 6.5, 34.4, 138, 124);
+      placeProp("hkdi_black_monolith", 4.5, 40.6, 74, 104);
       // Iconic giant 3D white standing Tower Letters aligned right at Entrance A, Entrance B, Entrance C, and Entrance D!
-      placeProp("tower_letter_a", 12.5, 23.2, 60, 84);
-      placeProp("tower_letter_b", 39.5, 23.3, 58, 82);
-      placeProp("tower_letter_c", 40.5, 28.4, 58, 82);
-      placeProp("tower_letter_d", 19.0, 28.8, 58, 82);
-      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 11..13)
-      placeProp("hkdi_green_umbrella", 22.2, 24.0, 96, 94);
-      placeProp("hkdi_campus_board", 25.4, 24.4, 54, 96);
-      // Illuminated HKDI digital fashion/design showcases & hedge planters along Design Boulevard (clear of Entrance B/C & lifts)
-      placeProp("hkdi_digital_wall", 33.5, 28.2, 66, 92);
-      placeProp("hkdi_hedge_tree", 46.8, 28.2, 74, 98);
-      // Open-air ground courtyard trees & box-hedge planters (cols 49..53)
-      for (const r of [6.2, 13.0, 32.0, 40.0, 47.0]) {
-        placeProp("plaza_tree", 51.4, r, 90, 100);
+      placeProp("tower_letter_a", 13.5, 34.2, 62, 86);
+      placeProp("tower_letter_b", 56.5, 34.2, 60, 84);
+      placeProp("tower_letter_c", 57.5, 41.2, 60, 84);
+      placeProp("tower_letter_d", 26.5, 41.2, 60, 84);
+      // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 16..18 and spawn at 39,37)
+      placeProp("hkdi_green_umbrella", 26.5, 35.0, 98, 96);
+      placeProp("hkdi_campus_board", 31.5, 35.2, 56, 98);
+      // Illuminated HKDI digital fashion/design showcases, bench & hedge planters along Design Boulevard (clear of Entrance B/C, NPC & lifts)
+      placeProp("hkdi_digital_wall", 49.5, 40.8, 68, 94);
+      placeProp("corridor_bench", 64.5, 40.8, 94, 70);
+      placeProp("hkdi_hedge_tree", 69.5, 40.8, 76, 100);
+      // Open-air ground courtyard trees & box-hedge planters (cols 74..79, clear of CloudStop at 76,40)
+      for (const r of [8.0, 17.5, 29.0, 48.0, 58.0, 68.5]) {
+        placeProp("plaza_tree", 76.8, r, 92, 102);
       }
-      placeProp("hkdi_hedge_tree", 51.4, 9.6, 74, 98);
-      placeProp("hkdi_hedge_tree", 51.4, 43.4, 74, 98);
-      // HK 3-color recycling benches in open courtyard & Design Boulevard
-      placeProp("corridor_bench", 51.4, 18.2, 92, 68);
-      placeProp("corridor_bench", 51.4, 36.2, 92, 68);
-      placeProp("corridor_bench", 44.2, 28.2, 92, 68);
+      placeProp("hkdi_hedge_tree", 76.8, 13.0, 76, 100);
+      placeProp("hkdi_hedge_tree", 76.8, 63.0, 76, 100);
+      // HK 3-color recycling benches in open courtyard
+      placeProp("corridor_bench", 76.8, 23.5, 94, 70);
+      placeProp("corridor_bench", 76.8, 53.0, 94, 70);
     } else if (sc.id === "route1") {
-      // Unified 1/F Podium & Elevated Bridges: every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
-      placeProp("hkdi_footbridge_arch", 4.0, 38.5, 114, 114);
-      placeProp("hkdi_podium_stairs", 28.8, 35.6, 100, 100);
-      placeProp("hkdi_campus_board", 26.5, 31.4, 52, 90);
-      placeProp("corridor_bench", 28.8, 39.2, 88, 64);
-      placeProp("corridor_bench", 59.0, 25.0, 88, 64);
+      // Unified 1/F Podium & Elevated Bridges (112x78): every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
+      placeProp("hkdi_footbridge_arch", 6.0, 56.0, 120, 120);
+      placeProp("hkdi_podium_stairs", 42.5, 51.5, 104, 104);
+      placeProp("hkdi_campus_board", 39.5, 46.5, 56, 94);
+      placeProp("corridor_bench", 42.5, 56.5, 90, 66);
+      placeProp("corridor_bench", 88.5, 37.5, 90, 66);
     } else if (sc.id === "forest") {
-      // Unified 7/F Tabletop corridor bench (clear of Tower C lift & lightwells)
-      placeProp("corridor_bench", 38.5, 24.5, 92, 68);
+      // Unified 7/F Tabletop corridor bench (112x78, clear of Tower C lift & lightwells)
+      placeProp("corridor_bench", 56.5, 35.5, 94, 70);
     } else if (sc.id === "ridge") {
-      // Unified 8/F Tabletop corridor bench (clear of central lightwell voids #)
-      placeProp("corridor_bench", 42.5, 25.5, 92, 68);
+      // Unified 8/F Tabletop corridor bench (112x78, clear of central lightwell voids # and spawn at 58,36)
+      placeProp("corridor_bench", 64.5, 35.5, 94, 70);
     } else if (sc.id === "sanctuary") {
-      // Unified 9/F Roof Garden trees & rooftop benches (strictly outside all 4 symmetric towers A9F/B940/C936/D938, skylight voids, LW998 & BBQ!)
-      for (const [c, r] of [[4.8, 10.0], [4.8, 17.0], [4.8, 35.0], [4.8, 43.0], [27.2, 6.2], [27.2, 37.5], [27.2, 44.5], [57.5, 36.5], [57.5, 43.0]]) {
-        placeProp("plaza_tree", c, r, 86, 96);
+      // Unified 9/F Roof Garden trees & rooftop benches (112x78, strictly outside all 4 symmetric towers A9F/B940/C936/D938, skylight voids, LW998 & BBQ!)
+      for (const [c, r] of [[6.8, 12.0], [6.8, 22.0], [6.8, 52.0], [6.8, 63.0], [40.5, 8.0], [40.5, 54.0], [40.5, 65.0], [85.5, 52.0], [85.5, 62.0]]) {
+        placeProp("plaza_tree", c, r, 88, 98);
       }
-      placeProp("corridor_bench", 27.2, 20.5, 90, 66);
-      placeProp("corridor_bench", 27.2, 41.0, 90, 66);
-      placeProp("corridor_bench", 57.5, 30.0, 90, 66);
+      placeProp("corridor_bench", 40.5, 29.5, 92, 68);
+      placeProp("corridor_bench", 40.5, 59.5, 92, 68);
+      placeProp("corridor_bench", 85.5, 44.0, 92, 68);
     }
   }
 
@@ -5539,19 +5601,21 @@ terraform init && terraform apply -auto-approve`;
     ctx.clearRect(0, 0, W, H);
 
     const sc = getScene();
-    const worldW = MAP_COLS * TILE_SIZE;
-    const worldH = MAP_ROWS * TILE_SIZE;
-    const camX = Math.max(0, Math.min(worldW - W, state.player.x - W / 2 + TILE_SIZE / 2));
-    const camY = Math.max(0, Math.min(worldH - H, state.player.y - H / 2 + TILE_SIZE / 2));
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    const worldW = scCols * TILE_SIZE;
+    const worldH = scRows * TILE_SIZE;
+    const camX = Math.max(0, Math.min(Math.max(0, worldW - W), state.player.x - W / 2 + TILE_SIZE / 2));
+    const camY = Math.max(0, Math.min(Math.max(0, worldH - H), state.player.y - H / 2 + TILE_SIZE / 2));
 
     ctx.save();
     ctx.translate(-Math.round(camX), -Math.round(camY));
     ctx.imageSmoothingEnabled = false;
 
     const startCol = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
-    const endCol = Math.min(MAP_COLS - 1, Math.ceil((camX + W) / TILE_SIZE) + 1);
+    const endCol = Math.min(scCols - 1, Math.ceil((camX + W) / TILE_SIZE) + 1);
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE) - 1);
-    const endRow = Math.min(MAP_ROWS - 1, Math.ceil((camY + H) / TILE_SIZE) + 2);
+    const endRow = Math.min(scRows - 1, Math.ceil((camY + H) / TILE_SIZE) + 2);
 
     // 1. Authentic HKDI & IVE (Lee Wai Lee) architectural floorplan tiles
     for (let r = startRow; r <= endRow; r++) {
@@ -5861,9 +5925,9 @@ terraform init && terraform apply -auto-approve`;
       if (isLift) {
         drawSingleElevator(gx, gy, gw, gh, gate.facing || "south");
       } else if (isBridge) {
-        drawBridgePortal(gx, gy, gw, gh, gate.col > SCENE_COLS / 2);
+        drawBridgePortal(gx, gy, gw, gh, gate.col > scCols / 2);
       } else if (isCourtyard) {
-        drawCourtyardPortal(gx, gy, gw, gh, gate.col > SCENE_COLS / 2);
+        drawCourtyardPortal(gx, gy, gw, gh, gate.col > scCols / 2);
       } else if (isStairs) {
         drawCampusProp(
           "hkdi_podium_stairs",
@@ -5949,8 +6013,9 @@ terraform init && terraform apply -auto-approve`;
     mctx.clearRect(0, 0, mm.width, mm.height);
     mctx.drawImage(minimapTerrainCanvas, 0, 0);
 
-    const sx = mm.width / MAP_COLS;
-    const sy = mm.height / MAP_ROWS;
+    const sc = getScene();
+    const sx = mm.width / getSceneCols(sc);
+    const sy = mm.height / getSceneRows(sc);
 
     // CloudStops
     mctx.fillStyle = "#38bdf8";
@@ -6962,6 +7027,14 @@ terraform init && terraform apply -auto-approve`;
 
   // Boot
   async function init() {
+    const bootScene = getScene();
+    const bootPos = resolveWalkableTile(bootScene, bootScene?.spawn?.col, bootScene?.spawn?.row);
+    state.player.col = bootPos.col;
+    state.player.row = bootPos.row;
+    state.player.targetCol = bootPos.col;
+    state.player.targetRow = bootPos.row;
+    state.player.x = bootPos.col * TILE_SIZE;
+    state.player.y = bootPos.row * TILE_SIZE;
     buildOverworldMap();
     bindEvents();
     updateHud();
