@@ -135,6 +135,11 @@ test("all scene NPC sprites and GCP icons reference existing files on disk (zero
       const spritePath = path.join(webRoot, sc.npc.sprite.replace(/^\.\//, ""));
       assert.ok(fs.existsSync(spritePath), `${sid}: missing NPC sprite ${sc.npc.sprite}`);
     }
+    for (const extraNpc of sc.npcs || []) {
+      assert.ok(extraNpc.sprite, `${sid}: extra NPC ${extraNpc.name} missing sprite`);
+      const spritePath = path.join(webRoot, extraNpc.sprite.replace(/^\.\//, ""));
+      assert.ok(fs.existsSync(spritePath), `${sid}: missing extra NPC sprite ${extraNpc.sprite}`);
+    }
     for (const rm of sc.rooms || []) {
       if (rm.gcpIcon) {
         const iconPath = path.join(webRoot, "assets", "gcp-icons", `${rm.gcpIcon}.svg`);
@@ -669,4 +674,101 @@ test("3D vertical elevator shaft alignment (±4 tiles across all 6 unified floor
       );
     }
   }
+});
+
+test("campus life population: all multi-NPCs (sc.npc + sc.npcs[]) and itemPickups[] are walkable, BFS-reachable, non-overlapping, unique, and never block 1-tile doorways", () => {
+  const unifiedIds = ["cloudstarter", "route1", "floor_2f", "forest", "ridge", "sanctuary"];
+  const iveAndMfIds = ["harbor", "lw4", "lw5", "lw6", "lw6m", "floor_mf_b", "floor_mf_cd", "floor_mf_ive"];
+  const validKinds = new Set(["cloud_balls", "bonus_xp", "coffee"]);
+  const globalItemIds = new Set();
+  let totalExtraNpcs = 0;
+  let totalPickups = 0;
+
+  const isDoorwayOrBottleneck = (sc, c, r) => {
+    // 1. Pinched horizontally or vertically by blocked tiles (1-tile choke point / doorway)
+    const blockedL = !isWalkable(sc, c - 1, r);
+    const blockedR = !isWalkable(sc, c + 1, r);
+    const blockedU = !isWalkable(sc, c, r - 1);
+    const blockedD = !isWalkable(sc, c, r + 1);
+    if ((blockedL && blockedR) || (blockedU && blockedD)) return true;
+    // 2. Sits directly on any room's perimeter doorway line
+    for (const rm of sc.rooms || []) {
+      const c1 = rm.col - 1;
+      const c2 = rm.col + rm.wCols;
+      const r1 = rm.row - 1;
+      const r2 = rm.row + rm.hRows;
+      const onVertWall = (c === c1 || c === c2) && r >= rm.row && r < rm.row + rm.hRows;
+      const onHorizWall = (r === r1 || r === r2) && c >= rm.col && c < rm.col + rm.wCols;
+      if (onVertWall || onHorizWall) return true;
+    }
+    return false;
+  };
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    assert.ok(Array.isArray(sc.npcs), `${sid}: sc.npcs must be an array`);
+    assert.ok(Array.isArray(sc.itemPickups), `${sid}: sc.itemPickups must be an array`);
+
+    if (unifiedIds.includes(sid)) {
+      assert.ok(sc.npcs.length >= 6 && sc.npcs.length <= 9, `${sid}: expected 6–9 extra NPCs, got ${sc.npcs.length}`);
+      assert.ok(sc.itemPickups.length >= 10 && sc.itemPickups.length <= 14, `${sid}: expected 10–14 itemPickups, got ${sc.itemPickups.length}`);
+    }
+    if (iveAndMfIds.includes(sid)) {
+      assert.ok(sc.npcs.length >= 2 && sc.npcs.length <= 3, `${sid}: expected 2–3 extra NPCs, got ${sc.npcs.length}`);
+      assert.ok(sc.itemPickups.length >= 3 && sc.itemPickups.length <= 4, `${sid}: expected 3–4 itemPickups, got ${sc.itemPickups.length}`);
+    }
+
+    const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
+    const reserved = new Set();
+    reserved.add(`${sc.spawn.col},${sc.spawn.row}`);
+    if (sc.iveSpawn) reserved.add(`${sc.iveSpawn.col},${sc.iveSpawn.row}`);
+    if (sc.cloudStop) reserved.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const lm of sc.gcpLandmarks || []) {
+      reserved.add(`${lm.col},${lm.row}`);
+    }
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row; r < gt.row + gt.h; r++) {
+        for (let c = gt.col; c < gt.col + gt.w; c++) {
+          reserved.add(`${c},${r}`);
+        }
+      }
+    }
+
+    const occupied = new Set();
+    const allNpcs = [...(sc.npc ? [sc.npc] : []), ...sc.npcs];
+    totalExtraNpcs += sc.npcs.length;
+
+    for (const npc of allNpcs) {
+      const k = `${npc.col},${npc.row}`;
+      const ch = sc.grid[npc.row]?.[npc.col];
+      assert.ok(isWalkable(sc, npc.col, npc.row) && ch !== "G", `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) tile='${ch}' must be walkable non-gate`);
+      assert.ok(seen.has(k), `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) must be BFS-reachable from spawn`);
+      assert.ok(!reserved.has(k), `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) overlaps spawn/iveSpawn/cloudStop/landmark/gate`);
+      assert.ok(!occupied.has(k), `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) overlaps another NPC`);
+      assert.equal(isDoorwayOrBottleneck(sc, npc.col, npc.row), false, `${sid}: NPC '${npc.name}' at (${npc.col},${npc.row}) sits in a 1-tile bottleneck or room doorway!`);
+      occupied.add(k);
+    }
+
+    for (const item of sc.itemPickups) {
+      assert.ok(item.id && typeof item.id === "string", `${sid}: itemPickup missing string id`);
+      assert.ok(!globalItemIds.has(item.id), `${sid}: duplicate global itemPickup id '${item.id}'`);
+      globalItemIds.add(item.id);
+      assert.ok(validKinds.has(item.kind), `${sid}: itemPickup '${item.id}' invalid kind '${item.kind}'`);
+      assert.ok(typeof item.amount === "number" && item.amount > 0, `${sid}: itemPickup '${item.id}' amount must be > 0`);
+      assert.ok(item.label && item.note, `${sid}: itemPickup '${item.id}' missing label or note`);
+
+      const k = `${item.col},${item.row}`;
+      const ch = sc.grid[item.row]?.[item.col];
+      assert.ok(isWalkable(sc, item.col, item.row) && ch !== "G", `${sid}: itemPickup '${item.id}' at (${item.col},${item.row}) tile='${ch}' must be walkable non-gate`);
+      assert.ok(seen.has(k), `${sid}: itemPickup '${item.id}' at (${item.col},${item.row}) must be BFS-reachable from spawn`);
+      assert.ok(!reserved.has(k), `${sid}: itemPickup '${item.id}' at (${item.col},${item.row}) overlaps spawn/iveSpawn/cloudStop/landmark/gate`);
+      assert.ok(!occupied.has(k), `${sid}: itemPickup '${item.id}' at (${item.col},${item.row}) overlaps an NPC or another pickup`);
+      assert.equal(isDoorwayOrBottleneck(sc, item.col, item.row), false, `${sid}: itemPickup '${item.id}' at (${item.col},${item.row}) sits in a 1-tile bottleneck or room doorway!`);
+      occupied.add(k);
+      totalPickups++;
+    }
+  }
+
+  assert.ok(totalExtraNpcs >= 55, `expected >= 55 extra campus NPCs, got ${totalExtraNpcs}`);
+  assert.ok(totalPickups >= 90, `expected >= 90 collectible campus itemPickups, got ${totalPickups}`);
 });

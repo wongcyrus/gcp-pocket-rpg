@@ -1891,11 +1891,290 @@ export const SCENES = {
   f10_a: build10A(), f10_b: build10B(), f10_c: build10C(), f10_d: build10D(),
 };
 
-// Attach explicit dynamic grid dimensions (`cols`, `rows`) onto all 36 scenes
+// ===========================================================================
+// Rich Campus Life Population: Multi-NPCs (`sc.npcs[]`) + Collectible Pickups (`sc.itemPickups[]`)
+//   - All 6 unified 112x78 floors: 6–8 extra NPCs + 11–13 collectible Cloud Supply Capsules each
+//   - All 8 IVE / M/F wings (harbor, lw4–lw6m, floor_mf_b/cd/ive): 2–3 extra NPCs + 3–4 pickups each
+//   - Keeps each scene's primary `sc.npc` intact for full backwards compatibility
+// ===========================================================================
+const SPRITE = Object.freeze({
+  prof: "./assets/firered/characters/prof.png",
+  leader: "./assets/firered/characters/leader.png",
+  rival: "./assets/firered/characters/rival.png",
+  scout: "./assets/firered/characters/scout.png",
+  nurse: "./assets/firered/characters/nurse.png",
+  hiker: "./assets/firered/characters/hiker.png",
+});
+
+const CAMPUS_LIFE_DATA = {
+  cloudstarter: {
+    npcs: [
+      { name: "COFFEE BARISTA", sprite: SPRITE.nurse, col: 68, row: 28, dialogue: "歡迎光臨 B002 Pacific Coffee！飲杯醒神濃縮咖啡，再行出設計大道探索 HKDI 同 IVE 李惠利校園啦！" },
+      { name: "GALLERY DOCENT", sprite: SPRITE.leader, col: 15, row: 50, dialogue: "呢度係 D001 HKDI Gallery 知專展館！今期展覽將數碼藝術同雲端互動裝置結合，記得行入去慢慢欣賞！" },
+      { name: "STAGE TECH", sprite: SPRITE.hiker, col: 41, row: 20, dialogue: "A004 VTC 綜藝館 (Auditorium) 經常舉辦國際設計論壇同畢業時裝騷，燈光音響系統係全校最頂級！" },
+      { name: "FOOD+ CHEF", sprite: SPRITE.hiker, col: 103, row: 56, dialogue: "行到肚餓就嚟 LW007 Food+ 餐廳！熱辣辣意粉、港式茶餐同手搖飲品幫你即時回氣！" },
+      { name: "MTR GUIDE", sprite: SPRITE.scout, col: 10, row: 39, dialogue: "調景嶺港鐵站 A2 出口一出就係 HKDI 設計大道！按 Shift 或者 R 可以開啟跑步鞋高速穿梭校園！" },
+      { name: "INFO STAFF", sprite: SPRITE.nurse, col: 54, row: 25, dialogue: "B001 服務處 (Secretariat) 幫到各位同學！搭升降機記住行入 A/B/C/D 座室內電梯大堂，或者過東面廣場去 IVE！" },
+      { name: "DESIGN STUDENT", sprite: SPRITE.rival, col: 39, row: 51, dialogue: "D002 d-mart 有好多學生設計精品同限定文具！行完可以去南面 D005 紡織同 C005 攝影室睇吓。" },
+      { name: "IVE FRESHMAN", sprite: SPRITE.scout, col: 90, row: 37, dialogue: "前面就係 LW001–LW003 三間大演講廳！搭李惠利升降機直上 3/F LW332 雲端創新應用中心好方便㗎！" },
+    ],
+    itemPickups: [
+      { id: "cloudstarter-item-1", col: 9, row: 25, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Found near A001 Lecture Theatre seats!" },
+      { id: "cloudstarter-item-2", col: 27, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "HDTV Studio (A005) broadcast tuning bonus!" },
+      { id: "cloudstarter-item-3", col: 66, row: 8, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Stage rigging stash inside B004 Multimedia Studio!" },
+      { id: "cloudstarter-item-4", col: 65, row: 28, kind: "coffee", amount: 30, label: "Pacific Coffee Espresso (+30 XP)", note: "Freshly brewed at B002 Pacific Coffee!" },
+      { id: "cloudstarter-item-5", col: 28, row: 37, kind: "bonus_xp", amount: 20, label: "+20 Bonus XP", note: "Design Boulevard orientation checkpoint!" },
+      { id: "cloudstarter-item-6", col: 62, row: 37, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "East Design Boulevard Cloud Supply Capsule!" },
+      { id: "cloudstarter-item-7", col: 10, row: 53, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Exhibition catalogue inside D001 HKDI Gallery!" },
+      { id: "cloudstarter-item-8", col: 54, row: 53, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Motion-capture marker pack in C001 SFX Studio!" },
+      { id: "cloudstarter-item-9", col: 65, row: 69, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "C004 Multi-purpose Hall showcase reward!" },
+      { id: "cloudstarter-item-10", col: 90, row: 11, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Left on the front desk of LW001 Lecture Theatre 1!" },
+      { id: "cloudstarter-item-11", col: 88, row: 47, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Campus Secretariat (LW004) welcome kit!" },
+      { id: "cloudstarter-item-12", col: 103, row: 66, kind: "coffee", amount: 30, label: "Food+ Iced Milk Tea (+30 XP)", note: "HK-style milk tea boost inside LW007 Food+!" },
+    ],
+  },
+
+  route1: {
+    npcs: [
+      { name: "APPLE SPECIALIST", sprite: SPRITE.leader, col: 33, row: 25, dialogue: "歡迎嚟到 A112 蘋果體驗中心 (Apple Shop)！無論係剪片、3D 建模定寫 Cloud App，呢度都有最齊 Mac 示範機。" },
+      { name: "FITNESS COACH", sprite: SPRITE.hiker, col: 61, row: 26, dialogue: "B115–116 健身及多用途室每日都有學生操練！寫 code 寫到攰記住拉下筋先繼續挑戰徽章！" },
+      { name: "POOL LIFEGUARD", sprite: SPRITE.nurse, col: 14, row: 63, dialogue: "D114 室內泳池水質清澈見底！留意泳池位於較低嘅北翼平台層，切勿跳落水池範圍呀！" },
+      { name: "HOOPS CAPTAIN", sprite: SPRITE.rival, col: 54, row: 67, dialogue: "C112 室內籃球場氣氛一流！打完波行出去東邊經過 C110 就可以直接行 1/F 連接天橋入 IVE LW113！" },
+      { name: "CAREER ADVISOR", sprite: SPRITE.prof, col: 95, row: 56, dialogue: "呢度係 LW113 職業發展中心！過咗 1/F 連接天橋就直入到我哋度，實習配對、雲端證書資訊全部齊晒！" },
+      { name: "MALL COMMUTER", sprite: SPRITE.scout, col: 6, row: 55, dialogue: "呢條西南行人天橋直通都會駅商場同調景嶺港鐵站，落堂食飯搭車都超方便！" },
+      { name: "SAO MENTOR", sprite: SPRITE.nurse, col: 10, row: 21, dialogue: "A111 學生發展處 (SAO) 支援學會活動同比賽資助！記得亦可以上中間 60 米天梯直飛 7/F 空中平台！" },
+    ],
+    itemPickups: [
+      { id: "route1-item-1", col: 12, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Student Union (A111c) event flyer bonus!" },
+      { id: "route1-item-2", col: 31, row: 23, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Developer toolkit inside A112 Apple Shop!" },
+      { id: "route1-item-3", col: 54, row: 11, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found inside B114 Studio!" },
+      { id: "route1-item-4", col: 66, row: 11, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Hidden corner capsule in B113!" },
+      { id: "route1-item-5", col: 54, row: 27, kind: "coffee", amount: 30, label: "Electrolyte Boost (+30 XP)", note: "Refreshment inside B115–116 Fitness Zone!" },
+      { id: "route1-item-6", col: 15, row: 51, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Craft supply box inside D113 Accessories Studio!" },
+      { id: "route1-item-7", col: 25, row: 51, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quality testing log inside D112 QA Lab!" },
+      { id: "route1-item-8", col: 29, row: 71, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Poolside south deck beside D114 Swimming Pool!" },
+      { id: "route1-item-9", col: 64, row: 67, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Three-point corner stash in C112 Basketball Court!" },
+      { id: "route1-item-10", col: 77, row: 45, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Mid-span capsule on the 1/F Link-Bridge to LW113!" },
+      { id: "route1-item-11", col: 88, row: 18, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in IVE 1/F LW110!" },
+      { id: "route1-item-12", col: 102, row: 25, kind: "coffee", amount: 30, label: "Campus Cold Brew (+30 XP)", note: "Picked up inside IVE LW112!" },
+    ],
+  },
+
+  floor_2f: {
+    npcs: [
+      { name: "AUDIO ENGINEER", sprite: SPRITE.hiker, col: 12, row: 14, dialogue: "A216 同 A217 係專業錄音及混音室，隔音牆設計好講究，行過北面天台長廊風景一樣咁靚！" },
+      { name: "PRODUCT DESIGNER", sprite: SPRITE.leader, col: 58, row: 14, dialogue: "B217 同 B218 連接住 2/F 天橋！留意二樓只有 A/B 北翼同李惠利相通，2C 同 2D 係獨立柱嚟㗎。" },
+      { name: "BRIDGE STUDENT", sprite: SPRITE.scout, col: 71, row: 30, dialogue: "企喺 2/F 連接天橋中間望落去就係地下廣場！向東一步就切換到 IVE 李惠利升降機區啦！" },
+      { name: "ROOFTOP SKETCHER", sprite: SPRITE.rival, col: 36, row: 5, dialogue: "我最鍾意喺二樓北面露天長廊寫生！由 A216 一直行到 B217 吹住海風好寫意。" },
+      { name: "IVE LAB TECH", sprite: SPRITE.prof, col: 101, row: 22, dialogue: "李惠利二樓 (LW2) 有 LW214–LW220 多間工程及資訊科技實驗室，南面仲有 LW221 大型工場！" },
+      { name: "CERAMIC APPRENTICE", sprite: SPRITE.nurse, col: 21, row: 30, dialogue: "A220 係二樓最大嘅設計工作坊！做完模型可以沿樓梯落 1/F 或者搭 A 座升降機上 3A。" },
+      { name: "WORKSHOP MENTOR", sprite: SPRITE.hiker, col: 83, row: 59, dialogue: "LW221 係李惠利二樓南翼大工場，機器設備齊全，好多跨學科作品都係喺呢度誕生！" },
+    ],
+    itemPickups: [
+      { id: "floor_2f-item-1", col: 15, row: 5, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Breezy sketchbook find on 2/F North Promenade!" },
+      { id: "floor_2f-item-2", col: 55, row: 5, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "East end of 2/F North Rooftop Promenade!" },
+      { id: "floor_2f-item-3", col: 24, row: 14, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Acoustic patch kit inside A217!" },
+      { id: "floor_2f-item-4", col: 33, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Compact stash inside A219!" },
+      { id: "floor_2f-item-5", col: 13, row: 30, kind: "coffee", amount: 30, label: "Studio Pour-Over (+30 XP)", note: "Design sprint coffee inside A220!" },
+      { id: "floor_2f-item-6", col: 45, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Prototype drawer inside B218!" },
+      { id: "floor_2f-item-7", col: 82, row: 11, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in IVE LW216!" },
+      { id: "floor_2f-item-8", col: 101, row: 10, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Top-east corner inside LW216a!" },
+      { id: "floor_2f-item-9", col: 83, row: 25, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Lab note inside LW214!" },
+      { id: "floor_2f-item-10", col: 102, row: 35, kind: "coffee", amount: 30, label: "Matcha Latte (+30 XP)", note: "Study break pick-me-up in LW220!" },
+      { id: "floor_2f-item-11", col: 82, row: 64, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "Hidden deep in south LW221 Workshop!" },
+    ],
+  },
+
+  forest: {
+    npcs: [
+      { name: "LRC LIBRARIAN", sprite: SPRITE.nurse, col: 43, row: 62, dialogue: "歡迎嚟到 D724 LRC 學習資源中心！呢度藏有過萬本設計、建築同雲端技術專書，仲有安靜自修區！" },
+      { name: "JEWELLERY ARTISAN", sprite: SPRITE.leader, col: 87, row: 15, dialogue: "過咗 7/F 天橋就係李惠利珠寶設計翼！LW777 同 LW779 鑄造工場專精貴金屬工藝同 3D 珠寶打印。" },
+      { name: "STUDIO LEAD", sprite: SPRITE.prof, col: 28, row: 22, dialogue: "A707 中央設計室三面環繞住採光天井，自然光灑落嚟最啱做模型同建築透視圖！" },
+      { name: "TABLETOP RUNNER", sprite: SPRITE.rival, col: 55, row: 11, dialogue: "七樓係 HKDI 著名嘅『空中懸浮平台 (Floating Tabletop)』起點！四座電梯核心筒支撐住成個大型平台。" },
+      { name: "ESCALATOR GUIDE", sprite: SPRITE.scout, col: 37, row: 39, dialogue: "前面就係 60 米長天梯第二段出口！搭呢條天梯可以由 1/F 高低台一口氣直上 7/F，慳返唔少時間！" },
+      { name: "C714 DESIGNER", sprite: SPRITE.hiker, col: 69, row: 52, dialogue: "東翼 C714a 連住南面轉角 C714 工作室，望出去就係將軍澳海景同 7/F 連接天橋！" },
+      { name: "IVE 7F STUDENT", sprite: SPRITE.scout, col: 95, row: 52, dialogue: "LW782 Pro-Act 珠寶中心同 LW781 工場成日都有作品展，行完記得搭 IVE 電梯上 8/F HKIIT 總部！" },
+    ],
+    itemPickups: [
+      { id: "forest-item-1", col: 10, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "NW corner studio A702 cache!" },
+      { id: "forest-item-2", col: 27, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found on a drafting table in A701!" },
+      { id: "forest-item-3", col: 58, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "North Wing B708 design supply!" },
+      { id: "forest-item-4", col: 7, row: 30, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West gallery A705 studio find!" },
+      { id: "forest-item-5", col: 59, row: 28, kind: "coffee", amount: 30, label: "Tabletop Espresso (+30 XP)", note: "Studio B712 caffeine boost!" },
+      { id: "forest-item-6", col: 18, row: 53, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quiet study desk in D721!" },
+      { id: "forest-item-7", col: 18, row: 69, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Reading alcove in D723 LRC!" },
+      { id: "forest-item-8", col: 44, row: 69, kind: "bonus_xp", amount: 35, label: "+35 Bonus XP", note: "Rare cloud architecture handbook in D724 LRC!" },
+      { id: "forest-item-9", col: 58, row: 57, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Tower C core studio C717 pickup!" },
+      { id: "forest-item-10", col: 64, row: 69, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Corner studio C714 bonus!" },
+      { id: "forest-item-11", col: 102, row: 18, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Polished gem capsule in LW779 Casting Lab!" },
+      { id: "forest-item-12", col: 102, row: 56, kind: "coffee", amount: 30, label: "Artisan Tea (+30 XP)", note: "Break time refresh in LW781!" },
+    ],
+  },
+
+  ridge: {
+    npcs: [
+      { name: "HKIIT LEAD", sprite: SPRITE.prof, col: 103, row: 51, dialogue: "歡迎嚟到 LW896 香港資訊科技學院 (HKIIT) 總部！雲端運算、AI、網絡安全同互動媒體精英都雲集於此！" },
+      { name: "ANIMATION MENTOR", sprite: SPRITE.rival, col: 42, row: 22, dialogue: "B816 動畫室旁邊就係 B817 中央伺服器房同 B818 FM200 機房，全校渲染農場同網絡骨幹靠晒佢哋！" },
+      { name: "MEDIA PRODUCER", sprite: SPRITE.leader, col: 59, row: 60, dialogue: "呢度係 C822 互動媒體工作室！3×3 互動屏幕牆、VR 攝影機同實時轉播台一應俱全，仲可以開 360° 實景睇！" },
+      { name: "DRAWING TUTOR", sprite: SPRITE.nurse, col: 31, row: 22, dialogue: "A809 同 A810 係八樓繪圖及設計室，隔離就係 A 座電梯核心筒同大片中庭採光天井。" },
+      { name: "TUTORIAL STUDENT", sprite: SPRITE.scout, col: 88, row: 22, dialogue: "李惠利八樓呢邊 LW883–LW888 係六間 2×3 整齊排列嘅導修室，每日好多小組喺呢度做雲端專案簡報！" },
+      { name: "ARCHIVE CURATOR", sprite: SPRITE.prof, col: 20, row: 56, dialogue: "D827 設計室同 D829 時裝檔案庫珍藏咗歷屆師生嘅珍貴設計圖稿同布料標本！" },
+      { name: "HKDI STAFF", sprite: SPRITE.nurse, col: 45, row: 70, dialogue: "南面長廊呢整排係 C819 HKDI 院長及教職員辦公室，連住東翼 C819e，管理成間學院嘅設計課程！" },
+      { name: "EAST WING STUDENT", sprite: SPRITE.hiker, col: 98, row: 19, dialogue: "LW891–LW895 呢條三格闊走廊好寬敞，行完課室記住去 LW897 搵老師傾下畢業專題！" },
+    ],
+    itemPickups: [
+      { id: "ridge-item-1", col: 8, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Found in A804 North Studio!" },
+      { id: "ridge-item-2", col: 35, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Sketch folder in A801!" },
+      { id: "ridge-item-3", col: 67, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "NE corner studio B812 supply!" },
+      { id: "ridge-item-4", col: 7, row: 46, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West wing D823 studio find!" },
+      { id: "ridge-item-5", col: 42, row: 29, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "High-security cache in B817 Server Room!" },
+      { id: "ridge-item-6", col: 48, row: 36, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Cooling sensor check in B818 FM200!" },
+      { id: "ridge-item-7", col: 28, row: 59, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Archival design blueprint inside D829!" },
+      { id: "ridge-item-8", col: 41, row: 59, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Studio lighting kit in D833!" },
+      { id: "ridge-item-9", col: 69, row: 55, kind: "coffee", amount: 30, label: "Staff Room Espresso (+30 XP)", note: "Fresh roast in C819e East Wing!" },
+      { id: "ridge-item-10", col: 88, row: 8, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Drawing board find in LW889!" },
+      { id: "ridge-item-11", col: 83, row: 24, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Tutorial room LW885 study pack!" },
+      { id: "ridge-item-12", col: 104, row: 22, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW893 whiteboard bonus!" },
+      { id: "ridge-item-13", col: 87, row: 54, kind: "coffee", amount: 35, label: "HKIIT Tech Roast (+35 XP)", note: "Developer fuel inside LW897 HKIIT Staff!" },
+    ],
+  },
+
+  sanctuary: {
+    npcs: [
+      { name: "TENNIS COACH", sprite: SPRITE.hiker, col: 90, row: 29, dialogue: "LW998 天台網球場開揚又涼爽！中間塊網係實體阻擋㗎，記住行兩邊邊線繞去北半場！" },
+      { name: "BBQ PITMASTER", sprite: SPRITE.rival, col: 102, row: 23, dialogue: "李惠利九樓天台 BBQ 燒烤場最啱同學聯誼！炭爐已經燒紅晒，行過嚟聞下香味先啦！" },
+      { name: "SKYLINE PHOTOGRAPHER", sprite: SPRITE.scout, col: 21, row: 16, dialogue: "由 A9F 天台大樓望出去成個調景嶺同維港東景一覽無遺！上一層 10A 仲有獨立頂層大樓！" },
+      { name: "ROOFTOP GARDENER", sprite: SPRITE.nurse, col: 24, row: 35, dialogue: "九樓空中花園嘅綠化草坪幫大樓降溫節能，四周有四座對稱天台大樓同三個採光天井。" },
+      { name: "BRIDGE WATCHER", sprite: SPRITE.leader, col: 78, row: 34, dialogue: "呢條係全校最高嘅 9/F 連接天橋！留意李惠利止於九樓，要去 10A–10D 就要返西面搭 HKDI 升降機！" },
+      { name: "LOUNGE HOST", sprite: SPRITE.prof, col: 100, row: 57, dialogue: "LW999 教職員休息室氣氛寧靜舒適，辛苦晒各位收集徽章嘅同學，飲杯茶再衝最後十樓啦！" },
+    ],
+    itemPickups: [
+      { id: "sanctuary-item-1", col: 15, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Roof Pavilion A9F lookout cache!" },
+      { id: "sanctuary-item-2", col: 60, row: 15, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Language Centre B940 study reward!" },
+      { id: "sanctuary-item-3", col: 20, row: 57, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Fashion & Image Design (D938 FID) atelier box!" },
+      { id: "sanctuary-item-4", col: 59, row: 60, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Product & Interior Design (C936 PID) model prize!" },
+      { id: "sanctuary-item-5", col: 7, row: 35, kind: "coffee", amount: 30, label: "Sky Terrace Cold Brew (+30 XP)", note: "Breezy west terrace refreshment!" },
+      { id: "sanctuary-item-6", col: 41, row: 9, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "North rooftop promenade capsule!" },
+      { id: "sanctuary-item-7", col: 41, row: 66, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "South rooftop walkway find!" },
+      { id: "sanctuary-item-8", col: 90, row: 14, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "North baseline ace inside LW998 Tennis Court!" },
+      { id: "sanctuary-item-9", col: 103, row: 17, kind: "coffee", amount: 35, label: "BBQ Honey Wings (+35 XP)", note: "Fresh off the grill in 9/F BBQ Area!" },
+      { id: "sanctuary-item-10", col: 85, row: 56, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quiet IVE 9/F south terrace corner!" },
+      { id: "sanctuary-item-11", col: 103, row: 61, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Staff Common Room (LW999) gift!" },
+    ],
+  },
+
+  harbor: {
+    npcs: [
+      { name: "CLOUD LAB MENTOR", sprite: SPRITE.prof, col: 48, row: 25, dialogue: "歡迎嚟到 LW332 雲端創新應用中心！呢度係世界技能大賽雲端運算香港代表訓練基地，行埋隔離標記就可以開 360° 實景！" },
+      { name: "HKIIT DEV LEAD", sprite: SPRITE.leader, col: 45, row: 44, dialogue: "LW333 係 HKIIT 資訊科技學院辦公室！想了解 GCP、Kubernetes 同 AI 課程，隨時過嚟搵我哋傾！" },
+      { name: "LANG TUTOR", sprite: SPRITE.nurse, col: 31, row: 41, dialogue: "LW334 語文中心幫同學提升技術演講同英文溝通技巧，上國際雲端比賽一樣無難度！" },
+    ],
+    itemPickups: [
+      { id: "harbor-item-1", col: 31, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Computer Lab LW326 workstation stash!" },
+      { id: "harbor-item-2", col: 45, row: 13, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Lab notes inside LW330!" },
+      { id: "harbor-item-3", col: 43, row: 25, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "WorldSkills Cloud Innovation Lab (LW332) bonus!" },
+      { id: "harbor-item-4", col: 31, row: 31, kind: "coffee", amount: 30, label: "Dev Espresso (+30 XP)", note: "Late-night coding fuel in LW322!" },
+    ],
+  },
+
+  lw4: {
+    npcs: [
+      { name: "MECHANICS TUTOR", sprite: SPRITE.hiker, col: 31, row: 19, dialogue: "LW436 應用力學同 LW437 精密儀器工場設備專業，工程系同學成日喺度做實測！" },
+      { name: "MARKETING LEAD", sprite: SPRITE.leader, col: 45, row: 8, dialogue: "LW438 市場實習室同 LW439 銷售中心模擬真實零售環境，將商業數據分析學以致用！" },
+    ],
+    itemPickups: [
+      { id: "lw4-item-1", col: 31, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Calibration kit in LW437!" },
+      { id: "lw4-item-2", col: 45, row: 26, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Creative brief in LW440!" },
+      { id: "lw4-item-3", col: 31, row: 42, kind: "coffee", amount: 30, label: "BA Office Coffee (+30 XP)", note: "Found in LW442 BA Dept!" },
+      { id: "lw4-item-4", col: 45, row: 41, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "LW441 Dept Office resource pack!" },
+    ],
+  },
+
+  lw5: {
+    npcs: [
+      { name: "CNC SPECIALIST", sprite: SPRITE.hiker, col: 31, row: 9, dialogue: "LW545 CAE 電腦輔助工程工場結合 CAD 設計同數控加工，精準度講究毫米之間！" },
+      { name: "PRINT ARTIST", sprite: SPRITE.rival, col: 45, row: 44, dialogue: "LW552 印刷工作室可以印製海報、絲印同包裝樣板，設計系同工程系同學都好鍾意用！" },
+    ],
+    itemPickups: [
+      { id: "lw5-item-1", col: 31, row: 20, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Machined token in LW544!" },
+      { id: "lw5-item-2", col: 45, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in LW547 Classroom!" },
+      { id: "lw5-item-3", col: 45, row: 27, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Study pack in LW551!" },
+      { id: "lw5-item-4", col: 31, row: 42, kind: "coffee", amount: 30, label: "Language Lounge Tea (+30 XP)", note: "Warm tea in LW553!" },
+    ],
+  },
+
+  lw6: {
+    npcs: [
+      { name: "OPTICS RESEARCHER", sprite: SPRITE.prof, col: 31, row: 7, dialogue: "六樓係應用光學專層！LW657 光學製造同 LW655 電光實驗室培養咗好多專業視光工程師。" },
+      { name: "LENS CRAFTER", sprite: SPRITE.nurse, col: 45, row: 44, dialogue: "LW663 應用光學工場齊備精密驗光儀器，再上一層就係獨特嘅 LW6M 鐘錶閣樓！" },
+    ],
+    itemPickups: [
+      { id: "lw6-item-1", col: 31, row: 14, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Optical prism found in LW656!" },
+      { id: "lw6-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "CAD/CAM supply in LW654!" },
+      { id: "lw6-item-3", col: 45, row: 18, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW660 bonus!" },
+      { id: "lw6-item-4", col: 46, row: 42, kind: "coffee", amount: 30, label: "Optics Lab Coffee (+30 XP)", note: "Refill inside LW663!" },
+    ],
+  },
+
+  lw6m: {
+    npcs: [
+      { name: "HOROLOGIST", sprite: SPRITE.prof, col: 31, row: 19, dialogue: "LW6M66 鐘錶技術工場同 LW6M65 鐘錶中心係全港罕見嘅瑞士級精密製錶訓練空間！" },
+      { name: "EMT LECTURER", sprite: SPRITE.leader, col: 45, row: 41, dialogue: "LW6M74 工程管理系 (EMT) 辦公室同課室就喺呢層閣樓，再搭電梯上一層就到 7/F 天橋啦！" },
+    ],
+    itemPickups: [
+      { id: "lw6m-item-1", col: 31, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in LW6M67!" },
+      { id: "lw6m-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "Precision gear case in LW6M65 Watch PDC!" },
+      { id: "lw6m-item-3", col: 45, row: 13, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW6M70 study bonus!" },
+      { id: "lw6m-item-4", col: 31, row: 42, kind: "coffee", amount: 30, label: "Watchmaker Espresso (+30 XP)", note: "Steady hands fuel in LW6M75!" },
+    ],
+  },
+
+  floor_mf_b: {
+    npcs: [
+      { name: "PROD TECH", sprite: SPRITE.hiker, col: 50, row: 21, dialogue: "BM06 多媒體製作室 1 專做後期剪接同影像合成！記住只有 B 座升降機到達呢度。" },
+      { name: "RECORDS OFFICER", sprite: SPRITE.nurse, col: 38, row: 17, dialogue: "BM08 學生檔案室同 BM07 策劃辦公室都設喺 B 座閣樓，旁邊望過去係綜藝館挑空上層。" },
+    ],
+    itemPickups: [
+      { id: "floor_mf_b-item-1", col: 50, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Editing bay stash in BM06!" },
+      { id: "floor_mf_b-item-2", col: 37, row: 29, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Meeting notes in BM09!" },
+      { id: "floor_mf_b-item-3", col: 44, row: 29, kind: "coffee", amount: 30, label: "Mezzanine Roast (+30 XP)", note: "Coffee mug in BM07 Planning Office!" },
+    ],
+  },
+
+  floor_mf_cd: {
+    npcs: [
+      { name: "ENTERPRISE MENTOR", sprite: SPRITE.prof, col: 37, row: 33, dialogue: "DM11 企業中心匯聚咗設計創業團隊同業界夥伴，好多初創原型都係喺呢度對接雲端服務！" },
+      { name: "STARTUP FOUNDER", sprite: SPRITE.rival, col: 30, row: 35, dialogue: "由 C 座或者 D 座電梯都可以直接落到嚟南翼閣樓！記得攞埋 DM11 入面嘅創業補給膠囊！" },
+    ],
+    itemPickups: [
+      { id: "floor_mf_cd-item-1", col: 31, row: 28, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Startup pitch deck bonus in DM11!" },
+      { id: "floor_mf_cd-item-2", col: 44, row: 36, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Enterprise innovation prize in DM11!" },
+      { id: "floor_mf_cd-item-3", col: 25, row: 20, kind: "coffee", amount: 30, label: "Founder Flat White (+30 XP)", note: "Lobby espresso bar in M/F C/D!" },
+    ],
+  },
+
+  floor_mf_ive: {
+    npcs: [
+      { name: "FSO STAFF", sprite: SPRITE.nurse, col: 44, row: 35, dialogue: "LWM09g 財務及物資供應處 (FSO) 處理全校設備採購同預算，北面 LWM08 仲有大型會議室！" },
+      { name: "CONFERENCE HOST", sprite: SPRITE.leader, col: 44, row: 14, dialogue: "LWM08 會議室經常舉辦跨院系研討會！留意西面係 LW001–003 演講廳挑空空間。" },
+    ],
+    itemPickups: [
+      { id: "floor_mf_ive-item-1", col: 45, row: 10, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Conference folder in LWM08!" },
+      { id: "floor_mf_ive-item-2", col: 31, row: 32, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Foundation Design kit in LWM09k!" },
+      { id: "floor_mf_ive-item-3", col: 31, row: 41, kind: "coffee", amount: 30, label: "Secretariat Tea (+30 XP)", note: "Hospitality boost in LWM09!" },
+      { id: "floor_mf_ive-item-4", col: 43, row: 44, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Principal's commendation in LWM09b!" },
+    ],
+  },
+};
+
+// Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` onto all 36 scenes
 // (112x78 for the 6 unified full-campus floors; 76x54 for the 30 independent single-tower/wing floors).
-for (const sc of Object.values(SCENES)) {
+for (const [sid, sc] of Object.entries(SCENES)) {
   sc.rows = sc.grid.length;
   sc.cols = sc.grid[0]?.length || SCENE_COLS;
+  const life = CAMPUS_LIFE_DATA[sid];
+  sc.npcs = life ? life.npcs : [];
+  sc.itemPickups = life ? life.itemPickups : [];
 }
 
 export const SCENE_ORDER = Object.keys(SCENES);

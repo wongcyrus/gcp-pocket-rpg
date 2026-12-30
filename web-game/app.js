@@ -123,6 +123,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     totalMarks: 0,
     cloudBalls: Number(localStorage.getItem("gcp_rpg_cloud_balls") || 10),
     bonusXp: Number(localStorage.getItem("gcp_rpg_bonus_xp") || 0),
+    collectedItems: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_collected_items") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
     candies: (() => {
       try {
         return JSON.parse(localStorage.getItem("gcp_rpg_candies") || "{}");
@@ -312,25 +319,75 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return sc.cloudStop ? [sc.cloudStop] : [];
   }
 
+  function getActiveItemPickups(sc = getScene()) {
+    if (!sc || !Array.isArray(sc.itemPickups)) return [];
+    return sc.itemPickups.filter((it) => it && it.id && !state.collectedItems[it.id]);
+  }
+
+  function collectItemPickup(item) {
+    if (!item || !item.id || state.collectedItems[item.id]) return false;
+    state.collectedItems[item.id] = true;
+    try {
+      localStorage.setItem("gcp_rpg_collected_items", JSON.stringify(state.collectedItems));
+    } catch {
+      // ignore storage quota errors
+    }
+    const amt = Math.max(1, Number(item.amount || (item.kind === "cloud_balls" ? 2 : 25)));
+    if (item.kind === "cloud_balls") {
+      state.cloudBalls += amt;
+      try {
+        localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+      } catch {
+        // ignore
+      }
+    } else {
+      state.bonusXp += amt;
+      try {
+        localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+      } catch {
+        // ignore
+      }
+    }
+    updateHud();
+    playSfx("spin");
+    const rewardSummary =
+      item.kind === "cloud_balls"
+        ? `+${amt} CloudBalls`
+        : item.kind === "coffee"
+          ? `+${amt} Espresso Bonus XP`
+          : `+${amt} Bonus XP`;
+    const detail = item.note ? ` — ${item.note}` : "";
+    showDialogue("ITEM FOUND!", `Picked up ${item.label || rewardSummary} (${rewardSummary})${detail}`);
+    return true;
+  }
+
   function getActiveNpcs() {
     const sc = getScene();
     if (!sc._npcRuntime) {
-      const n = sc.npc;
-      sc._npcRuntime = n
-        ? [
-            {
-              ...n,
-              x: n.col * TILE_SIZE,
-              y: n.row * TILE_SIZE,
-              targetCol: n.col,
-              targetRow: n.row,
-              moving: false,
-              dir: "down",
-              stepFrame: 0,
-              nextMoveAt: Date.now() + 1800,
-            },
-          ]
-        : [];
+      const rawList = [];
+      const seen = new Set();
+      const pushNpc = (n, isPrimary) => {
+        if (!n || !Number.isInteger(n.col) || !Number.isInteger(n.row)) return;
+        const k = `${n.col},${n.row}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        rawList.push({ ...n, isPrimary });
+      };
+      if (sc.npc) pushNpc(sc.npc, true);
+      for (const extra of sc.npcs || []) pushNpc(extra, false);
+      sc._npcRuntime = rawList.map((n, idx) => ({
+        ...n,
+        homeCol: n.col,
+        homeRow: n.row,
+        x: n.col * TILE_SIZE,
+        y: n.row * TILE_SIZE,
+        targetCol: n.col,
+        targetRow: n.row,
+        moving: false,
+        dir: n.dir || "down",
+        stepFrame: 0,
+        nextMoveAt: Date.now() + 1400 + idx * 340 + Math.floor(Math.random() * 1400),
+      }));
     }
     return sc._npcRuntime;
   }
@@ -510,7 +567,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const stops = getActiveCloudStops();
     const sceneNpcs = getActiveNpcs();
     const landmarks = sc.gcpLandmarks || [];
+    const activePickups = getActiveItemPickups(sc);
     const origin = sc.spawn || { col: state.player.col, row: state.player.row };
+    const scCols = getSceneCols(sc);
+    const scRows = getSceneRows(sc);
+    const isUnifiedBig = scCols >= 100 || scRows >= 70;
+    const targetCount = isUnifiedBig ? 15 : 8;
 
     const list = (state.sceneSpawns && state.sceneSpawns.length > 0)
       ? state.sceneSpawns
@@ -518,7 +580,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           (m) => !m.caught && m.task_id && (REALM_TO_SCENE[m.realm] || "route1") === sc.id
         );
     const anyUncaught = state.dex.filter((m) => !m.caught && m.task_id);
-    const rawPool = list.length > 0 ? list : anyUncaught;
+    const combinedPool = [];
+    const seenTaskIds = new Set();
+    for (const m of [...list, ...anyUncaught]) {
+      if (!m || !m.task_id || seenTaskIds.has(m.task_id)) continue;
+      seenTaskIds.add(m.task_id);
+      combinedPool.push(m);
+      if (combinedPool.length >= Math.max(targetCount, list.length)) break;
+    }
+    const rawPool = combinedPool.length > 0 ? combinedPool : anyUncaught;
     if (rawPool.length === 0) {
       state.mapEntities = [];
       return;
@@ -546,8 +616,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
 
     const slots = [];
-    const scCols = getSceneCols(sc);
-    const scRows = getSceneRows(sc);
     for (let r = 2; r < scRows - 2; r++) {
       for (let c = 2; c < scCols - 2; c++) {
         const dist = Math.hypot(c - origin.col, r - origin.row);
@@ -559,6 +627,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           !stops.some((s) => s.col === c && s.row === r) &&
           !sceneNpcs.some((n) => n.col === c && n.row === r) &&
           !landmarks.some((lm) => lm.col === c && lm.row === r) &&
+          !activePickups.some((it) => it.col === c && it.row === r) &&
           !(c === state.player.col && r === state.player.row)
         ) {
           slots.push({ col: c, row: r, dist });
@@ -567,11 +636,26 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     slots.sort((a, b) => a.dist - b.dist);
 
-    const visibleList = sortedPool.slice(0, Math.min(8, slots.length));
+    const visibleList = sortedPool.slice(0, Math.min(targetCount, slots.length));
     const placed = [];
+    const iveSplit = sc.building === "BOTH" && sc.iveSpawn ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : null;
+    const iveSlots = iveSplit ? slots.filter((s) => s.col >= iveSplit) : [];
+    const hkdiSlots = iveSplit ? slots.filter((s) => s.col < iveSplit) : slots;
+    const minSpacing = isUnifiedBig ? 5 : 3;
+    const pickSpacedSlot = (poolSlots, minD, maxD) => {
+      const farEnough = (s) => placed.every((p) => Math.hypot(s.col - p.col, s.row - p.row) >= minSpacing);
+      const inBand = poolSlots.filter((s) => s.dist >= minD && s.dist <= maxD && farEnough(s));
+      if (inBand.length > 0) return inBand[Math.floor((placed.length * 7) % inBand.length)];
+      const anyFar = poolSlots.filter((s) => farEnough(s));
+      if (anyFar.length > 0) return anyFar[Math.floor((placed.length * 13) % anyFar.length)];
+      return pickBandSlot(poolSlots.length > 0 ? poolSlots : slots, minD, maxD, placed);
+    };
     state.mapEntities = visibleList.map((mon, idx) => {
       const [minD, maxD] = getBandRangeForDifficulty(mon, idx);
-      const pos = pickBandSlot(slots, minD, maxD, placed);
+      const wantIve = iveSlots.length > 0 && idx >= 3 && idx % 3 === 0;
+      const pos = wantIve
+        ? pickSpacedSlot(iveSlots, 6, Infinity)
+        : pickSpacedSlot(hkdiSlots.length > 0 ? hkdiSlots : slots, minD, isUnifiedBig ? maxD * 1.65 : maxD);
       placed.push(pos);
       return {
         mon,
@@ -762,7 +846,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function resolveWalkableTile(sc, col, row) {
     if (!sc) return { col: col || 0, row: row || 0 };
-    const npcs = sc.npcs || [];
+    const npcs = sc._npcRuntime || [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])];
     const isClear = (c, r) =>
       isWalkableInScene(sc, c, r) && !npcs.some((n) => n.col === c && n.row === r);
     if (Number.isInteger(col) && Number.isInteger(row) && isClear(col, row)) {
@@ -1711,6 +1795,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       el.textContent = hasTour
         ? `[Space] 🔭 3D Real Lab Tour · ${nearLm.label}`
         : `[Space] Inspect ${nearLm.label}`;
+      el.classList.remove("hidden");
+      return;
+    }
+    const nearPickup = getActiveItemPickups(sc).find(
+      (it) => Math.abs(it.col - p.col) + Math.abs(it.row - p.row) <= 1
+    );
+    if (nearPickup) {
+      el.textContent = `[Space] ✨ Pick up ${nearPickup.label || "Campus Supply"}`;
       el.classList.remove("hidden");
       return;
     }
@@ -4298,7 +4390,16 @@ terraform init && terraform apply -auto-approve`;
     const now = Date.now();
     const sc = getScene();
     const stops = getActiveCloudStops();
-    for (const npc of getActiveNpcs()) {
+    const activeNpcs = getActiveNpcs();
+    const activePickups = getActiveItemPickups(sc);
+    const isDoorBottleneck = (c, r) => {
+      const up = sc.grid[r - 1]?.[c];
+      const dn = sc.grid[r + 1]?.[c];
+      const lt = sc.grid[r]?.[c - 1];
+      const rt = sc.grid[r]?.[c + 1];
+      return (up === "=" && dn === "=") || (lt === "=" && rt === "=");
+    };
+    for (const npc of activeNpcs) {
       if (state.chattingNpc === npc) continue;
 
       if (npc.moving) {
@@ -4313,7 +4414,7 @@ terraform init && terraform apply -auto-approve`;
           npc.col = npc.targetCol;
           npc.row = npc.targetRow;
           npc.moving = false;
-          npc.nextMoveAt = now + 1500 + Math.floor(Math.random() * 900);
+          npc.nextMoveAt = now + 1800 + Math.floor(Math.random() * 1400);
         } else {
           npc.x += Math.sign(dx) * speed;
           npc.y += Math.sign(dy) * speed;
@@ -4332,12 +4433,18 @@ terraform init && terraform apply -auto-approve`;
       const nc = npc.col + choice.dc;
       const nr = npc.row + choice.dr;
       npc.dir = choice.dir;
-      npc.nextMoveAt = now + 1800;
+      npc.nextMoveAt = now + 2000 + Math.floor(Math.random() * 1200);
 
+      if (Math.abs(nc - npc.homeCol) > 2 || Math.abs(nr - npc.homeRow) > 2) continue;
       if (!isWalkable(nc, nr)) continue;
       if (sc.grid[nr][nc] === "G") continue;
+      if (isDoorBottleneck(nc, nr)) continue;
       if (nc === state.player.col && nr === state.player.row) continue;
+      if (sc.spawn && nc === sc.spawn.col && nr === sc.spawn.row) continue;
+      if (sc.iveSpawn && nc === sc.iveSpawn.col && nr === sc.iveSpawn.row) continue;
       if (stops.some((s) => s.col === nc && s.row === nr)) continue;
+      if (activePickups.some((it) => it.col === nc && it.row === nr)) continue;
+      if (activeNpcs.some((o) => o !== npc && ((o.col === nc && o.row === nr) || (o.targetCol === nc && o.targetRow === nr)))) continue;
 
       npc.targetCol = nc;
       npc.targetRow = nr;
@@ -4502,6 +4609,13 @@ terraform init && terraform apply -auto-approve`;
     );
     if (nearLm) {
       inspectLandmark(nearLm, { openTour: Boolean(nearLm.tour3dUrl && isSafeHttpUrl(nearLm.tour3dUrl)) });
+      return;
+    }
+    const nearPickup = getActiveItemPickups(sc).find(
+      (it) => Math.abs(it.col - p.col) + Math.abs(it.row - p.row) <= 1
+    );
+    if (nearPickup) {
+      collectItemPickup(nearPickup);
       return;
     }
     const npc = getActiveNpcs().find((n) => n.col === fc && n.row === fr) || getAdjacentNpc();
@@ -4686,6 +4800,13 @@ terraform init && terraform apply -auto-approve`;
           }
         } else {
           dismissedLiftGate = null;
+          // Auto-collect campus item pickup when stepping directly onto its tile
+          const steppedPickup = getActiveItemPickups().find(
+            (it) => it.col === state.player.col && it.row === state.player.row
+          );
+          if (steppedPickup) {
+            collectItemPickup(steppedPickup);
+          }
           const activeTarget = state.clickInteract;
           const steppedEnt = state.mapEntities.find(
             (ent) => ent.col === state.player.col && ent.row === state.player.row
@@ -4717,6 +4838,9 @@ terraform init && terraform apply -auto-approve`;
               }
               else if (pending.type === "landmark") {
                 inspectLandmark(pending.ref, { openTour: Boolean(pending.ref && pending.ref.tour3dUrl && isSafeHttpUrl(pending.ref.tour3dUrl)) });
+              }
+              else if (pending.type === "pickup") {
+                collectItemPickup(pending.ref);
               }
             }
           }
@@ -5086,6 +5210,8 @@ terraform init && terraform apply -auto-approve`;
     "hkdi_black_monolith", "hkdi_footbridge_arch", "hkdi_digital_wall",
     "hkdi_campus_board", "hkdi_green_umbrella", "hkdi_hedge_tree",
     "pool_lifeguard_fence", "hkdi_podium_stairs",
+    "water_dispenser", "recycle_bin", "study_pod",
+    "info_kiosk", "student_easel", "item_capsule",
   ];
   for (const propName of CAMPUS_PROP_NAMES) {
     getImg(`./assets/campus-sprites/${propName}.png`);
@@ -5647,7 +5773,7 @@ terraform init && terraform apply -auto-approve`;
       drawCampusProp(name, col * TILE_SIZE, row * TILE_SIZE, maxW, maxH, withShadow);
     };
     if (sc.id === "cloudstarter") {
-      // G/F Plaza (112x78): MTR Exit A2 canopy, King Ling Rd monolith, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees & benches
+      // G/F Plaza (112x78): MTR Exit A2 canopy, King Ling Rd monolith, giant 3D Tower A/B/C/D letters, Design Blvd displays, umbrella/kiosk, courtyard trees, benches & campus-life amenities
       placeProp("mtr_exit_a2", 6.5, 34.4, 138, 124);
       placeProp("hkdi_black_monolith", 4.5, 40.6, 74, 104);
       // Iconic giant 3D white standing Tower Letters aligned right at Entrance A, Entrance B, Entrance C, and Entrance D!
@@ -5658,39 +5784,171 @@ terraform init && terraform apply -auto-approve`;
       // Sky Escalator plaza kiosk & forest-green HKDI umbrella booth (clear of Tower A escalator at cols 16..18 and spawn at 39,37)
       placeProp("hkdi_green_umbrella", 26.5, 35.0, 98, 96);
       placeProp("hkdi_campus_board", 31.5, 35.2, 56, 98);
-      // Illuminated HKDI digital fashion/design showcases, bench & hedge planters along Design Boulevard (clear of Entrance B/C, NPC & lifts)
+      // Illuminated HKDI digital fashion/design showcases, bench & hedge planters along Design Boulevard
       placeProp("hkdi_digital_wall", 49.5, 40.8, 68, 94);
       placeProp("corridor_bench", 64.5, 40.8, 94, 70);
       placeProp("hkdi_hedge_tree", 69.5, 40.8, 76, 100);
+      // Campus-life amenities along HKDI & IVE G/F foyers
+      placeProp("info_kiosk", 40.5, 32.5, 56, 86);
+      placeProp("info_kiosk", 88.5, 42.5, 56, 86);
+      placeProp("recycle_bin", 67.5, 33.5, 68, 56);
+      placeProp("recycle_bin", 102.5, 42.5, 68, 56);
+      placeProp("water_dispenser", 17.5, 11.5, 54, 74);
+      placeProp("water_dispenser", 101.5, 18.5, 54, 74);
+      placeProp("vending", 61.5, 20.5, 58, 78);
+      placeProp("vending", 96.5, 61.5, 58, 78);
+      placeProp("student_easel", 30.5, 50.5, 60, 80);
+      placeProp("student_easel", 51.5, 61.5, 60, 80);
+      placeProp("study_pod", 20.5, 60.5, 76, 72);
+      placeProp("study_pod", 55.5, 14.5, 76, 72);
+      placeProp("plant", 17.5, 27.5, 48, 62);
+      placeProp("plant", 61.5, 53.5, 48, 62);
       // Open-air ground courtyard trees & box-hedge planters (cols 74..79, clear of CloudStop at 76,40)
       for (const r of [8.0, 17.5, 29.0, 48.0, 58.0, 68.5]) {
         placeProp("plaza_tree", 76.8, r, 92, 102);
       }
       placeProp("hkdi_hedge_tree", 76.8, 13.0, 76, 100);
       placeProp("hkdi_hedge_tree", 76.8, 63.0, 76, 100);
-      // HK 3-color recycling benches in open courtyard
       placeProp("corridor_bench", 76.8, 23.5, 94, 70);
       placeProp("corridor_bench", 76.8, 53.0, 94, 70);
     } else if (sc.id === "route1") {
-      // Unified 1/F Podium & Elevated Bridges (112x78): every prop strictly anchored on walkable South Podium / SW Shopping Mall bridge / IVE foyer (ZERO in white # atrium void!)
+      // Unified 1/F Podium & Elevated Bridges (112x78): every prop strictly anchored on walkable podium/foyers (ZERO in # voids, ZERO decorative stairs!)
       placeProp("hkdi_footbridge_arch", 6.0, 56.0, 120, 120);
       placeProp("hkdi_campus_board", 39.5, 46.5, 56, 94);
       placeProp("corridor_bench", 42.5, 56.5, 90, 66);
       placeProp("corridor_bench", 88.5, 37.5, 90, 66);
+      placeProp("corridor_bench", 73.5, 45.5, 90, 66);
+      placeProp("corridor_bench", 96.5, 11.5, 90, 66);
+      placeProp("info_kiosk", 41.5, 42.5, 56, 86);
+      placeProp("info_kiosk", 94.5, 40.5, 56, 86);
+      placeProp("water_dispenser", 47.5, 19.5, 54, 74);
+      placeProp("water_dispenser", 32.5, 45.5, 54, 74);
+      placeProp("vending", 57.5, 42.5, 58, 78);
+      placeProp("vending", 95.5, 19.5, 58, 78);
+      placeProp("recycle_bin", 23.5, 13.5, 68, 56);
+      placeProp("recycle_bin", 65.5, 42.5, 68, 56);
+      placeProp("study_pod", 63.5, 19.5, 76, 72);
+      placeProp("study_pod", 82.5, 33.5, 76, 72);
+      placeProp("student_easel", 17.5, 27.5, 60, 80);
+      placeProp("student_easel", 20.5, 59.5, 60, 80);
+      placeProp("plant", 47.5, 10.5, 48, 62);
+      placeProp("plant", 31.5, 53.5, 48, 62);
+    } else if (sc.id === "floor_2f") {
+      // Unified 2/F North Podium, Link-Bridge & IVE LW2 (112x78)
+      placeProp("plaza_tree", 17.5, 5.5, 86, 96);
+      placeProp("plaza_tree", 49.5, 5.5, 86, 96);
+      placeProp("student_easel", 25.5, 5.5, 60, 80);
+      placeProp("corridor_bench", 33.5, 5.5, 90, 66);
+      placeProp("hkdi_sculpture", 48.5, 29.5, 86, 96);
+      placeProp("info_kiosk", 38.5, 28.5, 56, 86);
+      placeProp("study_pod", 24.5, 21.5, 76, 72);
+      placeProp("study_pod", 54.5, 22.5, 76, 72);
+      placeProp("water_dispenser", 10.5, 21.5, 54, 74);
+      placeProp("recycle_bin", 55.5, 42.5, 68, 56);
+      placeProp("student_easel", 25.5, 36.5, 60, 80);
+      placeProp("hkdi_digital_wall", 74.5, 31.5, 64, 88);
+      placeProp("corridor_bench", 82.5, 31.5, 90, 66);
+      placeProp("corridor_bench", 92.5, 15.5, 90, 66);
+      placeProp("vending", 92.5, 42.5, 58, 78);
+      placeProp("water_dispenser", 92.5, 23.5, 54, 74);
+      placeProp("info_kiosk", 96.5, 49.5, 56, 86);
+      placeProp("plant", 92.5, 56.5, 48, 62);
     } else if (sc.id === "forest") {
-      // Unified 7/F Tabletop corridor bench (112x78, clear of Tower C lift & lightwells)
+      // Unified 7/F Tabletop & IVE LW7 (112x78, clear of all enclosed Tower Cores & # lightwells)
       placeProp("corridor_bench", 56.5, 35.5, 94, 70);
+      placeProp("corridor_bench", 69.5, 31.5, 90, 66);
+      placeProp("corridor_bench", 95.5, 63.5, 90, 66);
+      placeProp("info_kiosk", 41.5, 35.5, 56, 86);
+      placeProp("info_kiosk", 85.5, 32.5, 56, 86);
+      placeProp("study_pod", 26.5, 11.5, 76, 72);
+      placeProp("study_pod", 49.5, 23.5, 76, 72);
+      placeProp("study_pod", 95.5, 15.5, 76, 72);
+      placeProp("student_easel", 13.5, 22.5, 60, 80);
+      placeProp("student_easel", 37.5, 16.5, 60, 80);
+      placeProp("water_dispenser", 29.5, 42.5, 54, 74);
+      placeProp("water_dispenser", 95.5, 31.5, 54, 74);
+      placeProp("recycle_bin", 13.5, 42.5, 68, 56);
+      placeProp("recycle_bin", 89.5, 42.5, 68, 56);
+      placeProp("vending", 60.5, 47.5, 58, 78);
+      placeProp("vending", 95.5, 55.5, 58, 78);
+      placeProp("sofa", 43.5, 48.5, 82, 62);
+      placeProp("plant", 33.5, 49.5, 48, 62);
+      placeProp("plant", 102.5, 36.5, 48, 62);
     } else if (sc.id === "ridge") {
-      // Unified 8/F Tabletop corridor bench (112x78, clear of Tower B south # lightwell, spawn 58,37 & cloudStop 63,37)
+      // Unified 8/F Tabletop & IVE LW8 HKIIT HQ (112x78, clear of enclosed Tower Cores, lightwells, spawn 58,37 & cloudStop 63,37)
       placeProp("corridor_bench", 68.5, 36.5, 94, 70);
+      placeProp("corridor_bench", 13.5, 33.5, 90, 66);
+      placeProp("corridor_bench", 98.5, 22.5, 90, 66);
+      placeProp("corridor_bench", 51.5, 60.5, 90, 66);
+      placeProp("info_kiosk", 52.5, 24.5, 56, 86);
+      placeProp("info_kiosk", 82.5, 37.5, 56, 86);
+      placeProp("study_pod", 60.5, 12.5, 76, 72);
+      placeProp("study_pod", 37.5, 16.5, 76, 72);
+      placeProp("study_pod", 98.5, 14.5, 76, 72);
+      placeProp("student_easel", 13.5, 24.5, 60, 80);
+      placeProp("student_easel", 13.5, 50.5, 60, 80);
+      placeProp("water_dispenser", 29.5, 42.5, 54, 74);
+      placeProp("water_dispenser", 98.5, 30.5, 54, 74);
+      placeProp("recycle_bin", 13.5, 42.5, 68, 56);
+      placeProp("recycle_bin", 89.5, 42.5, 68, 56);
+      placeProp("vending", 64.5, 50.5, 58, 78);
+      placeProp("vending", 97.5, 51.5, 58, 78);
+      placeProp("sofa", 33.5, 49.5, 82, 62);
+      placeProp("hkdi_digital_wall", 45.5, 42.5, 64, 88);
+      placeProp("plant", 64.5, 58.5, 48, 62);
+      placeProp("plant", 97.5, 59.5, 48, 62);
     } else if (sc.id === "sanctuary") {
-      // Unified 9/F Roof Garden trees & rooftop benches (112x78, strictly outside all 4 symmetric towers A9F/B940/C936/D938, skylight voids, LW998 & BBQ!)
+      // Unified 9/F Roof Garden trees, terraces, sculpture & amenities (112x78, strictly outside 4 towers, skylight voids, LW998 & BBQ!)
       for (const [c, r] of [[6.8, 12.0], [6.8, 22.0], [6.8, 52.0], [6.8, 63.0], [40.5, 8.0], [40.5, 54.0], [40.5, 65.0], [85.5, 52.0], [85.5, 62.0]]) {
         placeProp("plaza_tree", c, r, 88, 98);
       }
       placeProp("corridor_bench", 40.5, 29.5, 92, 68);
       placeProp("corridor_bench", 40.5, 59.5, 92, 68);
       placeProp("corridor_bench", 85.5, 44.0, 92, 68);
+      placeProp("hkdi_sculpture", 37.5, 5.5, 86, 96);
+      placeProp("student_easel", 29.5, 5.5, 60, 80);
+      placeProp("cafe_table", 53.5, 23.5, 72, 64);
+      placeProp("cafe_table", 20.5, 28.5, 72, 64);
+      placeProp("info_kiosk", 43.5, 27.5, 56, 86);
+      placeProp("info_kiosk", 90.5, 42.5, 56, 86);
+      placeProp("water_dispenser", 101.5, 8.5, 54, 74);
+      placeProp("recycle_bin", 72.5, 21.5, 68, 56);
+      placeProp("recycle_bin", 82.5, 42.5, 68, 56);
+      placeProp("vending", 66.5, 49.5, 58, 78);
+    } else if (sc.id === "harbor") {
+      // IVE 3/F (LW332 Cloud Innovation Centre corridor)
+      placeProp("info_kiosk", 38.5, 27.5, 54, 82);
+      placeProp("study_pod", 38.5, 11.5, 70, 66);
+      placeProp("water_dispenser", 38.5, 16.5, 50, 70);
+      placeProp("recycle_bin", 38.5, 22.5, 64, 52);
+      placeProp("vending", 38.5, 35.5, 54, 74);
+      placeProp("plant", 38.5, 40.5, 46, 58);
+    } else if (sc.id === "lw4" || sc.id === "lw5" || sc.id === "lw6" || sc.id === "lw6m") {
+      // IVE 4/F–6M/F corridors
+      placeProp("study_pod", 38.5, 11.5, 70, 66);
+      placeProp("water_dispenser", 38.5, 16.5, 50, 70);
+      placeProp("recycle_bin", 38.5, 22.5, 64, 52);
+      placeProp("info_kiosk", 38.5, 27.5, 54, 82);
+      placeProp("vending", 38.5, sc.id === "lw5" ? 37.5 : sc.id === "lw6" ? 39.5 : sc.id === "lw6m" ? 40.5 : 38.5, 54, 74);
+      placeProp("plant", sc.id === "lw5" ? 37.5 : 38.5, sc.id === "lw5" ? 42.5 : sc.id === "lw6" ? 44.5 : sc.id === "lw6m" ? 45.5 : 43.5, 46, 58);
+    } else if (sc.id === "floor_mf_b") {
+      placeProp("info_kiosk", 40.5, 11.5, 54, 82);
+      placeProp("water_dispenser", 35.5, 11.5, 50, 70);
+      placeProp("recycle_bin", 45.5, 11.5, 64, 52);
+      placeProp("plant", 37.5, 24.5, 46, 58);
+    } else if (sc.id === "floor_mf_cd") {
+      placeProp("info_kiosk", 27.5, 18.5, 54, 82);
+      placeProp("study_pod", 47.5, 18.5, 70, 66);
+      placeProp("water_dispenser", 22.5, 23.5, 50, 70);
+      placeProp("recycle_bin", 50.5, 27.5, 64, 52);
+      placeProp("corridor_bench", 22.5, 33.5, 86, 62);
+      placeProp("student_easel", 50.5, 37.5, 58, 76);
+    } else if (sc.id === "floor_mf_ive") {
+      placeProp("info_kiosk", 38.5, 21.5, 54, 82);
+      placeProp("water_dispenser", 38.5, 13.5, 50, 70);
+      placeProp("recycle_bin", 38.5, 34.5, 64, 52);
+      placeProp("vending", 38.5, 39.5, 54, 74);
+      placeProp("plant", 38.5, 44.5, 46, 58);
     }
   }
 
@@ -6060,15 +6318,17 @@ terraform init && terraform apply -auto-approve`;
     // 4. CloudStops & Roaming Wild CloudMon / Bosses
     drawMapEntities();
 
-    // 5. NPCs
+    // 5. NPCs (primary NPC always labeled; campus extra NPCs show clean floating name badge within 4 tiles)
     for (const npc of getActiveNpcs()) {
+      const distToPlayer = Math.hypot(npc.col - state.player.col, npc.row - state.player.row);
+      const showBadge = npc.isPrimary || distToPlayer <= 4.2;
       drawCharacter(
         npc.x,
         npc.y,
         npc.sprite,
         npc.dir,
         npc.moving ? npc.stepFrame : 0,
-        npc.name
+        showBadge ? npc.name : ""
       );
     }
 
@@ -6139,6 +6399,13 @@ terraform init && terraform apply -auto-approve`;
     mctx.fillStyle = "#fbbc05";
     for (const lm of (getScene().gcpLandmarks || [])) {
       mctx.fillRect(Math.round(lm.col * sx) - 1, Math.round(lm.row * sy) - 1, 3, 3);
+    }
+
+    // Collectible Campus Item Pickups (bright gold sparkles on minimap)
+    const sparkleOn = Math.floor(state.tick / 18) % 2 === 0;
+    mctx.fillStyle = sparkleOn ? "#fde047" : "#f59e0b";
+    for (const it of getActiveItemPickups(sc)) {
+      mctx.fillRect(Math.round(it.col * sx) - 1, Math.round(it.row * sy) - 1, 2, 2);
     }
 
     // Wild & Boss dots
@@ -6248,6 +6515,52 @@ terraform init && terraform apply -auto-approve`;
       ctx.fillStyle = "#e2e8f0";
       ctx.textAlign = "center";
       ctx.fillText(lbl, lx, ly + 22);
+      ctx.restore();
+    }
+
+    // Collectible Campus Supply Capsules (itemPickups)
+    const capsuleImg = getImg("./assets/campus-sprites/item_capsule.png");
+    const reduced = prefersReducedMotion();
+    for (const item of getActiveItemPickups()) {
+      const ix = item.col * TILE_SIZE + TILE_SIZE / 2;
+      const iy = item.row * TILE_SIZE + TILE_SIZE / 2;
+      const bob = reduced ? 0 : Math.sin(state.tick * 0.12 + item.col * 0.7 + item.row) * 3.2;
+
+      ctx.save();
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(ix, iy + 13, 12, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing cyan & gold aura ring
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(0.45 + pulse * 0.4).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ix, iy + 4, 14 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(ix, iy + 4, 10 + pulse * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (capsuleImg) {
+        const scRatio = Math.min(34 / capsuleImg.naturalWidth, 34 / capsuleImg.naturalHeight);
+        const dw = Math.max(18, Math.round(capsuleImg.naturalWidth * scRatio));
+        const dh = Math.max(18, Math.round(capsuleImg.naturalHeight * scRatio));
+        ctx.drawImage(capsuleImg, Math.round(ix - dw / 2), Math.round(iy - dh / 2 - 2 + bob), dw, dh);
+      } else {
+        ctx.fillStyle = "#0ea5e9";
+        ctx.beginPath();
+        ctx.arc(ix, iy - 1 + bob, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(ix, iy - 1 + bob, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -6425,6 +6738,25 @@ terraform init && terraform apply -auto-approve`;
           state.clickPath = path;
           state.clickTarget = { col: clickedStop.col, row: clickedStop.row };
           state.clickInteract = { type: "stop", ref: clickedStop };
+        }
+        return;
+      }
+
+      // 3a. Collectible Campus Item Pickup on clicked tile
+      const clickedPickup = getActiveItemPickups().find((it) => it.col === col && it.row === row);
+      if (clickedPickup) {
+        if (Math.abs(p.col - clickedPickup.col) + Math.abs(p.row - clickedPickup.row) <= 1) {
+          clearClickMove();
+          collectItemPickup(clickedPickup);
+          return;
+        }
+        const path =
+          findPath(p.col, p.row, clickedPickup.col, clickedPickup.row) ||
+          findPathToAdjacent(clickedPickup.col, clickedPickup.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedPickup.col, row: clickedPickup.row };
+          state.clickInteract = { type: "pickup", ref: clickedPickup };
         }
         return;
       }
