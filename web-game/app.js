@@ -23,6 +23,7 @@ import {
   SCENES,
   SCENE_ORDER,
   BADGE_SCENE_ORDER,
+  CAMPUS_LIFT_ROWS,
 } from "./scenes.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
@@ -977,7 +978,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   // Modal helpers
   function isAnyModalOpen() {
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -4908,6 +4909,7 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-connect");
         closeModal("modal-battle");
         closeModal("modal-dex");
+        closeModal("modal-lift");
         return;
       }
 
@@ -4958,9 +4960,76 @@ terraform init && terraform apply -auto-approve`;
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
     });
 
-    document.querySelectorAll(".zone-chip").forEach((chip) => {
+    document.querySelectorAll(".zone-chip[data-zone]").forEach((chip) => {
       chip.addEventListener("click", () => teleportToZone(chip.dataset.zone));
     });
+
+    function renderCampusLiftModal() {
+      const body = document.getElementById("lift-matrix-body");
+      if (!body) return;
+      body.innerHTML = CAMPUS_LIFT_ROWS.map((row) => {
+        if (row.span === "full") {
+          const isCur = state.currentScene === row.sceneId;
+          const badge = row.bridge
+            ? `<span class="lift-bridge-pill">🌉 Link-Bridge 天橋</span>`
+            : `<span class="lift-bridge-pill" style="opacity:0.75">Open Courtyard 無天橋</span>`;
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <button type="button" class="lift-btn lift-btn-full${isCur ? " is-current" : ""}" data-lift-scene="${escapeHtml(row.sceneId)}">
+              <span>${escapeHtml(row.label)}</span>${badge}
+            </button>
+          </div>`;
+        }
+        if (row.span === "hkdi") {
+          const isCur = state.currentScene === row.sceneId;
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <button type="button" class="lift-btn lift-btn-hkdi${isCur ? " is-current" : ""}" data-lift-scene="${escapeHtml(row.sceneId)}">
+              <span>${escapeHtml(row.label)}</span><span class="lift-bridge-pill">HKDI Only</span>
+            </button>
+            <div class="lift-void-cell">IVE ends 9/F</div>
+          </div>`;
+        }
+        if (row.span === "ive_only") {
+          const isCur = state.currentScene === row.sceneId;
+          return `<div class="lift-row">
+            <div class="lift-floor-tag">${escapeHtml(row.floor)}</div>
+            <div class="lift-void-cell lift-void-hkdi">HKDI 4 Table Legs (No 6M/F)</div>
+            <button type="button" class="lift-btn lift-btn-ive lift-btn-lw${isCur ? " is-current" : ""}" data-lift-scene="${escapeHtml(row.sceneId)}">LW6M</button>
+          </div>`;
+        }
+        const cols = ["A", "B", "C", "D", "LW"].map((k) => {
+          const sid = row.cells[k];
+          const sc = SCENES[sid];
+          const isCur = state.currentScene === sid;
+          const cls = `lift-btn-${k.toLowerCase()}`;
+          return `<button type="button" class="lift-btn ${cls}${isCur ? " is-current" : ""}" data-lift-scene="${escapeHtml(sid)}" title="${escapeHtml(sc ? sc.name : sid)}">${escapeHtml(sc ? sc.floorCode : sid)}</button>`;
+        }).join("");
+        return `<div class="lift-row"><div class="lift-floor-tag">${escapeHtml(row.floor)}</div>${cols}</div>`;
+      }).join("");
+
+      body.querySelectorAll("[data-lift-scene]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.dataset.liftScene;
+          if (sid && SCENES[sid]) {
+            closeModal("modal-lift");
+            switchScene(sid);
+          }
+        });
+      });
+    }
+
+    const btnOpenLift = document.getElementById("btn-open-lift");
+    if (btnOpenLift) {
+      btnOpenLift.addEventListener("click", () => {
+        renderCampusLiftModal();
+        openModal("modal-lift");
+      });
+    }
+    const btnCloseLift = document.getElementById("btn-close-lift");
+    if (btnCloseLift) {
+      btnCloseLift.addEventListener("click", () => closeModal("modal-lift"));
+    }
 
     document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
       btn.addEventListener("click", () => tryStep(btn.dataset.dir));

@@ -142,27 +142,18 @@
 
       <!-- Floating Zone Quick-Travel & Legend -->
       <aside class="overworld-overlay-top">
-        <div class="zone-pills" id="zone-quick-bar" aria-label="HKDI & IVE (LWL) Floors & Towers">
+        <div class="zone-pills" id="zone-quick-bar" aria-label="HKDI & IVE (LWL) Floors & Campus Lift">
           <button class="zone-chip active" data-zone="G/F Plaza · 地下廣場" type="button">
             <img class="zone-chip-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />G/F · 地下
           </button>
           <button class="zone-chip" data-zone="1/F Podium · 一樓平台" type="button">
             <img class="zone-chip-icon" src="./assets/gcp-icons/run.svg" alt="" />1/F · 一樓
           </button>
-          <button class="zone-chip" data-zone="3–6/F Tower A · A座塔樓" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/pubsub.svg" alt="" />3–6A
+          <button class="zone-chip" data-zone="2/F Podium · 二樓平台" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/pubsub.svg" alt="" />2/F · 二樓
           </button>
-          <button class="zone-chip" data-zone="3–6/F Tower B · B座塔樓" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/vpc.svg" alt="" />3–6B
-          </button>
-          <button class="zone-chip" data-zone="3–6/F Tower C · C座塔樓" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/artifactregistry.svg" alt="" />3–6C
-          </button>
-          <button class="zone-chip" data-zone="3–6/F Tower D · D座塔樓" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/secretmanager.svg" alt="" />3–6D
-          </button>
-          <button class="zone-chip" data-zone="3–6M/F IVE LWL · 李惠利三至六樓" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/storage.svg" alt="" />3–6M LW
+          <button class="zone-chip zone-chip-lift" id="btn-open-lift" type="button" title="Open HKDI & IVE (LWL) Tower × Floor Lift Directory (28 Floors)">
+            🛗 Campus Lift · 升降機 (3A–6D · LW)
           </button>
           <button class="zone-chip" data-zone="7/F Tabletop · 七樓空中平台" type="button">
             <img class="zone-chip-icon" src="./assets/gcp-icons/iam.svg" alt="" />7/F · LRC
@@ -170,8 +161,8 @@
           <button class="zone-chip" data-zone="8/F Tabletop · 八樓空中平台" type="button">
             <img class="zone-chip-icon" src="./assets/gcp-icons/gke.svg" alt="" />8/F · MIT
           </button>
-          <button class="zone-chip" data-zone="9–10/F Roof · 天台球場" type="button">
-            <img class="zone-chip-icon" src="./assets/gcp-icons/gemma.svg" alt="" />9–10/F · 天台
+          <button class="zone-chip" data-zone="9/F Roof · 九樓天台球場" type="button">
+            <img class="zone-chip-icon" src="./assets/gcp-icons/gemma.svg" alt="" />9/F · 天台
           </button>
         </div>
       </aside>
@@ -449,6 +440,28 @@
           </div>
         </section>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HKDI & IVE (LWL) Campus Lift (Table Cross-Section Tower × Floor Directory) -->
+  <div id="modal-lift" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lift-modal-title">
+    <div class="modal-card lift-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="lift-modal-title">🛗 HKDI &amp; IVE (LWL) Campus Lift · 校園升降機</h2>
+          <p class="modal-sub">True 1-floor-per-map "Table" architecture — 7–9/F Floating Tabletop · 3–6/F 4 Separate HKDI Legs + IVE Wing · G/F–2/F Podium</p>
+        </div>
+        <button id="btn-close-lift" class="btn-close" data-close="modal-lift" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="lift-matrix-header">
+        <span class="lift-col-floor">Floor</span>
+        <span class="lift-col-tower lift-col-a">Tower A · A座</span>
+        <span class="lift-col-tower lift-col-b">Tower B · B座</span>
+        <span class="lift-col-tower lift-col-c">Tower C · C座</span>
+        <span class="lift-col-tower lift-col-d">Tower D · D座</span>
+        <span class="lift-col-tower lift-col-lw">IVE (LWL) · 李惠利</span>
+      </div>
+      <div id="lift-matrix-body" class="lift-matrix-body"></div>
     </div>
   </div>
 

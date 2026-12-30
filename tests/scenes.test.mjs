@@ -32,8 +32,8 @@ function reachableFrom(sc, startCol, startRow) {
   return seen;
 }
 
-test("all 10 HKDI & IVE (LWL) campus scenes (incl. 3-6A/B/C/D & LW) have valid 50x38 grids and full BFS reachability", () => {
-  assert.equal(SCENE_ORDER.length, 10);
+test("all 28 HKDI & IVE (LWL) single-floor scenes have valid 50x38 grids, full BFS reachability, and ZERO gates/walkables touching # air", () => {
+  assert.equal(SCENE_ORDER.length, 28);
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(sc, `Missing scene ${sid}`);
@@ -44,6 +44,27 @@ test("all 10 HKDI & IVE (LWL) campus scenes (incl. 3-6A/B/C/D & LW) have valid 5
     assert.ok(isWalkable(sc, sc.spawn.col, sc.spawn.row), `${sid}: spawn must be walkable`);
     const seen = reachableFrom(sc, sc.spawn.col, sc.spawn.row);
     assert.ok(seen.size >= 250, `${sid}: expected >=250 walkable tiles reachable, got ${seen.size}`);
+
+    // Strictly verify NO Lift/Escalator gate tile sits adjacent to outer empty # air on upper floors
+    for (const gate of sc.gates || []) {
+      let anyReachable = false;
+      for (let r = gate.row; r < gate.row + gate.h; r++) {
+        for (let c = gate.col; c < gate.col + gate.w; c++) {
+          if (seen.has(`${c},${r}`)) anyReachable = true;
+          assert.ok(
+            r >= 2 && r <= SCENE_ROWS - 3 && c >= 2 && c <= SCENE_COLS - 3,
+            `${sid}: gate '${gate.label}' tile (${c},${r}) sits on outer perimeter in air!`
+          );
+        }
+      }
+      assert.ok(anyReachable, `${sid}: gate '${gate.label}' is unreachable from spawn`);
+      const targetSc = SCENES[gate.targetScene];
+      assert.ok(targetSc, `${sid}: unknown targetScene ${gate.targetScene}`);
+      assert.ok(
+        isWalkable(targetSc, gate.targetCol, gate.targetRow),
+        `${sid} -> ${gate.targetScene}: target (${gate.targetCol},${gate.targetRow}) is blocked!`
+      );
+    }
 
     // Verify CloudStop, NPC, and all landmarks are reachable
     assert.ok(
@@ -58,23 +79,6 @@ test("all 10 HKDI & IVE (LWL) campus scenes (incl. 3-6A/B/C/D & LW) have valid 5
       assert.ok(
         seen.has(`${lm.col},${lm.row}`),
         `${sid}: landmark ${lm.id} (${lm.col},${lm.row}) unreachable`
-      );
-    }
-
-    // Verify every gate tile is reachable AND its destination tile is walkable in target scene
-    for (const gate of sc.gates || []) {
-      let anyReachable = false;
-      for (let r = gate.row; r < gate.row + gate.h; r++) {
-        for (let c = gate.col; c < gate.col + gate.w; c++) {
-          if (seen.has(`${c},${r}`)) anyReachable = true;
-        }
-      }
-      assert.ok(anyReachable, `${sid}: gate '${gate.label}' is unreachable from spawn`);
-      const targetSc = SCENES[gate.targetScene];
-      assert.ok(targetSc, `${sid}: unknown targetScene ${gate.targetScene}`);
-      assert.ok(
-        isWalkable(targetSc, gate.targetCol, gate.targetRow),
-        `${sid} -> ${gate.targetScene}: target (${gate.targetCol},${gate.targetRow}) is blocked!`
       );
     }
   }
