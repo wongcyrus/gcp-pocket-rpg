@@ -1286,4 +1286,175 @@ test("real-photo HKDI <-> IVE skybridge & canyon metadata (sc.skybridges[], sc.c
   const lw7Tables = sc7.props.filter((p) => p.name === "cafe_table" && p.col >= 80 && p.col <= 93 && p.row >= 36 && p.row <= 44);
   assert.ok(lw7Tables.length >= 4, `7/F LW open-air terrace must include >= 4 round white cafe_tables, got ${lw7Tables.length}`);
   assert.ok(SCENES.sanctuary.gates.some((g) => g.gateType === "stairs" && g.targetScene === "ridge"), "9/F sanctuary must have LW outdoor stairs down to 8/F");
+
+  // Consistent Far-East IVE Lift Lobby Stairwell regression check across ALL 12 LW floors (G/F <-> M/F <-> 1/F <-> 2/F <-> LW3..LW6M <-> 7/F <-> 8/F <-> 9/F)
+  const lwStack = [
+    "cloudstarter", "floor_mf_ive", "route1", "floor_2f",
+    "harbor", "lw4", "lw5", "lw6", "lw6m",
+    "forest", "ridge", "sanctuary",
+  ];
+  for (let i = 0; i < lwStack.length; i++) {
+    const sid = lwStack[i];
+    const sc = SCENES[sid];
+    const lwLift = sc.gates.find((g) => g.gateType === "lift" && g.shaft === "LW");
+    assert.ok(lwLift, `${sid}: missing LW lift`);
+    const lwStairs = sc.gates.filter((g) => g.gateType === "stairs" && g.lwStair);
+    const expectedCount = (i > 0 ? 1 : 0) + (i < lwStack.length - 1 ? 1 : 0);
+    assert.equal(lwStairs.length, expectedCount, `${sid}: expected ${expectedCount} far-east LW stair gate(s), got ${lwStairs.length}`);
+
+    for (const st of lwStairs) {
+      assert.ok(
+        st.col >= lwLift.col + lwLift.w + 3,
+        `${sid}: LW stair '${st.label}' at col ${st.col} must sit on the FAR-EAST wall east of IVE Lift (col ${lwLift.col})`
+      );
+      // Must hug the east outer wall of the IVE Lift Lobby (solid '=' directly east of st.col + st.w!)
+      for (let r = st.row; r < st.row + st.h; r++) {
+        assert.equal(
+          sc.grid[r]?.[st.col + st.w],
+          "=",
+          `${sid}: LW stair '${st.label}' at (${st.col},${st.row}) must hug the east wall '=' at (${st.col + st.w},${r})`
+        );
+      }
+      // Zero prop / vending machine overlap or adjacency with the far-east stairwell
+      for (const p of sc.props || []) {
+        const overlapsOrAdj =
+          p.col >= st.col - 1 && p.col <= st.col + st.w && p.row >= st.row - 1 && p.row <= st.row + st.h;
+        assert.equal(
+          overlapsOrAdj,
+          false,
+          `${sid}: prop '${p.name}' at (${p.col},${p.row}) collides/adjoins far-east LW stair '${st.label}'!`
+        );
+      }
+    }
+
+    if (i < lwStack.length - 1) {
+      const upTarget = lwStack[i + 1];
+      const upGate = lwStairs.find((g) => g.targetScene === upTarget);
+      assert.ok(upGate, `${sid}: missing far-east LW stair UP to ${upTarget}`);
+      assert.ok(isWalkable(SCENES[upTarget], upGate.targetCol, upGate.targetRow), `${sid} -> ${upTarget}: UP stair landing blocked`);
+    }
+    if (i > 0) {
+      const downTarget = lwStack[i - 1];
+      const downGate = lwStairs.find((g) => g.targetScene === downTarget);
+      assert.ok(downGate, `${sid}: missing far-east LW stair DOWN to ${downTarget}`);
+      assert.ok(isWalkable(SCENES[downTarget], downGate.targetCol, downGate.targetRow), `${sid} -> ${downTarget}: DOWN stair landing blocked`);
+      if (i < lwStack.length - 1) {
+        const upGate = lwStairs.find((g) => g.targetScene === lwStack[i + 1]);
+        assert.ok(upGate.row < downGate.row, `${sid}: LW UP stair (row ${upGate.row}) must sit north/above DOWN stair (row ${downGate.row})`);
+      }
+    }
+  }
+});
+
+test("zero fake dead-end wall-gap tunnels & zero indoor 1-tile slivers across all 36 scenes", () => {
+  const SOLID = new Set(["=", "#", "W", "T", "P", "N"]);
+  const isWall = (ch) => !ch || SOLID.has(ch);
+  const violations = [];
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const g = sc.grid;
+    const rows = sc.rows;
+    const cols = sc.cols;
+
+    const insideRoom = new Set();
+    const featureTiles = new Set();
+    for (const rm of sc.rooms || []) {
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        for (let c = rm.col; c < rm.col + rm.wCols; c++) insideRoom.add(`${c},${r}`);
+      }
+      const c1 = rm.col - 1, c2 = rm.col + rm.wCols;
+      const r1 = rm.row - 1, r2 = rm.row + rm.hRows;
+      for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+        if (!isWall(g[r1]?.[c])) { featureTiles.add(`${c},${r1}`); featureTiles.add(`${c},${r1 - 1}`); }
+        if (!isWall(g[r2]?.[c])) { featureTiles.add(`${c},${r2}`); featureTiles.add(`${c},${r2 + 1}`); }
+      }
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        if (!isWall(g[r]?.[c1])) { featureTiles.add(`${c1},${r}`); featureTiles.add(`${c1 - 1},${r}`); }
+        if (!isWall(g[r]?.[c2])) { featureTiles.add(`${c2},${r}`); featureTiles.add(`${c2 + 1},${r}`); }
+      }
+    }
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row - 1; r <= gt.row + gt.h; r++) {
+        for (let c = gt.col - 1; c <= gt.col + gt.w; c++) featureTiles.add(`${c},${r}`);
+      }
+    }
+    for (const lm of sc.gcpLandmarks || []) featureTiles.add(`${lm.col},${lm.row}`);
+    if (sc.cloudStop) featureTiles.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const p of sc.props || []) featureTiles.add(`${p.col},${p.row}`);
+    for (const it of sc.itemPickups || []) featureTiles.add(`${it.col},${it.row}`);
+
+    const isCorr = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !isWall(g[r][c]) && !insideRoom.has(`${c},${r}`);
+
+    // 1. Zero non-functional 1-tile or 2-tile wide dead-end wall-gap tunnels (>= 4 tiles deep, walled on both sides & closed at one end)
+    for (const h of [1, 2]) {
+      for (let r = 1; r <= rows - 1 - h; r++) {
+        let c = 1;
+        while (c < cols - 1) {
+          const ok = (col) => {
+            if (!isWall(g[r - 1][col]) || !isWall(g[r + h][col])) return false;
+            for (let dr = 0; dr < h; dr++) if (!isCorr(col, r + dr)) return false;
+            return true;
+          };
+          if (!ok(c)) { c++; continue; }
+          let cEnd = c;
+          while (cEnd + 1 < cols - 1 && ok(cEnd + 1)) cEnd++;
+          if (cEnd - c + 1 >= 4) {
+            let leftClosed = true, rightClosed = true;
+            for (let dr = 0; dr < h; dr++) {
+              if (!isWall(g[r + dr][c - 1])) leftClosed = false;
+              if (!isWall(g[r + dr][cEnd + 1])) rightClosed = false;
+            }
+            let feats = 0;
+            for (let cc = c; cc <= cEnd; cc++) {
+              for (let dr = 0; dr < h; dr++) if (featureTiles.has(`${cc},${r + dr}`)) feats++;
+            }
+            const isIndoor = g[r][c] === ":";
+            if (feats === 0 && (leftClosed || rightClosed || (h === 1 && isIndoor))) {
+              violations.push(`${sid}: H${h} r=${r}${h === 2 ? ".." + (r + 1) : ""} c=${c}..${cEnd} (len=${cEnd - c + 1})`);
+            }
+          }
+          c = cEnd + 1;
+        }
+      }
+    }
+
+    for (const w of [1, 2]) {
+      for (let c = 1; c <= cols - 1 - w; c++) {
+        let r = 1;
+        while (r < rows - 1) {
+          const ok = (row) => {
+            if (!isWall(g[row][c - 1]) || !isWall(g[row][c + w])) return false;
+            for (let dc = 0; dc < w; dc++) if (!isCorr(c + dc, row)) return false;
+            return true;
+          };
+          if (!ok(r)) { r++; continue; }
+          let rEnd = r;
+          while (rEnd + 1 < rows - 1 && ok(rEnd + 1)) rEnd++;
+          if (rEnd - r + 1 >= 4) {
+            let topClosed = true, botClosed = true;
+            for (let dc = 0; dc < w; dc++) {
+              if (!isWall(g[r - 1][c + dc])) topClosed = false;
+              if (!isWall(g[rEnd + 1][c + dc])) botClosed = false;
+            }
+            let feats = 0;
+            for (let rr = r; rr <= rEnd; rr++) {
+              for (let dc = 0; dc < w; dc++) if (featureTiles.has(`${c + dc},${rr}`)) feats++;
+            }
+            const isIndoor = g[r][c] === ":";
+            if (feats === 0 && (topClosed || botClosed || (w === 1 && isIndoor))) {
+              violations.push(`${sid}: V${w} c=${c}${w === 2 ? ".." + (c + 1) : ""} r=${r}..${rEnd} (len=${rEnd - r + 1})`);
+            }
+          }
+          r = rEnd + 1;
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    `Found ${violations.length} fake dead-end wall-gap tunnel(s) / indoor 1-tile sliver(s):\n${violations.join("\n")}`
+  );
 });

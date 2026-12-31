@@ -8011,8 +8011,15 @@ terraform init && terraform apply -auto-approve`;
       } else if (isCourtyard) {
         drawCourtyardPortal(gx, gy, gw, gh, gate.col > scCols / 2);
       } else if (isStairs) {
-        if (gate.col >= 90 && (sc.id === "forest" || sc.id === "ridge" || sc.id === "sanctuary")) {
-          drawOutdoorSteelStairs(gx, gy, gw, gh, /▲|up|8\/F|9\/F/i.test(gate.label || "") && !/▼/i.test(gate.label || ""));
+        const iveSplitCol = sc.building === "BOTH" ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : 0;
+        const isIveStairs =
+          Boolean(gate.lwStair) ||
+          sc.building === "IVE" ||
+          (sc.building === "BOTH" && gate.col >= iveSplitCol) ||
+          /LW|IVE/i.test(gate.label || "");
+        if (isIveStairs) {
+          const isGoingUp = !/▼|down/i.test(gate.label || "") && /▲|up/i.test(gate.label || "");
+          drawOutdoorSteelStairs(gx, gy, gw, gh, isGoingUp);
         } else {
           drawCampusProp(
             "hkdi_podium_stairs",
