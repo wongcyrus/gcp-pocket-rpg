@@ -6233,29 +6233,127 @@ terraform init && terraform apply -auto-approve`;
     return true;
   }
 
+  const UPPER_FLOOR_DEPTH_VEIL = {
+    route1: 0.34,
+    floor_2f: 0.44,
+    forest: 0.56,
+    ridge: 0.60,
+    sanctuary: 0.64,
+  };
+
+  function isUnifiedUpperFloor(sc) {
+    if (!sc || sc.id === "cloudstarter" || !SCENES.cloudstarter) return false;
+    return (
+      getSceneCols(sc) === getSceneCols(SCENES.cloudstarter) &&
+      getSceneRows(sc) === getSceneRows(SCENES.cloudstarter)
+    );
+  }
+
   function drawCampusTile(ch, c, r, sc) {
     const dx = c * TILE_SIZE;
     const dy = r * TILE_SIZE;
     const S = TILE_SIZE;
 
     if (ch === "#") {
-      // Coldefy "Floating White Sheet" atrium void with white diagonal steel diagrid (斜交鋼桁架)
-      if (drawCampusTileImg("diagrid_sky", dx, dy, c, r)) {
-        return;
+      // Open-air void / courtyard drop-off (ZERO noisy blue-and-white XXXXX net!)
+      // On unified upper floors (1/F, 2/F, 7/F, 8/F, 9/F), render the REAL G/F (cloudstarter)
+      // courtyard, lawns, boulevard & building roofs directly underneath with altitude depth dimming!
+      const gfScene = SCENES.cloudstarter;
+      const showRealGf = isUnifiedUpperFloor(sc);
+      const gfCh = showRealGf && gfScene.grid[r] ? gfScene.grid[r][c] : null;
+
+      if (showRealGf && gfCh && gfCh !== "#") {
+        if (gfCh === "=") {
+          ctx.fillStyle = "#526074";
+          ctx.fillRect(dx, dy, S, S);
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(dx + 2, dy + 2, S - 4, S - 6);
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(dx, dy + S - 4, S, 4);
+        } else if (gfCh === "t") {
+          if (!drawCampusTileImg("floor_lawn", dx, dy, c, r)) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? "#4ade80" : "#34d399";
+            ctx.fillRect(dx, dy, S, S);
+          }
+        } else if (gfCh === ".") {
+          if (!drawCampusTileImg("floor_plaza", dx, dy, c, r)) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? "#cbd5e1" : "#c1cede";
+            ctx.fillRect(dx, dy, S, S);
+          }
+        } else if (gfCh === ":" || gfCh === "G" || gfCh === "E" || gfCh === "P") {
+          if (!drawCampusTileImg("floor_corridor", dx, dy, c, r)) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? "#e2e8f0" : "#dbe3ed";
+            ctx.fillRect(dx, dy, S, S);
+          }
+        } else if (CAMPUS_TOWER_STYLES[gfCh]) {
+          // Muted rooftop / skylight deck of the G/F room directly below
+          const st = CAMPUS_TOWER_STYLES[gfCh];
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(dx, dy, S, S);
+          ctx.save();
+          ctx.fillStyle = st.fill;
+          ctx.globalAlpha = 0.24;
+          ctx.fillRect(dx, dy, S, S);
+          ctx.restore();
+          ctx.strokeStyle = "rgba(51, 65, 85, 0.22)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+        } else {
+          ctx.fillStyle = "#cbd5e1";
+          ctx.fillRect(dx, dy, S, S);
+        }
+        // Cool altitude atmospheric depth veil so upper walkable slab pops cleanly above G/F
+        const veil = UPPER_FLOOR_DEPTH_VEIL[sc.id] ?? 0.48;
+        ctx.fillStyle = `rgba(15, 23, 42, ${veil.toFixed(2)})`;
+        ctx.fillRect(dx, dy, S, S);
+      } else {
+        // Calm recessed architectural slate courtyard backdrop for outer margins & independent towers
+        ctx.fillStyle = (c + r) % 2 === 0 ? "#2e3b4e" : "#293547";
+        ctx.fillRect(dx, dy, S, S);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.07)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
       }
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(dx, dy, S, S);
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + S, dy + S);
-      ctx.moveTo(dx + S, dy);
-      ctx.lineTo(dx, dy + S);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(dx + 0.5, dy + 0.5, S - 1, S - 1);
+
+      // Crisp 2.5D architectural drop shadows cast from the elevated upper floor slab onto the courtyard below
+      const isSlab = (rr, cc) => Boolean(sc.grid[rr] && sc.grid[rr][cc] && sc.grid[rr][cc] !== "#");
+      const upSlab = isSlab(r - 1, c);
+      const dnSlab = isSlab(r + 1, c);
+      const ltSlab = isSlab(r, c - 1);
+      const rtSlab = isSlab(r, c + 1);
+
+      if (upSlab) {
+        const g = ctx.createLinearGradient(dx, dy, dx, dy + 18);
+        g.addColorStop(0, "rgba(2, 6, 23, 0.62)");
+        g.addColorStop(1, "rgba(2, 6, 23, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(dx, dy, S, 18);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, dy, S, 3);
+      }
+      if (ltSlab) {
+        const g = ctx.createLinearGradient(dx, dy, dx + 13, dy);
+        g.addColorStop(0, "rgba(2, 6, 23, 0.46)");
+        g.addColorStop(1, "rgba(2, 6, 23, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(dx, dy, 13, S);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, dy, 2.5, S);
+      }
+      if (rtSlab) {
+        const g = ctx.createLinearGradient(dx + S, dy, dx + S - 9, dy);
+        g.addColorStop(0, "rgba(2, 6, 23, 0.30)");
+        g.addColorStop(1, "rgba(2, 6, 23, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(dx + S - 9, dy, 9, S);
+      }
+      if (dnSlab) {
+        const g = ctx.createLinearGradient(dx, dy + S, dx, dy + S - 8);
+        g.addColorStop(0, "rgba(2, 6, 23, 0.28)");
+        g.addColorStop(1, "rgba(2, 6, 23, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(dx, dy + S - 8, S, 8);
+      }
       return;
     }
 
@@ -7536,6 +7634,40 @@ terraform init && terraform apply -auto-approve`;
     ctx.restore();
   }
 
+  // Depth-recessed preview of real G/F courtyard trees & sculptures visible through open-air "#" voids on upper floors
+  const GF_BELOW_PROP_NAMES = new Set(["plaza_tree", "hkdi_sculpture", "mtr_exit_a2", "corridor_bench"]);
+
+  function drawGfCourtyardDetailsBelow(sc, startCol, endCol, startRow, endRow) {
+    if (!isUnifiedUpperFloor(sc)) return;
+    const gfScene = SCENES.cloudstarter;
+    if (!gfScene || !Array.isArray(gfScene.props)) return;
+    const voids = Array.isArray(sc.doubleHeightVoids) ? sc.doubleHeightVoids : [];
+    const alpha = sc.id === "route1" ? 0.62 : sc.id === "floor_2f" ? 0.48 : 0.34;
+    const scale = sc.id === "route1" ? 0.84 : sc.id === "floor_2f" ? 0.76 : 0.66;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const p of gfScene.props) {
+      if (!p || !GF_BELOW_PROP_NAMES.has(p.name)) continue;
+      if (p.col < startCol - 1 || p.col > endCol + 1 || p.row < startRow - 1 || p.row > endRow + 1) continue;
+      if (!sc.grid[p.row] || sc.grid[p.row][p.col] !== "#") continue;
+      // Skip LW 8/F's carved double-height void (which looks down at LW 7/F terrace instead of G/F)
+      if (voids.some((v) => p.col >= v.x0 && p.col <= v.x1 && p.row >= v.y0 && p.row <= v.y1)) continue;
+      const cx = (p.col + 0.5) * TILE_SIZE;
+      const cy = (p.row + 0.5) * TILE_SIZE;
+      drawCampusProp(
+        p.name,
+        cx,
+        cy,
+        Math.round((p.maxW || 64) * scale),
+        Math.round((p.maxH || 72) * scale),
+        true,
+        Boolean(p.flipX)
+      );
+    }
+    ctx.restore();
+  }
+
   function drawWorld() {
     const W = canvas.width;
     const H = canvas.height;
@@ -7573,8 +7705,40 @@ terraform init && terraform apply -auto-approve`;
           ctx.fillStyle = grad;
           ctx.fillRect(sx, sy, TILE_SIZE, 10);
         }
+        // Crisp brushed-steel safety parapet trim along open-air floor slab edges overlooking "#" void
+        if (ch !== "#" && ch !== "=" && ch !== "K") {
+          const sx = c * TILE_SIZE;
+          const sy = r * TILE_SIZE;
+          if (r > 0 && sc.grid[r - 1][c] === "#") {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(sx, sy, TILE_SIZE, 4);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+          }
+          if (r < scRows - 1 && sc.grid[r + 1][c] === "#") {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(sx, sy + TILE_SIZE - 4, TILE_SIZE, 4);
+            ctx.fillStyle = "#cbd5e1";
+            ctx.fillRect(sx, sy + TILE_SIZE - 2, TILE_SIZE, 1.5);
+          }
+          if (c > 0 && sc.grid[r][c - 1] === "#") {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(sx, sy, 4, TILE_SIZE);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.fillRect(sx, sy, 1.5, TILE_SIZE);
+          }
+          if (c < scCols - 1 && sc.grid[r][c + 1] === "#") {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(sx + TILE_SIZE - 4, sy, 4, TILE_SIZE);
+            ctx.fillStyle = "#cbd5e1";
+            ctx.fillRect(sx + TILE_SIZE - 2, sy, 1.5, TILE_SIZE);
+          }
+        }
       }
     }
+
+    // 1.25 Real G/F courtyard trees & sculptures visible through open-air "#" voids on unified upper floors
+    drawGfCourtyardDetailsBelow(sc, startCol, endCol, startRow, endRow);
 
     // 1.5 Real-Photo HKDI ↔ IVE Stacked Skybridges, Canyon Facades, LW 7/F Open Terrace & LW 8/F Double-Height Void
     drawCampusCanyonAndSkybridges(sc);
