@@ -900,7 +900,7 @@ function build2ABLW2() {
     { col: 14, row: 20, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "west", targetScene: "f3_a", targetCol: 25, targetRow: 24, label: SHAFT_LIFT_LABELS.A },
     { col: 60, row: 20, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "east", targetScene: "f3_b", targetCol: 50, targetRow: 28, label: SHAFT_LIFT_LABELS.B },
     // Real SE staircase down to 1/F C110 (aligned with source ↓ 1/F stairs east of C213)
-    { col: 56, row: 46, w: 3, h: 2, gateType: "stairs", targetScene: "route1", targetCol: 65, targetRow: 42, label: "▼ STAIRS · 1/F C110" },
+    { col: 56, row: 46, w: 3, h: 2, gateType: "stairs", indoorStair: true, targetScene: "route1", targetCol: 65, targetRow: 42, label: "▼ STAIRS · 1/F C110" },
     { col: 99, row: 40, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 41, targetRow: 31, label: SHAFT_LIFT_LABELS.LW },
     // Far-East IVE Lift Lobby Stairwell (UP LW3, DOWN 1/F)
     { col: 107, row: 41, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "harbor", targetCol: 45, targetRow: 31, label: "▲ STAIRS · LW3 三樓" },
@@ -1573,7 +1573,7 @@ function buildCampus7F() {
   const gates = [
     { col: 36, row: 35, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 17, targetRow: 36, label: "↙ 天梯(2段) · 1/F 天橋" },
     // Real HKDI Tower C internal open staircase (7/F <-> 8/F right beside green 'C' core!)
-    { col: 52, row: 42, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 49, targetRow: 42, label: "▲ STAIRS · 8/F C座平台" },
+    { col: 52, row: 42, w: 2, h: 2, gateType: "stairs", indoorStair: true, targetScene: "ridge", targetCol: 49, targetRow: 42, label: "▲ STAIRS · 8/F C座平台" },
     // Consistent Far-East IVE Lift Lobby Stairwell (UP LW 8/F, DOWN LW6M)
     { col: 106, row: 36, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "ridge", targetCol: 105, targetRow: 43, label: "▲ STAIRS · LW 8/F 黃牆露台" },
     { col: 106, row: 40, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "lw6m", targetCol: 45, targetRow: 36, label: "▼ STAIRS · LW6M 六樓閣樓" },
@@ -1725,7 +1725,7 @@ function buildCampus8F() {
     { col: 107, row: 41, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "sanctuary", targetCol: 106, targetRow: 44, label: "▲ STAIRS · LW 9/F 天台球場" },
     { col: 107, row: 44, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "forest", targetCol: 105, targetRow: 38, label: "▼ STAIRS · LW 7/F 露天平台" },
     // Real HKDI Tower C internal open staircase down to 7/F (directly beside green 'C' wall & twin vending bank!)
-    { col: 50, row: 42, w: 2, h: 2, gateType: "stairs", targetScene: "forest", targetCol: 50, targetRow: 42, label: "▼ STAIRS · 7/F C座平台" },
+    { col: 50, row: 42, w: 2, h: 2, gateType: "stairs", indoorStair: true, targetScene: "forest", targetCol: 50, targetRow: 42, label: "▼ STAIRS · 7/F C座平台" },
     // 5 Single Directional Lifts (2x2 each) — ALL embedded inside enclosed Tower A/B/C/D/LW cores!
     { col: 18, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "sanctuary", targetCol: 14, targetRow: 26, label: SHAFT_LIFT_LABELS.A },
     { col: 60, row: 21, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 61, targetRow: 25, label: SHAFT_LIFT_LABELS.B },

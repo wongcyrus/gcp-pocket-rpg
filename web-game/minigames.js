@@ -582,7 +582,8 @@ export function createMiniGamesManager({
     const els = getModalElements();
     if (!els.modal || !els.hubView || !els.playView) return;
 
-    els.title.textContent = `${gameMeta.icon} ${activeStationLabel || gameMeta.title}`;
+    const rawTitle = activeStationLabel || gameMeta.title;
+    els.title.textContent = rawTitle.startsWith(gameMeta.icon) ? rawTitle : `${gameMeta.icon} ${rawTitle}`;
     els.subtitle.textContent = `${gameMeta.controlsHint}`;
     els.backBtn?.classList.remove("hidden");
     els.hubView.classList.add("hidden");

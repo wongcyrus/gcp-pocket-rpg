@@ -8200,12 +8200,16 @@ terraform init && terraform apply -auto-approve`;
         drawCourtyardPortal(gx, gy, gw, gh, gate.col > scCols / 2);
       } else if (isStairs) {
         const iveSplitCol = sc.building === "BOTH" ? (sc.iveSplitCol || Math.floor(scCols * 0.68)) : 0;
-        const isIveStairs =
+        const isArchSteelStairs =
           Boolean(gate.lwStair) ||
+          Boolean(gate.indoorStair) ||
           sc.building === "IVE" ||
           (sc.building === "BOTH" && gate.col >= iveSplitCol) ||
-          /LW|IVE/i.test(gate.label || "");
-        if (isIveStairs) {
+          sc.id === "forest" ||
+          sc.id === "ridge" ||
+          sc.id === "sanctuary" ||
+          /LW|IVE|C座/i.test(gate.label || "");
+        if (isArchSteelStairs) {
           const isGoingUp = !/▼|down/i.test(gate.label || "") && /▲|up/i.test(gate.label || "");
           drawOutdoorSteelStairs(gx, gy, gw, gh, isGoingUp);
         } else {
