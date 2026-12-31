@@ -1,11 +1,12 @@
-// GCP Pocket Monster RPG — 5 Playable GCP & HKDI/IVE Campus Mini-Games
-// Standalone ES module: Hub Modal + 5 interactive games + localStorage high scores
+// GCP Pocket Monster RPG — 11 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
+// Standalone ES module: Hub Modal with Category Filters + 11 interactive games + localStorage high scores
 
 const STORAGE_KEY = "gcp_rpg_minigames_v1";
 
 export const MINIGAMES_CATALOG = Object.freeze([
   {
     id: "vpc_firewall",
+    category: "gcp",
     title: "VPC Firewall Rush",
     zhTitle: "雲端防火牆極速防線",
     icon: "⚡",
@@ -21,6 +22,7 @@ export const MINIGAMES_CATALOG = Object.freeze([
   },
   {
     id: "gke_stacker",
+    category: "gcp",
     title: "GKE Pod Stacker",
     zhTitle: "GKE 容器節點排程",
     icon: "🐳",
@@ -36,6 +38,7 @@ export const MINIGAMES_CATALOG = Object.freeze([
   },
   {
     id: "iam_inspector",
+    category: "gcp",
     title: "IAM Least-Privilege Inspector",
     zhTitle: "IAM 最小權限審查員",
     icon: "🔒",
@@ -51,12 +54,13 @@ export const MINIGAMES_CATALOG = Object.freeze([
   },
   {
     id: "bq_optimizer",
+    category: "gcp",
     title: "BigQuery SQL Optimizer",
     zhTitle: "BigQuery 成本優化賽",
     icon: "📊",
     gcpIcon: "./assets/gcp-icons/bigquery.svg",
     badge: "BigQuery FinOps",
-    roomHint: "7/F D723 LRC · 8/F LW884",
+    roomHint: "7/F D723 LRC · 8/F LW895",
     defaultScene: "forest",
     defaultRoom: "D723",
     durationLabel: "5 Rounds",
@@ -65,7 +69,72 @@ export const MINIGAMES_CATALOG = Object.freeze([
     thresholds: { S: 1150, A: 850, B: 500 },
   },
   {
+    id: "lb_router",
+    category: "gcp",
+    title: "Cloud Load Balancer Router",
+    zhTitle: "全球負載平衡路由器",
+    icon: "🌐",
+    gcpIcon: "./assets/gcp-icons/loadbalancing.svg",
+    badge: "Cloud Load Balancing",
+    roomHint: "G/F A004 · 3/F LW332",
+    defaultScene: "cloudstarter",
+    defaultRoom: "A004",
+    durationLabel: "45s Arcade",
+    controlsHint: "Press 1/2/3 or click the nearest HEALTHY green Cloud Run region",
+    description: "Route HK, US & EU traffic to the lowest-latency healthy Cloud Run region while dodging 503 regional outages!",
+    thresholds: { S: 1000, A: 650, B: 350 },
+  },
+  {
+    id: "kms_vault",
+    category: "gcp",
+    title: "Secret & KMS Vault Guardian",
+    zhTitle: "密鑰安全掃描守衛",
+    icon: "🔑",
+    gcpIcon: "./assets/gcp-icons/kms.svg",
+    badge: "Secret Manager · KMS",
+    roomHint: "7/F D724w · 8/F LW895",
+    defaultScene: "forest",
+    defaultRoom: "D724w",
+    durationLabel: "45s Code Scan",
+    controlsHint: "Click leaked code line or press R (Revoke) vs S (Safe / Approved)",
+    description: "Spot hardcoded API keys, private keys & broken KMS rotation in real configs before they ship to prod!",
+    thresholds: { S: 900, A: 600, B: 320 },
+  },
+  {
+    id: "pubsub_wiring",
+    category: "gcp",
+    title: "Pub/Sub DLQ Pipeline",
+    zhTitle: "Pub/Sub 死信佇列調度",
+    icon: "📨",
+    gcpIcon: "./assets/gcp-icons/pubsub.svg",
+    badge: "Pub/Sub · DLQ",
+    roomHint: "1/F East · 2/F Deck",
+    defaultScene: "route1",
+    defaultRoom: "1/F East",
+    durationLabel: "45s Pipeline",
+    controlsHint: "Press A (Ack → Cloud Run) for valid JSON, D (Dead-Letter Topic) for poison pills",
+    description: "Keep your Pub/Sub backlog flowing! Ack valid JSON orders to Cloud Run and shunt poison pills to the DLQ.",
+    thresholds: { S: 950, A: 620, B: 340 },
+  },
+  {
+    id: "tf_plan_audit",
+    category: "gcp",
+    title: "Terraform Plan Spot-the-Bug",
+    zhTitle: "Terraform 變更審查官",
+    icon: "🏗️",
+    gcpIcon: "./assets/gcp-icons/terraform.svg",
+    badge: "Terraform IaC",
+    roomHint: "3/F LW332 · 8/F LW897",
+    defaultScene: "ridge",
+    defaultRoom: "LW897",
+    durationLabel: "5 Rounds",
+    controlsHint: "Press 1–4 or click the risky diff change (or Safe to terraform apply)",
+    description: "Inspect 5 real terraform plan diffs to catch 0.0.0.0/0 SSH, public buckets & accidental Cloud SQL destroys!",
+    thresholds: { S: 950, A: 700, B: 420 },
+  },
+  {
     id: "rooftop_hoops",
+    category: "campus",
     title: "9/F Rooftop Hoops",
     zhTitle: "九樓天台投籃大賽",
     icon: "🏀",
@@ -76,8 +145,40 @@ export const MINIGAMES_CATALOG = Object.freeze([
     defaultRoom: "LW998",
     durationLabel: "45s Physics",
     controlsHint: "Press Space or Click the court at the green sweet-spot to swish!",
-    description: "Take a study break on the HKDI/IVE 9/F Rooftop Court! Time your arc for swish streaks and 🔥 ON FIRE combos.",
+    description: "Take a study break on the HKDI & IVE 9/F Rooftop Court! Time your arc for swish streaks and 🔥 ON FIRE combos.",
     thresholds: { S: 900, A: 600, B: 320 },
+  },
+  {
+    id: "swim_sprint",
+    category: "campus",
+    title: "D114 Pool Lap Sprint",
+    zhTitle: "D114 泳池極速衝刺",
+    icon: "🏊",
+    gcpIcon: "./assets/gcp-icons/gcp-cloud.svg",
+    badge: "Campus Sports Break",
+    roomHint: "1/F D114 Pool · 9/F LW998",
+    defaultScene: "route1",
+    defaultRoom: "D114",
+    durationLabel: "30s Rhythm",
+    controlsHint: "Alternate A / D (or ← / → or Stroke buttons) in rhythm with the green pace ring!",
+    description: "Sprint laps across HKDI's 1/F D114 Indoor Swimming Pool! Nail rhythmic strokes and wall flip-turn boosts.",
+    thresholds: { S: 950, A: 650, B: 380 },
+  },
+  {
+    id: "canteen_rush",
+    category: "campus",
+    title: "LW007 Food+ Canteen Rush",
+    zhTitle: "LW007 飯堂高峰出餐",
+    icon: "🍜",
+    gcpIcon: "./assets/gcp-icons/pubsub.svg",
+    badge: "Campus Food Break",
+    roomHint: "G/F LW007 · 8/F Lounge",
+    defaultScene: "cloudstarter",
+    defaultRoom: "LW007",
+    durationLabel: "45s Queue Dash",
+    controlsHint: "Press keys 1–4 or click counter items in order to serve hungry students!",
+    description: "Lunch rush at LW007 Food+! Treat student orders like a Pub/Sub queue — serve Ramen, Milk Tea, Curry & Toast fast!",
+    thresholds: { S: 950, A: 650, B: 360 },
   },
 ]);
 
@@ -346,6 +447,7 @@ export function createMiniGamesManager({
   let activeCleanup = null;
   let activeGameId = null;
   let activeStationLabel = null;
+  let hubCategory = "all";
 
   function loadStats() {
     try {
@@ -486,30 +588,50 @@ export function createMiniGamesManager({
     });
   }
 
-  function openArcadeHub() {
+  function openArcadeHub(categoryOverride = null) {
     teardownActiveGame();
+    if (categoryOverride) hubCategory = categoryOverride;
     const els = getModalElements();
     if (!els.modal || !els.hubView || !els.playView || !els.grid) return;
 
-    els.title.textContent = "🕹️ HKDI & HKIIT Cloud Arcade";
-    els.subtitle.textContent = "5 Playable GCP & Campus Mini-Games · Earn Bonus XP & CloudBalls!";
+    els.title.textContent = "🕹️ HKDI & IVE (Lee Wai Lee) Cloud Arcade";
+    els.subtitle.textContent = `${MINIGAMES_CATALOG.length} Playable GCP & Campus Mini-Games · Earn Bonus XP & CloudBalls!`;
     els.backBtn?.classList.add("hidden");
     els.hubView.classList.remove("hidden");
     els.playView.classList.add("hidden");
     els.playView.innerHTML = "";
 
     const stations = getStationsCatalog();
+    const gcpCount = MINIGAMES_CATALOG.filter((g) => g.category === "gcp").length;
+    const campusCount = MINIGAMES_CATALOG.filter((g) => g.category === "campus").length;
     const clearedCount = MINIGAMES_CATALOG.filter((g) => stats[g.id]?.cleared).length;
     const totalBest = MINIGAMES_CATALOG.reduce((sum, g) => sum + (stats[g.id]?.bestScore || 0), 0);
     if (els.summary) {
       els.summary.innerHTML = `
-        <span class="badge badge-xp">🏆 Cleared: ${clearedCount} / ${MINIGAMES_CATALOG.length}</span>
-        <span class="badge badge-realm">⭐ Arcade Score: ${totalBest}</span>
-        <span class="mg-hub-tip">Tip: You can also walk up to glowing 🕹️ Arcade Cabinets inside campus rooms!</span>
+        <div class="mg-hub-stats-row">
+          <span class="badge badge-xp">🏆 Cleared: ${clearedCount} / ${MINIGAMES_CATALOG.length}</span>
+          <span class="badge badge-realm">⭐ Arcade Score: ${totalBest}</span>
+          <span class="mg-hub-tip">Walk up to glowing 🕹️ Arcade Cabinets across campus or play directly here!</span>
+        </div>
+        <div class="mg-filter-bar" role="tablist" aria-label="Mini-Game Categories">
+          <button class="mg-filter-btn ${hubCategory === "all" ? "active" : ""}" data-mg-cat="all" type="button" role="tab" aria-selected="${hubCategory === "all"}">All (${MINIGAMES_CATALOG.length})</button>
+          <button class="mg-filter-btn ${hubCategory === "gcp" ? "active" : ""}" data-mg-cat="gcp" type="button" role="tab" aria-selected="${hubCategory === "gcp"}">☁️ GCP Drills (${gcpCount})</button>
+          <button class="mg-filter-btn ${hubCategory === "campus" ? "active" : ""}" data-mg-cat="campus" type="button" role="tab" aria-selected="${hubCategory === "campus"}">🏫 Campus Breaks (${campusCount})</button>
+        </div>
       `;
+      els.summary.querySelectorAll("[data-mg-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          openArcadeHub(btn.dataset.mgCat);
+        });
+      });
     }
 
-    els.grid.innerHTML = MINIGAMES_CATALOG.map((g) => {
+    const visibleGames = MINIGAMES_CATALOG.filter(
+      (g) => hubCategory === "all" || g.category === hubCategory
+    );
+
+    els.grid.innerHTML = visibleGames.map((g) => {
       const st = stats[g.id] || {};
       const rankBadge = st.bestRank
         ? `<span class="mg-rank-pill rank-${st.bestRank}">Rank ${st.bestRank} · ${st.bestScore}</span>`
@@ -597,6 +719,12 @@ export function createMiniGamesManager({
     else if (gameMeta.id === "iam_inspector") startIamInspector(els.playView, gameMeta);
     else if (gameMeta.id === "bq_optimizer") startBqOptimizer(els.playView, gameMeta);
     else if (gameMeta.id === "rooftop_hoops") startRooftopHoops(els.playView, gameMeta);
+    else if (gameMeta.id === "lb_router") startLbRouter(els.playView, gameMeta);
+    else if (gameMeta.id === "kms_vault") startKmsVault(els.playView, gameMeta);
+    else if (gameMeta.id === "pubsub_wiring") startPubsubWiring(els.playView, gameMeta);
+    else if (gameMeta.id === "tf_plan_audit") startTfPlanAudit(els.playView, gameMeta);
+    else if (gameMeta.id === "swim_sprint") startSwimSprint(els.playView, gameMeta);
+    else if (gameMeta.id === "canteen_rush") startCanteenRush(els.playView, gameMeta);
   }
 
   function closeArcade() {
@@ -1611,6 +1739,1232 @@ export function createMiniGamesManager({
       window.removeEventListener("keydown", onKeyDown);
       btnShoot.removeEventListener("click", shoot);
       canvas.removeEventListener("pointerdown", shoot);
+    };
+  }
+
+  // =========================================================================
+  // GAME 6: 🌐 Cloud Load Balancer Router (45s Real-Time Global Traffic Router)
+  // =========================================================================
+  function startLbRouter(container, gameMeta) {
+    const REGIONS = [
+      { id: "asia-east2", label: "asia-east2", city: "Hong Kong", flag: "🇭🇰" },
+      { id: "us-central1", label: "us-central1", city: "Iowa, US", flag: "🇺🇸" },
+      { id: "europe-west1", label: "europe-west1", city: "Belgium, EU", flag: "🇪🇺" },
+    ];
+    const ORIGINS = [
+      { code: "HK", flag: "🇭🇰", city: "Hong Kong User", latencies: [12, 165, 195] },
+      { code: "US", flag: "🇺🇸", city: "US West User", latencies: [160, 22, 128] },
+      { code: "EU", flag: "🇪🇺", city: "London / EU User", latencies: [190, 118, 16] },
+    ];
+    const PATHS = ["GET /api/campus-map", "POST /v1/cloudmon/catch", "GET /api/dex", "POST /v1/gemma/chat", "GET /healthz"];
+
+    const regionUnhealthyUntil = [0, 0, 0];
+    let timeLeft = 45;
+    let score = 0;
+    let combo = 1;
+    let slaHearts = 3;
+    let routedCount = 0;
+    let perfectCount = 0;
+    let ended = false;
+    let feedback = "Route each global request to the NEAREST HEALTHY (green) Cloud Run backend!";
+    let feedbackCls = "";
+    let reqDeadline = 0;
+    let reqDuration = 4500;
+    let currentReq = null;
+
+    const nextRequest = () => {
+      const orig = ORIGINS[Math.floor(Math.random() * ORIGINS.length)];
+      const path = PATHS[Math.floor(Math.random() * PATHS.length)];
+      reqDuration = Math.max(2500, 4400 - (45 - timeLeft) * 38);
+      reqDeadline = performance.now() + reqDuration;
+      currentReq = { orig, path };
+    };
+
+    const isHealthy = (idx, now = performance.now()) => now >= regionUnhealthyUntil[idx];
+
+    const triggerRandomOutage = () => {
+      const now = performance.now();
+      const healthyIndices = [0, 1, 2].filter((i) => isHealthy(i, now));
+      // Guarantee at least 1 region is always healthy!
+      if (healthyIndices.length <= 1) return;
+      const pick = healthyIndices[Math.floor(Math.random() * healthyIndices.length)];
+      regionUnhealthyUntil[pick] = now + 3800 + Math.floor(Math.random() * 2400);
+    };
+
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">⏱ <strong id="mg-lb-time">45s</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-lb-score">0</strong></span>
+        <span class="mg-pill">⚡ Combo: <strong id="mg-lb-combo">x1</strong></span>
+        <span class="mg-pill">❤️ SLA: <strong id="mg-lb-sla">❤️❤️❤️</strong></span>
+      </div>
+      <div id="mg-lb-req" class="mg-lb-req-card"></div>
+      <div id="mg-lb-feedback" class="mg-feedback-banner">${escapeHtml(feedback)}</div>
+      <div id="mg-lb-regions" class="mg-lb-regions"></div>
+    `;
+
+    const elTime = container.querySelector("#mg-lb-time");
+    const elScore = container.querySelector("#mg-lb-score");
+    const elCombo = container.querySelector("#mg-lb-combo");
+    const elSla = container.querySelector("#mg-lb-sla");
+    const elReq = container.querySelector("#mg-lb-req");
+    const elFeedback = container.querySelector("#mg-lb-feedback");
+    const elRegions = container.querySelector("#mg-lb-regions");
+
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      recordFinish(
+        gameMeta,
+        score,
+        "Google Cloud External Application Load Balancers use Anycast IP + live health checks to automatically route users to the lowest-latency healthy region and fail over around 503 outages!",
+        `Requests Routed: ${routedCount} · Low-Latency Perfects: ${perfectCount} · SLA Left: ${slaHearts}/3`
+      );
+    };
+
+    const renderUi = () => {
+      if (ended || !currentReq) return;
+      const now = performance.now();
+      const pct = Math.max(0, Math.min(100, ((reqDeadline - now) / reqDuration) * 100));
+      elScore.textContent = String(score);
+      elCombo.textContent = `x${combo}`;
+      elSla.textContent = slaHearts > 0 ? "❤️".repeat(slaHearts) : "💔";
+      elFeedback.className = `mg-feedback-banner ${feedbackCls}`;
+      elFeedback.textContent = feedback;
+
+      elReq.innerHTML = `
+        <div class="mg-lb-req-top">
+          <span class="mg-lb-origin">${currentReq.orig.flag} ${escapeHtml(currentReq.orig.city)}</span>
+          <code class="mg-lb-path">${escapeHtml(currentReq.path)}</code>
+        </div>
+        <div class="mg-bq-bar"><div class="mg-bq-bar-fill" style="width:${pct.toFixed(1)}%; background:${pct > 45 ? "#38bdf8" : pct > 22 ? "#f59e0b" : "#ef4444"};"></div></div>
+      `;
+
+      elRegions.innerHTML = REGIONS.map((reg, idx) => {
+        const ok = isHealthy(idx, now);
+        const lat = currentReq.orig.latencies[idx];
+        const remOutage = ok ? 0 : Math.ceil((regionUnhealthyUntil[idx] - now) / 1000);
+        return `
+          <button class="mg-lb-region-btn ${ok ? "is-healthy" : "is-unhealthy"}" data-reg="${idx}" type="button">
+            <div class="mg-lb-reg-head">
+              <span>${reg.flag} ${escapeHtml(reg.label)}</span>
+              <kbd>${idx + 1}</kbd>
+            </div>
+            <div class="mg-lb-reg-city">${escapeHtml(reg.city)}</div>
+            <div class="mg-lb-reg-status">
+              ${ok ? `✅ 200 OK · <strong>${lat}ms</strong>` : `🔥 503 OVERLOAD (${remOutage}s)`}
+            </div>
+          </button>`;
+      }).join("");
+
+      elRegions.querySelectorAll("[data-reg]").forEach((btn) => {
+        btn.addEventListener("click", () => routeTo(Number(btn.dataset.reg)));
+      });
+    };
+
+    const routeTo = (idx) => {
+      if (ended || !currentReq || idx < 0 || idx > 2) return;
+      const now = performance.now();
+      if (!isHealthy(idx, now)) {
+        slaHearts = Math.max(0, slaHearts - 1);
+        combo = 1;
+        feedback = `💥 Sent request to 503 Unhealthy ${REGIONS[idx].label}! SLA -1 ❤️`;
+        feedbackCls = "is-err";
+        playSfx("error");
+        if (slaHearts <= 0) { finish(); return; }
+        nextRequest();
+        renderUi();
+        return;
+      }
+
+      const healthyLats = [0, 1, 2]
+        .filter((i) => isHealthy(i, now))
+        .map((i) => currentReq.orig.latencies[i]);
+      const bestLat = Math.min(...healthyLats);
+      const chosenLat = currentReq.orig.latencies[idx];
+      routedCount++;
+
+      if (chosenLat === bestLat) {
+        perfectCount++;
+        const pts = 85 * combo;
+        score += pts;
+        combo = Math.min(5, combo + 1);
+        feedback = `⚡ Low-Latency Perfect! ${REGIONS[idx].label} (${chosenLat}ms) +${pts} pts`;
+        feedbackCls = "is-ok";
+        playSfx("spin");
+      } else {
+        const pts = 45;
+        score += pts;
+        combo = 1;
+        feedback = `✅ Healthy Failover to ${REGIONS[idx].label} (${chosenLat}ms; nearest healthy was ${bestLat}ms) +${pts}`;
+        feedbackCls = "";
+        playSfx("click");
+      }
+      nextRequest();
+      renderUi();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key >= "1" && e.key <= "3") {
+        e.preventDefault();
+        routeTo(Number(e.key) - 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    nextRequest();
+    triggerRandomOutage();
+    renderUi();
+
+    let outageTick = 0;
+    const tickId = setInterval(() => {
+      if (ended) return;
+      const now = performance.now();
+      if (now >= reqDeadline) {
+        slaHearts = Math.max(0, slaHearts - 1);
+        combo = 1;
+        feedback = "⏱️ Request timed out (504 Gateway Timeout)! SLA -1 ❤️";
+        feedbackCls = "is-err";
+        playSfx("error");
+        if (slaHearts <= 0) { finish(); return; }
+        nextRequest();
+      }
+      outageTick++;
+      if (outageTick % 12 === 0) triggerRandomOutage();
+      renderUi();
+    }, 150);
+
+    const secId = setInterval(() => {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      elTime.textContent = `${timeLeft}s`;
+      if (timeLeft <= 0) finish();
+    }, 1000);
+
+    activeCleanup = () => {
+      ended = true;
+      clearInterval(tickId);
+      clearInterval(secId);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }
+
+  // =========================================================================
+  // GAME 7: 🔑 Secret & KMS Vault Guardian (45s Rapid Code-Scan Triage)
+  // =========================================================================
+  function startKmsVault(container, gameMeta) {
+    const SNIPPETS = [
+      {
+        file: "deploy/app.env.yaml",
+        lines: [
+          "env_variables:",
+          "  GCP_PROJECT: hkdi-cloud-prod",
+          "  GEMINI_API_KEY: \"AIzaSyD9-HKDI-LiveLeak99x\"",
+          "  LOG_LEVEL: info",
+          "  REGION: asia-east2",
+        ],
+        badLine: 2,
+        reason: "Hardcoded AIzaSy API key in YAML! Store in Secret Manager & mount as secret env.",
+      },
+      {
+        file: "infra/cloudsql.tf",
+        lines: [
+          "resource \"google_sql_user\" \"app\" {",
+          "  name     = \"rpg_backend\"",
+          "  instance = google_sql_database_instance.main.name",
+          "  password = \"prod123\"",
+          "}",
+        ],
+        badLine: 3,
+        reason: "Plaintext db_password = \"prod123\" in Terraform! Use Secret Manager / IAM DB auth.",
+      },
+      {
+        file: "infra/kms_key.tf",
+        lines: [
+          "resource \"google_kms_crypto_key\" \"vault\" {",
+          "  name            = \"student-records-cmek\"",
+          "  key_ring        = google_kms_key_ring.ring.id",
+          "  rotation_period = \"0s\"",
+          "}",
+        ],
+        badLine: 3,
+        reason: "rotation_period = \"0s\" disables automatic Cloud KMS key rotation! Use 7776000s (90d).",
+      },
+      {
+        file: "scripts/auth_sa.py",
+        lines: [
+          "import os",
+          "PRIVATE_KEY = \"-----BEGIN RSA PRIVATE KEY-----\\nMIIEpAIBAAK...\"",
+          "PROJECT_ID = os.environ.get(\"GCP_PROJECT\")",
+          "def init_client():",
+          "    return build_client(PROJECT_ID)",
+        ],
+        badLine: 1,
+        reason: "Hardcoded service account private key! Use Workload Identity Federation / ADC.",
+      },
+      {
+        file: "cloudbuild.yaml",
+        lines: [
+          "steps:",
+          "  - name: gcr.io/cloud-builders/docker",
+          "    env:",
+          "      - \"GITHUB_TOKEN=ghp_hkdiLiveToken429900\"",
+          "    args: ['build', '-t', '$_IMAGE', '.']",
+        ],
+        badLine: 3,
+        reason: "Hardcoded GitHub PAT in cloudbuild.yaml! Use availableSecrets with Secret Manager.",
+      },
+      {
+        file: "infra/kms_iam.tf",
+        lines: [
+          "resource \"google_kms_crypto_key_iam_member\" \"enc\" {",
+          "  crypto_key_id = google_kms_crypto_key.vault.id",
+          "  role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"",
+          "  member        = \"allUsers\"",
+          "}",
+        ],
+        badLine: 3,
+        reason: "allUsers granted Cloud KMS decrypt access! Restrict strictly to the app service account.",
+      },
+      {
+        file: "backend/secrets.py",
+        lines: [
+          "from google.cloud import secretmanager",
+          "def get_secret(name):",
+          "    client = secretmanager.SecretManagerServiceClient()",
+          "    return client.access_secret_version(name=name).payload.data",
+          "# Zero hardcoded keys — fetched via ADC",
+        ],
+        badLine: -1,
+        reason: "Clean! Uses Secret Manager client with Application Default Credentials (no static keys).",
+      },
+      {
+        file: "infra/kms_good.tf",
+        lines: [
+          "resource \"google_kms_crypto_key\" \"vault\" {",
+          "  name            = \"exam-cmek\"",
+          "  key_ring        = google_kms_key_ring.ring.id",
+          "  rotation_period = \"7776000s\" # 90 days",
+          "}",
+        ],
+        badLine: -1,
+        reason: "Clean! Proper 90-day automatic Cloud KMS CMEK key rotation configured.",
+      },
+      {
+        file: "cloudrun/service.yaml",
+        lines: [
+          "env:",
+          "  - name: API_TOKEN",
+          "    valueFrom:",
+          "      secretKeyRef:",
+          "        name: prod-api-token",
+        ],
+        badLine: -1,
+        reason: "Clean! Cloud Run mounts the secret securely via Secret Manager secretKeyRef.",
+      },
+      {
+        file: "github/workflows/deploy.yml",
+        lines: [
+          "- uses: google-github-actions/auth@v2",
+          "  with:",
+          "    workload_identity_provider: ${{ vars.WIF_PROVIDER }}",
+          "    service_account: ${{ vars.DEPLOY_SA }}",
+          "# Keyless OIDC auth — zero JSON key files!",
+        ],
+        badLine: -1,
+        reason: "Clean! Keyless Workload Identity Federation (OIDC) eliminates exported JSON keys.",
+      },
+    ];
+
+    let deck = shuffleCopy(SNIPPETS);
+    let idx = 0;
+    let timeLeft = 45;
+    let score = 0;
+    let streak = 0;
+    let incidents = 0;
+    let audited = 0;
+    let ended = false;
+
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">⏱ <strong id="mg-kms-time">45s</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-kms-score">0</strong></span>
+        <span class="mg-pill">🔥 Streak: <strong id="mg-kms-streak">0</strong></span>
+        <span class="mg-pill">🚨 Breaches: <strong id="mg-kms-inc">0 / 3</strong></span>
+      </div>
+      <div id="mg-kms-code" class="mg-kms-code-card"></div>
+      <div class="mg-iam-actions" style="grid-template-columns: repeat(2, 1fr);">
+        <button class="btn mg-iam-btn is-approve" id="mg-kms-safe" type="button">✅ Safe / Approved <kbd>S</kbd></button>
+        <button class="btn mg-iam-btn is-deny" id="mg-kms-revoke" type="button">🔐 Revoke &amp; Migrate to Secret Manager <kbd>R</kbd></button>
+      </div>
+      <div id="mg-kms-feedback" class="mg-feedback-banner">Click the exact leaked line for a Pinpoint Bonus, or press S (Safe) / R (Revoke)!</div>
+    `;
+
+    const elTime = container.querySelector("#mg-kms-time");
+    const elScore = container.querySelector("#mg-kms-score");
+    const elStreak = container.querySelector("#mg-kms-streak");
+    const elInc = container.querySelector("#mg-kms-inc");
+    const elCode = container.querySelector("#mg-kms-code");
+    const elFeedback = container.querySelector("#mg-kms-feedback");
+
+    const cur = () => {
+      if (idx >= deck.length) {
+        deck = shuffleCopy(SNIPPETS);
+        idx = 0;
+      }
+      return deck[idx];
+    };
+
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      recordFinish(
+        gameMeta,
+        score,
+        "Never commit API keys, DB passwords, or RSA private keys to repos! Always use Secret Manager, keyless Workload Identity Federation, and 90-day Cloud KMS key rotation.",
+        `Configs Audited: ${audited} · Breaches: ${incidents}/3`
+      );
+    };
+
+    const renderCard = () => {
+      const sn = cur();
+      elScore.textContent = String(score);
+      elStreak.textContent = String(streak);
+      elInc.textContent = `${incidents} / 3`;
+      elCode.innerHTML = `
+        <div class="mg-kms-file-head">📄 ${escapeHtml(sn.file)} <span>(Click any leaked line or use buttons below)</span></div>
+        <div class="mg-kms-lines">
+          ${sn.lines.map((ln, li) => `
+            <button class="mg-kms-line" data-line="${li}" type="button">
+              <span class="mg-kms-ln">${li + 1}</span>
+              <code>${escapeHtml(ln)}</code>
+            </button>`).join("")}
+        </div>
+      `;
+      elCode.querySelectorAll("[data-line]").forEach((btn) => {
+        btn.addEventListener("click", () => decide("line", Number(btn.dataset.line)));
+      });
+    };
+
+    const decide = (mode, lineIdx = -1) => {
+      if (ended) return;
+      const sn = cur();
+      const isLeaked = sn.badLine >= 0;
+      let ok = false;
+      let bonus = 0;
+
+      if (mode === "safe" && !isLeaked) {
+        ok = true;
+        bonus = 75;
+      } else if (mode === "revoke" && isLeaked) {
+        ok = true;
+        bonus = 75;
+      } else if (mode === "line" && isLeaked && lineIdx === sn.badLine) {
+        ok = true;
+        bonus = 110;
+      }
+
+      if (ok) {
+        audited++;
+        streak++;
+        const pts = bonus + Math.min(5, streak) * 15;
+        score += pts;
+        playSfx(mode === "line" ? "gotcha" : "spin");
+        elFeedback.className = "mg-feedback-banner is-ok";
+        elFeedback.textContent = `✅ ${mode === "line" ? "Pinpoint Leak Caught" : isLeaked ? "Secret Revoked" : "Approved"} (+${pts})! ${sn.reason}`;
+      } else {
+        streak = 0;
+        incidents++;
+        playSfx("error");
+        elFeedback.className = "mg-feedback-banner is-err";
+        elFeedback.textContent = `❌ Audit Miss! ${sn.reason}`;
+        if (incidents >= 3) {
+          elInc.textContent = "3 / 3";
+          setTimeout(finish, 650);
+          return;
+        }
+      }
+      idx++;
+      renderCard();
+    };
+
+    container.querySelector("#mg-kms-safe").addEventListener("click", () => decide("safe"));
+    container.querySelector("#mg-kms-revoke").addEventListener("click", () => decide("revoke"));
+    const onKeyDown = (e) => {
+      const k = (e.key || "").toLowerCase();
+      if (k === "s") { e.preventDefault(); decide("safe"); }
+      else if (k === "r") { e.preventDefault(); decide("revoke"); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    const timerId = setInterval(() => {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      elTime.textContent = `${timeLeft}s`;
+      if (timeLeft <= 0) finish();
+    }, 1000);
+
+    renderCard();
+    activeCleanup = () => {
+      ended = true;
+      clearInterval(timerId);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }
+
+  // =========================================================================
+  // GAME 8: 📨 Pub/Sub DLQ Pipeline (45s Interactive Queue Balancer)
+  // =========================================================================
+  function startPubsubWiring(container, gameMeta) {
+    const GOOD_MSGS = [
+      { id: "msg-201", payload: "{\"order_id\":\"HK-882\",\"items\":2,\"status\":\"paid\"}", kind: "Valid Order" },
+      { id: "msg-204", payload: "{\"sensor\":\"LW332-temp\",\"celsius\":22.4,\"ok\":true}", kind: "IoT Telemetry" },
+      { id: "msg-209", payload: "{\"trainer\":\"student01\",\"badge\":\"7F\",\"xp\":50}", kind: "Badge Event" },
+      { id: "msg-215", payload: "{\"room\":\"B002\",\"drink\":\"espresso\",\"qty\":1}", kind: "Cafe Event" },
+      { id: "msg-220", payload: "{\"job\":\"bq-rollup\",\"partition\":\"2026-12-31\"}", kind: "Cron Trigger" },
+    ];
+    const POISON_MSGS = [
+      { id: "msg-666", payload: "{order_id: BROKEN_JSON,,,<<<}", kind: "Malformed JSON" },
+      { id: "msg-667", payload: "{\"order_id\":null,\"price\":-99999}", kind: "Null Key / Negative" },
+      { id: "msg-668", payload: "{\"ts\":\"NaN-undefined\",\"retries\":99}", kind: "Poison Loop" },
+      { id: "msg-669", payload: "{\"blob\":\"[25MB OVER 10MB PUBSUB LIMIT]\"}", kind: "Oversized Payload" },
+      { id: "msg-670", payload: "SELECT * FROM users; -- binary garbage", kind: "Invalid Schema" },
+    ];
+
+    const makeMsg = () => {
+      const poison = Math.random() < 0.45;
+      const src = poison
+        ? POISON_MSGS[Math.floor(Math.random() * POISON_MSGS.length)]
+        : GOOD_MSGS[Math.floor(Math.random() * GOOD_MSGS.length)];
+      return { ...src, poison, uid: Math.random().toString(36).slice(2, 6) };
+    };
+
+    const queue = [makeMsg(), makeMsg(), makeMsg()];
+    let backlog = 22;
+    let timeLeft = 45;
+    let score = 0;
+    let streak = 0;
+    let acked = 0;
+    let dlqCount = 0;
+    let ended = false;
+    let feedback = "Ack valid JSON events (A) to Cloud Run; shunt malformed poison pills (D) to Dead-Letter Topic!";
+    let feedbackCls = "";
+
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">⏱ <strong id="mg-ps-time">45s</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-ps-score">0</strong></span>
+        <span class="mg-pill">🔥 Streak: <strong id="mg-ps-streak">0</strong></span>
+        <span class="mg-pill">📥 Backlog: <strong id="mg-ps-back">22%</strong></span>
+      </div>
+      <div class="mg-bq-meter-wrap">
+        <div class="mg-bq-bar"><div id="mg-ps-bar" class="mg-bq-bar-fill" style="width:22%; background:#38bdf8;"></div></div>
+      </div>
+      <div id="mg-ps-front" class="mg-iam-card"></div>
+      <div id="mg-ps-queue" class="mg-ps-queue-strip"></div>
+      <div class="mg-iam-actions" style="grid-template-columns: repeat(2, 1fr);">
+        <button class="btn mg-iam-btn is-approve" id="mg-ps-ack" type="button">✅ Ack → Cloud Run Worker <kbd>A</kbd></button>
+        <button class="btn mg-iam-btn is-deny" id="mg-ps-dlq" type="button">☠️ Route → Dead-Letter Topic <kbd>D</kbd></button>
+      </div>
+      <div id="mg-ps-feedback" class="mg-feedback-banner">${escapeHtml(feedback)}</div>
+    `;
+
+    const elTime = container.querySelector("#mg-ps-time");
+    const elScore = container.querySelector("#mg-ps-score");
+    const elStreak = container.querySelector("#mg-ps-streak");
+    const elBack = container.querySelector("#mg-ps-back");
+    const elBar = container.querySelector("#mg-ps-bar");
+    const elFront = container.querySelector("#mg-ps-front");
+    const elQueue = container.querySelector("#mg-ps-queue");
+    const elFeedback = container.querySelector("#mg-ps-feedback");
+
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      recordFinish(
+        gameMeta,
+        score,
+        "Configuring a Pub/Sub Dead-Letter Topic (DLQ) with max delivery attempts stops malformed poison-pill messages from crash-looping Cloud Run subscribers and blowing up your unacked backlog!",
+        `Valid Acked: ${acked} · Poison Pills Shunted to DLQ: ${dlqCount}`
+      );
+    };
+
+    const render = () => {
+      if (queue.length === 0) queue.push(makeMsg());
+      const head = queue[0];
+      elScore.textContent = String(score);
+      elStreak.textContent = String(streak);
+      elBack.textContent = `${Math.round(backlog)}%`;
+      elBar.style.width = `${Math.min(100, Math.round(backlog))}%`;
+      elBar.style.background = backlog >= 75 ? "#ef4444" : backlog >= 50 ? "#f59e0b" : "#22c55e";
+      elFeedback.className = `mg-feedback-banner ${feedbackCls}`;
+      elFeedback.textContent = feedback;
+
+      elFront.innerHTML = `
+        <div class="mg-iam-stamp-top">PUB/SUB HEAD MESSAGE · ${escapeHtml(head.id)}-${escapeHtml(head.uid)}</div>
+        <div class="mg-iam-field"><span>RAW PAYLOAD</span><code style="font-size:13.5px; color:#f8fafc;">${escapeHtml(head.payload)}</code></div>
+      `;
+      elQueue.innerHTML = `<span class="mg-gke-kicker">NEXT IN TOPIC:</span> ` + queue.slice(1, 5).map((m) =>
+        `<span class="mg-tag-badge">${escapeHtml(m.id)}</span>`
+      ).join(" ");
+    };
+
+    const routeMsg = (toDlq) => {
+      if (ended || queue.length === 0) return;
+      const head = queue.shift();
+      if (queue.length < 3) queue.push(makeMsg());
+
+      const correct = (toDlq && head.poison) || (!toDlq && !head.poison);
+      if (correct) {
+        streak++;
+        if (toDlq) dlqCount++; else acked++;
+        const mult = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
+        const pts = 55 * mult;
+        score += pts;
+        backlog = Math.max(5, backlog - 8);
+        if (streak > 0 && streak % 5 === 0) {
+          backlog = Math.max(5, backlog - 16);
+          feedback = `🚀 Auto-Scaling Burst (Streak ${streak})! Backlog drained & +${pts} pts!`;
+          playSfx("gotcha");
+        } else {
+          feedback = toDlq
+            ? `☠️ Poison Pill (${head.kind}) quarantined to Dead-Letter Topic! +${pts}`
+            : `✅ Valid Event (${head.kind}) Acked by Cloud Run! +${pts}`;
+          playSfx("spin");
+        }
+        feedbackCls = "is-ok";
+      } else {
+        streak = 0;
+        backlog = Math.min(100, backlog + 18);
+        feedback = head.poison
+          ? `💥 Poison Pill crashed Cloud Run worker! Backlog spiked +18%!`
+          : `⚠️ Valid order dropped into DLQ by mistake! Backlog +18%`;
+        feedbackCls = "is-err";
+        playSfx("error");
+        if (backlog >= 100) { render(); finish(); return; }
+      }
+      render();
+    };
+
+    container.querySelector("#mg-ps-ack").addEventListener("click", () => routeMsg(false));
+    container.querySelector("#mg-ps-dlq").addEventListener("click", () => routeMsg(true));
+    const onKeyDown = (e) => {
+      const k = (e.key || "").toLowerCase();
+      if (k === "a") { e.preventDefault(); routeMsg(false); }
+      else if (k === "d") { e.preventDefault(); routeMsg(true); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    const tickId = setInterval(() => {
+      if (ended) return;
+      const rate = 2.6 + (45 - timeLeft) * 0.06;
+      backlog = Math.min(100, backlog + rate);
+      if (queue.length < 5 && Math.random() < 0.5) queue.push(makeMsg());
+      render();
+      if (backlog >= 100) finish();
+    }, 850);
+
+    const secId = setInterval(() => {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      elTime.textContent = `${timeLeft}s`;
+      if (timeLeft <= 0) finish();
+    }, 1000);
+
+    render();
+    activeCleanup = () => {
+      ended = true;
+      clearInterval(tickId);
+      clearInterval(secId);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }
+
+  // =========================================================================
+  // GAME 9: 🏗️ Terraform Plan Spot-the-Bug (5-Round Timed Diff Audit)
+  // =========================================================================
+  function startTfPlanAudit(container, gameMeta) {
+    const PLANS = [
+      {
+        title: "Production VPC Firewall Update",
+        diff: `  # google_compute_firewall.allow_ssh will be created\n+ resource "google_compute_firewall" "allow_ssh" {\n+   allow { protocol = "tcp", ports = ["22"] }\n+   source_ranges = ["0.0.0.0/0"]\n+   target_tags   = ["prod-db"]\n  }`,
+        choices: [
+          { label: "source_ranges = [\"0.0.0.0/0\"] opens SSH port 22 to the entire internet!", correct: true },
+          { label: "target_tags = [\"prod-db\"] is invalid HCL syntax", correct: false },
+          { label: "TCP protocol cannot be used in GCP firewalls", correct: false },
+          { label: "✅ Safe to terraform apply", correct: false },
+        ],
+        explain: "Never open SSH (22) to 0.0.0.0/0! Use Identity-Aware Proxy (IAP 35.235.240.0/20) instead.",
+      },
+      {
+        title: "Cloud SQL Primary Database Upgrade",
+        diff: `  # google_sql_database_instance.prod must be replaced\n-/+ resource "google_sql_database_instance" "prod" {\n~   region              = "asia-east2" -> "us-central1" # forces replacement\n    deletion_protection = false\n  }\nPlan: 1 to add, 0 to change, 1 to destroy.`,
+        choices: [
+          { label: "-/+ forces replacement will DESTROY the prod Cloud SQL database!", correct: true },
+          { label: "Cloud SQL cannot run in asia-east2", correct: false },
+          { label: "Terraform cannot change regions in HCL", correct: false },
+          { label: "✅ Safe to terraform apply", correct: false },
+        ],
+        explain: "Always check for -/+ destroy-and-replace and keep deletion_protection = true on prod databases!",
+      },
+      {
+        title: "Student Exam Archive Bucket Policy",
+        diff: `  # google_storage_bucket_iam_member.public will be created\n+ resource "google_storage_bucket_iam_member" "public" {\n+   bucket = "hkdi-exam-submissions-2026"\n+   role   = "roles/storage.objectViewer"\n+   member = "allUsers"\n  }`,
+        choices: [
+          { label: "member = \"allUsers\" makes private student exam files public worldwide!", correct: true },
+          { label: "roles/storage.objectViewer is deprecated", correct: false },
+          { label: "Bucket names cannot contain numbers", correct: false },
+          { label: "✅ Safe to terraform apply", correct: false },
+        ],
+        explain: "Enable Public Access Prevention on private GCS buckets and never bind allUsers to exam data.",
+      },
+      {
+        title: "Cloud Storage Uniform Access Audit",
+        diff: `  # google_storage_bucket.media will be created\n+ resource "google_storage_bucket" "media" {\n+   name                        = "hkiit-lab-artifacts"\n+   location                    = "ASIA-EAST2"\n+   uniform_bucket_level_access = false\n  }`,
+        choices: [
+          { label: "uniform_bucket_level_access = false leaves legacy fine-grained ACL drift open!", correct: true },
+          { label: "ASIA-EAST2 is not a valid GCS location", correct: false },
+          { label: "Buckets require at least 2 regions", correct: false },
+          { label: "✅ Safe to terraform apply", correct: false },
+        ],
+        explain: "Google Cloud best practice is uniform_bucket_level_access = true so IAM governs every object uniformly.",
+      },
+      {
+        title: "Cloud Run Revision Scale-Out",
+        diff: `  # google_cloud_run_v2_service.api will be updated in-place\n~ resource "google_cloud_run_v2_service" "api" {\n    name     = "pocket-rpg-api"\n    location = "asia-east2"\n~   scaling { max_instance_count = 5 -> 10 }\n  }\nPlan: 0 to add, 1 to change, 0 to destroy.`,
+        choices: [
+          { label: "Changing max_instance_count destroys the Cloud Run service", correct: false },
+          { label: "Cloud Run cannot scale above 5 instances", correct: false },
+          { label: "Updating in-place causes mandatory 10-minute downtime", correct: false },
+          { label: "✅ Safe to terraform apply (zero-destroy in-place scale update!)", correct: true },
+        ],
+        explain: "0 to destroy + clean in-place Cloud Run max_instance_count bump — 100% safe to apply!",
+      },
+    ];
+
+    const rounds = shuffleCopy(PLANS);
+    let rIdx = 0;
+    let score = 0;
+    let correctCount = 0;
+    let roundStart = performance.now();
+    let locked = false;
+    let ended = false;
+    let curChoices = [];
+
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">🏗️ Plan: <strong id="mg-tf-round">1 / ${rounds.length}</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-tf-score">0</strong></span>
+        <span class="mg-pill">✅ Caught: <strong id="mg-tf-ok">0</strong></span>
+      </div>
+      <div id="mg-tf-title" class="mg-bq-meter-head"></div>
+      <pre id="mg-tf-diff" class="mg-bq-sql"></pre>
+      <div id="mg-tf-feedback" class="mg-feedback-banner">Audit this terraform plan diff — press 1–4 or click your verdict!</div>
+      <div id="mg-tf-choices" class="mg-bq-options" style="grid-template-columns: 1fr;"></div>
+    `;
+
+    const elRound = container.querySelector("#mg-tf-round");
+    const elScore = container.querySelector("#mg-tf-score");
+    const elOk = container.querySelector("#mg-tf-ok");
+    const elTitle = container.querySelector("#mg-tf-title");
+    const elDiff = container.querySelector("#mg-tf-diff");
+    const elFeedback = container.querySelector("#mg-tf-feedback");
+    const elChoices = container.querySelector("#mg-tf-choices");
+
+    const loadRound = () => {
+      const rd = rounds[rIdx];
+      locked = false;
+      roundStart = performance.now();
+      curChoices = shuffleCopy(rd.choices);
+      elRound.textContent = `${rIdx + 1} / ${rounds.length}`;
+      elScore.textContent = String(score);
+      elOk.textContent = String(correctCount);
+      elTitle.innerHTML = `<strong>🏗️ ${escapeHtml(rd.title)}</strong><span>Pick the right audit verdict (keys 1–4)</span>`;
+      elDiff.textContent = rd.diff;
+      elFeedback.className = "mg-feedback-banner";
+      elFeedback.textContent = "Inspect every +, ~, and -/+ line carefully before applying!";
+      elChoices.innerHTML = curChoices.map((ch, ci) => `
+        <button class="mg-bq-opt" data-tf="${ci}" type="button"><kbd>${ci + 1}</kbd> ${escapeHtml(ch.label)}</button>
+      `).join("");
+      elChoices.querySelectorAll("[data-tf]").forEach((btn) => {
+        btn.addEventListener("click", () => pick(Number(btn.dataset.tf)));
+      });
+    };
+
+    const pick = (ci) => {
+      if (ended || locked || ci < 0 || ci >= curChoices.length) return;
+      locked = true;
+      const rd = rounds[rIdx];
+      const ch = curChoices[ci];
+      const btns = Array.from(elChoices.querySelectorAll("[data-tf]"));
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (curChoices[i].correct) b.classList.add("is-picked-good");
+        else if (i === ci) b.classList.add("is-picked-bad");
+      });
+
+      if (ch.correct) {
+        correctCount++;
+        const speedBonus = Math.max(0, Math.round(70 - (performance.now() - roundStart) / 300));
+        const pts = 150 + speedBonus;
+        score += pts;
+        playSfx("gotcha");
+        elFeedback.className = "mg-feedback-banner is-ok";
+        elFeedback.textContent = `✅ Sharp IaC Review (+${pts})! ${rd.explain}`;
+      } else {
+        playSfx("error");
+        elFeedback.className = "mg-feedback-banner is-err";
+        elFeedback.textContent = `❌ Missed! ${rd.explain}`;
+      }
+      elScore.textContent = String(score);
+      elOk.textContent = String(correctCount);
+
+      setTimeout(() => {
+        if (ended) return;
+        rIdx++;
+        if (rIdx >= rounds.length) {
+          ended = true;
+          recordFinish(
+            gameMeta,
+            score,
+            "Always read terraform plan diffs line by line — watching for -/+ replacements, 0.0.0.0/0 rules, and allUsers bindings prevents major production outages!",
+            `Plans Audited Correctly: ${correctCount} / ${rounds.length}`
+          );
+        } else {
+          loadRound();
+        }
+      }, 1150);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key >= "1" && e.key <= "4") {
+        e.preventDefault();
+        pick(Number(e.key) - 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    loadRound();
+    activeCleanup = () => {
+      ended = true;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }
+
+  // =========================================================================
+  // GAME 10: 🏊 D114 Pool Lap Sprint (30s Canvas Rhythm Sports Break)
+  // =========================================================================
+  function startSwimSprint(container, gameMeta) {
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">⏱ <strong id="mg-swim-time">30s</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-swim-score">0</strong></span>
+        <span class="mg-pill">🏊 Laps: <strong id="mg-swim-laps">0</strong></span>
+        <span class="mg-pill">⚡ Speed: <strong id="mg-swim-spd">0.0 m/s</strong></span>
+      </div>
+      <div class="mg-canvas-wrap">
+        <canvas id="mg-swim-canvas" width="640" height="320" aria-label="D114 Pool Lap Sprint"></canvas>
+      </div>
+      <div class="mg-iam-actions" style="grid-template-columns: repeat(2, 1fr);">
+        <button id="mg-swim-left" class="btn btn-primary" type="button">🏊 Left Stroke <kbd>A</kbd> / <kbd>←</kbd></button>
+        <button id="mg-swim-right" class="btn btn-primary" type="button">🏊 Right Stroke <kbd>D</kbd> / <kbd>→</kbd></button>
+      </div>
+    `;
+
+    const canvas = container.querySelector("#mg-swim-canvas");
+    const ctx = canvas.getContext("2d");
+    const elTime = container.querySelector("#mg-swim-time");
+    const elScore = container.querySelector("#mg-swim-score");
+    const elLaps = container.querySelector("#mg-swim-laps");
+    const elSpd = container.querySelector("#mg-swim-spd");
+    const btnLeft = container.querySelector("#mg-swim-left");
+    const btnRight = container.querySelector("#mg-swim-right");
+
+    let timeLeft = 30;
+    let score = 0;
+    let laps = 0;
+    let posM = 2; // 0..50 meters across D114 pool
+    let dir = 1; // +1 going right, -1 going left
+    let vel = 0;
+    let expectedSide = "left";
+    let rhythmPhase = 0;
+    let armPhase = 0;
+    let ripples = [];
+    let callout = { text: "Alternate A / D (or ← / →) in rhythm with the green pace ring!", color: "#fde047", ttl: 2.2 };
+    let lastTs = performance.now();
+    let rafId = null;
+    let ended = false;
+
+    const stroke = (side) => {
+      if (ended) return;
+      // Check rhythm ring sweet spot (cos near +1 means ring aligns with green circle)
+      const pulse = (Math.sin(rhythmPhase) + 1) * 0.5;
+      const inSweetSpot = pulse >= 0.48;
+      if (side === expectedSide) {
+        expectedSide = side === "left" ? "right" : "left";
+        const boost = inSweetSpot ? 4.4 : 2.8;
+        vel = Math.min(9.5, vel + boost);
+        const pts = inSweetSpot ? 35 : 20;
+        score += pts;
+        armPhase += 1;
+        playSfx(inSweetSpot ? "spin" : "click");
+        if (!prefersReducedMotion()) {
+          const sx = 64 + (posM / 50) * (canvas.width - 128);
+          ripples.push({ x: sx, y: 162, r: 8, life: 0.65 });
+        }
+        if (inSweetSpot) {
+          callout = { text: `⚡ Smooth ${side.toUpperCase()} Stroke! +${pts}`, color: "#4ade80", ttl: 0.55 };
+        }
+      } else {
+        vel = Math.max(0.5, vel * 0.65);
+        playSfx("error");
+        callout = { text: `Alternate strokes! Next: ${expectedSide.toUpperCase()}`, color: "#fbbf24", ttl: 0.6 };
+      }
+      elScore.textContent = String(score);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.repeat) return;
+      if (e.code === "KeyA" || e.code === "ArrowLeft") { e.preventDefault(); stroke("left"); }
+      else if (e.code === "KeyD" || e.code === "ArrowRight") { e.preventDefault(); stroke("right"); }
+    };
+    const onLeftClick = () => stroke("left");
+    const onRightClick = () => stroke("right");
+    window.addEventListener("keydown", onKeyDown);
+    btnLeft.addEventListener("click", onLeftClick);
+    btnRight.addEventListener("click", onRightClick);
+
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      recordFinish(
+        gameMeta,
+        score,
+        "Taking an energizing lap at HKDI's 1/F D114 Indoor Swimming Pool keeps your mind sharp for big GCP architecture builds!",
+        `50m Laps Completed: ${laps} · Total Distance: ${Math.round(laps * 50 + (dir > 0 ? posM : 50 - posM))}m`
+      );
+    };
+
+    const loop = (now) => {
+      if (ended) return;
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      timeLeft = Math.max(0, timeLeft - dt);
+      elTime.textContent = `${Math.ceil(timeLeft)}s`;
+
+      rhythmPhase += dt * 7.2;
+      posM += dir * vel * dt;
+      vel = Math.max(0, vel - 3.6 * dt);
+
+      if (dir === 1 && posM >= 49.5) {
+        posM = 49.5;
+        dir = -1;
+        laps++;
+        score += 150;
+        vel = Math.max(vel, 6.2);
+        playSfx("gotcha");
+        callout = { text: `🌊 FLIP-TURN BOOST! Lap ${laps} complete (+150)!`, color: "#facc15", ttl: 1.1 };
+      } else if (dir === -1 && posM <= 0.5) {
+        posM = 0.5;
+        dir = 1;
+        laps++;
+        score += 150;
+        vel = Math.max(vel, 6.2);
+        playSfx("gotcha");
+        callout = { text: `🌊 FLIP-TURN BOOST! Lap ${laps} complete (+150)!`, color: "#facc15", ttl: 1.1 };
+      }
+
+      elScore.textContent = String(score);
+      elLaps.textContent = String(laps);
+      elSpd.textContent = `${vel.toFixed(1)} m/s`;
+      if (callout.ttl > 0) callout.ttl -= dt;
+      for (const rp of ripples) { rp.r += 34 * dt; rp.life -= dt; }
+      ripples = ripples.filter((rp) => rp.life > 0);
+
+      // Draw D114 Indoor Swimming Pool
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Pool basin
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(44, 52, canvas.width - 88, 216);
+      // Water shimmer bands
+      const sh = prefersReducedMotion() ? 0 : Math.sin(rhythmPhase * 0.5) * 8;
+      ctx.fillStyle = "rgba(125, 211, 252, 0.22)";
+      for (let x = 60; x < canvas.width - 70; x += 56) {
+        ctx.fillRect(x + sh, 66, 26, 188);
+      }
+      // Lane ropes (red/white alternating segments)
+      for (const ly of [118, 206]) {
+        for (let x = 44; x < canvas.width - 44; x += 18) {
+          ctx.fillStyle = Math.floor(x / 18) % 2 === 0 ? "#ef4444" : "#f8fafc";
+          ctx.fillRect(x, ly, 16, 5);
+        }
+      }
+      // Distance markers
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("0m WALL", 44, 42);
+      ctx.fillText("25m · D114 HKDI INDOOR POOL", canvas.width / 2, 42);
+      ctx.fillText("50m TURN", canvas.width - 44, 42);
+
+      // Ripples
+      for (const rp of ripples) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(224, 242, 254, ${Math.max(0, rp.life).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Swimmer sprite in center lane
+      const sx = 64 + (posM / 50) * (canvas.width - 128);
+      const sy = 162;
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (dir < 0) ctx.scale(-1, 1);
+      // Kick splash
+      ctx.fillStyle = "rgba(240, 249, 255, 0.78)";
+      ctx.beginPath();
+      ctx.ellipse(-22, 0, 10 + vel, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Body & swimsuit
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(-14, -7, 26, 14, 6);
+      ctx.fill();
+      // Arms alternating
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      const armOffset = (armPhase % 2 === 0 ? 1 : -1) * 9;
+      ctx.beginPath();
+      ctx.moveTo(4, -6); ctx.lineTo(14 + armOffset * 0.4, -13);
+      ctx.moveTo(4, 6); ctx.lineTo(14 - armOffset * 0.4, 13);
+      ctx.stroke();
+      // Swim cap
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(15, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Rhythm Pace Ring HUD at bottom
+      const ringX = canvas.width / 2;
+      const ringY = 294;
+      const pulse = (Math.sin(rhythmPhase) + 1) * 0.5;
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(ringX - 150, ringY - 18, 300, 32, 9);
+      ctx.fill();
+      ctx.fillStyle = pulse >= 0.48 ? "#22c55e" : "#64748b";
+      ctx.beginPath();
+      ctx.arc(ringX - 115, ringY - 2, 7 + pulse * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`NEXT STROKE: ${expectedSide === "left" ? "⬅️ LEFT (A)" : "➡️ RIGHT (D)"}`, ringX + 14, ringY + 2);
+
+      if (callout.ttl > 0) {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(canvas.width / 2 - 175, 58, 350, 26, 6);
+        ctx.fill();
+        ctx.fillStyle = callout.color;
+        ctx.font = "bold 12px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(callout.text, canvas.width / 2, 75);
+        ctx.restore();
+      }
+
+      if (timeLeft <= 0) { finish(); return; }
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    activeCleanup = () => {
+      ended = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      btnLeft.removeEventListener("click", onLeftClick);
+      btnRight.removeEventListener("click", onRightClick);
+    };
+  }
+
+  // =========================================================================
+  // GAME 11: 🍜 LW007 Food+ Canteen Rush (45s Queue & Order Dash)
+  // =========================================================================
+  function startCanteenRush(container, gameMeta) {
+    const MENU = [
+      { key: 1, id: "ramen", icon: "🍜", name: "Ramen" },
+      { key: 2, id: "milktea", icon: "🧋", name: "Milk Tea" },
+      { key: 3, id: "curry", icon: "🍛", name: "Curry Rice" },
+      { key: 4, id: "toast", icon: "🥪", name: "Toast" },
+    ];
+    const STUDENTS = ["Chloe (IT114115)", "Marcus (HKDI)", "Wing (HKIIT)", "Yan (Fashion)", "Kevin (LW332)", "Suki (Media)"];
+
+    const makeOrder = () => {
+      const len = Math.random() < 0.45 ? 3 : 2;
+      const items = [];
+      for (let i = 0; i < len; i++) {
+        items.push(MENU[Math.floor(Math.random() * MENU.length)]);
+      }
+      return {
+        student: STUDENTS[Math.floor(Math.random() * STUDENTS.length)],
+        items,
+        step: 0,
+        patience: 100,
+      };
+    };
+
+    const orders = [makeOrder(), makeOrder(), makeOrder()];
+    let timeLeft = 45;
+    let score = 0;
+    let combo = 1;
+    let served = 0;
+    let hearts = 3;
+    let ended = false;
+    let feedback = "Serve the highlighted front student's ticket in exact order using keys 1–4!";
+    let feedbackCls = "";
+
+    container.innerHTML = `
+      <div class="mg-hud-bar">
+        <span class="mg-pill">⏱ <strong id="mg-food-time">45s</strong></span>
+        <span class="mg-pill">⭐ Score: <strong id="mg-food-score">0</strong></span>
+        <span class="mg-pill">🔥 Rush: <strong id="mg-food-combo">x1</strong></span>
+        <span class="mg-pill">❤️ Rep: <strong id="mg-food-hp">❤️❤️❤️</strong></span>
+      </div>
+      <div id="mg-food-queue" class="mg-food-queue"></div>
+      <div id="mg-food-feedback" class="mg-feedback-banner">${escapeHtml(feedback)}</div>
+      <div class="mg-lane-btns">
+        ${MENU.map((m) => `
+          <button class="btn mg-food-btn" data-menu="${m.id}" type="button">
+            <span class="mg-food-emoji">${m.icon}</span>
+            <span>${escapeHtml(m.name)} <kbd>${m.key}</kbd></span>
+          </button>`).join("")}
+      </div>
+    `;
+
+    const elTime = container.querySelector("#mg-food-time");
+    const elScore = container.querySelector("#mg-food-score");
+    const elCombo = container.querySelector("#mg-food-combo");
+    const elHp = container.querySelector("#mg-food-hp");
+    const elQueue = container.querySelector("#mg-food-queue");
+    const elFeedback = container.querySelector("#mg-food-feedback");
+
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      recordFinish(
+        gameMeta,
+        score,
+        "Serving LW007 Food+ lunch rush orders in FIFO order works just like a Cloud Pub/Sub message queue — fast concurrent workers keep wait latency low!",
+        `Students Served: ${served} · Reputation Left: ${hearts}/3`
+      );
+    };
+
+    const render = () => {
+      elScore.textContent = String(score);
+      elCombo.textContent = `x${combo}`;
+      elHp.textContent = hearts > 0 ? "❤️".repeat(hearts) : "💔";
+      elFeedback.className = `mg-feedback-banner ${feedbackCls}`;
+      elFeedback.textContent = feedback;
+
+      elQueue.innerHTML = orders.map((ord, oi) => `
+        <div class="mg-food-ticket ${oi === 0 ? "is-front" : ""}">
+          <div class="mg-food-ticket-head">
+            <strong>${oi === 0 ? "▶ " : ""}${escapeHtml(ord.student)}</strong>
+            <span>${Math.round(ord.patience)}%</span>
+          </div>
+          <div class="mg-food-items">
+            ${ord.items.map((it, ii) => `
+              <span class="mg-food-item-pill ${ii < ord.step ? "is-done" : ii === ord.step && oi === 0 ? "is-next" : ""}">
+                ${it.icon} ${escapeHtml(it.name)}
+              </span>`).join("")}
+          </div>
+          <div class="mg-bq-bar" style="height:8px;"><div class="mg-bq-bar-fill" style="width:${Math.max(0, ord.patience)}%; background:${ord.patience > 45 ? "#22c55e" : ord.patience > 22 ? "#f59e0b" : "#ef4444"};"></div></div>
+        </div>
+      `).join("");
+    };
+
+    const serveItem = (menuId) => {
+      if (ended || orders.length === 0) return;
+      const front = orders[0];
+      const need = front.items[front.step];
+      if (need && need.id === menuId) {
+        front.step++;
+        playSfx("click");
+        if (front.step >= front.items.length) {
+          served++;
+          const pts = 110 * combo;
+          score += pts;
+          combo = Math.min(5, combo + 1);
+          feedback = `🍽️ Order up for ${front.student}! +${pts} pts (Rush x${combo})`;
+          feedbackCls = "is-ok";
+          playSfx("gotcha");
+          orders.shift();
+          orders.push(makeOrder());
+        } else {
+          feedback = `✅ Plated ${need.icon} ${need.name} — next item!`;
+          feedbackCls = "";
+        }
+      } else {
+        combo = 1;
+        front.patience = Math.max(0, front.patience - 14);
+        feedback = `❌ Wrong item! ${front.student} wants ${need.icon} ${need.name} next!`;
+        feedbackCls = "is-err";
+        playSfx("error");
+      }
+      render();
+    };
+
+    container.querySelectorAll("[data-menu]").forEach((btn) => {
+      btn.addEventListener("click", () => serveItem(btn.dataset.menu));
+    });
+    const onKeyDown = (e) => {
+      if (e.key >= "1" && e.key <= "4") {
+        e.preventDefault();
+        serveItem(MENU[Number(e.key) - 1].id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    const tickId = setInterval(() => {
+      if (ended) return;
+      const drain = 2.0 + (45 - timeLeft) * 0.04;
+      for (let i = 0; i < orders.length; i++) {
+        orders[i].patience -= i === 0 ? drain * 1.15 : drain * 0.55;
+      }
+      if (orders[0] && orders[0].patience <= 0) {
+        const lost = orders.shift();
+        orders.push(makeOrder());
+        hearts = Math.max(0, hearts - 1);
+        combo = 1;
+        feedback = `😞 ${lost.student} got tired waiting for lunch! -1 ❤️`;
+        feedbackCls = "is-err";
+        playSfx("error");
+        if (hearts <= 0) { render(); finish(); return; }
+      }
+      render();
+    }, 350);
+
+    const secId = setInterval(() => {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      elTime.textContent = `${timeLeft}s`;
+      if (timeLeft <= 0) finish();
+    }, 1000);
+
+    render();
+    activeCleanup = () => {
+      ended = true;
+      clearInterval(tickId);
+      clearInterval(secId);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }
 

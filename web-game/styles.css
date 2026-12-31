@@ -4725,6 +4725,264 @@ html, body {
   justify-content: center;
 }
 
+/* Hub Category Filters & 6 New Mini-Games Styles */
+.mg-hub-summary {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.mg-hub-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mg-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mg-filter-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.mg-filter-btn:hover {
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+
+.mg-filter-btn.active {
+  background: linear-gradient(135deg, #0284c7, #6366f1);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* Cloud Load Balancer Router */
+.mg-lb-req-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mg-lb-req-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mg-lb-origin {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.mg-lb-path {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(30, 58, 138, 0.48);
+  color: #7dd3fc;
+}
+
+.mg-lb-regions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mg-lb-region-btn {
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px solid #22c55e;
+  background: rgba(22, 163, 74, 0.16);
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.mg-lb-region-btn:hover { transform: translateY(-2px); }
+
+.mg-lb-region-btn.is-unhealthy {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+}
+
+.mg-lb-reg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.mg-lb-reg-city { font-size: 11px; color: #cbd5e1; }
+.mg-lb-reg-status { font-size: 12px; }
+
+/* KMS Vault Guardian */
+.mg-kms-code-card {
+  background: #020617;
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.mg-kms-file-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: rgba(30, 41, 59, 0.9);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.mg-kms-file-head span { color: #94a3b8; font-weight: 500; }
+
+.mg-kms-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.mg-kms-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.mg-kms-line:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #ffffff;
+}
+
+.mg-kms-ln {
+  width: 18px;
+  color: #64748b;
+  text-align: right;
+  user-select: none;
+}
+
+/* Pub/Sub Queue Strip */
+.mg-ps-queue-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+/* LW007 Food+ Canteen Rush */
+.mg-food-queue {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mg-food-ticket {
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mg-food-ticket.is-front {
+  border-color: #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+}
+
+.mg-food-ticket-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.mg-food-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mg-food-item-pill {
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+.mg-food-item-pill.is-next {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.mg-food-item-pill.is-done {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.mg-food-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 6px;
+  background: rgba(30, 58, 138, 0.45);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.mg-food-btn:hover {
+  background: rgba(37, 99, 235, 0.72);
+}
+
+.mg-food-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

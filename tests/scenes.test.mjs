@@ -1556,13 +1556,19 @@ test("area-scaled indoor room furnishing density across all 36 scenes: zero bare
   assert.ok(lrcTotalSolid >= 35, `7/F combined L-shaped LRC Library must have >= 35 solid bookshelves/study tables/lounges, got ${lrcTotalSolid}`);
 });
 
-test("playable campus mini-game arcade stations (sc.minigameStations[]) across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 5 games covered", () => {
+test("playable campus mini-game arcade stations (sc.minigameStations[]) across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 11 games covered", () => {
   const VALID_MINIGAME_IDS = new Set([
     "vpc_firewall",
     "gke_stacker",
     "iam_inspector",
     "bq_optimizer",
     "rooftop_hoops",
+    "lb_router",
+    "kms_vault",
+    "pubsub_wiring",
+    "tf_plan_audit",
+    "swim_sprint",
+    "canteen_rush",
   ]);
   const seenStationIds = new Set();
   const representedGames = new Set();
@@ -1641,7 +1647,7 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) across a
     }
   }
 
-  assert.equal(totalStations, 10, `expected 10 campus mini-game arcade stations across 6 floors, got ${totalStations}`);
+  assert.equal(totalStations, 22, `expected 22 campus mini-game arcade stations across 7 floors, got ${totalStations}`);
   for (const mgId of VALID_MINIGAME_IDS) {
     assert.ok(representedGames.has(mgId), `minigameId '${mgId}' must be represented by at least one campus station`);
   }
