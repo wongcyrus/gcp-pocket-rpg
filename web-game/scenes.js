@@ -1572,6 +1572,8 @@ function buildCampus7F() {
 
   const gates = [
     { col: 36, row: 35, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 17, targetRow: 36, label: "↙ 天梯(2段) · 1/F 天橋" },
+    // Real HKDI Tower C internal open staircase (7/F <-> 8/F right beside green 'C' core!)
+    { col: 52, row: 42, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 49, targetRow: 42, label: "▲ STAIRS · 8/F C座平台" },
     // Consistent Far-East IVE Lift Lobby Stairwell (UP LW 8/F, DOWN LW6M)
     { col: 106, row: 36, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "ridge", targetCol: 105, targetRow: 43, label: "▲ STAIRS · LW 8/F 黃牆露台" },
     { col: 106, row: 40, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "lw6m", targetCol: 45, targetRow: 36, label: "▼ STAIRS · LW6M 六樓閣樓" },
@@ -1722,6 +1724,8 @@ function buildCampus8F() {
     // Consistent Far-East IVE Lift Lobby Stairwell (UP LW 9/F, DOWN LW 7/F — hugging East wall!)
     { col: 107, row: 41, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "sanctuary", targetCol: 106, targetRow: 44, label: "▲ STAIRS · LW 9/F 天台球場" },
     { col: 107, row: 44, w: 2, h: 2, gateType: "stairs", lwStair: true, targetScene: "forest", targetCol: 105, targetRow: 38, label: "▼ STAIRS · LW 7/F 露天平台" },
+    // Real HKDI Tower C internal open staircase down to 7/F (directly beside green 'C' wall & twin vending bank!)
+    { col: 50, row: 42, w: 2, h: 2, gateType: "stairs", targetScene: "forest", targetCol: 50, targetRow: 42, label: "▼ STAIRS · 7/F C座平台" },
     // 5 Single Directional Lifts (2x2 each) — ALL embedded inside enclosed Tower A/B/C/D/LW cores!
     { col: 18, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "sanctuary", targetCol: 14, targetRow: 26, label: SHAFT_LIFT_LABELS.A },
     { col: 60, row: 21, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 61, targetRow: 25, label: SHAFT_LIFT_LABELS.B },
@@ -1747,6 +1751,7 @@ function buildCampus8F() {
     cloudStop: { id: "stop-ridge", name: "B817 Server Stop 伺服器補給站", col: 63, row: 37 },
     gcpLandmarks: [
       { id: "lm-b817", col: 36, row: 29, svc: "run", label: "B817 Server & B818 FM200", note: "HKDI Tower B Central Server Room (B817) & FM 200 Room (B818)." },
+      { id: "lm-8f-atrium", col: 36, row: 36, svc: "monitoring", label: "8/F Central Atrium Overlook · 中庭觀景廊", note: "Iconic HKDI 8/F open-air atrium balcony looking straight down onto the 7/F LRC storefront, 60m Sky Escalator, and 1/F terracotta deck + basketball court." },
       { id: "lm-mit-hq", col: 97, row: 46, svc: "gke", label: "LW896–897 HKIIT HQ · 香港資訊科技學院", note: "IVE LWL 8/F HKIIT Staff HQ across the 8/F Link-Bridge." },
       { id: "lm-d829", col: 28, row: 65, svc: "secretmanager", label: "D829 Fashion Archive · 檔案庫", note: "D829 Fashion Archive & C819 HKDI Principal." },
       {
@@ -2398,6 +2403,28 @@ const CAMPUS_PROPS_DATA = {
     // LW 8/F Open-Air Balcony round white café tables tucked along the east railing overlooking the 7/F terrace void!
     { name: "cafe_table", col: 92, row: 42, maxW: 64, maxH: 56, solid: true, outdoor: true },
     { name: "cafe_table", col: 92, row: 45, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    // Real-photo HKDI 8/F East Student Lounge (directly west of 8/F skybridge doors): 3 glass-wall vending machines + round white café tables + recycling bin!
+    { name: "vending", col: 73, row: 28, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 73, row: 30, maxW: 58, maxH: 78, solid: true },
+    { name: "vending", col: 73, row: 32, maxW: 58, maxH: 78, solid: true },
+    { name: "cafe_table", col: 67, row: 41, maxW: 64, maxH: 56, solid: true },
+    { name: "cafe_table", col: 70, row: 41, maxW: 64, maxH: 56, solid: true },
+    { name: "cafe_table", col: 69, row: 36, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 69, row: 39, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "recycle_bin", col: 73, row: 41, maxW: 64, maxH: 52, solid: true },
+    // Real-photo HKDI 8/F East Perimeter Study Gallery: white student locker banks + rows of long study tables along east facade!
+    { name: "bookshelf", col: 73, row: 14, maxW: 58, maxH: 64, solid: true },
+    { name: "bookshelf", col: 73, row: 16, maxW: 58, maxH: 64, solid: true },
+    { name: "study_table", col: 73, row: 19, maxW: 62, maxH: 56, solid: true },
+    { name: "study_table", col: 73, row: 22, maxW: 62, maxH: 56, solid: true },
+    { name: "study_table", col: 73, row: 25, maxW: 62, maxH: 56, solid: true },
+    // Real-photo Tower B illuminated glass art vitrine displays overlooking the central atrium!
+    { name: "pedestal", col: 48, row: 32, maxW: 56, maxH: 64, solid: true },
+    { name: "pedestal", col: 51, row: 32, maxW: 56, maxH: 64, solid: true },
+    { name: "pedestal", col: 55, row: 23, maxW: 56, maxH: 64, solid: true },
+    { name: "pedestal", col: 65, row: 21, maxW: 56, maxH: 64, solid: true },
+    // Real-photo Tower C twin blue/white vending bank beside green 'C' core & internal 7/F staircase!
+    { name: "vending", col: 65, row: 49, maxW: 58, maxH: 78, solid: true },
     { name: "gcp_bridge_pylon", col: 73, row: 35, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_bridge_pylon", col: 80, row: 36, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_sre_monitor", col: 43, row: 36, maxW: 60, maxH: 76, solid: true },
