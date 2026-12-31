@@ -1508,3 +1508,50 @@ test("zero fake dead-end wall-gap tunnels & zero indoor 1-tile slivers across al
     `Found ${violations.length} fake dead-end wall-gap tunnel(s) / indoor 1-tile sliver(s):\n${violations.join("\n")}`
   );
 });
+
+test("area-scaled indoor room furnishing density across all 36 scenes: zero bare medium/large rooms (B940, D724 LRC, studios, labs, offices, halls)", () => {
+  const sparseRooms = [];
+  let checkedRooms = 0;
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    const { byRoom } = computeSceneRoomFurniture(sc, 48);
+    for (let rmIdx = 0; rmIdx < (sc.rooms || []).length; rmIdx++) {
+      const rm = sc.rooms[rmIdx];
+      const isWaterOrCourt = rm.style === "pool_deck" || rm.style === "court";
+      const isBBQ = /bbq|燒烤/i.test(`${rm.code || ""} ${rm.title || ""}`);
+      const area = rm.wCols * rm.hRows;
+      if (isWaterOrCourt || isBBQ || area < 60) continue;
+
+      checkedRooms++;
+      const roomKey = `${rm.code || "RM"}#${rmIdx}`;
+      const solidItems = (byRoom.get(roomKey) || []).filter((it) => it.solid);
+      const minExpected = Math.max(4, Math.floor(area / 32));
+      if (solidItems.length < minExpected) {
+        sparseRooms.push(`${sid} ${rm.code} (${rm.wCols}x${rm.hRows}=${area} tiles, style=${rm.style}): has ${solidItems.length} solid props, expected >= ${minExpected}`);
+      }
+    }
+  }
+
+  assert.ok(checkedRooms >= 150, `expected >= 150 medium/large indoor rooms checked, got ${checkedRooms}`);
+  assert.deepEqual(
+    sparseRooms,
+    [],
+    `Found ${sparseRooms.length} under-furnished indoor room(s):\n${sparseRooms.join("\n")}`
+  );
+
+  // Spot-check signature flagship rooms explicitly (B940 Language Centre & 7/F L-shaped LRC Library)
+  const b940Idx = SCENES.sanctuary.rooms.findIndex((r) => r.code === "B940");
+  const b940Solid = (computeSceneRoomFurniture(SCENES.sanctuary, 48).byRoom.get(`B940#${b940Idx}`) || []).filter((it) => it.solid);
+  assert.ok(b940Solid.length >= 12, `9/F B940 Language Centre must have >= 12 solid furniture pieces, got ${b940Solid.length}`);
+
+  const f7ByRoom = computeSceneRoomFurniture(SCENES.forest, 48).byRoom;
+  let lrcTotalSolid = 0;
+  for (const code of ["D724", "D724s", "D723", "D724w"]) {
+    const idx = SCENES.forest.rooms.findIndex((r) => r.code === code);
+    const cnt = (f7ByRoom.get(`${code}#${idx}`) || []).filter((it) => it.solid).length;
+    assert.ok(cnt >= 4, `7/F LRC wing ${code} must have >= 4 solid furniture pieces, got ${cnt}`);
+    lrcTotalSolid += cnt;
+  }
+  assert.ok(lrcTotalSolid >= 35, `7/F combined L-shaped LRC Library must have >= 35 solid bookshelves/study tables/lounges, got ${lrcTotalSolid}`);
+});
