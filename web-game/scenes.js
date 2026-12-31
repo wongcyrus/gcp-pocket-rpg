@@ -52,7 +52,7 @@ function sanitizeTour3dUrl(url) {
 }
 
 // Stamp a real walled room with doorway(s) AND register its architectural room plaque
-function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "studio", gcpIcon = "gcp-cloud", doors = [], studyZone = false, floorOverride = null, tour3dUrl = null, tour3dUrlTc = null, tour3dEmbeddable = false }) {
+function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "studio", gcpIcon = "gcp-cloud", doors = [], studyZone = false, floorOverride = null, openSides = null, tour3dUrl = null, tour3dUrlTc = null, tour3dEmbeddable = false }) {
   const floorCh = floorOverride || tower;
   stampRoom(g, c1, r1, c2, r2, floorCh, doors);
   const wCols = c2 - c1 - 1;
@@ -74,6 +74,9 @@ function addRoom(g, rooms, { c1, r1, c2, r2, tower, code, title = "", style = "s
       style,
       gcpIcon,
     };
+    if (Array.isArray(openSides) && openSides.length > 0) {
+      roomObj.openSides = [...openSides];
+    }
     if (safeTourUrl) {
       roomObj.tour3dUrl = safeTourUrl;
       if (safeTourUrlTc) roomObj.tour3dUrlTc = safeTourUrlTc;
@@ -1484,10 +1487,11 @@ function buildCampus7F() {
   stampRoom(g, 3, 3, 74, 74, ":", [{ c1: 74, r1: 31, c2: 74, r2: 35 }]);
 
   // --- Continuous L-Shaped LRC Library West Reading Gallery Arm (D724w, far-west perimeter cols 3..7, rows 4..64) ---
+  // Merged seamlessly into D723/D724s/D724 as ONE single open wood-floor L-shaped library (zero interior partition walls, ONLY ONE exterior entrance at D724 north!)
   addRoom(g, rooms, {
     c1: 3, r1: 4, c2: 7, r2: 64, tower: "D", code: "D724w", title: "LRC West Gallery 西翼閱讀廊",
-    style: "library", gcpIcon: "bigquery", studyZone: true,
-    doors: [{ c1: 4, r1: 64, c2: 5, r2: 64 }, { c1: 7, r1: 43, c2: 7, r2: 45 }],
+    style: "library", gcpIcon: "bigquery", openSides: ["south"],
+    doors: [{ c1: 4, r1: 64, c2: 6, r2: 64 }],
   });
 
   // --- Top Perimeter Row: A702, A701, B708 (clean north walkway rows 11..12) ---
@@ -1521,25 +1525,29 @@ function buildCampus7F() {
   fillRect(g, 30, 32, 34, 38, "#");   // Center-north lightwell flanking Sky Escalator
   fillRect(g, 15, 44, 34, 47, "#");   // Horizontal lightwell directly above Tower D (D721/Lift Core)
 
-  // --- Tower D Core (SW): D721, D722 + enclosed East WC/Lift Core + Continuous L-Shaped LRC Library (D724w <-> D723 <-> D724s <-> D724)! ---
+  // --- Tower D Core (SW): D721, D722 + enclosed East WC/Lift Core + ONE Seamless Open L-Shaped LRC Library (D724w + D723 + D724s + D724)! ---
   addRoom(g, rooms, { c1: 12, r1: 48, c2: 24, r2: 56, tower: "D", code: "D721", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 12, r1: 52, c2: 12, r2: 53 }] });
   addRoom(g, rooms, { c1: 12, r1: 56, c2: 24, r2: 64, tower: "D", code: "D722", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 12, r1: 58, c2: 12, r2: 60 }] });
   stampCore(g, 24, 48, 30, 58);       // Enclosed Tower D WC + Lift structural core (backs LIFT D east!)
   addRoom(g, rooms, {
     c1: 3, r1: 64, c2: 26, r2: 74, tower: "D", code: "D723", title: "LRC Reading",
-    style: "library", gcpIcon: "bigquery",
-    doors: [{ c1: 4, r1: 64, c2: 5, r2: 64 }, { c1: 8, r1: 64, c2: 10, r2: 64 }, { c1: 26, r1: 66, c2: 26, r2: 71 }],
+    style: "library", gcpIcon: "bigquery", openSides: ["east"],
+    doors: [{ c1: 4, r1: 64, c2: 6, r2: 64 }, { c1: 26, r1: 65, c2: 26, r2: 73 }],
   });
   addRoom(g, rooms, {
     c1: 26, r1: 64, c2: 36, r2: 74, tower: "D", code: "D724s", title: "LRC South Wing 南翼閱讀區",
-    style: "library", gcpIcon: "bigquery", studyZone: true,
-    doors: [{ c1: 26, r1: 66, c2: 26, r2: 71 }, { c1: 36, r1: 66, c2: 36, r2: 71 }],
+    style: "library", gcpIcon: "bigquery", openSides: ["west", "east"],
+    doors: [{ c1: 26, r1: 65, c2: 26, r2: 73 }, { c1: 36, r1: 65, c2: 36, r2: 73 }],
   });
   addRoom(g, rooms, {
     c1: 36, r1: 50, c2: 50, r2: 74, tower: "D", code: "D724", title: "LRC 學習資源中心 (Library)",
-    style: "library", gcpIcon: "bigquery", studyZone: true,
-    doors: [{ c1: 41, r1: 50, c2: 45, r2: 50 }, { c1: 36, r1: 66, c2: 36, r2: 71 }, { c1: 50, r1: 65, c2: 50, r2: 69 }],
+    style: "library", gcpIcon: "bigquery", studyZone: true, openSides: ["west"],
+    doors: [{ c1: 41, r1: 50, c2: 45, r2: 50 }, { c1: 36, r1: 65, c2: 36, r2: 73 }],
   });
+  // Ensure 100% seamless open wood floor across all 3 internal LRC joins (ZERO interior partition walls!)
+  fillRect(g, 4, 64, 6, 64, "D");
+  fillRect(g, 26, 65, 26, 73, "D");
+  fillRect(g, 36, 65, 36, 73, "D");
 
   // --- Tower C Core (SE): Vertical lightwell + enclosed North WC/Lift Core + middle-east C715/C717/C719 + East Wing C714a/C714 ---
   fillRect(g, 51, 46, 52, 62, "#");   // Vertical lightwell separating D724 & Tower C

@@ -401,8 +401,9 @@ test("all 258 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
       const c2 = rm.col + rm.wCols;
       const r1 = rm.row - 1;
       const r2 = rm.row + rm.hRows;
+      const openSides = new Set(rm.openSides || []);
       let perimWalls = 0;
-      const perimTotal = 2 * (c2 - c1 + 1 + (r2 - r1 + 1)) - 4;
+      let perimTotal = 2 * (c2 - c1 + 1 + (r2 - r1 + 1)) - 4;
       for (let c = c1; c <= c2; c++) {
         if (isWall(g[r1]?.[c])) perimWalls++;
         if (isWall(g[r2]?.[c])) perimWalls++;
@@ -420,18 +421,22 @@ test("all 258 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
         if (isWall(g[r]?.[c1])) wInner++;
         if (isWall(g[r]?.[c2])) eInner++;
       }
-      const ratio = perimWalls / perimTotal;
+      if (openSides.has("north")) perimTotal -= (c2 - c1 - 1);
+      if (openSides.has("south")) perimTotal -= (c2 - c1 - 1);
+      if (openSides.has("west")) perimTotal -= (r2 - r1 - 1);
+      if (openSides.has("east")) perimTotal -= (r2 - r1 - 1);
+      const ratio = perimWalls / Math.max(1, perimTotal);
       assert.ok(
         ratio >= 0.6,
         `${sid}: room '${rm.code}' perimeter wall ratio ${(ratio * 100).toFixed(1)}% < 60%`
       );
       if (rm.wCols >= 3) {
-        assert.ok(nInner > 0, `${sid}: room '${rm.code}' north wall is completely erased!`);
-        assert.ok(sInner > 0, `${sid}: room '${rm.code}' south wall is completely erased!`);
+        if (!openSides.has("north")) assert.ok(nInner > 0, `${sid}: room '${rm.code}' north wall is completely erased!`);
+        if (!openSides.has("south")) assert.ok(sInner > 0, `${sid}: room '${rm.code}' south wall is completely erased!`);
       }
       if (rm.hRows >= 3) {
-        assert.ok(wInner > 0, `${sid}: room '${rm.code}' west wall is completely erased!`);
-        assert.ok(eInner > 0, `${sid}: room '${rm.code}' east wall is completely erased!`);
+        if (!openSides.has("west")) assert.ok(wInner > 0, `${sid}: room '${rm.code}' west wall is completely erased!`);
+        if (!openSides.has("east")) assert.ok(eInner > 0, `${sid}: room '${rm.code}' east wall is completely erased!`);
       }
     }
 
@@ -513,9 +518,26 @@ test("all 258 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
     assert.ok(SCENES.forest.rooms.some((r) => r.code === code && r.style === "library"), `7/F L-shaped LRC must include library room ${code}`);
   }
   const f7Grid = SCENES.forest.grid;
-  assert.equal(f7Grid[64][4], "D", "7/F LRC West Gallery (D724w) must connect seamlessly south into D723");
-  assert.equal(f7Grid[68][26], "D", "7/F D723 must connect seamlessly east into D724s (zero gap!)");
-  assert.equal(f7Grid[68][36], "D", "7/F D724s must connect seamlessly east into D724 main hall (zero gap!)");
+  for (let c = 4; c <= 6; c++) {
+    assert.equal(f7Grid[64][c], "D", `7/F LRC D724w<->D723 join (${c},64) must be 100% open wood floor 'D' (zero partition wall!)`);
+  }
+  for (let r = 65; r <= 73; r++) {
+    assert.equal(f7Grid[r][26], "D", `7/F LRC D723<->D724s join (26,${r}) must be 100% open wood floor 'D' (zero partition wall!)`);
+    assert.equal(f7Grid[r][36], "D", `7/F LRC D724s<->D724 join (36,${r}) must be 100% open wood floor 'D' (zero partition wall!)`);
+  }
+  // Strictly ONE exterior entrance into the entire L-shaped LRC Library (D724 north wall row 50 cols 41..45) — all other exterior walls sealed!
+  for (let r = 5; r <= 63; r++) {
+    assert.equal(f7Grid[r][7], "=", `7/F LRC West Gallery east exterior wall (7,${r}) must be sealed '='`);
+  }
+  for (let c = 7; c <= 35; c++) {
+    assert.equal(f7Grid[64][c], "=", `7/F LRC South Wing north exterior wall (${c},64) must be sealed '='`);
+  }
+  for (let r = 51; r <= 73; r++) {
+    assert.equal(f7Grid[r][50], "=", `7/F LRC D724 east exterior wall (50,${r}) must be sealed '='`);
+  }
+  for (let c = 41; c <= 45; c++) {
+    assert.equal(f7Grid[50][c], "D", `7/F LRC D724 single main north entrance (${c},50) must be open`);
+  }
   for (const code of ["LW883", "LW884", "LW885", "LW886", "LW887", "LW888", "LW896a", "LW896b", "C819e"]) {
     assert.ok(SCENES.ridge.rooms.some((r) => r.code === code), `8/F must include individual ${code}`);
   }
