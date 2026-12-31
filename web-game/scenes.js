@@ -464,6 +464,8 @@ function buildCampusGF() {
   stampCore(g, 57, 15, 62, 18); // Tower B indoor shaft structural core above LIFT B
 
   const gates = [
+    // Real outdoor grey steel staircase descending from LW 9/F terrace to LW 8/F Yellow-8 Balcony
+    { col: 95, row: 41, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 93, targetRow: 42, label: "▼ STAIRS · LW 8/F 黃牆露台" },
     // 5 Single Directional Lifts (2x2 each) — 3D-aligned on 112x78 unified grid:
     { col: 16, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "route1", targetCol: 18, targetRow: 21, label: SHAFT_LIFT_LABELS.A },
     { col: 58, row: 19, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_mf_b", targetCol: 43, targetRow: 22, label: SHAFT_LIFT_LABELS.B },
@@ -723,6 +725,8 @@ function buildCampus1F() {
   fillRect(g, 59, 45, 60, 45, "="); // Shaft C north backing wall
 
   const gates = [
+    // Real outdoor grey steel staircase descending from LW 9/F terrace to LW 8/F Yellow-8 Balcony
+    { col: 95, row: 41, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 93, targetRow: 42, label: "▼ STAIRS · LW 8/F 黃牆露台" },
     // 5 Single Directional Lifts (2x2 each) — 3D-aligned on 112x78 unified grid:
     { col: 16, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "floor_2f", targetCol: 16, targetRow: 23, label: SHAFT_LIFT_LABELS.A },
     { col: 58, row: 18, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_2f", targetCol: 57, targetRow: 24, label: SHAFT_LIFT_LABELS.B },
@@ -1506,6 +1510,8 @@ function buildCampus7F() {
 
   const gates = [
     { col: 36, row: 35, w: 3, h: 2, gateType: "escalator", targetScene: "route1", targetCol: 17, targetRow: 36, label: "↙ 天梯(2段) · 1/F 天橋" },
+    // Real outdoor grey steel staircase on LW 7/F Open-Air Terrace climbing up to LW 8/F Yellow-8 Balcony
+    { col: 95, row: 42, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 93, targetRow: 44, label: "▲ STAIRS · LW 8/F 黃牆露台" },
     // 5 Single Directional Lifts (2x2 each) — ALL embedded inside enclosed Tower A/B/C/D/LW cores!
     { col: 18, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "ridge", targetCol: 20, targetRow: 21, label: SHAFT_LIFT_LABELS.A },
     { col: 60, row: 20, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "ridge", targetCol: 60, targetRow: 23, label: SHAFT_LIFT_LABELS.B },
@@ -1623,6 +1629,9 @@ function buildCampus8F() {
   // --- 8/F Link-Bridge + IVE (LWL) 8/F HKIIT Wing (cols 79..109, trimmed at row 63 level with D833/C822 — pure # void below!) ---
   stampRoom(g, 79, 4, 109, 63, ":", [{ c1: 79, r1: 36, c2: 79, r2: 40 }]);
   fillRect(g, 74, 36, 79, 40, "K");
+  // Real LW 8/F Double-Height Open-Air Terrace Void (#) overlooking LW 7/F student terrace below!
+  // (8/F Skybridge hugs the NORTH rim rows 36..40; Balcony lounge sits EAST cols 92..97; bright yellow '8' wall sits SOUTH row 47!)
+  fillRect(g, 79, 41, 91, 46, "#");
   // Top-West Drawing Studio: LW889 (15x6 interior)
   addRoom(g, rooms, { c1: 80, r1: 5, c2: 96, r2: 12, tower: "L", code: "LW889", title: "Drawing", style: "studio", gcpIcon: "bigquery", doors: [{ c1: 96, r1: 8, c2: 96, r2: 9 }] });
   // Roomy 2-Column x 3-Row Tutorial Room Grid (2-col inner hallway cols 88..89 opening south into 8/F Bridge/Lobby!)
@@ -1647,6 +1656,9 @@ function buildCampus8F() {
   addRoom(g, rooms, { c1: 103, r1: 56, c2: 108, r2: 62, tower: "L", code: "LW896b", title: "Principal Lecturer 首席講師", style: "office", gcpIcon: "iam", doors: [{ c1: 105, r1: 56, c2: 106, r2: 56 }] });
 
   const gates = [
+    // Real outdoor grey steel staircase beside LW 8/F bright yellow '8' wall (connecting LW 7/F Terrace <-> LW 8/F Balcony <-> LW 9/F Roof!)
+    { col: 95, row: 44, w: 2, h: 2, gateType: "stairs", targetScene: "forest", targetCol: 93, targetRow: 42, label: "▼ STAIRS · LW 7/F 露天平台" },
+    { col: 95, row: 41, w: 2, h: 2, gateType: "stairs", targetScene: "sanctuary", targetCol: 93, targetRow: 42, label: "▲ STAIRS · LW 9/F 天台球場" },
     // 5 Single Directional Lifts (2x2 each) — ALL embedded inside enclosed Tower A/B/C/D/LW cores!
     { col: 18, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "sanctuary", targetCol: 14, targetRow: 26, label: SHAFT_LIFT_LABELS.A },
     { col: 60, row: 21, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "sanctuary", targetCol: 61, targetRow: 25, label: SHAFT_LIFT_LABELS.B },
@@ -1727,6 +1739,8 @@ function buildCampus9F() {
   stampCore(g, 99, 36, 108, 40); // Enclosed IVE 9/F WC + Lift structural core above LIFT LW
 
   const gates = [
+    // Real outdoor grey steel staircase descending from LW 9/F terrace to LW 8/F Yellow-8 Balcony
+    { col: 95, row: 41, w: 2, h: 2, gateType: "stairs", targetScene: "ridge", targetCol: 93, targetRow: 42, label: "▼ STAIRS · LW 8/F 黃牆露台" },
     // 5 Single Directional Lifts (2x2 each) — 3D-aligned on 112x78 unified grid:
     { col: 14, row: 24, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "f10_a", targetCol: 25, targetRow: 24, label: SHAFT_LIFT_LABELS.A },
     { col: 61, row: 23, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f10_b", targetCol: 50, targetRow: 28, label: SHAFT_LIFT_LABELS.B },
@@ -2292,7 +2306,13 @@ const CAMPUS_PROPS_DATA = {
     { name: "gcp_bridge_pylon", col: 92, row: 31, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_arch_board", col: 56, row: 24, maxW: 66, maxH: 82, solid: true },
     { name: "gcp_sre_monitor", col: 61, row: 48, maxW: 60, maxH: 76, solid: true },
-    { name: "gcp_rollup_banner", col: 82, row: 44, maxW: 54, maxH: 86, solid: true },
+    { name: "gcp_rollup_banner", col: 96, row: 46, maxW: 54, maxH: 86, solid: true },
+    // LW 7/F Open-Air Student Terrace round white café tables (clusters overlooking HKDI diagrid canyon beside yellow locker wall!)
+    { name: "cafe_table", col: 82, row: 39, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 86, row: 39, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 90, row: 39, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 84, row: 42, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 88, row: 42, maxW: 64, maxH: 56, solid: true, outdoor: true },
     { name: "study_pod", col: 64, row: 24, maxW: 72, maxH: 68, solid: true },
     { name: "study_pod", col: 35, row: 55, maxW: 72, maxH: 68, solid: true },
     { name: "student_easel", col: 12, row: 19, maxW: 60, maxH: 80, solid: true },
@@ -2300,7 +2320,7 @@ const CAMPUS_PROPS_DATA = {
     { name: "water_dispenser", col: 25, row: 29, maxW: 54, maxH: 74, solid: true },
     { name: "water_dispenser", col: 94, row: 22, maxW: 54, maxH: 74, solid: true },
     { name: "recycle_bin", col: 8, row: 42, maxW: 68, maxH: 56, solid: true },
-    { name: "recycle_bin", col: 91, row: 44, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 80, row: 44, maxW: 68, maxH: 56, solid: true },
     { name: "vending", col: 63, row: 40, maxW: 58, maxH: 78, solid: true },
     { name: "vending", col: 107, row: 38, maxW: 58, maxH: 78, solid: true },
     { name: "sofa", col: 50, row: 49, maxW: 72, maxH: 56, solid: true },
@@ -2315,7 +2335,10 @@ const CAMPUS_PROPS_DATA = {
     { name: "corridor_bench", col: 54, row: 64, maxW: 72, maxH: 56, solid: true },
     { name: "corridor_bench", col: 87, row: 36, maxW: 72, maxH: 56, solid: true },
     { name: "gcp_console_kiosk", col: 53, row: 23, maxW: 56, maxH: 86, solid: true },
-    { name: "gcp_console_kiosk", col: 83, row: 46, maxW: 56, maxH: 86, solid: true },
+    { name: "gcp_console_kiosk", col: 103, row: 46, maxW: 56, maxH: 86, solid: true },
+    // LW 8/F Open-Air Balcony round white café tables tucked along the east railing overlooking the 7/F terrace void!
+    { name: "cafe_table", col: 92, row: 42, maxW: 64, maxH: 56, solid: true, outdoor: true },
+    { name: "cafe_table", col: 92, row: 45, maxW: 64, maxH: 56, solid: true, outdoor: true },
     { name: "gcp_bridge_pylon", col: 73, row: 35, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_bridge_pylon", col: 80, row: 36, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_sre_monitor", col: 43, row: 36, maxW: 60, maxH: 76, solid: true },
@@ -2590,7 +2613,267 @@ const STUDENT_NPCS_DATA = {
   f10_d: [{ name: "STUDENT GABRIEL (10D)", sprite: SPRITE.studentIndigo, col: 30, row: 28, dialogue: "D1039 會議室係 HKDI 十樓最高峰之一，記得落返 9/F 天台先可以行過隔離座或者 IVE！" }],
 };
 
-// Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` + `props` onto all 36 scenes
+// ===========================================================================
+// Real-Photo Architectural Skybridge, Canyon & Sky Escalator Metadata
+//   Audited directly against on-site HKDI <-> IVE (Lee Wai Lee) photos:
+//     - Photo 1: ALL 5 stacked gunmetal-grey anodized aluminum skybridges (1/F south,
+//       2/F middle, 7/F+8/F+9/F stacked at Tabletop canyon) with vertical silver steel
+//       railings (||||||), warm recessed LED downlights, HKDI white diagrid lattice (XXXX)
+//       + C002 Experience Centre rainbow glass (west), and IVE silver horizontal louvers
+//       + bold yellow accent pillar (east).
+//     - Photo 2: Overhanging white Tabletop soffit, white steel diagrid lattice Tower,
+//       and diagonal gunmetal-grey aluminum Sky Escalator tube (天梯: G/F -> 1/F -> 7/F).
+// ===========================================================================
+const CAMPUS_SKYBRIDGE_META = Object.freeze({
+  cloudstarter: {
+    skybridges: [],
+    canyonLandmarks: {
+      canyonBounds: { x0: 74, x1: 79, y0: 3, y1: 74 },
+      overheadBridges: [
+        { floorCode: "1/F", x0: 74, x1: 79, y0: 44, y1: 47, elevation: 1, shadowAlpha: 0.28 },
+        { floorCode: "2/F", x0: 74, x1: 79, y0: 28, y1: 32, elevation: 2, shadowAlpha: 0.20 },
+        { floorCode: "7/F–9/F", x0: 74, x1: 79, y0: 31, y1: 40, elevation: 7, shadowAlpha: 0.14 },
+      ],
+      hkdiDiagridFacade: [
+        { x: 73, y0: 13, y1: 32, side: "east", label: "Tower B Diagrid Lattice" },
+        { x: 73, y0: 52, y1: 74, side: "east", label: "Tower C Diagrid Lattice" },
+        { x: 15, y0: 19, y1: 32, side: "east", label: "Tower A Escalator Diagrid" },
+      ],
+      experienceCentreGlass: { x: 73, y0: 43, y1: 52, side: "east", label: "C002 Experience Centre Rainbow Glass" },
+      iveYellowPillar: [
+        { x: 80, y0: 43, y1: 53, side: "west", label: "IVE LWL G/F Yellow Accent Pillar" },
+        { x: 80, y0: 22, y1: 32, side: "west", label: "IVE LWL Upper Yellow Accent Strip" },
+      ],
+      iveSilverLouvers: { x: 80, y0: 6, y1: 72, side: "west" },
+      tabletopSoffit: { x0: 68, x1: 74, y0: 3, y1: 74 },
+      skyEscalator: {
+        stage: 1,
+        gateBounds: { x0: 16, x1: 18, y0: 35, y1: 36 },
+        tubeSpan: { x0: 15, y0: 36, x1: 21, y1: 32 },
+        trussStyle: "gunmetal_aluminum",
+        diagridSupport: { x0: 15, x1: 19, y0: 28, y1: 33 },
+      },
+    },
+  },
+
+  route1: {
+    skybridges: [
+      {
+        id: "bridge-1f",
+        floorCode: "1/F",
+        floorLabel: "1/F LINK BRIDGE · 一樓連接天橋 (往 LW113)",
+        x0: 74, x1: 80, y0: 44, y1: 47,
+        canyonX0: 75, canyonX1: 79,
+        style: "gunmetal_aluminum",
+        panelCount: 6,
+        railings: "vertical_silver",
+        ledLights: true,
+        gcpProtocol: "Pub/Sub & Eventarc Stream",
+        stackedBelow: [],
+      },
+    ],
+    canyonLandmarks: {
+      canyonBounds: { x0: 74, x1: 79, y0: 4, y1: 73 },
+      hkdiDiagridFacade: [
+        { x: 73, y0: 4, y1: 32, side: "east", label: "Tower B Diagrid Lattice" },
+        { x: 73, y0: 41, y1: 73, side: "east", label: "Tower C Diagrid Lattice" },
+        { x: 14, y0: 26, y1: 45, side: "west", label: "Escalator Bridge Diagrid" },
+      ],
+      iveYellowPillar: [
+        { x: 80, y0: 24, y1: 34, side: "west", label: "IVE LWL Yellow Accent Pillar" },
+      ],
+      iveSilverLouvers: { x: 80, y0: 6, y1: 70, side: "west" },
+      tabletopSoffit: { x0: 70, x1: 74, y0: 4, y1: 73 },
+      skyEscalator: {
+        stage: 2,
+        bridgeDeck: { x0: 15, x1: 18, y0: 30, y1: 46 },
+        stage1Gate: { x0: 11, x1: 13, y0: 35, y1: 36 },
+        stage2Gate: { x0: 19, x1: 21, y0: 33, y1: 34 },
+        tubeSpan: { x0: 11, y0: 35, x1: 22, y1: 33 },
+        trussStyle: "gunmetal_aluminum",
+        diagridSupport: { x0: 14, x1: 19, y0: 26, y1: 31 },
+      },
+    },
+  },
+
+  floor_2f: {
+    skybridges: [
+      {
+        id: "bridge-2f",
+        floorCode: "2/F",
+        floorLabel: "2/F LINK BRIDGE · 二樓連接天橋",
+        x0: 65, x1: 73, y0: 28, y1: 32,
+        canyonX0: 66, canyonX1: 72,
+        style: "gunmetal_aluminum",
+        panelCount: 8,
+        railings: "vertical_silver",
+        ledLights: true,
+        gcpProtocol: "VPC Network Peering (hkdi-vpc ↔ ive-lwl-vpc)",
+        stackedBelow: [
+          { floorCode: "1/F", x0: 66, x1: 72, y0: 44, y1: 47, depth: 1 },
+        ],
+      },
+    ],
+    canyonLandmarks: {
+      canyonBounds: { x0: 66, x1: 73, y0: 4, y1: 70 },
+      hkdiDiagridFacade: [
+        { x: 64, y0: 7, y1: 38, side: "east", label: "Tower B Diagrid Lattice" },
+      ],
+      iveYellowPillar: [
+        { x: 74, y0: 20, y1: 29, side: "west", label: "IVE LWL Yellow Accent Pillar" },
+      ],
+      iveSilverLouvers: { x: 74, y0: 7, y1: 68, side: "west" },
+      tabletopSoffit: { x0: 62, x1: 65, y0: 4, y1: 40 },
+    },
+  },
+
+  forest: {
+    skybridges: [
+      {
+        id: "bridge-7f",
+        floorCode: "7/F",
+        floorLabel: "7/F LINK BRIDGE · 七樓連接天橋",
+        x0: 74, x1: 79, y0: 31, y1: 35,
+        canyonX0: 75, canyonX1: 78,
+        style: "gunmetal_aluminum",
+        panelCount: 6,
+        railings: "vertical_silver",
+        ledLights: true,
+        gcpProtocol: "Private Service Connect & IAM Trust",
+        stackedBelow: [
+          { floorCode: "2/F", x0: 75, x1: 78, y0: 25, y1: 28, depth: 2 },
+          { floorCode: "1/F", x0: 75, x1: 78, y0: 44, y1: 47, depth: 3 },
+        ],
+      },
+    ],
+    canyonLandmarks: {
+      canyonBounds: { x0: 75, x1: 78, y0: 4, y1: 73 },
+      hkdiDiagridFacade: [
+        { x: 74, y0: 4, y1: 30, side: "east", label: "7/F Tabletop Glass & Diagrid Edge" },
+        { x: 74, y0: 36, y1: 73, side: "east", label: "7/F Tabletop Glass & Diagrid Edge" },
+      ],
+      iveYellowPillar: [
+        { x: 79, y0: 22, y1: 30, side: "west", label: "IVE LWL Yellow Accent Strip" },
+      ],
+      iveSilverLouvers: { x: 79, y0: 6, y1: 67, side: "west" },
+      tabletopSoffit: { x0: 72, x1: 74, y0: 4, y1: 73 },
+      skyEscalator: {
+        stage: 2,
+        gateBounds: { x0: 36, x1: 38, y0: 35, y1: 36 },
+        tubeSpan: { x0: 30, y0: 39, x1: 38, y1: 35 },
+        trussStyle: "gunmetal_aluminum",
+        diagridSupport: { x0: 28, x1: 34, y0: 32, y1: 38 },
+      },
+    },
+    doubleHeightVoids: [],
+    terraceMeta: {
+      id: "lw7-open-terrace",
+      x0: 80, x1: 93, y0: 36, y1: 44,
+      westRailing: { col: 79, y0: 36, y1: 44 },
+      yellowSouthWall: { x0: 80, x1: 93, row: 45, floorNumber: "7" },
+      whiteLockers: { x0: 81, x1: 92, row: 44.35, count: 12 },
+      stairsGate: { x0: 95, x1: 96, y0: 42, y1: 43, label: "7/F ↔ 8/F" },
+      northBridgeEdge: { x0: 80, x1: 93, row: 35 },
+    },
+  },
+
+  ridge: {
+    skybridges: [
+      {
+        id: "bridge-8f",
+        floorCode: "8/F",
+        floorLabel: "8/F LINK BRIDGE · 八樓連接天橋",
+        x0: 74, x1: 79, y0: 36, y1: 40,
+        canyonX0: 75, canyonX1: 78,
+        style: "gunmetal_aluminum",
+        panelCount: 6,
+        railings: "vertical_silver",
+        ledLights: true,
+        gcpProtocol: "Cloud Telemetry & SRE Pipeline",
+        stackedBelow: [
+          { floorCode: "7/F", x0: 75, x1: 78, y0: 31, y1: 35, depth: 1 },
+          { floorCode: "2/F", x0: 75, x1: 78, y0: 25, y1: 28, depth: 2 },
+          { floorCode: "1/F", x0: 75, x1: 78, y0: 44, y1: 47, depth: 3 },
+        ],
+      },
+    ],
+    canyonLandmarks: {
+      canyonBounds: { x0: 75, x1: 78, y0: 4, y1: 73 },
+      hkdiDiagridFacade: [
+        { x: 74, y0: 4, y1: 35, side: "east", label: "8/F Tabletop Glass Edge" },
+        { x: 74, y0: 41, y1: 73, side: "east", label: "8/F Tabletop Glass Edge" },
+      ],
+      iveYellowPillar: [
+        { x: 79, y0: 24, y1: 34, side: "west", label: "IVE LWL Yellow Accent Strip" },
+      ],
+      iveSilverLouvers: { x: 79, y0: 5, y1: 62, side: "west" },
+      tabletopSoffit: { x0: 72, x1: 74, y0: 4, y1: 73 },
+    },
+    doubleHeightVoids: [
+      {
+        id: "lw8-terrace-void",
+        x0: 79, x1: 91, y0: 41, y1: 46,
+        targetLowerScene: "forest",
+        railingSides: ["north", "east"],
+        yellowSouthWall: { x0: 79, x1: 95, row: 47, floorNumber: "8", numberCol: 93.5 },
+        stairsDownGate: { x0: 95, x1: 96, y0: 44, y1: 45, label: "▼ 7/F" },
+        stairsUpGate: { x0: 95, x1: 96, y0: 41, y1: 42, label: "▲ 9/F" },
+        northBridgeRim: { x0: 79, x1: 91, row: 40 },
+        lowerPreview: {
+          yellowWallRow: 45.7,
+          lockerCount: 10,
+          tables: [
+            { col: 81.8, row: 42.3 }, { col: 85.2, row: 42.1 }, { col: 88.6, row: 42.4 },
+            { col: 83.4, row: 44.2 }, { col: 86.9, row: 44.1 }, { col: 89.5, row: 44.3 },
+          ],
+        },
+      },
+    ],
+    terraceMeta: {
+      id: "lw8-balcony-lounge",
+      x0: 92, x1: 96, y0: 41, y1: 46,
+      yellowSouthWall: { x0: 92, x1: 95, row: 47, floorNumber: "8", numberCol: 93.5 },
+      corridorSignStyle: "lw8_dark_slate",
+      projectingSigns: ["LW883", "LW884", "LW885", "LW886", "LW887", "LW888", "LW891", "LW892", "LW893", "LW894", "LW895"],
+    },
+  },
+
+  sanctuary: {
+    skybridges: [
+      {
+        id: "bridge-9f",
+        floorCode: "9/F",
+        floorLabel: "9/F LINK BRIDGE · 九樓連接天橋",
+        x0: 74, x1: 80, y0: 32, y1: 36,
+        canyonX0: 75, canyonX1: 79,
+        style: "gunmetal_aluminum",
+        panelCount: 7,
+        railings: "vertical_silver",
+        ledLights: true,
+        gcpProtocol: "Global Multi-Region Sync",
+        stackedBelow: [
+          { floorCode: "8/F", x0: 75, x1: 79, y0: 37, y1: 40, depth: 1 },
+          { floorCode: "7/F", x0: 75, x1: 79, y0: 27, y1: 30, depth: 2 },
+          { floorCode: "1/F", x0: 75, x1: 79, y0: 44, y1: 47, depth: 3 },
+        ],
+      },
+    ],
+    canyonLandmarks: {
+      canyonBounds: { x0: 75, x1: 79, y0: 4, y1: 73 },
+      hkdiDiagridFacade: [
+        { x: 74, y0: 4, y1: 31, side: "east", label: "9/F Tabletop Glass Parapet" },
+        { x: 74, y0: 37, y1: 73, side: "east", label: "9/F Tabletop Glass Parapet" },
+      ],
+      iveYellowPillar: [
+        { x: 80, y0: 22, y1: 31, side: "west", label: "IVE LWL Top Yellow Accent" },
+      ],
+      iveSilverLouvers: { x: 80, y0: 6, y1: 68, side: "west" },
+      tabletopSoffit: { x0: 72, x1: 74, y0: 4, y1: 73 },
+    },
+  },
+});
+
+// Attach explicit dynamic grid dimensions (`cols`, `rows`) + multi-NPCs (`npcs`) + `itemPickups` + `props` + skybridge/canyon metadata onto all 36 scenes
 // (112x78 for the 6 unified full-campus floors; 76x54 for the 30 independent single-tower/wing floors).
 for (const [sid, sc] of Object.entries(SCENES)) {
   sc.rows = sc.grid.length;
@@ -2601,6 +2884,11 @@ for (const [sid, sc] of Object.entries(SCENES)) {
   sc.npcs = [...baseNpcs, ...students];
   sc.itemPickups = life ? life.itemPickups : [];
   sc.props = CAMPUS_PROPS_DATA[sid] || [];
+  const skyMeta = CAMPUS_SKYBRIDGE_META[sid];
+  sc.skybridges = skyMeta ? skyMeta.skybridges : [];
+  sc.canyonLandmarks = skyMeta ? skyMeta.canyonLandmarks : null;
+  sc.doubleHeightVoids = skyMeta?.doubleHeightVoids || [];
+  sc.terraceMeta = skyMeta?.terraceMeta || null;
 }
 
 export const SCENE_ORDER = Object.keys(SCENES);

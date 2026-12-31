@@ -6367,73 +6367,94 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (ch === "K") {
-      // Elevated Glass & Steel Skybridge (天橋 / 1/F Elevated Bridge) with 4-sided glass balustrades wherever bordering atrium void "#"
+      // Photo-authentic Gunmetal-Grey Anodized Aluminum Skybridge (HKDI ↔ IVE LWL 天橋)
+      // with segmented aluminum side fascias, crisp vertical silver steel bar railings (||||||),
+      // warm-white recessed LED edge accents, and subtle animated GCP conduit pulses
       const isVoid = (rr, cc) => (sc.grid[rr] ? sc.grid[rr][cc] === "#" : true);
       const upVoid = isVoid(r - 1, c);
       const dnVoid = isVoid(r + 1, c);
       const ltVoid = isVoid(r, c - 1);
       const rtVoid = isVoid(r, c + 1);
-      if (!drawCampusTileImg("floor_bridge", dx, dy, c, r)) {
-        ctx.fillStyle = "#e0f2fe";
-        ctx.fillRect(dx, dy, S, S);
-      }
-      // Animated GCP data-packet conduit pulses drifting across cross-building sky bridges (respecting prefers-reduced-motion)
+
+      // Smooth architectural slate-grey skybridge deck with subtle transverse aluminum expansion joints
+      ctx.fillStyle = (c + r) % 2 === 0 ? "#cbd5e1" : "#c4cdd9";
+      ctx.fillRect(dx, dy, S, S);
+      // Transverse aluminum deck panel seam
+      ctx.fillStyle = "rgba(51, 65, 85, 0.28)";
+      ctx.fillRect(dx, dy, 1.2, S);
+      ctx.fillStyle = "rgba(248, 250, 252, 0.35)";
+      ctx.fillRect(dx + 1.2, dy, 1, S);
+
+      // Subtle embedded GCP Cloud Interconnect / VPC Peering conduit track + glowing packets
+      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+      ctx.fillRect(dx, dy + Math.floor(S * 0.28), S, 2);
+      ctx.fillRect(dx, dy + Math.floor(S * 0.70), S, 2);
       if (!prefersReducedMotion()) {
         const phase = ((c * 0.45 + state.tick * 0.045) % 1 + 1) % 1;
         const px = dx + phase * S;
-        const laneY = dy + ((r % 2 === 0) ? S * 0.34 : S * 0.66);
+        const laneY = dy + ((r % 2 === 0) ? Math.floor(S * 0.28) + 1 : Math.floor(S * 0.70) + 1);
         const colors = ["#38bdf8", "#34d399", "#60a5fa"];
         ctx.save();
         ctx.fillStyle = colors[(c + r) % colors.length];
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.75;
         ctx.beginPath();
-        ctx.arc(px, laneY, 2.8, 0, Math.PI * 2);
+        ctx.arc(px, laneY, 2.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = 0.25;
-        ctx.fillRect(px - 8, laneY - 1, 8, 2);
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(px - 9, laneY - 1, 9, 2);
         ctx.restore();
       }
-      // Crisp translucent cyan glass balustrades + brushed-steel handrail posts along every edge overlooking atrium void
-      if (upVoid) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
-        ctx.fillRect(dx, dy, S, 6);
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(dx, dy, S, 2.5);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.fillRect(dx, dy + 2.5, S, 1);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(dx + 2, dy, 3, 6);
-        ctx.fillRect(dx + S - 5, dy, 3, 6);
-      }
-      if (dnVoid) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
-        ctx.fillRect(dx, dy + S - 6, S, 6);
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(dx, dy + S - 2.5, S, 2.5);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.fillRect(dx, dy + S - 3.5, S, 1);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(dx + 2, dy + S - 6, 3, 6);
-        ctx.fillRect(dx + S - 5, dy + S - 6, 3, 6);
-      }
-      if (ltVoid) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
-        ctx.fillRect(dx, dy, 6, S);
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(dx, dy, 2.5, S);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(dx, dy + 2, 6, 3);
-        ctx.fillRect(dx, dy + S - 5, 6, 3);
-      }
-      if (rtVoid) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
-        ctx.fillRect(dx + S - 6, dy, 6, S);
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(dx + S - 2.5, dy, 2.5, S);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(dx + S - 6, dy + 2, 6, 3);
-        ctx.fillRect(dx + S - 6, dy + S - 5, 6, 3);
-      }
+
+      // Helper for Photo 1 vertical silver steel bar railings (||||||) + gunmetal fascia curb
+      const drawHorizontalRailing = (ry, isSouthEdge) => {
+        // Gunmetal-grey anodized aluminum curb fascia
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(dx, ry, S, 8);
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(dx, isSouthEdge ? ry + 1 : ry + 4, S, 3);
+        // Segmented aluminum vertical panel seam
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, ry, 1.5, 8);
+        // Crisp vertical silver steel balusters (||||||)
+        ctx.fillStyle = "#e2e8f0";
+        for (let bx = 3; bx < S - 2; bx += 5) {
+          ctx.fillRect(dx + bx, ry + 1, 1.6, 6);
+        }
+        // Top metallic silver steel handrail + bottom shadow bar
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(dx, isSouthEdge ? ry + 6.2 : ry, S, 1.8);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(dx, isSouthEdge ? ry : ry + 7, S, 1.2);
+        // Warm-white recessed LED accent dot every 2 tiles
+        if (c % 2 === 0) {
+          ctx.save();
+          ctx.fillStyle = "#fef3c7";
+          ctx.shadowColor = "rgba(253, 224, 71, 0.75)";
+          ctx.shadowBlur = 5;
+          ctx.beginPath();
+          ctx.arc(dx + S * 0.5, isSouthEdge ? ry + 3.5 : ry + 4.5, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      };
+
+      const drawVerticalRailing = (rx, isEastEdge) => {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(rx, dy, 7, S);
+        ctx.fillStyle = "#e2e8f0";
+        for (let by = 3; by < S - 2; by += 5) {
+          ctx.fillRect(rx + 1, dy + by, 5, 1.5);
+        }
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(isEastEdge ? rx + 5.2 : rx, dy, 1.8, S);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(isEastEdge ? rx : rx + 6, dy, 1, S);
+      };
+
+      if (upVoid) drawHorizontalRailing(dy, false);
+      if (dnVoid) drawHorizontalRailing(dy + S - 8, true);
+      if (ltVoid) drawVerticalRailing(dx, false);
+      if (rtVoid) drawVerticalRailing(dx + S - 7, true);
       return;
     }
 
@@ -6751,10 +6772,63 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
 
       // Sleek compact HKDI architectural doorplate pill anchored in top-left interior corner (NEVER spans across doorways!)
+      const isLw8ProjectingSign = Boolean(
+        sc.terraceMeta &&
+        sc.terraceMeta.corridorSignStyle === "lw8_dark_slate" &&
+        Array.isArray(sc.terraceMeta.projectingSigns) &&
+        sc.terraceMeta.projectingSigns.includes(rm.code)
+      );
       const bIcon = !compact && rm.gcpIcon ? getImg(`./assets/gcp-icons/${rm.gcpIcon}.svg`) : null;
       const hasRoom3dTour = Boolean(rm.tour3dUrl && isSafeHttpUrl(rm.tour3dUrl));
       const pillX = rx + 6;
       const pillY = ry + 5;
+
+      if (isLw8ProjectingSign) {
+        // Photo 4 authentic LW 8/F dark-slate projecting corridor room sign: [ LW | 884 ]
+        const numPart = String(rm.code || "").replace(/^LW/i, "");
+        const signW = Math.min(Math.max(70, rw - 14), 84);
+        const signH = 26;
+        ctx.save();
+        ctx.shadowColor = "rgba(2, 6, 23, 0.45)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = "#263241";
+        ctx.fillRect(pillX, pillY, signW, signH);
+        ctx.restore();
+        // Metallic wall mounting bracket edge + subtle top bevel
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(pillX, pillY, 2.5, signH);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pillX + 0.5, pillY + 0.5, signW - 1, signH - 1);
+        // Tiny "LW" upper-left + crisp vertical divider + bold white 3-digit room number lower-right
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 8.5px Inter, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("LW", pillX + 6, pillY + 10);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.42)";
+        ctx.fillRect(pillX + 24, pillY + 3, 1, signH - 6);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 13px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(numPart, pillX + signW - 6, pillY + 21);
+        // Optional subtle subtitle pill right next to the sign if room is wide enough
+        if (rm.title && rw >= signW + 74) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          const subX = pillX + signW + 5;
+          const subW = Math.min(rw - signW - 18, 118);
+          ctx.beginPath();
+          ctx.roundRect(subX, pillY + 4, subW, 18, 4);
+          ctx.fill();
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "600 9.5px Inter, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(rm.title, subX + 6, pillY + 16, subW - 10);
+        }
+        ctx.restore();
+        continue;
+      }
+
       const headerText = compact && !rm.title ? rm.code : rm.title ? `${rm.code} · ${rm.title}` : rm.code;
       ctx.font = compact ? "bold 10px Inter, sans-serif" : "bold 11.5px Inter, sans-serif";
       const textW = Math.ceil(ctx.measureText(headerText).width);
@@ -6899,6 +6973,703 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  // Photo-Authentic HKDI ↔ IVE (Lee Wai Lee) Canyon, Stacked Skybridges, Diagrid,
+  // LW 7/F Open-Air Student Terrace & LW 8/F Double-Height Open Void Renderer
+  function drawCampusCanyonAndSkybridges(sc) {
+    const S = TILE_SIZE;
+    const cl = sc.canyonLandmarks || null;
+    const sbs = Array.isArray(sc.skybridges) ? sc.skybridges : [];
+    const voids = Array.isArray(sc.doubleHeightVoids) ? sc.doubleHeightVoids : [];
+    const tm = sc.terraceMeta || null;
+
+    // 1. Stacked Lower-Bridge Canyon Depth Parallax (visible in "#" void below 2/F, 7/F, 8/F, 9/F)
+    for (const sb of sbs) {
+      for (const below of sb.stackedBelow || []) {
+        const depth = Math.max(1, below.depth || 1);
+        const inset = depth * 3;
+        const bx = below.x0 * S + inset;
+        const bw = Math.max(24, (below.x1 - below.x0 + 1) * S - inset * 2);
+        const by = below.y0 * S + Math.min(8, depth * 2);
+        const bh = Math.max(22, (below.y1 - below.y0 + 1) * S - Math.min(14, depth * 4));
+        const alpha = Math.max(0.24, 0.56 - depth * 0.10);
+
+        ctx.save();
+        // Deep canyon drop shadow under lower bridge silhouette
+        ctx.fillStyle = `rgba(2, 6, 23, ${(alpha * 0.65).toFixed(2)})`;
+        ctx.fillRect(bx - 2, by + bh, bw + 4, 14 + depth * 3);
+
+        // Gunmetal-grey lower bridge deck & segmented fascia silhouette
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(bx, by + 3, bw, bh - 11);
+        // Segmented aluminum side fascia along south face
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(bx, by + bh - 8, bw, 8);
+        ctx.fillStyle = "#1e293b";
+        const segW = Math.max(18, Math.floor(bw / 6));
+        for (let sx = bx + segW; sx < bx + bw - 4; sx += segW) {
+          ctx.fillRect(sx, by, 1.5, bh);
+        }
+        // Faint vertical silver railings along north & south rim
+        ctx.fillStyle = "#cbd5e1";
+        for (let rx = bx + 4; rx < bx + bw - 4; rx += 7) {
+          ctx.fillRect(rx, by, 1.2, 4);
+          ctx.fillRect(rx, by + bh - 10, 1.2, 4);
+        }
+        // Subtle warm recessed LED downlights underneath
+        ctx.fillStyle = "#fef3c7";
+        for (let lx = bx + 18; lx < bx + bw - 14; lx += Math.max(28, Math.floor(bw / 4))) {
+          ctx.beginPath();
+          ctx.arc(lx, by + bh - 4, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Crisp recessed floor tag
+        ctx.globalAlpha = Math.min(0.82, alpha + 0.2);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 9px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${below.floorCode} BRIDGE BELOW`, bx + bw / 2, by + bh / 2 + 2);
+        ctx.restore();
+      }
+    }
+
+    // 2. Active Skybridge Box-Girder Side Elevation Fascia, Warm LEDs & Deep Canyon Drop-Shadow
+    for (const sb of sbs) {
+      const bx = (sb.canyonX0 ?? sb.x0) * S;
+      const bw = ((sb.canyonX1 ?? sb.x1) - (sb.canyonX0 ?? sb.x0) + 1) * S;
+      const southEdgeY = (sb.y1 + 1) * S;
+      const fasciaH = 16;
+
+      ctx.save();
+      // Deep canyon shadow cast downward from box girder
+      const shad = ctx.createLinearGradient(0, southEdgeY + fasciaH, 0, southEdgeY + fasciaH + 28);
+      shad.addColorStop(0, "rgba(2, 6, 23, 0.52)");
+      shad.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = shad;
+      ctx.fillRect(bx - 4, southEdgeY + fasciaH, bw + 8, 28);
+
+      // Gunmetal-grey anodized aluminum box girder side fascia (Photo 1)
+      const fGrad = ctx.createLinearGradient(0, southEdgeY, 0, southEdgeY + fasciaH);
+      fGrad.addColorStop(0, "#64748b");
+      fGrad.addColorStop(0.55, "#475569");
+      fGrad.addColorStop(1, "#334155");
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(bx, southEdgeY, bw, fasciaH);
+
+      // Segmented aluminum panel joints
+      const panels = Math.max(4, sb.panelCount || 6);
+      const panelW = bw / panels;
+      ctx.fillStyle = "#1e293b";
+      for (let i = 1; i < panels; i++) {
+        ctx.fillRect(bx + Math.round(i * panelW), southEdgeY, 1.5, fasciaH);
+      }
+      ctx.fillStyle = "rgba(226, 232, 240, 0.28)";
+      ctx.fillRect(bx, southEdgeY, bw, 1.5);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(bx, southEdgeY + fasciaH - 2, bw, 2);
+
+      // Warm-white recessed LED underside downlights (Photo 1)
+      if (sb.ledLights !== false) {
+        const ledCount = Math.max(3, Math.min(6, Math.floor(panels / 2) + 1));
+        for (let i = 0; i < ledCount; i++) {
+          const lx = bx + ((i + 0.5) / ledCount) * bw;
+          const ly = southEdgeY + fasciaH - 4.5;
+          const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 10);
+          glow.addColorStop(0, "rgba(254, 243, 199, 0.95)");
+          glow.addColorStop(0.45, "rgba(253, 224, 71, 0.35)");
+          glow.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fffbeb";
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Structural dark-steel abutment brackets anchoring into HKDI (west) & IVE (east)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(bx - 5, sb.y0 * S, 6, (sb.y1 - sb.y0 + 1) * S + fasciaH);
+      ctx.fillRect(bx + bw - 1, sb.y0 * S, 6, (sb.y1 - sb.y0 + 1) * S + fasciaH);
+      ctx.restore();
+    }
+
+    // 3. G/F Canyon Overhead Skybridge Shadows (Photo 1 looking up from G/F courtyard!)
+    if (cl && Array.isArray(cl.overheadBridges)) {
+      for (const ob of cl.overheadBridges) {
+        const ox = ob.x0 * S;
+        const oy = ob.y0 * S;
+        const ow = (ob.x1 - ob.x0 + 1) * S;
+        const oh = (ob.y1 - ob.y0 + 1) * S;
+        const a = ob.shadowAlpha || 0.22;
+        ctx.save();
+        ctx.fillStyle = `rgba(15, 23, 42, ${a.toFixed(2)})`;
+        ctx.fillRect(ox, oy, ow, oh);
+        // Subtle parallel aluminum fascia shadow rim lines
+        ctx.strokeStyle = `rgba(148, 163, 184, ${(a + 0.14).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(ox + 1, oy + 1, ow - 2, oh - 2);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(226, 232, 240, 0.78)";
+        ctx.font = "bold 9.5px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`▲ ${ob.floorCode} SKYBRIDGE OVERHEAD`, ox + ow / 2, oy + oh / 2 + 3);
+        ctx.restore();
+      }
+    }
+
+    // 4. HKDI & IVE Canyon Facade Architectural Signatures (Photo 1)
+    if (cl) {
+      // 4a. HKDI White Steel Crisscross Diagrid Lattice (XXXX) along canyon / tower walls
+      for (const dg of cl.hkdiDiagridFacade || []) {
+        const fx = dg.side === "west" ? dg.x * S : dg.x * S + S - 14;
+        const fy = dg.y0 * S;
+        const fh = (dg.y1 - dg.y0 + 1) * S;
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+        ctx.fillRect(fx, fy, 14, fh);
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        const step = 24;
+        ctx.beginPath();
+        for (let y = fy; y < fy + fh; y += step) {
+          const yEnd = Math.min(fy + fh, y + step);
+          ctx.moveTo(fx + 2, y);
+          ctx.lineTo(fx + 12, yEnd);
+          ctx.moveTo(fx + 12, y);
+          ctx.lineTo(fx + 2, yEnd);
+        }
+        ctx.stroke();
+        // Crisp glass curtain-wall rim highlight
+        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
+        ctx.fillRect(dg.side === "west" ? fx : fx + 12, fy, 2, fh);
+        ctx.restore();
+      }
+
+      // 4b. HKDI C002 Experience Centre Rainbow Vertical Glass Strip (G/F Photo 1 bottom-right!)
+      if (cl.experienceCentreGlass) {
+        const ec = cl.experienceCentreGlass;
+        const ex = ec.x * S + S - 12;
+        const ey = ec.y0 * S;
+        const eh = (ec.y1 - ec.y0 + 1) * S;
+        const rainbow = ["#ec4899", "#f43f5e", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6"];
+        const panelH = 18;
+        ctx.save();
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(ex - 2, ey, 14, eh);
+        let idx = 0;
+        for (let y = ey + 1; y < ey + eh - 2; y += panelH) {
+          const ph = Math.min(panelH - 2, ey + eh - 1 - y);
+          ctx.fillStyle = rainbow[idx % rainbow.length];
+          ctx.globalAlpha = 0.88;
+          ctx.fillRect(ex, y, 10, ph);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+          ctx.fillRect(ex + 1, y, 3, ph);
+          idx++;
+        }
+        ctx.restore();
+      }
+
+      // 4c. IVE (Lee Wai Lee) Silver Horizontal Louver Facade (Photo 1 east/left canyon edge)
+      if (cl.iveSilverLouvers) {
+        const lv = cl.iveSilverLouvers;
+        const lx = lv.x * S;
+        const ly = lv.y0 * S;
+        const lh = (lv.y1 - lv.y0 + 1) * S;
+        ctx.save();
+        ctx.fillStyle = "rgba(30, 41, 59, 0.55)";
+        ctx.fillRect(lx, ly, 10, lh);
+        ctx.fillStyle = "#cbd5e1";
+        for (let y = ly + 2; y < ly + lh - 2; y += 6) {
+          ctx.fillRect(lx + 1, y, 8, 2.2);
+        }
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(lx, ly, 1.5, lh);
+        ctx.restore();
+      }
+
+      // 4d. IVE Signature Vivid Yellow Architectural Accent Pillar / Wall Strip (Photo 1!)
+      for (const yp of cl.iveYellowPillar || []) {
+        const px = yp.x * S;
+        const py = yp.y0 * S;
+        const ph = (yp.y1 - yp.y0 + 1) * S;
+        ctx.save();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(px, py, 10, ph);
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(px + 7.5, py, 2.5, ph);
+        ctx.fillStyle = "rgba(254, 249, 195, 0.65)";
+        ctx.fillRect(px, py, 2, ph);
+        ctx.restore();
+      }
+    }
+
+    // 5. LW 7/F Open-Air Student Terrace (Photo 3: smooth grey terrace, vivid yellow south wall,
+    //    row of 12 crisp white lockers, linear west floor drain, open west vertical steel railing!)
+    if (tm && tm.id === "lw7-open-terrace") {
+      const tx = tm.x0 * S;
+      const ty = tm.y0 * S;
+      const tw = (tm.x1 - tm.x0 + 1) * S;
+      const th = (tm.y1 - tm.y0 + 1) * S;
+
+      ctx.save();
+      // Smooth medium-grey epoxy/concrete open-air terrace floor
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.fillStyle = "rgba(241, 245, 249, 0.08)";
+      for (let r = tm.y0; r <= tm.y1; r++) {
+        for (let c = tm.x0; c <= tm.x1; c++) {
+          if ((c + r) % 2 === 0) ctx.fillRect(c * S, r * S, S, S);
+        }
+      }
+      // Subtle concrete expansion grid lines
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
+      ctx.lineWidth = 1;
+      for (let c = tm.x0 + 2; c <= tm.x1; c += 2) {
+        ctx.beginPath();
+        ctx.moveTo(c * S, ty);
+        ctx.lineTo(c * S, ty + th);
+        ctx.stroke();
+      }
+      // Sleek metallic linear floor drain along west edge (Photo 3!)
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(tx + 8, ty + 4, 6, th - 8);
+      ctx.fillStyle = "#94a3b8";
+      for (let dy = ty + 6; dy < ty + th - 6; dy += 5) {
+        ctx.fillRect(tx + 9, dy, 4, 2);
+      }
+
+      // Open west vertical silver steel railing overlooking HKDI diagrid canyon
+      if (tm.westRailing) {
+        const wr = tm.westRailing;
+        const rx = (wr.col + 1) * S - 7;
+        const ry = wr.y0 * S;
+        const rh = (wr.y1 - wr.y0 + 1) * S;
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(rx, ry, 7, rh);
+        ctx.fillStyle = "#e2e8f0";
+        for (let y = ry + 3; y < ry + rh - 3; y += 5) {
+          ctx.fillRect(rx + 1, y, 5, 1.6);
+        }
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(rx, ry, 2, rh);
+      }
+
+      // Vivid bright yellow south accent wall (Photo 3!)
+      if (tm.yellowSouthWall) {
+        const yw = tm.yellowSouthWall;
+        const wx = yw.x0 * S;
+        const wy = yw.row * S;
+        const ww = (yw.x1 - yw.x0 + 1) * S;
+        const yGrad = ctx.createLinearGradient(0, wy, 0, wy + S);
+        yGrad.addColorStop(0, "#fde047");
+        yGrad.addColorStop(0.55, "#facc15");
+        yGrad.addColorStop(1, "#eab308");
+        ctx.fillStyle = yGrad;
+        ctx.fillRect(wx, wy, ww, S);
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(wx, wy + S - 4, ww, 4);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.fillRect(wx, wy, ww, 3);
+        if (yw.floorNumber) {
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 24px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(yw.floorNumber), wx + ww - 28, wy + 31);
+        }
+      }
+
+      // Row of 12 crisp white student lockers lined flush along the vivid yellow south wall (Photo 3!)
+      if (tm.whiteLockers) {
+        const lk = tm.whiteLockers;
+        const lx = lk.x0 * S;
+        const lw = (lk.x1 - lk.x0 + 1) * S;
+        const ly = lk.row * S;
+        const lh = Math.max(24, Math.round(S * 0.62));
+        const count = Math.max(6, lk.count || 12);
+        const unitW = lw / count;
+
+        // Soft floor shadow in front of lockers
+        ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+        ctx.fillRect(lx - 2, ly - 5, lw + 4, 6);
+        // Slanted top hood + white locker fronts
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(lx, ly, lw, 6);
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(lx, ly + 6, lw, lh - 6);
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
+        for (let i = 0; i < count; i++) {
+          const ux = lx + i * unitW;
+          if (i > 0) {
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillRect(ux, ly, 1.2, lh);
+          }
+          // Locker air vent slits + tiny handle lock
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(ux + 5, ly + 10, Math.max(6, unitW - 12), 1.5);
+          ctx.fillRect(ux + 5, ly + 13, Math.max(6, unitW - 12), 1.5);
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(ux + unitW - 7, ly + 17, 2.5, 4);
+        }
+      }
+
+      // Clean subtle terrace label plaque
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(tx + 22, ty + 8, 224, 22, 5);
+      ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 10.5px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("☀ LW 7/F OPEN TERRACE · 雙層中空露天平台", tx + 30, ty + 22.5);
+      ctx.restore();
+    }
+
+    // 6. LW 8/F Double-Height Open-Air Terrace Void looking DOWN onto LW 7/F Terrace Below (Photos 1, 2 & 3!)
+    for (const v of voids) {
+      const vx = v.x0 * S;
+      const vy = v.y0 * S;
+      const vw = (v.x1 - v.x0 + 1) * S;
+      const vh = (v.y1 - v.y0 + 1) * S;
+
+      ctx.save();
+      // Clip recessed 7/F depth view strictly inside the carved open well
+      ctx.beginPath();
+      ctx.rect(vx, vy, vw, vh);
+      ctx.clip();
+
+      // Deeper-toned smooth grey 7/F open terrace floor 1 storey below
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(vx, vy, vw, vh);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+      for (let c = v.x0; c <= v.x1; c += 2) {
+        ctx.fillRect(c * S, vy, S, vh);
+      }
+      // Subtle lower linear drain on west rim below
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(vx + 16, vy + 10, 4, vh - 20);
+
+      // Perspective-recessed 7/F vivid yellow south wall + miniature white locker bank below (Photo 3!)
+      const lp = v.lowerPreview || {};
+      const lowWallY = (lp.yellowWallRow ? lp.yellowWallRow * S : vy + vh - 22);
+      ctx.fillStyle = "#ca8a04";
+      ctx.fillRect(vx + 10, lowWallY, vw - 16, vy + vh - lowWallY);
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(vx + 10, lowWallY, vw - 16, 6);
+
+      const miniLockers = Math.max(6, lp.lockerCount || 10);
+      const lkX0 = vx + 26;
+      const lkW = vw - 46;
+      const lkH = 14;
+      const lkY = lowWallY - lkH + 2;
+      ctx.fillStyle = "rgba(226, 232, 240, 0.82)";
+      ctx.fillRect(lkX0, lkY, lkW, lkH);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lkX0, lkY, lkW, lkH);
+      for (let i = 1; i < miniLockers; i++) {
+        const sx = lkX0 + (i / miniLockers) * lkW;
+        ctx.beginPath();
+        ctx.moveTo(sx, lkY);
+        ctx.lineTo(sx, lkY + lkH);
+        ctx.stroke();
+      }
+
+      // Miniature clusters of round white pedestal café tables + 4 tiny grey chairs 1 storey below (Photo 3!)
+      for (const tb of lp.tables || []) {
+        const tcx = tb.col * S;
+        const tcy = tb.row * S;
+        // Tiny chairs around each round table
+        ctx.fillStyle = "rgba(203, 213, 225, 0.72)";
+        for (const [ox, oy] of [[-13, -3], [13, -3], [-4, -12], [5, 11]]) {
+          ctx.beginPath();
+          ctx.arc(tcx + ox, tcy + oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Soft drop shadow + crisp round white tabletop
+        ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+        ctx.beginPath();
+        ctx.arc(tcx + 2, tcy + 3, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.arc(tcx, tcy, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      // 4-sided recessed inner drop-wall depth vignette so it unmistakably drops DOWN 1 full storey!
+      const topShadow = ctx.createLinearGradient(0, vy, 0, vy + 36);
+      topShadow.addColorStop(0, "rgba(2, 6, 23, 0.68)");
+      topShadow.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = topShadow;
+      ctx.fillRect(vx, vy, vw, 36);
+
+      const eastShadow = ctx.createLinearGradient(vx + vw, 0, vx + vw - 38, 0);
+      eastShadow.addColorStop(0, "rgba(2, 6, 23, 0.64)");
+      eastShadow.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = eastShadow;
+      ctx.fillRect(vx + vw - 38, vy, 38, vh);
+
+      const westShadow = ctx.createLinearGradient(vx, 0, vx + 26, 0);
+      westShadow.addColorStop(0, "rgba(2, 6, 23, 0.45)");
+      westShadow.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = westShadow;
+      ctx.fillRect(vx, vy, 26, vh);
+
+      // Clean architectural recessed caption badge
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(vx + 22, vy + 14, 248, 22, 5);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.48)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 10px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("⬇ OPEN VOID · LW 7/F TERRACE BELOW", vx + 30, vy + 28.5);
+      ctx.restore();
+
+      // Crisp dark-grey vertical metal balcony railings framing the void rim (Photo 2!)
+      const sides = new Set(v.railingSides || ["north", "east"]);
+      ctx.save();
+      if (sides.has("north")) {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(vx, vy - 5, vw + 6, 9);
+        ctx.fillStyle = "#cbd5e1";
+        for (let rx = vx + 3; rx < vx + vw + 4; rx += 5) {
+          ctx.fillRect(rx, vy - 4, 1.6, 7);
+        }
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(vx, vy - 5, vw + 6, 2.2);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(vx, vy + 2.5, vw + 6, 1.5);
+      }
+      if (sides.has("east")) {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(vx + vw - 3, vy, 9, vh + 4);
+        ctx.fillStyle = "#cbd5e1";
+        for (let ry = vy + 3; ry < vy + vh + 2; ry += 5) {
+          ctx.fillRect(vx + vw - 2, ry, 7, 1.6);
+        }
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(vx + vw + 4, vy, 2.2, vh + 4);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(vx + vw - 3, vy, 1.5, vh + 4);
+      }
+
+      // Iconic LW 8/F Vivid Yellow Feature Wall with Clean Black "8" (Photo 1!)
+      if (v.yellowSouthWall) {
+        const yw = v.yellowSouthWall;
+        const wx = yw.x0 * S;
+        const wy = yw.row * S;
+        const ww = (yw.x1 - yw.x0 + 1) * S;
+        const yGrad = ctx.createLinearGradient(0, wy, 0, wy + S);
+        yGrad.addColorStop(0, "#fde047");
+        yGrad.addColorStop(0.55, "#facc15");
+        yGrad.addColorStop(1, "#eab308");
+        ctx.fillStyle = yGrad;
+        ctx.fillRect(wx, wy, ww, S);
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(wx, wy + S - 4, ww, 4);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.fillRect(wx, wy, ww, 3);
+        // Subtle recessed ceiling spotlight glows along the yellow wall
+        for (let lx = wx + 56; lx < wx + ww - 24; lx += 120) {
+          const spot = ctx.createRadialGradient(lx, wy + 8, 2, lx, wy + 8, 24);
+          spot.addColorStop(0, "rgba(255, 255, 255, 0.42)");
+          spot.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = spot;
+          ctx.fillRect(lx - 24, wy, 48, S);
+        }
+        // Clean bold black "8" floor numeral right where Photo 1 shows it!
+        if (yw.floorNumber) {
+          const nx = (yw.numberCol || (yw.x1 - 1.5)) * S;
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 26px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(yw.floorNumber), nx, wy + 33);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Photo 2 Authentic HKDI Sky Escalator (天梯): White Diagrid Support Tower + Diagonal Gunmetal Aluminum Truss Tube
+  function drawSkyEscalatorStructure(sc) {
+    const esc = sc.canyonLandmarks && sc.canyonLandmarks.skyEscalator;
+    if (!esc) return;
+    const S = TILE_SIZE;
+
+    // 1. Crisp White Tubular Steel Diagrid Support Tower (XXXX) behind/beside Sky Escalator (Photo 2!)
+    if (esc.diagridSupport) {
+      const ds = esc.diagridSupport;
+      const dx = ds.x0 * S;
+      const dy = ds.y0 * S;
+      const dw = (ds.x1 - ds.x0 + 1) * S;
+      const dh = (ds.y1 - ds.y0 + 1) * S;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+      ctx.beginPath();
+      ctx.roundRect(dx, dy, dw, dh, 6);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      const cell = 34;
+      ctx.beginPath();
+      for (let x = dx; x < dx + dw; x += cell) {
+        for (let y = dy; y < dy + dh; y += cell) {
+          const x2 = Math.min(dx + dw, x + cell);
+          const y2 = Math.min(dy + dh, y + cell);
+          ctx.moveTo(x, y);
+          ctx.lineTo(x2, y2);
+          ctx.moveTo(x2, y);
+          ctx.lineTo(x, y2);
+        }
+      }
+      ctx.stroke();
+      // White overhanging Tabletop soffit beam cap
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(dx - 3, dy, dw + 6, 6);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(dx - 3, dy + 6, dw + 6, 2);
+      ctx.restore();
+    }
+
+    // 2. Diagonal Gunmetal-Grey Segmented Aluminum Sky Escalator Truss Tube (Photo 2!)
+    if (esc.tubeSpan) {
+      const ts = esc.tubeSpan;
+      const x0 = (ts.x0 + 0.5) * S;
+      const y0 = (ts.y0 + 0.5) * S;
+      const x1 = (ts.x1 + 0.5) * S;
+      const y1 = (ts.y1 + 0.5) * S;
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      if (len >= 24) {
+        const angle = Math.atan2(y1 - y0, x1 - x0);
+        const tubeH = 38;
+        ctx.save();
+        ctx.translate(x0, y0);
+        ctx.rotate(angle);
+
+        // Deep underside soffit shadow
+        ctx.fillStyle = "rgba(2, 6, 23, 0.36)";
+        ctx.fillRect(0, tubeH / 2 - 4, len, 12);
+
+        // Gunmetal-grey anodized aluminum truss body
+        const tGrad = ctx.createLinearGradient(0, -tubeH / 2, 0, tubeH / 2);
+        tGrad.addColorStop(0, "#94a3b8");
+        tGrad.addColorStop(0.28, "#cbd5e1");
+        tGrad.addColorStop(0.72, "#64748b");
+        tGrad.addColorStop(1, "#334155");
+        ctx.fillStyle = tGrad;
+        ctx.beginPath();
+        ctx.roundRect(0, -tubeH / 2, len, tubeH, 5);
+        ctx.fill();
+
+        // Moving step-tread indicator ribs along inner channel
+        const stepShift = prefersReducedMotion() ? 0 : (state.tick * 0.45) % 10;
+        ctx.fillStyle = "rgba(30, 41, 59, 0.38)";
+        for (let sx = 6 + stepShift; sx < len - 6; sx += 10) {
+          ctx.fillRect(sx, -8, 2.5, 16);
+        }
+
+        // Segmented aluminum outer fascia panel seams
+        ctx.fillStyle = "#1e293b";
+        for (let sx = 28; sx < len - 10; sx += 28) {
+          ctx.fillRect(sx, -tubeH / 2, 1.5, tubeH);
+        }
+
+        // Crisp vertical silver steel bar railings (|||||) along both sides of the truss
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(0, -tubeH / 2, len, 2.4);
+        ctx.fillRect(0, tubeH / 2 - 2.4, len, 2.4);
+        ctx.fillStyle = "#e2e8f0";
+        for (let rx = 4; rx < len - 4; rx += 5) {
+          ctx.fillRect(rx, -tubeH / 2 + 2, 1.4, 5);
+          ctx.fillRect(rx, tubeH / 2 - 7, 1.4, 5);
+        }
+
+        // Warm-white recessed LED underside dots (Photo 2!)
+        for (let lx = 24; lx < len - 16; lx += 44) {
+          ctx.fillStyle = "#fef3c7";
+          ctx.beginPath();
+          ctx.arc(lx, tubeH / 2 - 5, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  // Photo 1 Authentic LW 7/F ↔ 8/F ↔ 9/F Outdoor Grey Steel Staircase with Vertical Railings & Caution Cone
+  function drawOutdoorSteelStairs(gx, gy, gw, gh, isGoingUp) {
+    ctx.save();
+    // Recessed stair well base
+    ctx.fillStyle = "#475569";
+    ctx.beginPath();
+    ctx.roundRect(gx + 2, gy + 2, gw - 4, gh - 4, 4);
+    ctx.fill();
+
+    // Crisp horizontal grey steel step treads with bright anti-slip nosing
+    const steps = Math.max(5, Math.floor((gh - 10) / 11));
+    const stepH = (gh - 10) / steps;
+    for (let i = 0; i < steps; i++) {
+      const sy = gy + 5 + i * stepH;
+      ctx.fillStyle = i % 2 === 0 ? "#94a3b8" : "#64748b";
+      ctx.fillRect(gx + 7, sy, gw - 14, Math.max(4, stepH - 2));
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(gx + 7, sy, gw - 14, 1.8);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(gx + 7, sy + stepH - 2.2, gw - 14, 1.4);
+    }
+
+    // Left & right vertical silver steel bar railings (Photo 1!)
+    for (const rx of [gx + 3, gx + gw - 7]) {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(rx, gy + 2, 4, gh - 4);
+      ctx.fillStyle = "#e2e8f0";
+      for (let by = gy + 5; by < gy + gh - 5; by += 6) {
+        ctx.fillRect(rx + 0.8, by, 2.4, 2);
+      }
+    }
+
+    // Cute tiny yellow wet-floor A-frame sign detail right at stair base (Photo 1!)
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.moveTo(gx + gw - 11, gy + gh - 14);
+    ctx.lineTo(gx + gw - 6, gy + gh - 5);
+    ctx.lineTo(gx + gw - 16, gy + gh - 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(gx + gw - 11.7, gy + gh - 11, 1.4, 4);
+
+    // Clear directional arrow pill
+    const cx = gx + gw / 2;
+    const cy = gy + gh / 2;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fde047";
+    ctx.font = "bold 12px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(isGoingUp ? "▲" : "▼", cx, cy + 4);
+    ctx.restore();
+  }
+
   function drawWorld() {
     const W = canvas.width;
     const H = canvas.height;
@@ -6938,6 +7709,9 @@ terraform init && terraform apply -auto-approve`;
         }
       }
     }
+
+    // 1.5 Real-Photo HKDI ↔ IVE Stacked Skybridges, Canyon Facades, LW 7/F Open Terrace & LW 8/F Double-Height Void
+    drawCampusCanyonAndSkybridges(sc);
 
     // 2. Architectural Room Zones & Bilingual Plaques (walkable interiors!)
     drawCampusRooms(sc);
@@ -7109,6 +7883,9 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     };
 
+    // Photo 2 Authentic Sky Escalator (天梯) White Diagrid Support Tower + Gunmetal Aluminum Truss Tube
+    drawSkyEscalatorStructure(sc);
+
     // Render each distinct Sky Escalator segment as its own freestanding transparent escalator sprite
     // (only merge escalator gates if they are tightly adjacent < 5 cols apart; 1/F Stage 1 col 11 & Stage 2 col 18 draw as 2 distinct stages!)
     const escGates = (sc.gates || [])
@@ -7149,27 +7926,28 @@ terraform init && terraform apply -auto-approve`;
 
     const drawBridgePortal = (gx, gy, gw, gh, goEast) => {
       const anim = state.reducedMotion ? 0 : (state.tick * 0.08) % (Math.PI * 2);
-      const glow = 0.22 + (Math.sin(anim) + 1) * 0.12;
+      const glow = 0.20 + (Math.sin(anim) + 1) * 0.10;
       ctx.save();
-      // Translucent cyan skybridge deck shimmer (NO elevator doors!)
+      // Subtle gunmetal aluminum & GCP conduit portal shimmer (harmonizing with Photo 1 skybridges!)
       const grad = ctx.createLinearGradient(gx, gy, gx + gw, gy);
-      grad.addColorStop(0, goEast ? `rgba(14, 165, 233, ${glow * 0.5})` : `rgba(56, 189, 248, ${glow})`);
-      grad.addColorStop(1, goEast ? `rgba(56, 189, 248, ${glow})` : `rgba(14, 165, 233, ${glow * 0.5})`);
+      grad.addColorStop(0, goEast ? `rgba(71, 85, 105, ${glow * 0.55})` : `rgba(56, 189, 248, ${glow})`);
+      grad.addColorStop(1, goEast ? `rgba(56, 189, 248, ${glow})` : `rgba(71, 85, 105, ${glow * 0.55})`);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.roundRect(gx + 2, gy + 2, gw - 4, gh - 4, 8);
+      ctx.roundRect(gx + 2, gy + 2, gw - 4, gh - 4, 6);
       ctx.fill();
-      // Glass skybridge arch rails along top & bottom
-      ctx.fillStyle = "#0284c7";
-      ctx.fillRect(gx + 4, gy + 3, gw - 8, 3);
-      ctx.fillRect(gx + 4, gy + gh - 6, gw - 8, 3);
-      ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
-      ctx.fillRect(gx + 4, gy + 6, gw - 8, 1.5);
-      // Glowing directional chevrons pointing across the Link-Bridge
+      // Gunmetal aluminum & vertical silver handrail framing along top & bottom
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(gx + 4, gy + 2, gw - 8, 4);
+      ctx.fillRect(gx + 4, gy + gh - 6, gw - 8, 4);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(gx + 4, gy + 2.5, gw - 8, 1.4);
+      ctx.fillRect(gx + 4, gy + gh - 3.5, gw - 8, 1.4);
+      // Warm-white / silver directional chevrons pointing across the Link-Bridge
       const cy = gy + gh / 2;
       const dir = goEast ? 1 : -1;
-      ctx.strokeStyle = "#e0f2fe";
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 2.4;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       for (let i = -1; i <= 1; i++) {
@@ -7233,14 +8011,18 @@ terraform init && terraform apply -auto-approve`;
       } else if (isCourtyard) {
         drawCourtyardPortal(gx, gy, gw, gh, gate.col > scCols / 2);
       } else if (isStairs) {
-        drawCampusProp(
-          "hkdi_podium_stairs",
-          gx + gw / 2,
-          gy + gh / 2 - 4,
-          Math.min(gw + 12, 128),
-          Math.min(gh + 14, 114),
-          true
-        );
+        if (gate.col >= 90 && (sc.id === "forest" || sc.id === "ridge" || sc.id === "sanctuary")) {
+          drawOutdoorSteelStairs(gx, gy, gw, gh, /▲|up|8\/F|9\/F/i.test(gate.label || "") && !/▼/i.test(gate.label || ""));
+        } else {
+          drawCampusProp(
+            "hkdi_podium_stairs",
+            gx + gw / 2,
+            gy + gh / 2 - 4,
+            Math.min(gw + 12, 128),
+            Math.min(gh + 14, 114),
+            true
+          );
+        }
       }
 
       const lx = gx + gw / 2;

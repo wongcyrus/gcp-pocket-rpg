@@ -1209,3 +1209,81 @@ test("Living GCP Architecture data (gcp-world-data.js): all 36 floor domains, 10
     assert.equal(forbiddenLorePattern.test(hint), false, `getFloorLoreHint('${sid}') contains forbidden political/social-incident term!`);
   }
 });
+
+test("real-photo HKDI <-> IVE skybridge & canyon metadata (sc.skybridges[], sc.canyonLandmarks) aligns exactly with 'K' bridge tiles across all 6 unified floors", () => {
+  const bridgeFloors = ["route1", "floor_2f", "forest", "ridge", "sanctuary"];
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    assert.ok(Array.isArray(sc.skybridges), `${sid}: sc.skybridges must be an array`);
+  }
+
+  // G/F cloudstarter: ZERO physical skybridge on G/F + rich canyon landmarks & overhead shadows
+  const gf = SCENES.cloudstarter;
+  assert.equal(gf.skybridges.length, 0, "G/F cloudstarter must have 0 physical skybridges");
+  assert.ok(gf.canyonLandmarks, "G/F cloudstarter missing canyonLandmarks");
+  assert.ok(Array.isArray(gf.canyonLandmarks.overheadBridges) && gf.canyonLandmarks.overheadBridges.length >= 3, "G/F must expose >= 3 overhead bridge shadows");
+  assert.ok(gf.canyonLandmarks.experienceCentreGlass, "G/F must expose C002 Experience Centre rainbow glass");
+  assert.ok(gf.canyonLandmarks.iveYellowPillar?.length >= 1, "G/F must expose IVE yellow accent pillar");
+  assert.ok(gf.canyonLandmarks.hkdiDiagridFacade?.length >= 1, "G/F must expose HKDI white diagrid lattice");
+  assert.ok(gf.canyonLandmarks.skyEscalator?.trussStyle === "gunmetal_aluminum", "G/F must expose Sky Escalator metadata");
+
+  // All 5 skybridge floors (1/F, 2/F, 7/F, 8/F, 9/F)
+  for (const sid of bridgeFloors) {
+    const sc = SCENES[sid];
+    assert.equal(sc.skybridges.length, 1, `${sid}: expected exactly 1 primary HKDI <-> IVE skybridge descriptor`);
+    const br = sc.skybridges[0];
+    assert.equal(br.style, "gunmetal_aluminum", `${sid}: skybridge must use gunmetal_aluminum real-photo style`);
+    assert.equal(br.railings, "vertical_silver", `${sid}: skybridge must use vertical_silver railings`);
+    assert.equal(br.ledLights, true, `${sid}: skybridge must enable warm LED downlights`);
+    assert.ok(br.x0 <= sc.iveSplitCol && br.x1 >= sc.iveSplitCol, `${sid}: skybridge x=${br.x0}..${br.x1} must span iveSplitCol=${sc.iveSplitCol}`);
+    assert.ok(br.canyonX0 >= br.x0 && br.canyonX1 <= br.x1 && br.canyonX1 > br.canyonX0, `${sid}: invalid canyonX0..canyonX1`);
+
+    // Every tile inside (x0..x1, y0..y1) must be walkable and the canyon span must be 'K' bridge tiles!
+    let kCount = 0;
+    for (let r = br.y0; r <= br.y1; r++) {
+      for (let c = br.x0; c <= br.x1; c++) {
+        assert.ok(isWalkable(sc, c, r), `${sid}: skybridge tile (${c},${r}) must be walkable`);
+        if (sc.grid[r][c] === "K") kCount++;
+      }
+      for (let c = br.canyonX0; c <= br.canyonX1; c++) {
+        assert.equal(sc.grid[r][c], "K", `${sid}: skybridge canyon span (${c},${r}) must be 'K' bridge tile`);
+      }
+    }
+    assert.ok(kCount >= 20, `${sid}: expected >= 20 'K' tiles in skybridge, got ${kCount}`);
+
+    // Verify stackedBelow lower skybridges stay within scene bounds
+    assert.ok(Array.isArray(br.stackedBelow), `${sid}: stackedBelow must be an array`);
+    if (sid !== "route1") {
+      assert.ok(br.stackedBelow.length >= 1, `${sid}: upper skybridge must declare stackedBelow lower bridge silhouettes`);
+    }
+    for (const sub of br.stackedBelow) {
+      assert.ok(sub.x0 >= 0 && sub.x1 < sc.cols && sub.y0 >= 0 && sub.y1 < sc.rows, `${sid}: stackedBelow '${sub.floorCode}' out of bounds`);
+      assert.ok(sub.depth >= 1, `${sid}: stackedBelow '${sub.floorCode}' must have positive depth`);
+    }
+
+    assert.ok(sc.canyonLandmarks?.hkdiDiagridFacade?.length >= 1, `${sid}: missing hkdiDiagridFacade`);
+    assert.ok(sc.canyonLandmarks?.iveSilverLouvers, `${sid}: missing iveSilverLouvers`);
+  }
+
+  // Real-photo LW 8/F Double-Height Terrace Void & LW 7/F Open-Air Student Terrace + 7/F <-> 8/F <-> 9/F outdoor staircase
+  const sc8 = SCENES.ridge;
+  assert.equal(sc8.doubleHeightVoids.length, 1, "8/F ridge must declare the LW 8/F double-height open-air terrace void");
+  const v8 = sc8.doubleHeightVoids[0];
+  assert.equal(v8.id, "lw8-terrace-void");
+  for (let r = v8.y0; r <= v8.y1; r++) {
+    for (let c = v8.x0; c <= v8.x1; c++) {
+      assert.equal(sc8.grid[r][c], "#", `8/F LW double-height void (${c},${r}) must be pure '#' void`);
+    }
+  }
+  assert.ok(sc8.terraceMeta?.corridorSignStyle === "lw8_dark_slate", "8/F ridge must declare lw8_dark_slate corridor signs");
+  assert.ok(sc8.gates.some((g) => g.gateType === "stairs" && g.targetScene === "forest"), "8/F ridge must have LW outdoor stairs down to 7/F");
+  assert.ok(sc8.gates.some((g) => g.gateType === "stairs" && g.targetScene === "sanctuary"), "8/F ridge must have LW outdoor stairs up to 9/F");
+
+  const sc7 = SCENES.forest;
+  assert.ok(sc7.terraceMeta && sc7.terraceMeta.id === "lw7-open-terrace", "7/F forest must declare LW 7/F Open-Air Student Terrace metadata");
+  assert.ok(sc7.gates.some((g) => g.gateType === "stairs" && g.targetScene === "ridge"), "7/F forest must have LW outdoor stairs up to 8/F");
+  const lw7Tables = sc7.props.filter((p) => p.name === "cafe_table" && p.col >= 80 && p.col <= 93 && p.row >= 36 && p.row <= 44);
+  assert.ok(lw7Tables.length >= 4, `7/F LW open-air terrace must include >= 4 round white cafe_tables, got ${lw7Tables.length}`);
+  assert.ok(SCENES.sanctuary.gates.some((g) => g.gateType === "stairs" && g.targetScene === "ridge"), "9/F sanctuary must have LW outdoor stairs down to 8/F");
+});
