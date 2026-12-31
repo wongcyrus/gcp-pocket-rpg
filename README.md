@@ -8,15 +8,16 @@
 
 ![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
 
-### Watch the Setup & Gameplay Demos
+### Watch the Full Showcase, Setup & Gameplay Demos
 
-| Setup & Connect Your GCP Project (Cloud Shell + IAM) | Live Gameplay Demo (1m 12s) |
-| :---: | :---: |
-| [![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y) | [![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4) |
-| **[Setup Walkthrough → `youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)** | **[Live Gameplay Demo → `youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** |
+| Full 6-Min Showcase (EN · 粵語 · 國語) | Setup & Connect GCP Project (Cloud Shell + IAM) | Quick Battle Clip (1m 12s) |
+| :---: | :---: | :---: |
+| [![GCP Pocket Monster RPG Full Showcase (HKDI & IVE Lee Wai Lee Campus + Gemma 4 + ADK)](https://img.youtube.com/vi/e6G1h-YtfO0/hqdefault.jpg)](https://youtu.be/e6G1h-YtfO0) | [![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y) | [![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4) |
+| **[Full Showcase → `youtu.be/e6G1h-YtfO0`](https://youtu.be/e6G1h-YtfO0)** | **[Setup Walkthrough → `youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)** | **[Quick Battle Clip → `youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** |
 
+- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [GCP Pocket Monster RPG: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 11 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory](https://youtu.be/e6G1h-YtfO0)
 - **Setup video:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y)
-- **Gameplay video:** real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners.
+- **Quick battle clip:** real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners.
 
 A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG set across a real-scale **36-floor, 256-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**, where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **off-thread on-device Gemma 4 E2B Classic Web Worker AI** (`0% XP` penalty, `$0` API cost).
 

@@ -9,8 +9,10 @@ tags: googlecloud, gcp, gamedev, gde
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
+{% youtube e6G1h-YtfO0 %}
+
 > **Series Overview**:
-> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) / HKIIT campus, Living GCP Architecture World, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
 > - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
 > - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
@@ -20,7 +22,8 @@ tags: googlecloud, gcp, gamedev, gde
 
 - **36-Floor, 256-Room Real-Scale Campus:** Explore a 2.5D pixel-art recreation of **HKDI & IVE (Lee Wai Lee) / HKIIT** (`6` unified `112×78` floors + `30` independent `76×54` towers/wings, `59` 4-way directional lifts, `5` animated GCP sky bridges, and real **3D Marzipano virtual lab tours** inside `LW332` Cloud Innovation Centre, `B004` Multimedia Entertainment Studio, and `C822` Interactive Media Studio).
 - **Living Google Cloud Architecture World:** Every floor maps to a GCP Architecture Domain (`Towers A/B/C/D = GCP Zones a/b/c/d`), packed with **101 collectible GCP Concept Flashcards**, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **36 holographic SVG landmarks**, **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**, and **96 campus NPCs**.
-- **Real GCP labs, real consequences (`131+` live-verified tasks):** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, sprint across campus with **Running Shoes (`Shift` / `R`)**, battle with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
+- **Real GCP labs, real consequences (`187+` live-verified tasks):** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, sprint across campus with **Running Shoes (`Shift` / `R`)**, battle with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
+- **11 Playable Cloud Arcade Mini-Games (`22` Walk-Up Stations):** Practice fast cloud reflexes with **8 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
 - **Zero-penalty, off-thread AI:** On-device **Gemma 4 E2B** runs in a dedicated WebGPU Web Worker (`0% XP` penalty, `$0` cloud LLM cost, 47–60 FPS UI) powering both the **AI Tutor** and always-different `TOP_P` greetings across all 96 NPCs.
 - **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
 
@@ -92,7 +95,7 @@ Nobody wants to walk out of G/F Plaza and immediately hit a multi-service debugg
 | **Tier 4 (Elite)** | Inter `modify`/`debug` / Adv `create` | **Charizard, Gengar, Gyarados, Dragonite, Tyranitar, Metagross** (525–600) | `Lv.40–52` · 7/F & 8/F Tabletop & Server Core |
 | **Tier 5 (Boss Legendaries)** | Advanced `modify`/`debug` | **Articuno, Zapdos, Moltres, Mewtwo, Lugia, Rayquaza** (580–680) | `Lv.60–75` · *9/F Roof & 10/F Sky Pavilions* |
 
-Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-monster assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`131+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
+Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-monster assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`187+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
 
 ***
 
@@ -140,21 +143,25 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 
 ***
 
-## Watch the Setup & Live Gameplay Demos
+## Watch the Full Showcase, Setup & Live Gameplay Demos
 
-### 1. Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)
+### 1. Full 6-Minute Showcase (English · 粵語 Cantonese · 國語 Mandarin Audio Tracks)
 
-[![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y)
-<figcaption>Step-by-step zero-key onboarding using Google Cloud Shell and cross-project IAM verification.</figcaption>
+{% youtube e6G1h-YtfO0 %}
 
-> **[Watch Setup Video on YouTube → `https://youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)**
+> **[Watch Full Showcase on YouTube → `https://youtu.be/e6G1h-YtfO0`](https://youtu.be/e6G1h-YtfO0)** — Complete tour of **HKDI & IVE (Lee Wai Lee) Campus**, real `404` failure → on-device **Gemma 4 AI Tutor** (`0% XP` penalty) & Detailed Guide (`-50% XP`) → live Google Cloud Console fix → `1 passed` CloudBall Catch & Auto-Cleanup, `LW332` 360° 3D Lab Tour, all **11 Cloud Arcade mini-games**, and the **Pure Google ADK 6-Agent Task Factory** (`187+` live-verified labs). *(Use the YouTube ⚙️ gear menu → **Audio track** to switch between English, Cantonese, and Mandarin!)*
 
-### 2. Live Gameplay Demo (1m 12s)
+### 2. Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)
 
-[![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4)
-<figcaption>Real Artifact Registry encounter: Trial 1 live 404 decoded by Gemma 4, Trial 2 pass, catch animation, and Execution Flow.</figcaption>
+{% youtube o308qUcSZ5Y %}
 
-> **[Watch Gameplay Demo on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — see the branded loading screen, Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
+> **[Watch Setup Video on YouTube → `https://youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)** — Step-by-step zero-key onboarding using Google Cloud Shell and cross-project IAM verification.
+
+### 3. Quick Live Battle Clip (1m 12s)
+
+{% youtube cOU2Y6K7hd4 %}
+
+> **[Watch Quick Battle Clip on YouTube → `https://youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** *(sped up from 5m 07s of real GCP grading)* — Partner Picker (`Caterpie` vs wild `Pidgey`), live Trial 1 `404` failure decoded by on-device **Gemma 4**, Trial 2 pass + catch animation, full sanitized `Execution Flow`, and evolved partners unlocking.
 
 ***
 
@@ -181,3 +188,5 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 **Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/NOTICE.md)).
 
 *Next in Part 2: How do we run off-thread Gemma 4 E2B WebGPU at 60 FPS, verify a 36-floor / 2,475-solid-tile campus automatically, and safely grade live student GCP projects for `~$0.15 / student / month` without JSON keys or leaking Firebase secrets on GitHub?*
+
+#gde #GoogleDeveloperExperts
