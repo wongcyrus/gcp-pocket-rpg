@@ -52,6 +52,13 @@ Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt th
 ![Unified 6 Connected Campus Floors blueprint showing G/F, 1/F, 2/F, 7/F, 8/F, and 9/F across HKDI Towers A-D and IVE Lee Wai Lee](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_UNIFIED_6_FLOORS.png)
 <figcaption>All 6 unified 112×78 cross-building floors exported directly from web-game/scenes.js — browse all 36 blueprints in docs/campus-maps/.</figcaption>
 
+| Complete 36-Floor Campus Blueprint Atlas (`6` Unified + `30` Zonal Towers/Wings) | Official Architectural Source-vs-Game Overlay (`13` Floor Plans) |
+| :--- | :--- |
+| ![All 36 Campus Floors Blueprint](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_ALL_36_FLOORS.png) | ![Official Source vs Game Overlay](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_SOURCE_VS_GAME_OVERLAY.png) |
+
+![Live 360-degree Marzipano Virtual Lab Tour inside 3/F LW332 Cloud Innovation Centre](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_09_lw332_360_tour.png)
+<figcaption>Inside 3/F LW332 Cloud Innovation Centre (雲端創新應用中心) — interactive 360° Marzipano real-world lab tour launched directly from the in-game landmark.</figcaption>
+
 > [!TIP]
 > Browse all 36 architectural floor blueprints and the 13-floor Official Source-vs-Game Overlay Atlas in [`docs/campus-maps/README.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/campus-maps/README.md).
 
@@ -80,6 +87,14 @@ What makes the campus feel alive as you explore:
 - **Running Shoes (`Shift` / `R`) & Smooth Navigation:** Move with IME-safe `WASD`/Arrows, click-to-walk BFS pathfinding, or toggle **`2×` Running Shoes** (`Shift`, `R`, or the HUD button) to zip across 112-tile corridors.
 - **96 Campus NPCs Powered by On-Device Gemma 4 E2B:** Professors, lab technicians, baristas, and fellow students across all 36 floors greet you with **always-different `SamplerType.TOP_P` dialogue** grounded in their exact room and role, using **physical-proximity chat** that automatically closes as you walk away.
 
+| CloudDex `📘 GCP Concepts` (`101` Flashcards + `🥚 Campus Lore Easter Eggs`) | Interactive GCP Scenario Micro-Quiz Kiosk (`+15 Bonus XP` & `+1 Deploy Token`) |
+| :--- | :--- |
+| ![CloudDex GCP Concepts & Lore Eggs](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_10_clouddex_flashcards.png) | ![GCP Scenario Micro-Quiz Kiosk](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_11_micro_quiz_kiosk.png) |
+
+| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`11` Mini-Games Across `22` Stations) | Active GCP Drill: `VPC Firewall Rush` (`Cloud Armor · VPC`) |
+| :--- | :--- |
+| ![Cloud Arcade Hub](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_12_cloud_arcade_hub.png) | ![VPC Firewall Rush Mini-Game](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_13_arcade_vpc_firewall.png) |
+
 ***
 
 ## 6 Cloud Guardian Power Tiers (Weaker Near Spawn, Stronger Across Higher Floors)
@@ -94,6 +109,9 @@ Nobody wants to walk out of G/F Plaza and immediately hit a multi-service debugg
 | **Tier 3 (Strong Debug)** | Beginner `debug` / Inter `create` | **Voltcrest, Bladekern, Tidecore, Sparkfang, Auralattice** | `Lv.24–34` · Mid-tower labs & LW332 Cloud Hub |
 | **Tier 4 (Elite)** | Inter `modify`/`debug` / Adv `create` | **Ignisvault, Shadowproxy, Hydrocluster, Skykernel** | `Lv.40–52` · 7/F & 8/F Tabletop & Server Core |
 | **Tier 5 (Boss Legendaries)** | Advanced `modify`/`debug` | **Psymatrix, Stratowyrm & Tier 5 Legendaries** | `Lv.60–75` · *9/F Roof & 10/F Sky Pavilions* |
+
+![6 Cloud Guardian Power Tiers & Campus Habitat Progression showing Tier 0 through Tier 5 original Cloud Guardian artwork, token tiers, and GCP lab scope](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part1_power_tiers.jpg)
+<figcaption>All 6 Cloud Guardian power tiers (`Tier 0` G/F starters through `Tier 5` 9/F rooftop legendaries) mapped to real Google Cloud lab complexity and Deploy Token tiers.</figcaption>
 
 Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-CloudMon assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`187+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
 
@@ -161,13 +179,13 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 | :--- | :--- |
 | ![Partner Picker](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_03_partner_picker.png) | ![Live Failure Log & Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_04_battle_fail_log.png) |
 
-| On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed, Cleaned Up & Verdanode Unlocked! |
+| On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed (`1 passed`) — Deploy Token Certification & Auto-Cleanup |
 | :--- | :--- |
-| ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_05_ai_tutor_404.png) | ![Verdanode Unlocked](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_07_guardian_unlocked.png) |
+| ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_05_ai_tutor_404.png) | ![Deploy Token Capture & Cleanup Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_06_battle_caught_flow.png) |
 
-| Instructor Admin Console (`/admin.html`, Fail-Closed Gate) |
-| :---: |
-| ![Instructor Admin Sign-In](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png) |
+| Verdanode Certified & Unlocked as Playable Partner! | Instructor Admin Console (`/admin.html`, Fail-Closed Gate) |
+| :--- | :--- |
+| ![Verdanode Unlocked](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_07_guardian_unlocked.png) | ![Instructor Admin Sign-In](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png) |
 
 ***
 
