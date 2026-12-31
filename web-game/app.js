@@ -7125,34 +7125,7 @@ terraform init && terraform apply -auto-approve`;
 
     // 4. HKDI & IVE Canyon Facade Architectural Signatures (Photo 1)
     if (cl) {
-      // 4a. HKDI White Steel Crisscross Diagrid Lattice (XXXX) along canyon / tower walls
-      for (const dg of cl.hkdiDiagridFacade || []) {
-        const fx = dg.side === "west" ? dg.x * S : dg.x * S + S - 14;
-        const fy = dg.y0 * S;
-        const fh = (dg.y1 - dg.y0 + 1) * S;
-        ctx.save();
-        ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
-        ctx.fillRect(fx, fy, 14, fh);
-        ctx.strokeStyle = "#f8fafc";
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = "round";
-        const step = 24;
-        ctx.beginPath();
-        for (let y = fy; y < fy + fh; y += step) {
-          const yEnd = Math.min(fy + fh, y + step);
-          ctx.moveTo(fx + 2, y);
-          ctx.lineTo(fx + 12, yEnd);
-          ctx.moveTo(fx + 12, y);
-          ctx.lineTo(fx + 2, yEnd);
-        }
-        ctx.stroke();
-        // Crisp glass curtain-wall rim highlight
-        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
-        ctx.fillRect(dg.side === "west" ? fx : fx + 12, fy, 2, fh);
-        ctx.restore();
-      }
-
-      // 4b. HKDI C002 Experience Centre Rainbow Vertical Glass Strip (G/F Photo 1 bottom-right!)
+      // 4a. HKDI C002 Experience Centre Rainbow Vertical Glass Strip (G/F Photo 1 bottom-right!)
       if (cl.experienceCentreGlass) {
         const ec = cl.experienceCentreGlass;
         const ex = ec.x * S + S - 12;
@@ -7506,113 +7479,6 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
-  // Photo 2 Authentic HKDI Sky Escalator (天梯): White Diagrid Support Tower + Diagonal Gunmetal Aluminum Truss Tube
-  function drawSkyEscalatorStructure(sc) {
-    const esc = sc.canyonLandmarks && sc.canyonLandmarks.skyEscalator;
-    if (!esc) return;
-    const S = TILE_SIZE;
-
-    // 1. Crisp White Tubular Steel Diagrid Support Tower (XXXX) behind/beside Sky Escalator (Photo 2!)
-    if (esc.diagridSupport) {
-      const ds = esc.diagridSupport;
-      const dx = ds.x0 * S;
-      const dy = ds.y0 * S;
-      const dw = (ds.x1 - ds.x0 + 1) * S;
-      const dh = (ds.y1 - ds.y0 + 1) * S;
-      ctx.save();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
-      ctx.beginPath();
-      ctx.roundRect(dx, dy, dw, dh, 6);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(248, 250, 252, 0.85)";
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      const cell = 34;
-      ctx.beginPath();
-      for (let x = dx; x < dx + dw; x += cell) {
-        for (let y = dy; y < dy + dh; y += cell) {
-          const x2 = Math.min(dx + dw, x + cell);
-          const y2 = Math.min(dy + dh, y + cell);
-          ctx.moveTo(x, y);
-          ctx.lineTo(x2, y2);
-          ctx.moveTo(x2, y);
-          ctx.lineTo(x, y2);
-        }
-      }
-      ctx.stroke();
-      // White overhanging Tabletop soffit beam cap
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(dx - 3, dy, dw + 6, 6);
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(dx - 3, dy + 6, dw + 6, 2);
-      ctx.restore();
-    }
-
-    // 2. Diagonal Gunmetal-Grey Segmented Aluminum Sky Escalator Truss Tube (Photo 2!)
-    if (esc.tubeSpan) {
-      const ts = esc.tubeSpan;
-      const x0 = (ts.x0 + 0.5) * S;
-      const y0 = (ts.y0 + 0.5) * S;
-      const x1 = (ts.x1 + 0.5) * S;
-      const y1 = (ts.y1 + 0.5) * S;
-      const len = Math.hypot(x1 - x0, y1 - y0);
-      if (len >= 24) {
-        const angle = Math.atan2(y1 - y0, x1 - x0);
-        const tubeH = 38;
-        ctx.save();
-        ctx.translate(x0, y0);
-        ctx.rotate(angle);
-
-        // Deep underside soffit shadow
-        ctx.fillStyle = "rgba(2, 6, 23, 0.36)";
-        ctx.fillRect(0, tubeH / 2 - 4, len, 12);
-
-        // Gunmetal-grey anodized aluminum truss body
-        const tGrad = ctx.createLinearGradient(0, -tubeH / 2, 0, tubeH / 2);
-        tGrad.addColorStop(0, "#94a3b8");
-        tGrad.addColorStop(0.28, "#cbd5e1");
-        tGrad.addColorStop(0.72, "#64748b");
-        tGrad.addColorStop(1, "#334155");
-        ctx.fillStyle = tGrad;
-        ctx.beginPath();
-        ctx.roundRect(0, -tubeH / 2, len, tubeH, 5);
-        ctx.fill();
-
-        // Moving step-tread indicator ribs along inner channel
-        const stepShift = prefersReducedMotion() ? 0 : (state.tick * 0.45) % 10;
-        ctx.fillStyle = "rgba(30, 41, 59, 0.38)";
-        for (let sx = 6 + stepShift; sx < len - 6; sx += 10) {
-          ctx.fillRect(sx, -8, 2.5, 16);
-        }
-
-        // Segmented aluminum outer fascia panel seams
-        ctx.fillStyle = "#1e293b";
-        for (let sx = 28; sx < len - 10; sx += 28) {
-          ctx.fillRect(sx, -tubeH / 2, 1.5, tubeH);
-        }
-
-        // Crisp vertical silver steel bar railings (|||||) along both sides of the truss
-        ctx.fillStyle = "#f1f5f9";
-        ctx.fillRect(0, -tubeH / 2, len, 2.4);
-        ctx.fillRect(0, tubeH / 2 - 2.4, len, 2.4);
-        ctx.fillStyle = "#e2e8f0";
-        for (let rx = 4; rx < len - 4; rx += 5) {
-          ctx.fillRect(rx, -tubeH / 2 + 2, 1.4, 5);
-          ctx.fillRect(rx, tubeH / 2 - 7, 1.4, 5);
-        }
-
-        // Warm-white recessed LED underside dots (Photo 2!)
-        for (let lx = 24; lx < len - 16; lx += 44) {
-          ctx.fillStyle = "#fef3c7";
-          ctx.beginPath();
-          ctx.arc(lx, tubeH / 2 - 5, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-    }
-  }
-
   // Photo 1 Authentic LW 7/F ↔ 8/F ↔ 9/F Outdoor Grey Steel Staircase with Vertical Railings & Caution Cone
   function drawOutdoorSteelStairs(gx, gy, gw, gh, isGoingUp) {
     ctx.save();
@@ -7882,9 +7748,6 @@ terraform init && terraform apply -auto-approve`;
       }
       ctx.restore();
     };
-
-    // Photo 2 Authentic Sky Escalator (天梯) White Diagrid Support Tower + Gunmetal Aluminum Truss Tube
-    drawSkyEscalatorStructure(sc);
 
     // Render each distinct Sky Escalator segment as its own freestanding transparent escalator sprite
     // (only merge escalator gates if they are tightly adjacent < 5 cols apart; 1/F Stage 1 col 11 & Stage 2 col 18 draw as 2 distinct stages!)
