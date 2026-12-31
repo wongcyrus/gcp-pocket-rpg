@@ -3,7 +3,7 @@
 Deterministic offline architectural blueprints exported directly from [`web-game/scenes.js`](../../web-game/scenes.js).
 
 - **Total Floors:** **36** (6 Unified Connected + 24 HKDI Independent + 6 IVE Independent)
-- **Total Walled Rooms:** **256** (0 overlaps, 100% BFS-reachable, 3D vertical lift alignment across G/F → 9/F)
+- **Total Walled Rooms:** **258** (0 overlaps, 100% BFS-reachable, 3D vertical lift alignment across G/F → 9/F)
 - **Interactive Offline Atlas:** Open [`index.html`](./index.html) directly in any browser (`file://`, zero server required) for clickable floor-matrix navigation, room search (`LW332`, `B004`, `C822`, `LW896`, `D114`, `LW998`), and clickable portal jump links.
 
 ## Master Overview Contact Sheets
@@ -36,7 +36,7 @@ Individual 3-panel 1920×660 comparisons live in [`comparisons/`](./comparisons/
 | #01 | HKDI + IVE (Unified) | **G/F** | G/F Plaza · 地下廣場 | `cloudstarter` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 32 | [01_UNIFIED_GF_cloudstarter.png](./01_UNIFIED_GF_cloudstarter.png) |
 | #02 | HKDI + IVE (Unified) | **1/F** | 1/F Podium · 一樓平台 | `route1` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 16 | [02_UNIFIED_1F_route1.png](./02_UNIFIED_1F_route1.png) |
 | #03 | HKDI + IVE (Unified) | **2A↔2B↔LW2** | 2/F 2A·2B ↔ LW2 · 二樓北平台及李惠利 | `floor_2f` | HKDI: `A,B` / IVE: `LW` (split col 71) | 15 | [03_UNIFIED_2F_floor_2f.png](./03_UNIFIED_2F_floor_2f.png) |
-| #04 | HKDI + IVE (Unified) | **7/F** | 7/F Tabletop · 七樓空中平台 | `forest` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 29 | [04_UNIFIED_7F_forest.png](./04_UNIFIED_7F_forest.png) |
+| #04 | HKDI + IVE (Unified) | **7/F** | 7/F Tabletop · 七樓空中平台 | `forest` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 31 | [04_UNIFIED_7F_forest.png](./04_UNIFIED_7F_forest.png) |
 | #05 | HKDI + IVE (Unified) | **8/F** | 8/F Tabletop · 八樓空中平台 | `ridge` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 46 | [05_UNIFIED_8F_ridge.png](./05_UNIFIED_8F_ridge.png) |
 | #06 | HKDI + IVE (Unified) | **9/F** | 9/F Roof · 九樓天台球場 | `sanctuary` | HKDI: `A,B,C,D` / IVE: `LW` (split col 77) | 7 | [06_UNIFIED_9F_sanctuary.png](./06_UNIFIED_9F_sanctuary.png) |
 | #07 | HKDI | **M/F (B)** | M/F Tower B · B座閣樓 | `floor_mf_b` | `B` | 4 | [07_HKDI_MFB_floor_mf_b.png](./07_HKDI_MFB_floor_mf_b.png) |

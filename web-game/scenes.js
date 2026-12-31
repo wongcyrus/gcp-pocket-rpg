@@ -750,8 +750,8 @@ function buildCampus1F() {
 
   const gates = [
     // 5 Single Directional Lifts (2x2 each) — 3D-aligned on 112x78 unified grid:
-    { col: 16, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "floor_2f", targetCol: 16, targetRow: 23, label: SHAFT_LIFT_LABELS.A },
-    { col: 58, row: 18, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_2f", targetCol: 57, targetRow: 24, label: SHAFT_LIFT_LABELS.B },
+    { col: 16, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "east", targetScene: "floor_2f", targetCol: 13, targetRow: 21, label: SHAFT_LIFT_LABELS.A },
+    { col: 58, row: 18, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "floor_2f", targetCol: 62, targetRow: 21, label: SHAFT_LIFT_LABELS.B },
     // Real 1/F <-> 2/F staircase just NE of C110 leading up to 2/F connected north deck
     { col: 67, row: 41, w: 3, h: 2, gateType: "stairs", targetScene: "floor_2f", targetCol: 57, targetRow: 44, label: "▲ STAIRS · 2/F 北平台" },
     { col: 59, row: 46, w: 2, h: 2, gateType: "lift", shaft: "C", facing: "south", targetScene: "f2_c", targetCol: 39, targetRow: 11, label: SHAFT_LIFT_LABELS.C },
@@ -861,15 +861,21 @@ function build2ABLW2() {
   // SE Staircase Spur Corridor down to 1/F C110 (aligned east of C213)
   stampRoom(g, 53, 39, 61, 52, ":", [{ c1: 54, r1: 39, c2: 60, r2: 39 }]);
 
-  // --- Tower A (NW): A216, A217, A219, A220 + Aligned Shaft A (row 21) ---
-  addRoom(g, rooms, { c1: 4, r1: 7, c2: 18, r2: 20, tower: "A", code: "A216", title: "Surround Sound 環迴立體聲", style: "lab", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 9, r1: 20, c2: 12, r2: 20 }] });
-  addRoom(g, rooms, { c1: 18, r1: 7, c2: 29, r2: 20, tower: "A", code: "A217", title: "Multi-track 錄音", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 23, r1: 20, c2: 26, r2: 20 }] });
-  addRoom(g, rooms, { c1: 29, r1: 7, c2: 36, r2: 20, tower: "A", code: "A219", title: "Audio Equip", style: "studio", gcpIcon: "storage", doors: [{ c1: 32, r1: 20, c2: 34, r2: 20 }] });
-  addRoom(g, rooms, { c1: 4, r1: 25, c2: 36, r2: 35, tower: "A", code: "A220", title: "Music Practice 1 音樂練習室", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 20, r1: 25, c2: 23, r2: 25 }, { c1: 24, r1: 35, c2: 28, r2: 35 }] });
+  // --- Block A Twin Tower Core (NW, cols 14..35, rows 11..29 — 21x18 exact match to Block B!) ---
+  // West WC + Lift A core strip (cols 14..16) + compact 2x2 room cluster (A216/A217 top, A220/A219 bottom)
+  stampCore(g, 14, 11, 16, 19);
+  stampCore(g, 14, 22, 16, 29);
+  addRoom(g, rooms, { c1: 16, r1: 11, c2: 24, r2: 21, tower: "A", code: "A216", title: "Surround Sound 環迴立體聲", style: "lab", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 19, r1: 11, c2: 21, r2: 11 }] });
+  addRoom(g, rooms, { c1: 24, r1: 11, c2: 35, r2: 21, tower: "A", code: "A217", title: "Multi-track 錄音", style: "lab", gcpIcon: "compute", studyZone: true, doors: [{ c1: 28, r1: 11, c2: 31, r2: 11 }] });
+  addRoom(g, rooms, { c1: 16, r1: 21, c2: 27, r2: 29, tower: "A", code: "A220", title: "Music Practice 1 音樂練習室", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 20, r1: 29, c2: 23, r2: 29 }] });
+  addRoom(g, rooms, { c1: 27, r1: 21, c2: 35, r2: 29, tower: "A", code: "A219", title: "Audio Equip", style: "studio", gcpIcon: "storage", doors: [{ c1: 30, r1: 29, c2: 32, r2: 29 }] });
 
-  // --- Tower B (NE): B218, B217 + Aligned Shaft B (row 22) ---
-  addRoom(g, rooms, { c1: 39, r1: 7, c2: 51, r2: 21, tower: "B", code: "B218", title: "Multimedia Screening 放映室", style: "auditorium", gcpIcon: "run", studyZone: true, doors: [{ c1: 43, r1: 21, c2: 46, r2: 21 }] });
-  addRoom(g, rooms, { c1: 51, r1: 7, c2: 64, r2: 21, tower: "B", code: "B217", title: "Digital VFX 數碼特效", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 53, r1: 21, c2: 55, r2: 21 }] });
+  // --- Block B Twin Tower Core (NE, cols 40..61, rows 11..29 — 21x18 exact match to Block A!) ---
+  // Side-by-side B218 + B217 studios + East WC + Lift B core strip (cols 59..61)
+  addRoom(g, rooms, { c1: 40, r1: 11, c2: 49, r2: 29, tower: "B", code: "B218", title: "Multimedia Screening 放映室", style: "auditorium", gcpIcon: "run", studyZone: true, doors: [{ c1: 43, r1: 11, c2: 46, r2: 11 }, { c1: 43, r1: 29, c2: 46, r2: 29 }] });
+  addRoom(g, rooms, { c1: 49, r1: 11, c2: 59, r2: 29, tower: "B", code: "B217", title: "Digital VFX 數碼特效", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 53, r1: 11, c2: 56, r2: 11 }, { c1: 53, r1: 29, c2: 56, r2: 29 }] });
+  stampCore(g, 59, 11, 61, 19);
+  stampCore(g, 59, 22, 61, 29);
 
   // --- 2/F Link-Bridge (cols 65..74, rows 28..32) + IVE (LWL) 2/F (LW214–LW221, cols 74..109) ---
   fillRect(g, 65, 28, 74, 32, "K");
@@ -888,8 +894,8 @@ function build2ABLW2() {
 
   const gates = [
     // 3 Single Directional Lifts (2x2 each) — 3D-aligned on 112x78 unified grid (2C & 2D are standalone):
-    { col: 16, row: 21, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "south", targetScene: "f3_a", targetCol: 25, targetRow: 24, label: SHAFT_LIFT_LABELS.A },
-    { col: 57, row: 22, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "south", targetScene: "f3_b", targetCol: 50, targetRow: 28, label: SHAFT_LIFT_LABELS.B },
+    { col: 14, row: 20, w: 2, h: 2, gateType: "lift", shaft: "A", facing: "west", targetScene: "f3_a", targetCol: 25, targetRow: 24, label: SHAFT_LIFT_LABELS.A },
+    { col: 60, row: 20, w: 2, h: 2, gateType: "lift", shaft: "B", facing: "east", targetScene: "f3_b", targetCol: 50, targetRow: 28, label: SHAFT_LIFT_LABELS.B },
     // Real SE staircase down to 1/F C110 (aligned with source ↓ 1/F stairs east of C213)
     { col: 56, row: 46, w: 3, h: 2, gateType: "stairs", targetScene: "route1", targetCol: 65, targetRow: 42, label: "▼ STAIRS · 1/F C110" },
     { col: 99, row: 40, w: 2, h: 2, gateType: "lift", shaft: "LW", facing: "south", targetScene: "harbor", targetCol: 41, targetRow: 31, label: SHAFT_LIFT_LABELS.LW },
@@ -914,8 +920,8 @@ function build2ABLW2() {
     iveSpawn: { col: 99, row: 43 },
     cloudStop: { id: "stop-2f", name: "2/F Bridge Stop 二樓天橋補給站", col: 69, row: 30 },
     gcpLandmarks: [
-      { id: "lm-2a-1", col: 32, row: 37, svc: "pubsub", label: "2A Audio · A216–A220", note: "2/F Tower A connected deck: A216 Surround Sound, A217 Recording, A219 Audio Equip, A220 Music Practice." },
-      { id: "lm-2b-1", col: 50, row: 28, svc: "vpc", label: "2B VFX · B217 & B218", note: "2/F Tower B connected deck: B218 Multimedia Screening & B217 Digital VFX + SE Stairs down to 1/F C110." },
+      { id: "lm-2a-1", col: 25, row: 33, svc: "pubsub", label: "2A Audio · A216–A220", note: "2/F Tower A connected deck: A216 Surround Sound, A217 Recording, A219 Audio Equip, A220 Music Practice." },
+      { id: "lm-2b-1", col: 50, row: 33, svc: "vpc", label: "2B VFX · B217 & B218", note: "2/F Tower B connected deck: B218 Multimedia Screening & B217 Digital VFX + SE Stairs down to 1/F C110." },
       { id: "lm-lw216", col: 92, row: 31, svc: "scheduler", label: "LW214–221 · 光學 / 陶藝 / 教室", note: "IVE LWL 2/F across the 2/F Link-Bridge: LW214 Optical Shop, LW216 Ceramic, LW216a Kiln, LW215–221." },
     ],
     npc: {
@@ -936,7 +942,7 @@ function build3A() {
     bounds: { c1: 22, r1: 8, c2: 54, r2: 43 },
     lobbyRect: { c1: 23, r1: 9, c2: 27, r2: 42 },
     upScene: "f4_a", upLabel: "▲ LIFT A · 4A (四樓)",
-    downScene: "floor_2f", downLabel: "▼ LIFT A · 2A↔2B↔LW2", downCol: 16, downRow: 23,
+    downScene: "floor_2f", downLabel: "▼ LIFT A · 2A↔2B↔LW2", downCol: 13, downRow: 21,
     upGate: { col: 23, row: 9, w: 3, h: 2 },
     downGate: { col: 23, row: 41, w: 3, h: 2 },
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
@@ -968,7 +974,7 @@ function build3B() {
     bounds: { c1: 22, r1: 14, c2: 53, r2: 38 },
     lobbyRect: { c1: 46, r1: 15, c2: 52, r2: 37 },
     upScene: "f4_b", upLabel: "▲ LIFT B · 4B (四樓)",
-    downScene: "floor_2f", downLabel: "▼ LIFT B · 2B↔2A↔LW2", downCol: 57, downRow: 24,
+    downScene: "floor_2f", downLabel: "▼ LIFT B · 2B↔2A↔LW2", downCol: 62, downRow: 21,
     upGate: { col: 50, row: 15, w: 3, h: 2 },
     downGate: { col: 50, row: 36, w: 3, h: 2 },
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
@@ -1477,19 +1483,26 @@ function buildCampus7F() {
   // HKDI 7/F Floating Tabletop Slab (cols 3..74, rows 3..74)
   stampRoom(g, 3, 3, 74, 74, ":", [{ c1: 74, r1: 31, c2: 74, r2: 35 }]);
 
+  // --- Continuous L-Shaped LRC Library West Reading Gallery Arm (D724w, far-west perimeter cols 3..7, rows 4..64) ---
+  addRoom(g, rooms, {
+    c1: 3, r1: 4, c2: 7, r2: 64, tower: "D", code: "D724w", title: "LRC West Gallery 西翼閱讀廊",
+    style: "library", gcpIcon: "bigquery", studyZone: true,
+    doors: [{ c1: 4, r1: 64, c2: 5, r2: 64 }, { c1: 7, r1: 43, c2: 7, r2: 45 }],
+  });
+
   // --- Top Perimeter Row: A702, A701, B708 (clean north walkway rows 11..12) ---
-  addRoom(g, rooms, { c1: 4, r1: 4, c2: 16, r2: 10, tower: "A", code: "A702", title: "Studio", style: "studio", gcpIcon: "firestore", doors: [{ c1: 7, r1: 10, c2: 9, r2: 10 }] });
-  addRoom(g, rooms, { c1: 16, r1: 4, c2: 38, r2: 10, tower: "A", code: "A701", title: "Design Studio 設計室", style: "studio", gcpIcon: "firestore", doors: [{ c1: 25, r1: 10, c2: 29, r2: 10 }] });
+  addRoom(g, rooms, { c1: 7, r1: 4, c2: 17, r2: 10, tower: "A", code: "A702", title: "Studio", style: "studio", gcpIcon: "firestore", doors: [{ c1: 10, r1: 10, c2: 12, r2: 10 }] });
+  addRoom(g, rooms, { c1: 17, r1: 4, c2: 38, r2: 10, tower: "A", code: "A701", title: "Design Studio 設計室", style: "studio", gcpIcon: "firestore", doors: [{ c1: 25, r1: 10, c2: 29, r2: 10 }] });
   addRoom(g, rooms, { c1: 38, r1: 4, c2: 73, r2: 10, tower: "B", code: "B708", title: "Design Studio 北翼設計室", style: "studio", gcpIcon: "iam", doors: [{ c1: 52, r1: 10, c2: 57, r2: 10 }] });
 
-  // --- West Perimeter Column: A703, A704, A705, A706 (west walkway cols 12..13) ---
-  addRoom(g, rooms, { c1: 4, r1: 13, c2: 11, r2: 20, tower: "A", code: "A703", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 11, r1: 16, c2: 11, r2: 17 }] });
-  addRoom(g, rooms, { c1: 4, r1: 20, c2: 11, r2: 27, tower: "A", code: "A704", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 11, r1: 23, c2: 11, r2: 24 }] });
-  addRoom(g, rooms, { c1: 4, r1: 27, c2: 11, r2: 34, tower: "A", code: "A705", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 11, r1: 30, c2: 11, r2: 31 }] });
-  addRoom(g, rooms, { c1: 4, r1: 34, c2: 11, r2: 41, tower: "A", code: "A706", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 11, r1: 37, c2: 11, r2: 38 }] });
+  // --- West Studio Column East of LRC West Gallery: A703, A704, A705, A706 (west walkway cols 13..14) ---
+  addRoom(g, rooms, { c1: 7, r1: 13, c2: 12, r2: 20, tower: "A", code: "A703", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 12, r1: 16, c2: 12, r2: 17 }] });
+  addRoom(g, rooms, { c1: 7, r1: 20, c2: 12, r2: 27, tower: "A", code: "A704", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 12, r1: 23, c2: 12, r2: 24 }] });
+  addRoom(g, rooms, { c1: 7, r1: 27, c2: 12, r2: 34, tower: "A", code: "A705", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 12, r1: 30, c2: 12, r2: 31 }] });
+  addRoom(g, rooms, { c1: 7, r1: 34, c2: 12, r2: 41, tower: "A", code: "A706", title: "", style: "studio", gcpIcon: "firestore", doors: [{ c1: 12, r1: 37, c2: 12, r2: 38 }] });
 
   // --- Tower A Core (NW): North/South lightwells + enclosed West WC/Lift Core + A707 ---
-  fillRect(g, 14, 13, 35, 14, "#");   // North Tower A lightwell void
+  fillRect(g, 15, 13, 35, 14, "#");   // North Tower A lightwell void
   stampCore(g, 15, 15, 17, 29);       // Enclosed Tower A WC + Lift structural core (backs LIFT A east!)
   addRoom(g, rooms, { c1: 22, r1: 15, c2: 35, r2: 28, tower: "A", code: "A707", title: "Central Studio", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 22, r1: 21, c2: 22, r2: 23 }, { c1: 27, r1: 28, c2: 30, r2: 28 }] });
 
@@ -1508,12 +1521,25 @@ function buildCampus7F() {
   fillRect(g, 30, 32, 34, 38, "#");   // Center-north lightwell flanking Sky Escalator
   fillRect(g, 15, 44, 34, 47, "#");   // Horizontal lightwell directly above Tower D (D721/Lift Core)
 
-  // --- Tower D Core (SW): D721, D722 + enclosed East WC/Lift Core + D723 LRC + D724 Library ---
+  // --- Tower D Core (SW): D721, D722 + enclosed East WC/Lift Core + Continuous L-Shaped LRC Library (D724w <-> D723 <-> D724s <-> D724)! ---
   addRoom(g, rooms, { c1: 12, r1: 48, c2: 24, r2: 56, tower: "D", code: "D721", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 12, r1: 52, c2: 12, r2: 53 }] });
   addRoom(g, rooms, { c1: 12, r1: 56, c2: 24, r2: 64, tower: "D", code: "D722", title: "Study Rm", style: "library", gcpIcon: "bigquery", doors: [{ c1: 12, r1: 58, c2: 12, r2: 60 }] });
   stampCore(g, 24, 48, 30, 58);       // Enclosed Tower D WC + Lift structural core (backs LIFT D east!)
-  addRoom(g, rooms, { c1: 4, r1: 64, c2: 33, r2: 73, tower: "D", code: "D723", title: "LRC Reading", style: "library", gcpIcon: "bigquery", doors: [{ c1: 6, r1: 64, c2: 9, r2: 64 }, { c1: 33, r1: 67, c2: 33, r2: 70 }] });
-  addRoom(g, rooms, { c1: 36, r1: 50, c2: 50, r2: 73, tower: "D", code: "D724", title: "LRC 學習資源中心 (Library)", style: "library", gcpIcon: "bigquery", studyZone: true, doors: [{ c1: 41, r1: 50, c2: 45, r2: 50 }, { c1: 50, r1: 65, c2: 50, r2: 69 }] });
+  addRoom(g, rooms, {
+    c1: 3, r1: 64, c2: 26, r2: 74, tower: "D", code: "D723", title: "LRC Reading",
+    style: "library", gcpIcon: "bigquery",
+    doors: [{ c1: 4, r1: 64, c2: 5, r2: 64 }, { c1: 8, r1: 64, c2: 10, r2: 64 }, { c1: 26, r1: 66, c2: 26, r2: 71 }],
+  });
+  addRoom(g, rooms, {
+    c1: 26, r1: 64, c2: 36, r2: 74, tower: "D", code: "D724s", title: "LRC South Wing 南翼閱讀區",
+    style: "library", gcpIcon: "bigquery", studyZone: true,
+    doors: [{ c1: 26, r1: 66, c2: 26, r2: 71 }, { c1: 36, r1: 66, c2: 36, r2: 71 }],
+  });
+  addRoom(g, rooms, {
+    c1: 36, r1: 50, c2: 50, r2: 74, tower: "D", code: "D724", title: "LRC 學習資源中心 (Library)",
+    style: "library", gcpIcon: "bigquery", studyZone: true,
+    doors: [{ c1: 41, r1: 50, c2: 45, r2: 50 }, { c1: 36, r1: 66, c2: 36, r2: 71 }, { c1: 50, r1: 65, c2: 50, r2: 69 }],
+  });
 
   // --- Tower C Core (SE): Vertical lightwell + enclosed North WC/Lift Core + middle-east C715/C717/C719 + East Wing C714a/C714 ---
   fillRect(g, 51, 46, 52, 62, "#");   // Vertical lightwell separating D724 & Tower C
@@ -2011,21 +2037,21 @@ const CAMPUS_LIFE_DATA = {
 
   floor_2f: {
     npcs: [
-      { name: "AUDIO ENGINEER", sprite: SPRITE.hiker, col: 12, row: 14, dialogue: "A216 同 A217 係專業錄音及混音室，隔音牆設計好講究，行過北面天台長廊風景一樣咁靚！" },
-      { name: "PRODUCT DESIGNER", sprite: SPRITE.leader, col: 58, row: 14, dialogue: "B217 同 B218 連接住 2/F 天橋！留意二樓只有 A/B 北翼同李惠利相通，2C 同 2D 係獨立柱嚟㗎。" },
+      { name: "AUDIO ENGINEER", sprite: SPRITE.hiker, col: 20, row: 17, dialogue: "A216 同 A217 係專業錄音及混音室，隔音牆設計好講究，行過北面天台長廊風景一樣咁靚！" },
+      { name: "PRODUCT DESIGNER", sprite: SPRITE.leader, col: 54, row: 18, dialogue: "B217 同 B218 連接住 2/F 天橋！留意二樓只有 A/B 北翼同李惠利相通，2C 同 2D 係獨立柱嚟㗎。" },
       { name: "BRIDGE STUDENT", sprite: SPRITE.scout, col: 71, row: 30, dialogue: "企喺 2/F 連接天橋中間望落去就係地下廣場！向東一步就切換到 IVE 李惠利升降機區啦！" },
       { name: "ROOFTOP SKETCHER", sprite: SPRITE.rival, col: 36, row: 5, dialogue: "我最鍾意喺二樓北面露天長廊寫生！由 A216 一直行到 B217 吹住海風好寫意。" },
       { name: "IVE LAB TECH", sprite: SPRITE.prof, col: 101, row: 22, dialogue: "李惠利二樓 (LW2) 有 LW214–LW220 多間工程及資訊科技實驗室，南面仲有 LW221 大型工場！" },
-      { name: "CERAMIC APPRENTICE", sprite: SPRITE.nurse, col: 21, row: 30, dialogue: "A220 係二樓最大嘅設計工作坊！做完模型可以沿樓梯落 1/F 或者搭 A 座升降機上 3A。" },
+      { name: "CERAMIC APPRENTICE", sprite: SPRITE.nurse, col: 22, row: 25, dialogue: "A220 係二樓最大嘅設計工作坊！做完模型可以沿樓梯落 1/F 或者搭 A 座升降機上 3A。" },
       { name: "WORKSHOP MENTOR", sprite: SPRITE.hiker, col: 83, row: 59, dialogue: "LW221 係李惠利二樓南翼大工場，機器設備齊全，好多跨學科作品都係喺呢度誕生！" },
     ],
     itemPickups: [
       { id: "floor_2f-item-1", col: 15, row: 5, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Breezy sketchbook find on 2/F North Promenade!" },
       { id: "floor_2f-item-2", col: 55, row: 5, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "East end of 2/F North Rooftop Promenade!" },
-      { id: "floor_2f-item-3", col: 24, row: 14, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Acoustic patch kit inside A217!" },
-      { id: "floor_2f-item-4", col: 33, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Compact stash inside A219!" },
-      { id: "floor_2f-item-5", col: 13, row: 30, kind: "coffee", amount: 30, label: "Studio Pour-Over (+30 XP)", note: "Design sprint coffee inside A220!" },
-      { id: "floor_2f-item-6", col: 45, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Prototype drawer inside B218!" },
+      { id: "floor_2f-item-3", col: 30, row: 16, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Acoustic patch kit inside A217!" },
+      { id: "floor_2f-item-4", col: 31, row: 25, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Compact stash inside A219!" },
+      { id: "floor_2f-item-5", col: 19, row: 25, kind: "coffee", amount: 30, label: "Studio Pour-Over (+30 XP)", note: "Design sprint coffee inside A220!" },
+      { id: "floor_2f-item-6", col: 45, row: 18, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Prototype drawer inside B218!" },
       { id: "floor_2f-item-7", col: 82, row: 11, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in IVE LW216!" },
       { id: "floor_2f-item-8", col: 101, row: 10, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Top-east corner inside LW216a!" },
       { id: "floor_2f-item-9", col: 83, row: 25, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Lab note inside LW214!" },
@@ -2048,7 +2074,7 @@ const CAMPUS_LIFE_DATA = {
       { id: "forest-item-1", col: 10, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "NW corner studio A702 cache!" },
       { id: "forest-item-2", col: 27, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found on a drafting table in A701!" },
       { id: "forest-item-3", col: 58, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "North Wing B708 design supply!" },
-      { id: "forest-item-4", col: 7, row: 30, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West gallery A705 studio find!" },
+      { id: "forest-item-4", col: 9, row: 30, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West gallery A705 studio find!" },
       { id: "forest-item-5", col: 59, row: 28, kind: "coffee", amount: 30, label: "Tabletop Espresso (+30 XP)", note: "Studio B712 caffeine boost!" },
       { id: "forest-item-6", col: 18, row: 53, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quiet study desk in D721!" },
       { id: "forest-item-7", col: 18, row: 69, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Reading alcove in D723 LRC!" },
@@ -2308,12 +2334,12 @@ const CAMPUS_PROPS_DATA = {
     { name: "gcp_bridge_pylon", col: 65, row: 28, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_bridge_pylon", col: 75, row: 30, maxW: 56, maxH: 86, solid: true },
     { name: "gcp_arch_board", col: 83, row: 30, maxW: 66, maxH: 82, solid: true },
-    { name: "gcp_rollup_banner", col: 25, row: 24, maxW: 54, maxH: 86, solid: true },
-    { name: "study_pod", col: 21, row: 21, maxW: 72, maxH: 68, solid: true },
-    { name: "study_pod", col: 61, row: 22, maxW: 72, maxH: 68, solid: true },
-    { name: "water_dispenser", col: 8, row: 24, maxW: 54, maxH: 74, solid: true },
+    { name: "gcp_rollup_banner", col: 36, row: 16, maxW: 54, maxH: 86, solid: true },
+    { name: "study_pod", col: 17, row: 30, maxW: 72, maxH: 68, solid: true },
+    { name: "study_pod", col: 41, row: 30, maxW: 72, maxH: 68, solid: true },
+    { name: "water_dispenser", col: 5, row: 24, maxW: 54, maxH: 74, solid: true },
     { name: "recycle_bin", col: 54, row: 42, maxW: 68, maxH: 56, solid: true },
-    { name: "student_easel", col: 12, row: 36, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 5, row: 34, maxW: 60, maxH: 80, solid: true },
     { name: "hkdi_digital_wall", col: 64, row: 27, maxW: 64, maxH: 88, solid: true },
     { name: "corridor_bench", col: 78, row: 30, maxW: 72, maxH: 56, solid: true },
     { name: "water_dispenser", col: 94, row: 13, maxW: 54, maxH: 74, solid: true },
@@ -2341,11 +2367,11 @@ const CAMPUS_PROPS_DATA = {
     { name: "cafe_table", col: 88, row: 42, maxW: 64, maxH: 56, solid: true, outdoor: true },
     { name: "study_pod", col: 64, row: 24, maxW: 72, maxH: 68, solid: true },
     { name: "study_pod", col: 35, row: 55, maxW: 72, maxH: 68, solid: true },
-    { name: "student_easel", col: 12, row: 19, maxW: 60, maxH: 80, solid: true },
+    { name: "student_easel", col: 13, row: 19, maxW: 60, maxH: 80, solid: true },
     { name: "student_easel", col: 36, row: 22, maxW: 60, maxH: 80, solid: true },
     { name: "water_dispenser", col: 25, row: 29, maxW: 54, maxH: 74, solid: true },
     { name: "water_dispenser", col: 94, row: 22, maxW: 54, maxH: 74, solid: true },
-    { name: "recycle_bin", col: 8, row: 42, maxW: 68, maxH: 56, solid: true },
+    { name: "recycle_bin", col: 10, row: 42, maxW: 68, maxH: 56, solid: true },
     { name: "recycle_bin", col: 80, row: 44, maxW: 68, maxH: 56, solid: true },
     { name: "vending", col: 63, row: 40, maxW: 58, maxH: 78, solid: true },
     { name: "sofa", col: 50, row: 49, maxW: 72, maxH: 56, solid: true },
@@ -2512,9 +2538,9 @@ const STUDENT_NPCS_DATA = {
   ],
 
   floor_2f: [
-    { name: "STUDENT NOAH (Audio)", sprite: SPRITE.studentCoral, col: 10, row: 11, dialogue: "喺 A216 錄完播客配音，隔離 A217 仲可以做混音後期！" },
-    { name: "STUDENT CLARA (Ceramic)", sprite: SPRITE.studentRose, col: 28, row: 30, dialogue: "A220 設計工作坊空間超大，做完模型仲可以擺出走廊展示。" },
-    { name: "STUDENT ETHAN (Product)", sprite: SPRITE.studentAmber, col: 56, row: 11, dialogue: "B217 同 B218 嘅產品設計課超好玩，啱啱過完 2/F 天橋同 IVE 工程同學跨科合作！" },
+    { name: "STUDENT NOAH (Audio)", sprite: SPRITE.studentCoral, col: 20, row: 14, dialogue: "喺 A216 錄完播客配音，隔離 A217 仲可以做混音後期！" },
+    { name: "STUDENT CLARA (Ceramic)", sprite: SPRITE.studentRose, col: 24, row: 25, dialogue: "A220 設計工作坊空間超大，做完模型仲可以擺出走廊展示。" },
+    { name: "STUDENT ETHAN (Product)", sprite: SPRITE.studentAmber, col: 54, row: 15, dialogue: "B217 同 B218 嘅產品設計課超好玩，啱啱過完 2/F 天橋同 IVE 工程同學跨科合作！" },
     { name: "STUDENT MAY (Sketch)", sprite: SPRITE.studentRose, col: 26, row: 5, dialogue: "二樓北面露天長廊風景好開揚，拎住速寫簿畫建築線條最寫意！" },
     { name: "STUDENT TIM (Photo)", sprite: SPRITE.studentAmber, col: 43, row: 5, dialogue: "呢度係全校最受歡迎嘅打卡長廊之一，陽光打落玻璃幕牆超靚！" },
     { name: "STUDENT ANSON (IT114115)", sprite: SPRITE.studentCyan, col: 70, row: 31, dialogue: "2/F 連接天橋就好似 VPC Network Peering，將 hkdi-vpc 同 ive-lwl-vpc 私密打通！" },
@@ -2536,7 +2562,7 @@ const STUDENT_NPCS_DATA = {
     { name: "STUDENT ELSA (Jewellery)", sprite: SPRITE.studentRose, col: 85, row: 26, dialogue: "LW776 同 LW777 珠寶工場做緊 3D 打印戒指模，精細到連微米都睇到！" },
     { name: "STUDENT GARY (Jewellery)", sprite: SPRITE.studentEmerald, col: 102, row: 50, dialogue: "LW781 工場嘅手工鑲嵌技術要練好耐，不過成品閃閃發光超有滿足感！" },
     { name: "STUDENT HELEN (IT114115)", sprite: SPRITE.studentIndigo, col: 37, row: 33, dialogue: "啱啱搭完 60 米天梯第二段上到 7/F！一路睇住中庭天井升上嚟好似坐太空電梯！" },
-    { name: "STUDENT RAY (Security)", sprite: SPRITE.studentCyan, col: 25, row: 69, dialogue: "喺 D723 LRC 閱讀區溫習 Secret Manager 同 Cloud KMS，數據安全係七樓重點主題！" },
+    { name: "STUDENT RAY (Security)", sprite: SPRITE.studentCyan, col: 22, row: 69, dialogue: "喺 D723 LRC 閱讀區溫習 Secret Manager 同 Cloud KMS，數據安全係七樓重點主題！" },
   ],
 
   ridge: [

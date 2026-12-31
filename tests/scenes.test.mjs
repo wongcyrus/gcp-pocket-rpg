@@ -367,7 +367,7 @@ test("global portal & lift-shaft graph is strongly connected across all 36/36 sc
   }
 });
 
-test("all 256 rooms across 36 scenes have intact 4-sided walls, zero overlaps, enclosed lift cores (zero floating lifts), and solid 9/F tennis net & BBQ", () => {
+test("all 258 rooms across 36 scenes have intact 4-sided walls, zero overlaps, enclosed lift cores (zero floating lifts), and solid 9/F tennis net & BBQ", () => {
   const isWall = (ch) => ch === "=" || ch === "#";
   let totalRooms = 0;
 
@@ -491,7 +491,7 @@ test("all 256 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
     }
   }
 
-  assert.ok(totalRooms >= 254 && totalRooms === 256, `expected 256 rooms (>= 254) across 36 scenes, got ${totalRooms}`);
+  assert.ok(totalRooms >= 256 && totalRooms === 258, `expected 258 rooms (>= 256) across 36 scenes, got ${totalRooms}`);
 
   // 4. Verify all official PDF rooms across the 36 unified & independent scenes
   for (const code of ["BM06", "BM07", "BM08", "BM09"]) {
@@ -508,6 +508,14 @@ test("all 256 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
   assert.ok(SCENES.lw6m.rooms.some((r) => r.code === "LW6M74a"), "6M/F must include LW6M74a");
   assert.ok(SCENES.forest.rooms.some((r) => r.code === "LW782a"), "7/F must include LW782a");
   assert.ok(SCENES.forest.rooms.some((r) => r.code === "C714a"), "7/F must include East Wing C714a");
+  // Continuous L-shaped 7/F LRC Library (D724w far-west gallery <-> D723 <-> D724s south wing <-> D724 main hall, ZERO exterior corridor gap!)
+  for (const code of ["D724w", "D723", "D724s", "D724"]) {
+    assert.ok(SCENES.forest.rooms.some((r) => r.code === code && r.style === "library"), `7/F L-shaped LRC must include library room ${code}`);
+  }
+  const f7Grid = SCENES.forest.grid;
+  assert.equal(f7Grid[64][4], "D", "7/F LRC West Gallery (D724w) must connect seamlessly south into D723");
+  assert.equal(f7Grid[68][26], "D", "7/F D723 must connect seamlessly east into D724s (zero gap!)");
+  assert.equal(f7Grid[68][36], "D", "7/F D724s must connect seamlessly east into D724 main hall (zero gap!)");
   for (const code of ["LW883", "LW884", "LW885", "LW886", "LW887", "LW888", "LW896a", "LW896b", "C819e"]) {
     assert.ok(SCENES.ridge.rooms.some((r) => r.code === code), `8/F must include individual ${code}`);
   }
@@ -563,6 +571,26 @@ test("all 256 rooms across 36 scenes have intact 4-sided walls, zero overlaps, e
       assert.equal(sc8.grid[r][c], "#", `8/F south of LW 8 at (${c},${r}) must be pure '#' void`);
     }
   }
+
+  // 6c. Unified 2/F (floor_2f) Twin Tower Core symmetry: Block A (A216/217/219/220) and Block B (B218/217)
+  //     must share the same vertical span & similar footprint width (matching official 2/F floorplan)
+  const sc2 = SCENES.floor_2f;
+  const blkA = sc2.rooms.filter((r) => r.tower === "A");
+  const blkB = sc2.rooms.filter((r) => r.tower === "B");
+  const spanOf = (list) => ({
+    c1: Math.min(...list.map((r) => r.col - 1)),
+    c2: Math.max(...list.map((r) => r.col + r.wCols)),
+    r1: Math.min(...list.map((r) => r.row - 1)),
+    r2: Math.max(...list.map((r) => r.row + r.hRows)),
+  });
+  const sA = spanOf(blkA);
+  const sB = spanOf(blkB);
+  assert.equal(sA.r1, sB.r1, `2/F Block A r1=${sA.r1} must align with Block B r1=${sB.r1}`);
+  assert.equal(sA.r2, sB.r2, `2/F Block A r2=${sA.r2} must align with Block B r2=${sB.r2}`);
+  assert.ok(
+    Math.abs((sA.c2 - sA.c1) - (sB.c2 - sB.c1)) <= 2,
+    `2/F Block A width (${sA.c2 - sA.c1}) and Block B width (${sB.c2 - sB.c1}) must be similar (<= 2 tiles diff)`
+  );
 
   // 7. All 6 IVE independent wing floors have ZERO stray unwalled 'L' tiles outside rooms
   //    and LW3 (harbor) matches the slender PDF silhouette (cols 26..50, Lift flush under LW332, SE LW333 stepped lower than SW LW334)
