@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Repeatable end-to-end deployment for GCP Pocket Monster RPG using isolated GCP projects, Cloud Build, Artifact Registry, Terraform, and Firebase Hosting.
+# Repeatable end-to-end deployment for HKIIT Cloud Guardians using isolated GCP projects, Cloud Build, Artifact Registry, Terraform, and Firebase Hosting.
 # Usage:
 #   BILLING_ACCOUNT=000000-000000-000000 ./scripts/deploy.sh
 #   BILLING_ACCOUNT=000000-000000-000000 PACKS_DIR=/path/to/gcp-game-rule-sample/tests ./scripts/deploy.sh

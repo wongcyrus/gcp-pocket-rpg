@@ -55,7 +55,7 @@ output "firebase_hosting_site_id" {
 
 output "web_game_url" {
   value       = google_firebase_hosting_site.web_game.default_url
-  description = "Public Firebase Hosting URL for the GCP Pocket Monster RPG web game."
+  description = "Public Firebase Hosting URL for the HKIIT Cloud Guardians web game."
 }
 
 output "allow_self_signup" {

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GCP Pocket Monster RPG</title>
+  <title>HKIIT Cloud Guardians</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="alternate icon" type="image/png" href="./assets/items/great-ball.png" />
+  <link rel="alternate icon" type="image/png" href="./assets/items/token-pro.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -16,10 +16,10 @@
   <div id="app-loading-screen" class="loading-screen" aria-live="polite">
     <div class="loading-card">
       <div class="loading-logos-row">
-        <img src="./assets/logo.jpg" alt="GCP Pocket Monster RPG" class="loading-logo" />
+        <img src="./assets/logo.jpg" alt="HKIIT Cloud Guardians" class="loading-logo" />
         <img src="./assets/it114115-logo.png" alt="IT114115 — HD in Cloud and Data Centre Administration (HKIIT)" class="loading-logo loading-logo-it" />
       </div>
-      <h1 class="loading-title">GCP POCKET RPG</h1>
+      <h1 class="loading-title">HKIIT CLOUD GUARDIANS</h1>
       <p class="loading-sub" id="loading-status-text">Initializing Cloudlands...</p>
       <div class="loading-bar-track" aria-hidden="true">
         <div class="loading-bar-fill"></div>
@@ -34,7 +34,7 @@
       <div class="hud-brand">
         <img src="./assets/gcp-icons/gcp-cloud.svg" class="hud-gcp-logo" alt="Google Cloud" />
         <div>
-          <h1 class="hud-title">GCP POCKET RPG</h1>
+          <h1 class="hud-title">HKIIT CLOUD GUARDIANS</h1>
           <div class="hud-subtitle" id="hud-zone-label">G/F Plaza · 地下廣場</div>
         </div>
       </div>
@@ -55,8 +55,8 @@
           <span class="stat-label">BADGES</span>
           <span class="stat-value" id="hud-badges">0 / 6</span>
         </div>
-        <div class="stat-pill" title="CloudBalls Inventory (Spin CloudStops for +3)">
-          <span class="stat-label">BALLS</span>
+        <div class="stat-pill" title="Deploy Tokens Inventory (Spin CloudStops for +3)">
+          <span class="stat-label">TOKENS</span>
           <span class="stat-value" id="hud-balls">10</span>
         </div>
         <div class="stat-pill stat-pill-xp" title="Total XP / Marks">
@@ -312,9 +312,9 @@
       </div>
 
       <div class="modal-body battle-layout">
-        <!-- Classic FireRed / Emerald Diagonal Battle Arena -->
+        <!-- Diagonal Cloud Battle Arena -->
         <section class="battle-arena">
-          <div class="arena-sky firered-arena">
+          <div class="arena-sky cloud-arena">
             <!-- Top-Left: Enemy HUD Plate -->
             <div class="mon-info-card enemy-hud-plate">
               <div class="mon-name-row">
@@ -337,7 +337,7 @@
               <div class="battle-platform battle-platform-enemy"></div>
               <div id="battle-mon-sprite" class="mon-sprite"></div>
               <div id="battle-cloudball-anim" class="cloudball-throw hidden">
-                <img id="battle-cloudball-img" src="./assets/items/poke-ball.png" alt="CloudBall" />
+                <img id="battle-cloudball-img" src="./assets/items/token-standard.png" alt="Deploy Token" />
               </div>
             </div>
 
@@ -347,15 +347,15 @@
             <!-- Bottom-Left: Buddy Platform & Partner Back Sprite -->
             <div class="buddy-stage-slot">
               <div class="battle-platform battle-platform-buddy"></div>
-              <img id="battle-buddy-sprite" class="buddy-back-sprite" src="./assets/monsters/back-25.png" alt="Pikachu" />
+              <img id="battle-buddy-sprite" class="buddy-back-sprite" src="./assets/monsters/back-25.png" alt="Voltspark" />
               <div id="battle-dmg-float" class="dmg-float hidden">-25 HP!</div>
             </div>
 
             <!-- Bottom-Right: Buddy HUD Plate -->
             <div class="buddy-hud-plate">
               <div class="buddy-plate-top">
-                <span class="buddy-name" id="battle-buddy-name">PIKACHU</span>
-                <button id="btn-switch-buddy" class="btn-switch-buddy" type="button" title="Choose your Partner Pokémon">Switch ▾</button>
+                <span class="buddy-name" id="battle-buddy-name">VOLTSPARK</span>
+                <button id="btn-switch-buddy" class="btn-switch-buddy" type="button" title="Choose your Partner Cloud Guardian">Switch ▾</button>
                 <span class="badge badge-cp" id="buddy-level-badge">Lv.20</span>
                 <span class="badge badge-xp" id="battle-trial-badge">Trial 0 / 4</span>
               </div>
@@ -387,11 +387,11 @@
           </div>
           <div id="battle-wait-notice" class="battle-wait-notice hidden" role="note"></div>
 
-          <!-- Classic Pokémon Bottom Command Deck -->
+          <!-- Bottom Command Deck -->
           <div class="battle-command-deck">
             <div class="battle-dialogue-pane">
               <div id="battle-status-banner" class="status-banner status-idle">
-                Complete the GCP task on the right, then throw a CloudBall to break the shield and catch it!
+                Complete the GCP task on the right, then activate your Deploy Token to sync and certify it!
               </div>
               <div id="battle-report-hint" class="report-hint">Runs the live GCP grader against your project.</div>
               <div id="battle-diagnostic" class="diagnostic-box hidden" aria-live="polite">
@@ -409,7 +409,7 @@
                 1. Prepare GCP Lab
               </button>
               <button id="btn-throw-ball" class="btn btn-accent" type="button" disabled>
-                2. Use Thunderbolt!
+                2. Use Surge Bolt!
               </button>
               <button id="btn-mode-guide" class="btn btn-warning" type="button">
                 Unlock Guide (-50%)
@@ -552,9 +552,9 @@
     <div class="modal-card modal-signin-card">
       <div class="modal-header">
         <div class="signin-brand-row">
-          <img src="./assets/logo.jpg" alt="GCP Pocket Monster RPG" class="signin-brand-logo" />
+          <img src="./assets/logo.jpg" alt="HKIIT Cloud Guardians" class="signin-brand-logo" />
           <div>
-            <h2 id="signin-title">GCP Pocket RPG — Trainer Sign-In</h2>
+            <h2 id="signin-title">HKIIT Cloud Guardians — Trainer Sign-In</h2>
             <p class="modal-sub">Sign in with your classroom Trainer credentials to enter Cloudlands.</p>
           </div>
         </div>
@@ -620,13 +620,13 @@
     </div>
   </div>
 
-  <!-- MODAL 6: Choose Partner Pokémon -->
+  <!-- MODAL 6: Choose Partner Cloud Guardian -->
   <div id="modal-buddy" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="buddy-modal-title">
     <div class="modal-card modal-buddy-card">
       <div class="modal-header">
         <div>
           <h2 id="buddy-modal-title">Choose Your Partner</h2>
-          <p id="buddy-modal-sub" class="modal-sub">Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved &amp; legendary fighters!</p>
+          <p id="buddy-modal-sub" class="modal-sub">Each Cloud Guardian brings its signature cloud move and battle animation. Certify more CloudMon to unlock evolved &amp; legendary fighters!</p>
         </div>
         <div class="buddy-header-actions">
           <button id="btn-buddy-skip" class="btn btn-sm btn-secondary hidden" type="button">🏃 Run / Skip · 略過</button>
@@ -645,7 +645,7 @@
       <div class="champion-stripe" aria-hidden="true"></div>
       <div class="modal-header champion-header">
         <div class="champion-brand">
-          <img src="./assets/logo.jpg" alt="GCP Pocket RPG Logo" class="champion-logo" />
+          <img src="./assets/logo.jpg" alt="HKIIT Cloud Guardians Logo" class="champion-logo" />
           <div>
             <div class="champion-kicker">COURSE COMPLETE · 100% CLEARED</div>
             <h2 id="champion-title">🏆 GCP Cloud Champion!</h2>
@@ -767,7 +767,7 @@
       </div>
       <div class="modal-body gcp-quiz-body">
         <div class="gcp-quiz-reward-row">
-          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+15 Bonus XP · +1 CloudBall</span>
+          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+15 Bonus XP · +1 Deploy Token</span>
           <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden">✓ Solved</span>
         </div>
         <p id="gcp-quiz-question" class="gcp-quiz-question"></p>

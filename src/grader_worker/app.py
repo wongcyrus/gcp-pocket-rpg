@@ -715,7 +715,7 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
             )
 
 
-app = FastAPI(title="GCP Pocket RPG Grader Worker", version="0.1.0")
+app = FastAPI(title="HKIIT Cloud Guardians Grader Worker", version="0.1.0")
 
 
 @app.get("/health")

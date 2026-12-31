@@ -889,8 +889,8 @@ export function computeSceneRoomFurniture(sc, tileSize = 48) {
         placeSolid("pool_props", (rm.col + rm.wCols - 4.5) * tileSize, (rm.row + 1.5) * tileSize, 58, 54);
       } else if (roomCodeUpper === "C112") {
         const courtCy = (rm.row + Math.floor(rm.hRows / 2) + 0.5) * tileSize;
-        placeSolid("basketball_hoop", (rm.col + 1.5) * tileSize, courtCy, 62, 66, { flipX: true });
-        placeSolid("basketball_hoop", (rm.col + rm.wCols - 1.5) * tileSize, courtCy, 62, 66, { flipX: false });
+        placeSolid("court_hoop", (rm.col + 1.5) * tileSize, courtCy, 62, 66, { flipX: true });
+        placeSolid("court_hoop", (rm.col + rm.wCols - 1.5) * tileSize, courtCy, 62, 66, { flipX: false });
       } else if (roomCodeUpper === "LW998") {
         const netTiles = [];
         let minNC = Infinity;

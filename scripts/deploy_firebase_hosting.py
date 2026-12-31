@@ -1,4 +1,4 @@
-"""Zero-npm Firebase Hosting REST API uploader for GCP Pocket Monster RPG."""
+"""Zero-npm Firebase Hosting REST API uploader for HKIIT Cloud Guardians."""
 from __future__ import annotations
 
 import argparse

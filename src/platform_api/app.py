@@ -1,4 +1,4 @@
-"""Cloud Run Platform API for GCP Pocket Monster RPG."""
+"""Cloud Run Platform API for HKIIT Cloud Guardians."""
 from __future__ import annotations
 
 import base64
@@ -1440,7 +1440,7 @@ def create_app(
     signed_url_generator: Any | None = None,
     project_verifier: Any | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="GCP Pocket Monster RPG Platform API", version="0.1.0")
+    app = FastAPI(title="HKIIT Cloud Guardians Platform API", version="0.1.0")
     backing_store = store or create_store()
     startup_auth_mode = _get_auth_mode()
 

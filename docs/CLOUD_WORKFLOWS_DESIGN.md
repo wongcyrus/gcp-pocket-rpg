@@ -1,6 +1,6 @@
 # Durable Cloud Workflows Grader Design
 
-`src/workflows/grader_workflow.yaml` is the core orchestration engine of **GCP Pocket Monster RPG**. It turns long-running, multi-phase Terraform + `pytest` grading into a **durable, zero-idle-cost, failure-safe state machine**.
+`src/workflows/grader_workflow.yaml` is the core orchestration engine of **HKIIT Cloud Guardians**. It turns long-running, multi-phase Terraform + `pytest` grading into a **durable, zero-idle-cost, failure-safe state machine**.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ![Durable Cloud Workflows Grader State Machine](./images/workflows_state_machine_gcp.jpg)
 
-> **Live Demo Video (1m 12s):** [Watch the end-to-end Cloud Workflows grading loop on YouTube (`https://youtu.be/cOU2Y6K7hd4`)](https://youtu.be/cOU2Y6K7hd4) — real Artifact Registry lab setup, Trial 1 `404` failure decoded by on-device Gemma 4, Trial 2 pass, guaranteed cleanup, and live player-visible `Execution Flow`.
+> **Live Demo Video (`00:44`–`03:00`):** [Watch the end-to-end Cloud Workflows grading loop on YouTube (`https://youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real GCP lab setup, Trial 1 `404` failure decoded by on-device Gemma 4, Trial 2 pass, guaranteed cleanup, and live player-visible `Execution Flow`.
 
 ---
 

@@ -1,20 +1,20 @@
 ---
-title: "Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification"
+title: "Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification"
 published: false
-description: "Under the hood of GCP Pocket Monster RPG: Cloud Workflows durable grading, hardened Firebase auth, Classic Web Worker Gemma 4 E2B WebGPU lessons, data-driven 36-floor collision/blueprint verification, and ~$15/mo FinOps for 100 students."
-series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/cover_gcp_pocket_rpg_arch.jpg
+description: "Under the hood of HKIIT Cloud Guardians: Cloud Workflows durable grading, hardened Firebase auth, Classic Web Worker Gemma 4 E2B WebGPU lessons, data-driven 36-floor collision/blueprint verification, and ~$15/mo FinOps for 100 students."
+series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg
 tags: googlecloud, gcp, terraform, gde
 ---
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-{% youtube e6G1h-YtfO0 %}
+{% youtube lgXpJ5IzlJo %}
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
-> - **Part 2 (this post)**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
-> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
@@ -25,21 +25,21 @@ tags: googlecloud, gcp, terraform, gde
 - **Data-driven 36-floor engine & automated verification:** `scenes.js`, `room-furniture.js` (`2,475` solid collision tiles), `gcp-world-data.js`, `minigames.js` (**11 playable Cloud Arcade mini-games** across 22 walk-up stations), a 13-floor Official Source-vs-Game Overlay Diff pipeline, **83 `pytest` tests** + **26 Node tests**, and **`187+` live-verified GCP tasks** in the private curriculum pack.
 - **Safe for public GitHub repos & classroom FinOps:** Isolated random-suffixed Terraform projects, referrer/API-restricted Firebase keys, deny-all `firestore.rules`, fail-closed `K_SERVICE` auth guards, `~$0.06 / mo` idle, **`~$15.15 / mo` active** for 100 students (`2,000` labs/mo), and **`$0.00` AI Tutor spend**.
 
-![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/tldr_part2_security_finops.jpg)
+![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part2_security_finops.jpg)
 <figcaption>Part 2 at a glance — serverless pipeline, defense-in-depth controls, and 100-student monthly cost.</figcaption>
 
-In **Part 1**, we explored the 36-floor player experience of **GCP Pocket Monster RPG**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost, harden Firebase and Terraform for a public GitHub repo, run **on-device Gemma 4 E2B WebGPU** smoothly inside a Classic Web Worker, and mathematically verify all 36 campus floors in CI.
+In **Part 1**, we explored the 36-floor player experience of **HKIIT Cloud Guardians**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost, harden Firebase and Terraform for a public GitHub repo, run **on-device Gemma 4 E2B WebGPU** smoothly inside a Classic Web Worker, and mathematically verify all 36 campus floors in CI.
 
-![GCP Pocket Monster RPG full architecture diagram](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/arch_gcp_pocket_rpg.jpg)
+![HKIIT Cloud Guardians full architecture diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/arch_hkiit_cloud_guardians.jpg)
 <figcaption>End-to-end architecture connecting Firebase Hosting, Cloud Run, Cloud Workflows, Firestore, and isolated student sandboxes.</figcaption>
 
 ***
 
 ## 1. Durable Grading Architecture: Cloud Workflows + Cloud Run
 
-Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/docs/CLOUD_WORKFLOWS_DESIGN.md)):
+Long-running Terraform provisions (`30–120s`) and multi-minute student Console debugging cannot live inside a synchronous HTTP request. Instead, `platform-api` starts a **Cloud Workflows** execution (`grader-state-machine` in `src/workflows/grader_workflow.yaml`) that orchestrates the entire lifecycle durably at `$0` idle cost (full reference in [`docs/CLOUD_WORKFLOWS_DESIGN.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/CLOUD_WORKFLOWS_DESIGN.md)):
 
-![Durable Cloud Workflows Grader State Machine](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/workflows_state_machine_gcp.jpg)
+![Durable Cloud Workflows Grader State Machine](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/workflows_state_machine_gcp.jpg)
 <figcaption>Cloud Workflows state machine suspending at $0 idle cost while students debug in the GCP Console.</figcaption>
 
 Key production-hardening choices in `src/grader_worker/app.py` and `src/workflows/grader_workflow.yaml`:
@@ -51,11 +51,11 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 - **Partial `.tfstate` Persistence on Timeout**: During `setup`, `ready`, and `answer`, `grader-worker` uploads any existing `.tfstate` to GCS inside a `finally:` block so `phase_cleanup` can still tear down partially created resources after a timeout.
 - **Safe Player-Initiated Skip (`check_skip_action`)**: Giving up sends `{"action": "skip"}` to the callback, sets `failed_phase = "skipped"`, jumps straight to `run_cleanup_safely`, and skips re-raising `workflow_error` so Cloud Workflows records a clean exit instead of a false outage.
 
-![Live Complete 11-Step Execution Flow](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_06_battle_caught_flow.png)
+![Live Complete 11-Step Execution Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_06_battle_caught_flow.png)
 <figcaption>Live Cloud Workflows execution timeline (sess-d9be91f10f14): Prepare Lab (14.9s) → Readiness Check (2.5s) → Trial 1 (✗ 73.3s) → Waiting (Trial 2) → Trial 2 (✓ 3.1s) → Cleanup (✓ 11.0s) → Caught!</figcaption>
 
 > [!TIP]
-> **Watch it live (1m 12s):** [Live GCP Pocket RPG Demo — Catching Pidgey with Gemma 4 & Cloud Workflows](https://youtu.be/cOU2Y6K7hd4) shows the real Trial 1 `404` failure, Gemma 4 log decoding, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
+> **Watch it live (`00:44`–`03:00`):** [HKIIT Cloud Guardians Full Showcase — Chapter 1: Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (`https://youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) shows the real Trial 1 `404` failure, Gemma 4 log decoding, live GCP Console fix, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
 
 ***
 
@@ -75,7 +75,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
     - `platform-api` defaults `AUTH_MODE` to `"firebase"` and raises `RuntimeError` / HTTP `500` if insecure local auth is ever attempted on Cloud Run (`K_SERVICE` / `K_REVISION` set).
     - `web-game/app.js` stores tokens in `sessionStorage` (never `localStorage`), polls `GET /api/mission/status` with Bearer auth, and fails closed if `/api/auth/config` is unreachable.
 6. **Server-Side Anti-Bypass, Anti-DoS & Safe Skip Controls**:
-    - **Pokédex Fog-of-War**: Unseen tasks are redacted (`???`) in `GET /api/dex` and blocked on `GET /api/mission/brief` (`403`) in Game Mode.
+    - **CloudDex Fog-of-War**: Unseen tasks are redacted (`???`) in `GET /api/dex` and blocked on `GET /api/mission/brief` (`403`) in Game Mode.
     - **Secret Manager HMAC Encounter Tickets**: `GET /api/overworld/spawns` (rate-limited) mints 15-minute HMAC-SHA256 tokens signed with `pocket-rpg-encounter-secret`; `POST /api/mission/start` rejects missing or forged tickets (`403`).
     - **Server-Side Tier Progression Gates**: Students unlock `beginner → intermediate → advanced` server-side in Game Mode (bypassed automatically when `exam_mode = true`).
     - **Atomic Single-Active-Mission Lock (`active_locks/{user_id}`)**: A `@firestore.transactional` lock guarantees at most **1 active mission per student** even under parallel `/api/mission/start` bursts (`409 Conflict`), preventing duplicate Terraform runs and `.tfstate` corruption.
@@ -90,14 +90,11 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 
 ## 3. Zero-Key Cloud Shell Onboarding, Live IAM Verification & Hardened Hosting
 
-> [!TIP]
-> **Watch the Setup Walkthrough:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y) — shows the 3-step zero-key Cloud Shell IAM binding and live `POST /verify-project` preflight check.
-
 - **Designed Exclusively for Isolated Sandbox Projects (Education Grants & Events):** Students grant `roles/editor` and `roles/resourcemanager.projectIamAdmin` to the Grader Worker service account strictly on a dedicated throwaway sandbox project—such as projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required), **GDG Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never on production or personal-billing projects.
 - **Authenticated-Only `grader_service_account`**: `GET /api/auth/config` never exposes `grader_service_account` or `project_id`. Only authenticated `GET /api/gcpaccount/status` returns `grader_service_account`, auto-filling the 3-step Google Cloud Shell `gcloud projects add-iam-policy-binding` commands. When no project is bound yet, the **Connect GCP Project** modal opens automatically right after sign-in.
 - **Live Preflight IAM Check (`POST /verify-project`) & Permanent Historical Project Ledger (`project_history`):** Clicking **Verify & Connect Project** does not blindly store a string in Firestore. `platform-api` calls `grader-worker /verify-project` over OIDC, which queries Cloud Resource Manager v3 (`GET /v3/projects/{id}` + `:testIamPermissions`) to verify the project is `ACTIVE` and that the Grader Service Account holds both `roles/editor` (`resourcemanager.projects.get`, `serviceusage.services.enable`, `storage.buckets.create`, `pubsub.topics.create`) and `roles/resourcemanager.projectIamAdmin` (`getIamPolicy`, `setIamPolicy`). Missing roles or mistyped project IDs fail closed with HTTP `422` without locking a broken record. Once verified, an atomic Firestore transaction claims `project_history/{project_id}` permanently for that trainer so no other student can ever reuse a current or historical project ID (`409 Conflict`), even after a teacher-unlocked project switch or reset.
 - **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with **`Content-Security-Policy`**, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` (applied to both `/` and `/*.{html,js,css}` so the root route is covered).
-- **Decoupled Static Task-Pack Manifest (`game_manifest.json` — `187+` Live-Verified GCP Tasks)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (across 6 Canon Pokémon BST Power Tiers), `power_tier`, `starter_rank`, and `realm`. Our private curriculum pack now powers **`187+` live-verified GCP tasks**, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Pokémon without mutating existing entries—growing cleanly to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/docs/TASK_PACK_MANIFEST.md)).
+- **Decoupled Static Task-Pack Manifest (`game_manifest.json` — `187+` Live-Verified GCP Tasks)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (retained as a backward-compatible JSON schema key across 6 Cloud Guardian Power Tiers), `power_tier`, `starter_rank`, and `realm`. Our private curriculum pack now powers **`187+` live-verified GCP tasks**, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Cloud Guardians without mutating existing entries—growing cleanly to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/TASK_PACK_MANIFEST.md)).
 
 ***
 
@@ -149,7 +146,7 @@ Scaling from 6 toy regions to a faithful **36-floor, 256-room** recreation of **
 - **`web-game/gcp-world-data.js`:** Maps all `36` floor GCP domains, `101` collectible GCP concept flashcards, `24` interactive scenario micro-quiz kiosks, `36` verified SVG landmarks, `96` campus NPC bios/locations, and `8` strictly apolitical campus lore Easter eggs.
 - **Automated Blueprint & 13-Floor Source-vs-Game Overlay Diff Pipeline (`docs/campus-maps/`):** Running `node scripts/export_campus_maps.mjs` renders all 36 deterministic floor blueprints, an interactive zero-server HTML atlas, and side-by-side **Official Campus Plan vs. Game Architecture Overlay Diffs** across all 13 physical elevation levels (`G/F` through `10/F`):
 
-![Official Source vs Game Architectural Overlay Diff across all 13 physical campus floors](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/campus-maps/OVERVIEW_SOURCE_VS_GAME_OVERLAY.png)
+![Official Source vs Game Architectural Overlay Diff across all 13 physical campus floors](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_SOURCE_VS_GAME_OVERLAY.png)
 <figcaption>Automated 13-floor Official Source-vs-Game Architectural Overlay Diff generated by scripts/export_campus_maps.mjs.</figcaption>
 
 ***
@@ -158,7 +155,7 @@ Scaling from 6 toy regions to a faithful **36-floor, 256-room** recreation of **
 
 Instructors often ask: *how much does it actually cost to run live Terraform + pytest cloud grading for a full 100-student course?*
 
-Modeling **100 active students** completing **20 labs/student/month** (**`2,000` lab runs/month**, avg `2` `Throw CloudBall!` checks, `~180s` active `grader-worker` compute per lab) on `us-central1` Tier 1 + `nam5` Firestore:
+Modeling **100 active students** completing **20 labs/student/month** (**`2,000` lab runs/month**, avg `2` `Activate Deploy Token!` checks, `~180s` active `grader-worker` compute per lab) on `us-central1` Tier 1 + `nam5` Firestore:
 
 | Service | 100-Student Monthly Usage (2,000 Labs) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
 | :--- | :--- | ---: | ---: | ---: |
@@ -174,7 +171,7 @@ Modeling **100 active students** completing **20 labs/student/month** (**`2,000`
 
 *\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
 
-Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/docs/RUNNING_COST_100_STUDENTS.md)):
+Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/RUNNING_COST_100_STUDENTS.md)):
 
 1. **On-Device Gemma 4 Eliminates LLM Token Risk**: Running Gemma 4 E2B locally in the browser keeps thousands of monthly tutor and NPC prompts at **`$0.00`** instead of `$15–$60+/month` in cloud LLM API calls—with zero risk of a student script draining an instructor's Vertex AI quota.
 2. **Raise `max_instance_count` for Live Exams at `$0` Idle Cost**: Default `grader_worker_max_instances = 10` works for asynchronous homework, while a 100-student synchronized exam benefits from `grader_worker_max_instances = 35` and `platform_api_max_instances = 10`. Under Cloud Run request-based billing (`min = 0`), higher max concurrency adds zero idle cost.
@@ -186,10 +183,10 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 For graded university courses, completion alone isn't always enough—instructors need fair **speed-order ranking**, **full pass/fail audit trails**, and **academic-integrity telemetry** without bloating Firestore costs.
 
-![Instructor Admin, Time-Ranked Scoring & GCS-Only Forensic Pipeline — GCP-style architecture diagram](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/diagram_part2_admin_forensics_gcp.jpg)
+![Instructor Admin, Time-Ranked Scoring & GCS-Only Forensic Pipeline — GCP-style architecture diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_admin_forensics_gcp.jpg)
 <figcaption>Zero raw Pytest logs in Firestore — full .html and .log artifacts stay in GCS (180d TTL) while time-ranked scoring and cross-student forensic flags run in Cloud Run RAM.</figcaption>
 
-![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/gcp-pocket-rpg/main/docs/images/live_08_admin_signin.png)
+![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png)
 <figcaption>Fail-closed Instructor Admin Console (/admin.html) protected by ADMIN_EMAILS, CSP, and X-Frame-Options: DENY.</figcaption>
 
 - **Fail-Closed RBAC & Zero Student-Account Control (`src/platform_api/routes/admin.py`)**: Empty `ADMIN_EMAILS` denies all requests with `403`. Instructors configure `ADMIN_EMAILS` via Cloud Run CLI, toggle game packs on/off live, pause submissions, and unlock stuck student labs via a single 60s-cached Firestore doc (`platform_config/settings`) with an immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` and `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
@@ -214,7 +211,7 @@ For graded university courses, completion alone isn't always enough—instructor
 
 ***
 
-**Source code:** [github.com/wongcyrus/gcp-pocket-rpg](https://github.com/wongcyrus/gcp-pocket-rpg) (original engine/infrastructure under MIT; third-party Pokémon/Google Cloud asset attributions & non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/gcp-pocket-rpg/blob/main/NOTICE.md)).
+**Source code:** [github.com/wongcyrus/hkiit-cloud-guardians](https://github.com/wongcyrus/hkiit-cloud-guardians) (original engine/infrastructure under MIT; asset ownership & Google Cloud trademark non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/NOTICE.md)).
 
 *Next in Part 3: Where do `187+` live-verified GCP tasks come from without writing every Terraform file and pytest check by hand?*
 

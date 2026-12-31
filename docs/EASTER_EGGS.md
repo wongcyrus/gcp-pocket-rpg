@@ -1,8 +1,8 @@
 # Campus Lore & Interactive Easter Eggs
 
-GCP Pocket Monster RPG hides **8 HKDI & IVE (Lee Wai Lee) Campus Lore Easter Eggs** and **4 Playful Interactive Secret Easter Eggs** across its 36-floor real-scale campus (`web-game/gcp-world-data.js` and `web-game/app.js`). Every secret pairs real campus architecture, engineering trivia, or student life with a playful Google Cloud analogy and awards optional **Bonus XP** (or cosmetic/utility perks) persisted locally in your browser.
+HKIIT Cloud Guardians hides **8 HKDI & IVE (Lee Wai Lee) Campus Lore Easter Eggs** and **4 Playful Interactive Secret Easter Eggs** across its 36-floor real-scale campus (`web-game/gcp-world-data.js` and `web-game/app.js`). Every secret pairs real campus architecture, engineering trivia, or student life with a playful Google Cloud analogy and awards optional **Bonus XP** (or cosmetic/utility perks) persisted locally in your browser.
 
-> **Total Bonus Rewards Available:** **+340 Bonus XP** (`8 × 25 XP` Lore Scrolls + `50 XP` Konami Code + `50 XP` Sky Escalator Run + `4 × 10 XP` Facility Mini-Animations), **+3 CloudBalls**, a toggleable **👑 Golden Cloud Architect Crown**, and on-demand **15s Espresso Overdrive Turbo Speed**!
+> **Total Bonus Rewards Available:** **+340 Bonus XP** (`8 × 25 XP` Lore Scrolls + `50 XP` Konami Code + `50 XP` Sky Escalator Run + `4 × 10 XP` Facility Mini-Animations), **+3 Deploy Tokens**, a toggleable **👑 Golden Cloud Architect Crown**, and on-demand **15s Espresso Overdrive Turbo Speed**!
 
 ---
 
@@ -71,7 +71,7 @@ Beyond the 8 collectible lore scrolls, four interactive gameplay secrets are wir
 - **Trigger:** Press the physical key sequence:
   `↑` `↑` `↓` `↓` `←` `→` `←` `→` `B` `A`
   (`ArrowUp, ArrowUp, ArrowDown, ArrowDown, ArrowLeft, ArrowRight, ArrowLeft, ArrowRight, KeyB, KeyA`).
-- **First-Time Reward:** **`+3 CloudBalls`**, **`+50 Bonus XP`**, a 4-color Google Cloud confetti burst (`#4285F4`, `#EA4335`, `#FBBC05`, `#34A853`), and permanent unlock of the **👑 Golden Cloud Architect Crown** (bobbing crown above your head + rotating 4-color GCP aura ring beneath your feet).
+- **First-Time Reward:** **`+3 Deploy Tokens`**, **`+50 Bonus XP`**, a 4-color Google Cloud confetti burst (`#4285F4`, `#EA4335`, `#FBBC05`, `#34A853`), and permanent unlock of the **👑 Golden Cloud Architect Crown** (bobbing crown above your head + rotating 4-color GCP aura ring beneath your feet).
 - **Repeat Trigger:** Re-entering the Konami Code toggles the crown and aura on or off anytime with a celebratory confetti burst.
 - **Persistence (`localStorage`):** `gcp_rpg_konami`, `gcp_rpg_cloud_balls`, `gcp_rpg_bonus_xp`.
 
@@ -115,13 +115,13 @@ All Easter egg progress is client-side cosmetic/bonus state stored cleanly in br
 | `gcp_rpg_escalator_champ` | `"true"` | Tracks first-time completion of the `G/F → 1/F → 7/F` Sky Escalator run |
 | `gcp_rpg_fun_eggs` | JSON Object | Map of discovered facility mini-animations (`basketball`, `tennis`, `bbq`, `lw332`) |
 | `gcp_rpg_bonus_xp` | Number String | Cumulative client-side Bonus XP from lore scrolls, micro-quizzes, and Easter eggs |
-| `gcp_rpg_cloud_balls` | Number String | Player's overworld CloudBall count (incremented by `+3` on first Konami unlock) |
+| `gcp_rpg_cloud_balls` | Number String | Player's overworld Deploy Token count (backward-compatible `localStorage` key, incremented by `+3` on first Konami unlock) |
 
 ---
 
 ## 4. Strictly Apolitical & Lighthearted Content Policy
 
-All campus lore, NPC dialogue, floor hints, and Easter eggs in GCP Pocket Monster RPG follow a **strictly apolitical and lighthearted educational policy**:
+All campus lore, NPC dialogue, floor hints, and Easter eggs in HKIIT Cloud Guardians follow a **strictly apolitical and lighthearted educational policy**:
 
 - **Allowed topics only:** HKDI & IVE (Lee Wai Lee) / HKIIT architecture (Coldefy's floating white sheet, four towers, sunlit lightwells, floor-height offsets), WorldSkills HK engineering & design studios, local Mirror Bay (`照鏡灣`) coastal geography, student everyday life (coffee, sketchbooks, sports, BBQ), and Google Cloud architecture analogies.
 - **Zero politics or social incidents:** Political commentary, historical controversies, and social incidents are strictly excluded across all lore entries, floor hints, and NPC prompts.

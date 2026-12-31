@@ -1,4 +1,4 @@
-"""API-first tests for GCP Pocket Monster RPG Platform API."""
+"""API-first tests for HKIIT Cloud Guardians Platform API."""
 from __future__ import annotations
 
 from pathlib import Path

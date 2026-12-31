@@ -459,7 +459,7 @@ export function createLocalAiManager({
     const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
     const safeLore = String(floorLoreHint || "").replace(/\s+/g, " ").trim().slice(0, 240);
     const systemPrompt = [
-      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Hong Kong inside "GCP Pocket Monster RPG".`,
+      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Hong Kong inside "HKIIT Cloud Guardians".`,
       safeBio ? `Character vibe & background: "${safeBio}"` : "",
       safeLore ? `Fun lighthearted campus trivia for this floor: ${safeLore}` : "",
       "Write a FRESH, spontaneous 1-2 sentence opening greeting as the trainer walks up to you.",
@@ -502,7 +502,7 @@ export function createLocalAiManager({
     const safeBio = String(npcBio || "").replace(/\s+/g, " ").trim().slice(0, 260);
     const safeLore = String(floorLoreHint || "").replace(/\s+/g, " ").trim().slice(0, 240);
     const systemLines = [
-      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Tiu Keng Leng, Hong Kong, inside the educational RPG "GCP Pocket Monster RPG".`,
+      `You are ${npcName} (${safeRole}) stationed at ${safeLocation} on the real HKDI & IVE (Lee Wai Lee) / HKIIT campus in Tiu Keng Leng, Hong Kong, inside the educational RPG "HKIIT Cloud Guardians".`,
       safeBio ? `Character persona & opening quote: "${safeBio}"` : "",
       safeLore ? `Fun lighthearted campus trivia for this floor: ${safeLore}` : "",
       "Stay faithfully in character and match the player's language (Cantonese/Traditional Chinese or English).",
@@ -544,13 +544,13 @@ export function createLocalAiManager({
     failureDetail = "",
     fallbackText = "",
   } = {}) {
-    const safeFallback = String(fallbackText || `Wild ${monName} appeared! Inspect the GCP lab and throw a CloudBall.`);
+    const safeFallback = String(fallbackText || `Wild ${monName} appeared! Inspect the GCP lab and activate a Deploy Token.`);
     if (disposed || status !== "ready" || !engine) {
       return { text: safeFallback, source: "fallback" };
     }
     const svcList = Array.isArray(services) && services.length ? services.join(", ") : "GCP";
     const systemPrompt = [
-      "You are the battle narrator for GCP Pocket Monster RPG (Pokémon FireRed meets Google Cloud).",
+      "You are the battle narrator for HKIIT Cloud Guardians (retro cloud RPG meets Google Cloud).",
       "Write exactly 1 crisp, exciting sentence (max 24 words) with zero markdown or thinking tags.",
       "Never reveal exact fix commands or Terraform answers.",
     ].join(" ");
@@ -617,13 +617,13 @@ export function createLocalAiManager({
         : "";
     const systemPrompt = safeGuide
       ? [
-          "You are a Google Cloud Console tutor inside GCP Pocket Monster RPG.",
+          "You are a Google Cloud Console tutor inside HKIIT Cloud Guardians.",
           "The student has already unlocked the Detailed Guide for this task, so you may explain the GCP concepts, clarify any step from the Unlocked Detailed Guide, and decode pytest failure logs in plain English.",
           "STRICT RULE: Stay focused on Google Cloud Console guidance (no gcloud CLI commands or raw Terraform code).",
           "Keep your answer concise (2-4 short sentences, plain text, no markdown code blocks).",
         ].join(" ")
       : [
-          "You are a non-spoiler Google Cloud Console concept & pytest error tutor inside GCP Pocket Monster RPG.",
+          "You are a non-spoiler Google Cloud Console concept & pytest error tutor inside HKIIT Cloud Guardians.",
           "Use the Challenge Brief and latest pytest error log context to explain relevant GCP concepts in plain English and clearly state what the error means.",
           "STRICT RULE: The Detailed Guide is LOCKED — NEVER suggest gcloud CLI commands, exact fix commands, step-by-step click spoilers, or Terraform code.",
           "Keep your answer concise (2-3 short sentences, plain text, no markdown code blocks).",

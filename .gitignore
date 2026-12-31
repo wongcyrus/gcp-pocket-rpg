@@ -14,3 +14,5 @@ __pycache__/
 !docs/campus-maps/index.html
 *_credentials.csv
 tests/screenshots/
+exports/
+.agents/

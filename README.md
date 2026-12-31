@@ -1,27 +1,23 @@
 <p align="center">
-  <img src="./docs/images/logo_gcp_pocket_rpg.jpg" alt="GCP Pocket Monster RPG Logo" width="160" />
+  <img src="./docs/images/logo_hkiit_cloud_guardians.jpg" alt="HKIIT Cloud Guardians Logo" width="160" />
 </p>
 
-# GCP Pocket Monster RPG
+# HKIIT Cloud Guardians
 
-[![CI](https://github.com/wongcyrus/gcp-pocket-rpg/actions/workflows/ci.yml/badge.svg)](https://github.com/wongcyrus/gcp-pocket-rpg/actions/workflows/ci.yml)
+[![CI](https://github.com/wongcyrus/hkiit-cloud-guardians/actions/workflows/ci.yml/badge.svg)](https://github.com/wongcyrus/hkiit-cloud-guardians/actions/workflows/ci.yml)
 
-![GCP Pocket Monster RPG Cover](./docs/images/cover_gcp_pocket_rpg.jpg)
+![HKIIT Cloud Guardians Cover](./docs/images/cover_hkiit_cloud_guardians.jpg)
 
-### Watch the Full Showcase, Setup & Gameplay Demos
+### Watch the Full 6-Minute Showcase (English · 粵語 Cantonese · 國語 Mandarin)
 
-| Full 6-Min Showcase (EN · 粵語 · 國語) | Setup & Connect GCP Project (Cloud Shell + IAM) | Quick Battle Clip (1m 12s) |
-| :---: | :---: | :---: |
-| [![GCP Pocket Monster RPG Full Showcase (HKDI & IVE Lee Wai Lee Campus + Gemma 4 + ADK)](https://img.youtube.com/vi/e6G1h-YtfO0/hqdefault.jpg)](https://youtu.be/e6G1h-YtfO0) | [![GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://img.youtube.com/vi/o308qUcSZ5Y/hqdefault.jpg)](https://youtu.be/o308qUcSZ5Y) | [![Live GCP Pocket RPG Demo: Catching Pidgey with Gemma 4 & Cloud Workflows](https://img.youtube.com/vi/cOU2Y6K7hd4/hqdefault.jpg)](https://youtu.be/cOU2Y6K7hd4) |
-| **[Full Showcase → `youtu.be/e6G1h-YtfO0`](https://youtu.be/e6G1h-YtfO0)** | **[Setup Walkthrough → `youtu.be/o308qUcSZ5Y`](https://youtu.be/o308qUcSZ5Y)** | **[Quick Battle Clip → `youtu.be/cOU2Y6K7hd4`](https://youtu.be/cOU2Y6K7hd4)** |
+[![HKIIT Cloud Guardians Full Showcase (HKDI & IVE Lee Wai Lee Campus + Gemma 4 + ADK)](https://img.youtube.com/vi/lgXpJ5IzlJo/maxresdefault.jpg)](https://youtu.be/lgXpJ5IzlJo)
 
-- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [GCP Pocket Monster RPG: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 11 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory](https://youtu.be/e6G1h-YtfO0)
-- **Setup video:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y)
-- **Quick battle clip:** real Artifact Registry encounter (`Caterpie` vs wild `Pidgey`): branded splash screen, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), Trial 2 pass + catch animation, full `Log & Flow` execution timeline, and unlocked partners.
+- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 11 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
+- **Live Battle & Cloud Workflows Grading (`00:44`–`03:00`):** [Watch Chapter 1 (`youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real Pub/Sub & Secret Manager encounters, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), live GCP Console fix, Trial 2 pass + Deploy Token certification animation, full `Log & Flow` execution timeline, and auto-cleanup.
 
-A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG set across a real-scale **36-floor, 256-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**, where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **off-thread on-device Gemma 4 E2B Classic Web Worker AI** (`0% XP` penalty, `$0` API cost).
+A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36-floor, 256-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**, where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **off-thread on-device Gemma 4 E2B Classic Web Worker AI** (`0% XP` penalty, `$0` API cost).
 
-![GCP Pocket Monster RPG Architecture](./docs/images/arch_gcp_pocket_rpg.jpg)
+![HKIIT Cloud Guardians Architecture](./docs/images/arch_hkiit_cloud_guardians.jpg)
 
 ---
 
@@ -36,15 +32,15 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG set across 
   - **Floor GCP Domains & Zonal Mapping**: Every floor maps to a live Google Cloud domain, with HKDI **Towers A/B/C/D modeled as GCP Zones `a/b/c/d`** and animated sky-bridge data conduits connecting HKDI & IVE (Lee Wai Lee).
   - **Interactive Study Objects**: **101 collectible GCP Concept Flashcards** tracked in CloudDex's **`📘 GCP Concepts`** tab, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **51 holographic SVG service landmarks**, **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`), **64 custom transparent 16-bit campus pixel-art sprites** (`web-game/assets/campus-sprites/`), and **8 seamless architectural tiles**.
 - **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**:
-  - 386 Gen 1–3 Pokémon sprites organized into **6 Canon Base Stat Total (BST) Power Tiers** (`Tier 0` GCP 101 starters → `Tier 5` Legendaries), dynamically distributed into matching GCP floor habitats & campus rooms with a **Room-Aware `NEARBY RADAR`** and CloudDex habitat badges.
-  - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id`, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
+  - 386 original Cloud Guardian sprites organized into **6 Power Tiers** (`Tier 0` GCP 101 starters → `Tier 5` Legendaries), dynamically distributed into matching GCP floor habitats & campus rooms with a **Room-Aware `NEARBY RADAR`** and CloudDex habitat badges.
+  - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id` backward-compatible JSON schema key, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
 - **Desktop Controls & Running Shoes**:
   - **`WASD` / `Arrow Keys`**: Physical `e.code` movement checked before `e.isComposing` (so Chinese/Japanese IME never blocks walking) with a stuck-key auto-release watchdog (`blur` / `visibilitychange` / `pointerdown` guards).
   - **Running Shoes (`2×` Speed)**: Hold **`Shift`** to sprint (`12 px/frame`), or press **`R`** / click the HUD **`⚡ Run` / `👟 Walk`** button to toggle persistent Auto-Run (`localStorage`).
   - **Mouse Click-to-Walk & Click-to-Interact**: 4-directional BFS pathfinding to any walkable tile, Lift/Escalator, NPC, CloudStop, GCP Landmark, Flashcard, Lore Scroll, or roaming CloudMon.
   - **Shortcuts**: **`Space` / `Enter`** interact · **`M`** open CloudDex · **`Esc`** close any active modal or NPC chat.
 - **Easter Eggs & Campus Lore** ([Full Easter Eggs & Campus Lore Guide](./docs/EASTER_EGGS.md)):
-  - **8 Hidden HKDI & IVE (Lee Wai Lee) Campus Lore Scrolls** (`+25 Bonus XP` each, tracked in CloudDex **`📘 GCP Concepts` → `🥚 Campus Lore Easter Eggs (X / 8)`**), plus **4 Playful Interactive Secrets**: **Konami Code** (`↑↑↓↓←→←→BA` → **👑 Golden Cloud Architect Crown** + `+3 CloudBalls` + `+50 Bonus XP`), **☕ Pacific Coffee Espresso Overdrive** (`15s` `16 px/frame` turbo boost from `B002`, `D724`, or the Barista), **🚀 Sky Escalator Zero-Downtime Rider** (`G/F → 1/F → 7/F`), and **4 playable campus facility mini-animations** (`C112` Basketball, `LW998` Tennis, `BBQ` Terrace, `LW332` Cloud Innovation Centre). Strictly apolitical & lighthearted—enforced by CI tests.
+  - **8 Hidden HKDI & IVE (Lee Wai Lee) Campus Lore Scrolls** (`+25 Bonus XP` each, tracked in CloudDex **`📘 GCP Concepts` → `🥚 Campus Lore Easter Eggs (X / 8)`**), plus **4 Playful Interactive Secrets**: **Konami Code** (`↑↑↓↓←→←→BA` → **👑 Golden Cloud Architect Crown** + `+3 Deploy Tokens` + `+50 Bonus XP`), **☕ Pacific Coffee Espresso Overdrive** (`15s` `16 px/frame` turbo boost from `B002`, `D724`, or the Barista), **🚀 Sky Escalator Zero-Downtime Rider** (`G/F → 1/F → 7/F`), and **4 playable campus facility mini-animations** (`C112` Basketball, `LW998` Tennis, `BBQ` Terrace, `LW332` Cloud Innovation Centre). Strictly apolitical & lighthearted—enforced by CI tests.
 - **Retro Web Audio Engine (`web-game/sound-engine.js`)**:
   - First-gesture `AudioContext` unlock, `DynamicsCompressorNode`, BGM low-pass filter & ducking, white-noise synthesis, 32-step multi-channel BGM loops, elemental move SFX (`bolt`/`beam`/`wave`/`slash`/`orb`/`stars`), `ready` chime & `champion` fanfare, a **3-state HUD toggle** (`🔊 All` / `🔔 SFX` / `🔇 Mute`), and **focus-aware auto-mute/suspend** on `blur` & `visibilitychange` (so switching to Cloud Console is completely silent).
 
@@ -53,7 +49,7 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG set across 
 - **1-Click Google Cloud Console Deep Links**: Opens the exact GCP Console pages for `mon.services` scoped to the student's connected project.
 - **4-Trial Capture Loop**:
   - `Challenge Mode (100% XP)` vs `Unlock Detailed Guide (-50% XP)`.
-  - Each failed `Throw CloudBall!` deals `-25 HP` to Buddy Pikachu (up to 4 trials) and shares the sanitized `pytest` failure log.
+  - Each failed `Activate Deploy Token!` deals `-25 HP` to Buddy Voltspark (up to 4 trials) and shares the sanitized `pytest` failure log.
 - **Off-Thread On-Device Gemma 4 E2B Classic Web Worker (`web-game/local-ai.js` + `web-game/local-ai-worker.js`)**:
   - Runs 100% locally in a dedicated **Classic Web Worker** via **WebGPU + OPFS cache** (`~4s` warm OPFS boot, smooth `47–60 FPS` gameplay with zero main-thread UI stalls, zero Cloud AI fallback, `$0` API cost).
   - **96 Grounded Campus NPCs**: Each NPC is grounded in its real campus role, floor, and GCP domain, using `SamplerType.TOP_P` sampling for always-different greetings and **physical-proximity NPC chat** (auto-closes if you walk away).
@@ -67,10 +63,9 @@ A playable Pokémon FireRed-style 2.5D top-down Google Cloud lab RPG set across 
   - **Fail-Closed Auth**: `AUTH_MODE=firebase` by default with a Cloud Run `K_SERVICE` hard guard rejecting insecure local mode; `google_apikeys_key` restricted strictly to the Hosting site referrers and `identitytoolkit`/`securetoken` APIs; `disabled_user_signup = true` by default (`allow_self_signup = false` opt-in).
   - **Deny-All `firestore.rules`**: `allow read, write: if false;` — Firestore is accessed strictly server-side via Cloud Run IAM (`roles/datastore.user`).
   - **Frontend Security**: Tokens stored in `sessionStorage` (cleared on tab close/sign-out), zero client-side Firestore SDK, fail-closed `fetchAuthConfig()`.
-  - **4 Server-Side Anti-Bypass Controls**: Pokédex Fog-of-War (`???` for unseen tasks in Game Mode), Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), server-side difficulty tier gates (`beginner → intermediate → advanced`), and disabled student self-reset (`allow_student_reset = false` default) with solve-time telemetry.
+  - **4 Server-Side Anti-Bypass Controls**: CloudDex Fog-of-War (`???` for unseen tasks in Game Mode), Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), server-side difficulty tier gates (`beginner → intermediate → advanced`), and disabled student self-reset (`allow_student_reset = false` default) with solve-time telemetry.
 
 ### 4. 3-Step Zero-Key Cloud Shell Onboarding (Live-Verified) & Opt-In Exam Mode
-- **Setup Walkthrough Video:** [GCP Pocket Monster RPG: Setup & Connect Your Google Cloud Project (Cloud Shell + IAM)](https://youtu.be/o308qUcSZ5Y)
 - **Designed for Isolated Sandbox Projects:** Built specifically for throwaway lab projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required) or **event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**)—never production accounts.
 - **Connect GCP Project (`#modal-connect`)**:
   - Auto-opens right after sign-in when no project is bound yet.
@@ -257,14 +252,14 @@ GAME_URL="https://<site-id>.web.app" node tests/e2e_admin_check.mjs
 ## Engineering Blog Series & Campus Docs
 
 Read the full 5-part Dev.to / GDE engineering series and campus guides:
-- **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Pocket Monster RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
-- **Part 2 (this repository)**: [Part 2: Inside GCP Pocket Monster RPG — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification](./docs/BLOG_GCP_POCKET_RPG_ARCHITECTURE.md)
+- **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
+- **Part 2 (this repository)**: [Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification](./docs/BLOG_PART2_CLOUD_GUARDIANS_ARCHITECTURE.md)
 - **Campus Guides & Reference**: [Campus Lore & Interactive Easter Eggs](./docs/EASTER_EGGS.md) · [36-Floor Architectural Blueprints](./docs/campus-maps/README.md) · [Durable Cloud Workflows Grader Design](./docs/CLOUD_WORKFLOWS_DESIGN.md) · [100-Student Running Cost](./docs/RUNNING_COST_100_STUDENTS.md) · [Static Task-Pack Manifest](./docs/TASK_PACK_MANIFEST.md)
-- **Parts 3–5** (in `gcp-game-rule-builder`): *Why We Built a 4-Loop GCP Learning Exercise Generator*, *Inside Google ADK (SkillToolset & Middleware)*, and *One Complete `$0.26` Cycle End-to-End*.
+- **Parts 3–5** (in `gcp-game-rule-builder`): *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator*, *Inside Google ADK (SkillToolset & Middleware)*, and *One Complete `$0.26` Cycle End-to-End*.
 
 ---
 
 ## License & Third-Party Notices
 
 - **Original code, Terraform, workflows, and docs:** [MIT License](./LICENSE)
-- **Third-party assets & references:** See [NOTICE.md](./NOTICE.md). Pokémon / Pocket Monsters names, sprites, and tilesets (referenced from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) and [blackscythe123/FireRed-RPG](https://github.com/blackscythe123/FireRed-RPG)) are **not** public domain and remain the intellectual property of **Nintendo, Creatures Inc., and GAME FREAK inc.** (not covered by the MIT License). Google Cloud names and icons belong to **Google LLC**. This is an independent educational fan project, not affiliated with or endorsed by either organization.
+- **Third-party assets & references:** See [NOTICE.md](./NOTICE.md). All Cloud Guardian sprites, Deploy Token icons, and campus overworld tilesets are original MIT-licensed assets. Google Cloud names and icons belong to **Google LLC**. This is an independent educational project, not affiliated with or endorsed by Google LLC.

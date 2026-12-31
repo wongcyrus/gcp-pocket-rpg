@@ -574,7 +574,7 @@ export function buildFallbackBattleCallout({
     return `Lab READY! Inspect ${primary.label} (${primary.domain}), fix the drift, and unleash ${primary.buddyMove}!`;
   }
   if (event === "attack_pass") {
-    return `Direct hit! Pikachu's ${primary.buddyMove} broke ${monName}'s shield and secured the ${primary.label} catch!`;
+    return `Direct hit! Your partner's ${primary.buddyMove} broke ${monName}'s shield and secured the ${primary.label} catch!`;
   }
   if (event === "attack_fail") {
     return `${monName} countered with ${primary.enemyMove} (Trial ${trial}/${maxTrials})! Check ${primary.label} & the Pytest log.`;

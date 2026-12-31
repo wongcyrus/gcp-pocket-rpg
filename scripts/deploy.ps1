@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Repeatable end-to-end deployment for GCP Pocket Monster RPG using isolated GCP projects, Cloud Build, Artifact Registry, Terraform, and Firebase Hosting.
+Repeatable end-to-end deployment for HKIIT Cloud Guardians using isolated GCP projects, Cloud Build, Artifact Registry, Terraform, and Firebase Hosting.
 .EXAMPLE
 .\scripts\deploy.ps1 -BillingAccount "000000-000000-000000" -Region "us-central1" -PacksDir "..\gcp-game-rule-sample\tests"
 #>

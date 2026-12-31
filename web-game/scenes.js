@@ -534,7 +534,7 @@ function buildCampusGF() {
       },
     ],
     npc: {
-      name: "PROF. CLOUD", sprite: "./assets/firered/characters/prof.png", col: 44, row: 37,
+      name: "PROF. CLOUD", sprite: "./assets/overworld/characters/prof.png", col: 44, row: 37,
       dialogue: "歡迎嚟到 HKDI & IVE (李惠利) 地下廣場！搭升降機要行入 A、B、C、D 座或者 IVE 嘅室內大堂，每個電梯槽都由 G/F 垂直對齊直上高層，亦可以直接搭 60 米天梯上樓！",
     },
   };
@@ -582,7 +582,7 @@ function buildCampusMFB() {
       { id: "lm-bm06", col: 45, row: 23, svc: "run", label: "BM06–BM09 · B座閣樓多媒體及辦公室", note: "Tower B M/F: BM06 Multimedia Production Studio 1 (East), BM07 Planning, BM08 Student Record, BM09 Meeting Room (Tower A skips M/F!)." },
     ],
     npc: {
-      name: "MEDIA PLANNER", sprite: "./assets/firered/characters/prof.png", col: 41, row: 23,
+      name: "MEDIA PLANNER", sprite: "./assets/overworld/characters/prof.png", col: 41, row: 23,
       dialogue: "歡迎嚟到 B座閣樓 (M/F Tower B)！呢個區域獨立設有 BM06 多媒體製作室、BM07 策劃、BM08 檔案同 BM09 會議室——留意 A座升降機係唔停 M/F 㗎！",
     },
   };
@@ -619,7 +619,7 @@ function buildCampusMFCD() {
       { id: "lm-dm11", col: 37, row: 22, svc: "compute", label: "DM11 Enterprise Centre · 企業中心", note: "HKDI South M/F Mezzanine: DM11 Enterprise Centre served by Tower C & Tower D lifts (no connection to Tower B or IVE M/F)." },
     ],
     npc: {
-      name: "ENTERPRISE LEAD", sprite: "./assets/firered/characters/leader.png", col: 40, row: 20,
+      name: "ENTERPRISE LEAD", sprite: "./assets/overworld/characters/leader.png", col: 40, row: 20,
       dialogue: "呢度係 HKDI 南翼閣樓 (M/F C/D) — DM11 企業中心！由 C座或 D座升降機都可以直達，但係同 B座閣樓及李惠利閣樓並唔相通！",
     },
   };
@@ -673,7 +673,7 @@ function buildCampusMFIve() {
       { id: "lm-mf-ive-1", col: 38, row: 32, svc: "iam", label: "LWM08–LWM09 · 李惠利閣樓及行政處", note: "IVE (LWL) M/F Mezzanine Wing: LWM08 Conference Room (NE), NW double-height void above LW001–003, LWM09k, LWM09g FSO, LWM09 Secretariat, LWM09b Principal." },
     ],
     npc: {
-      name: "FSO OFFICER", sprite: "./assets/firered/characters/scout.png", col: 38, row: 28,
+      name: "FSO OFFICER", sprite: "./assets/overworld/characters/scout.png", col: 38, row: 28,
       dialogue: "歡迎嚟到李惠利閣樓 (IVE M/F)！西北面係 LW001–003 演講廳挑空空間，東北有 LWM08 會議室，南面有 LWM09k、LWM09g FSO、LWM09 校務處同 LWM09b 院長室！",
     },
   };
@@ -796,7 +796,7 @@ function buildCampus1F() {
       { id: "lm-lw113", col: 90, row: 46, svc: "scheduler", label: "1/F LINK BRIDGE · 往 LW113", note: "1/F Link-Bridge from C/D upper podium enters directly into LW113 Career Development Centre, connecting north to IVE 1/F Lifts & LW110–112." },
     ],
     npc: {
-      name: "RANGER MEI", sprite: "./assets/firered/characters/scout.png", col: 43, row: 45,
+      name: "RANGER MEI", sprite: "./assets/overworld/characters/scout.png", col: 43, row: 45,
       dialogue: "歡迎嚟到 HKDI 一樓高低台平台！真實設計上 A/B 北翼平台較低（直通 D114 泳池），C/D 南翼平台較高（接 M/F DM11 企業中心及 C110 籃球場東邊 1/F 天橋往 IVE 一樓）！中間天梯橋西邊落第1段返 G/F，東邊上第2段直達 7/F！",
     },
   };
@@ -822,7 +822,7 @@ function build2C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-c213", col: 37, row: 13, svc: "artifactregistry", label: "2C Wood Workshop · C213", note: "Standalone 2/F Tower C pillar: C213 Wood Workshop (separate from the 2A·2B↔LW2 north deck)." },
-    npc: { name: "WOODMASTER", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "跟足 2/F 平面圖：C座二樓 (2C) 係獨立四方柱 C213 木工工場！北面嘅 2A 同 2B 先係連住二樓天橋去李惠利 LW2！" },
+    npc: { name: "WOODMASTER", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "跟足 2/F 平面圖：C座二樓 (2C) 係獨立四方柱 C213 木工工場！北面嘅 2A 同 2B 先係連住二樓天橋去李惠利 LW2！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 43, tower: "C", code: "C213", title: "Wood Workshop 木工工場", style: "workshop", gcpIcon: "artifactregistry", studyZone: true, doors: [{ c1: 45, r1: 27, c2: 45, r2: 31 }] });
@@ -844,7 +844,7 @@ function build2D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-2d-1", col: 48, row: 24, svc: "secretmanager", label: "2D Knitwear · D215", note: "2/F Tower D consists of one large Knitwear Workshop (D215)." },
-    npc: { name: "KNIT TUTOR", sprite: "./assets/firered/characters/leader.png", col: 49, row: 30, dialogue: "D座二樓 (2D) 全層係一間大型針織工場 D215！" },
+    npc: { name: "KNIT TUTOR", sprite: "./assets/overworld/characters/leader.png", col: 49, row: 30, dialogue: "D座二樓 (2D) 全層係一間大型針織工場 D215！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 45, r2: 37, tower: "D", code: "D215", title: "Knitwear Workshop 針織工場", style: "workshop", gcpIcon: "secretmanager", studyZone: true, doors: [{ c1: 33, r1: 18, c2: 37, r2: 18 }, { c1: 45, r1: 25, c2: 45, r2: 28 }] });
@@ -928,7 +928,7 @@ function build2ABLW2() {
       { id: "lm-lw216", col: 92, row: 31, svc: "scheduler", label: "LW214–221 · 光學 / 陶藝 / 教室", note: "IVE LWL 2/F across the 2/F Link-Bridge: LW214 Optical Shop, LW216 Ceramic, LW216a Kiln, LW215–221." },
     ],
     npc: {
-      name: "CERAMIC TUTOR", sprite: "./assets/firered/characters/rival.png", col: 92, row: 36,
+      name: "CERAMIC TUTOR", sprite: "./assets/overworld/characters/rival.png", col: 92, row: 36,
       dialogue: "跟足 2/F 平面圖：2A 音訊室同 2B 特效放映室係相連嘅北平台，東南角有樓梯落 1/F，向東過 2/F 天橋直達李惠利 LW214–LW221！",
     },
   };
@@ -951,7 +951,7 @@ function build3A() {
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-3a-1", col: 26, row: 23, svc: "compute", label: "3A Audio & Media · A321–329", note: "All 8 real 3/F Tower A studios: A321, A323, A324, A325, A326, A327, A328, A329." },
-    npc: { name: "AUDIO MENTOR", sprite: "./assets/firered/characters/scout.png", col: 25, row: 30, dialogue: "A座三樓 (3A) 完整劃出全部 8 間音訊及互動媒體房：A321、A323、A324、A325、A326、A327、A328、A329！" },
+    npc: { name: "AUDIO MENTOR", sprite: "./assets/overworld/characters/scout.png", col: 25, row: 30, dialogue: "A座三樓 (3A) 完整劃出全部 8 間音訊及互動媒體房：A321、A323、A324、A325、A326、A327、A328、A329！" },
     buildRooms: (g, rooms) => {
       // Narrow vertical inner corridor (cols 40..42) between middle column & east column
       fillRect(g, 28, 24, 42, 26, ":");
@@ -983,7 +983,7 @@ function build3B() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-3b-1", col: 48, row: 24, svc: "vpc", label: "3B Labs · B319 & B320", note: "3/F Tower B: Multimedia Web Lab (B320) & Digital Entertainment Studio (B319)." },
-    npc: { name: "WEB ARCHITECT", sprite: "./assets/firered/characters/hiker.png", col: 49, row: 30, dialogue: "B座三樓 (3B) 跟足平面圖得兩間室：B320 多媒體網頁室同 B319 數碼娛樂室！" },
+    npc: { name: "WEB ARCHITECT", sprite: "./assets/overworld/characters/hiker.png", col: 49, row: 30, dialogue: "B座三樓 (3B) 跟足平面圖得兩間室：B320 多媒體網頁室同 B319 數碼娛樂室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 34, 46, 37, ":");
       addRoom(g, rooms, { c1: 23, r1: 15, c2: 37, r2: 34, tower: "B", code: "B320", title: "Multimedia Web Lab 網頁室", style: "lab", gcpIcon: "nat", studyZone: true, doors: [{ c1: 29, r1: 34, c2: 32, r2: 34 }] });
@@ -1006,7 +1006,7 @@ function build3C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-3c-1", col: 37, row: 13, svc: "artifactregistry", label: "3C Workshops · C316 & C317", note: "3/F Tower C: Rapid Prototyping (C316) above Plastic Workshop (C317)." },
-    npc: { name: "MAKER CHEN", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "C座三樓 (3C) 上下兩間房：上面 C316 快速原型工場、下面 C317 塑膠工場！" },
+    npc: { name: "MAKER CHEN", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "C座三樓 (3C) 上下兩間房：上面 C316 快速原型工場、下面 C317 塑膠工場！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 29, tower: "C", code: "C316", title: "Rapid Prototyping 快速原型", style: "workshop", gcpIcon: "artifactregistry", studyZone: true, doors: [{ c1: 45, r1: 21, c2: 45, r2: 23 }] });
@@ -1029,7 +1029,7 @@ function build3D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-3d-1", col: 48, row: 24, svc: "secretmanager", label: "3D Fashion · D318 & D317", note: "3/F Tower D: Fashion Tech 1 (D318) on left & Pattern Workshop (D317) on right." },
-    npc: { name: "STYLIST LIN", sprite: "./assets/firered/characters/leader.png", col: 49, row: 30, dialogue: "D座三樓 (3D) 左右兩間房：左邊 D318 時裝科技 1、右邊 D317 紙樣工場！" },
+    npc: { name: "STYLIST LIN", sprite: "./assets/overworld/characters/leader.png", col: 49, row: 30, dialogue: "D座三樓 (3D) 左右兩間房：左邊 D318 時裝科技 1、右邊 D317 紙樣工場！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 34, r2: 37, tower: "D", code: "D318", title: "Fashion Tech 1 時裝科技", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 28, r1: 18, c2: 30, r2: 18 }] });
@@ -1078,7 +1078,7 @@ function buildLW3() {
         tour3dEmbeddable: true,
       },
     ],
-    npc: { name: "ENGINEER KAI", sprite: "./assets/firered/characters/hiker.png", dialogue: "李惠利三樓 (LW3) 齊晒全部 11 間房！右邊 LW332 係 HKIIT 雲端創新應用中心（Cloud Innovation Centre，世界技能大賽香港代表選拔賽雲端運算訓練場地），行入去就可以開啟 360° 實景參觀！" },
+    npc: { name: "ENGINEER KAI", sprite: "./assets/overworld/characters/hiker.png", dialogue: "李惠利三樓 (LW3) 齊晒全部 11 間房！右邊 LW332 係 HKIIT 雲端創新應用中心（Cloud Innovation Centre，世界技能大賽香港代表選拔賽雲端運算訓練場地），行入去就可以開啟 360° 實景參觀！" },
   });
 }
 
@@ -1099,7 +1099,7 @@ function build4A() {
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-4a-1", col: 26, row: 23, svc: "compute", label: "4A Studios · A430–A433", note: "4/F Tower A: A430 (center) + A431, A432, A433 stacked on the right." },
-    npc: { name: "LAB TUTOR A", sprite: "./assets/firered/characters/scout.png", col: 25, row: 30, dialogue: "A座四樓 (4A) 中間係 A430 數碼音訊，右邊由上到下係 A431、A432 定格動畫、A433 電腦室！" },
+    npc: { name: "LAB TUTOR A", sprite: "./assets/overworld/characters/scout.png", col: 25, row: 30, dialogue: "A座四樓 (4A) 中間係 A430 數碼音訊，右邊由上到下係 A431、A432 定格動畫、A433 電腦室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 38, 11, 40, 40, ":");
       fillRect(g, 28, 37, 40, 40, ":");
@@ -1125,7 +1125,7 @@ function build4B() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-4b-1", col: 48, row: 24, svc: "vpc", label: "4B Studio · B421", note: "4/F Tower B consists of one full Multimedia Advertising Studio (B421)." },
-    npc: { name: "AD DIRECTOR", sprite: "./assets/firered/characters/hiker.png", col: 49, row: 30, dialogue: "B座四樓 (4B) 全層係 B421 多媒體廣告室！" },
+    npc: { name: "AD DIRECTOR", sprite: "./assets/overworld/characters/hiker.png", col: 49, row: 30, dialogue: "B座四樓 (4B) 全層係 B421 多媒體廣告室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 34, 46, 37, ":");
       addRoom(g, rooms, { c1: 23, r1: 15, c2: 45, r2: 34, tower: "B", code: "B421", title: "Multimedia Advertising 多媒體廣告室", style: "studio", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 33, r1: 34, c2: 37, r2: 34 }] });
@@ -1147,7 +1147,7 @@ function build4C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-4c-1", col: 37, row: 13, svc: "artifactregistry", label: "4C Spray · C418", note: "4/F Tower C consists of one full Spray Workshop (C418)." },
-    npc: { name: "WORKSHOP TECH", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "C座四樓 (4C) 全層係 C418 噴漆工場！" },
+    npc: { name: "WORKSHOP TECH", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "C座四樓 (4C) 全層係 C418 噴漆工場！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 43, tower: "C", code: "C418", title: "Spray Workshop 噴漆工場", style: "workshop", gcpIcon: "artifactregistry", studyZone: true, doors: [{ c1: 45, r1: 27, c2: 45, r2: 31 }] });
@@ -1169,7 +1169,7 @@ function build4D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-4d-1", col: 48, row: 24, svc: "run", label: "4D Fashion · D420 & D419", note: "4/F Tower D: Fashion Tech 2 (D420) on left & Fashion Project Studio (D419) on right." },
-    npc: { name: "DESIGN MENTOR", sprite: "./assets/firered/characters/leader.png", col: 49, row: 30, dialogue: "D座四樓 (4D) 左邊 D420 時裝科技 2、右邊 D419 時裝專題室！" },
+    npc: { name: "DESIGN MENTOR", sprite: "./assets/overworld/characters/leader.png", col: 49, row: 30, dialogue: "D座四樓 (4D) 左邊 D420 時裝科技 2、右邊 D419 時裝專題室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 34, r2: 37, tower: "D", code: "D420", title: "Fashion Tech 2 時裝科技", style: "studio", gcpIcon: "run", studyZone: true, doors: [{ c1: 28, r1: 18, c2: 30, r2: 18 }] });
@@ -1199,7 +1199,7 @@ function buildLW4() {
       { r1: 44, r2: 49, c1: 40, c2: 46, code: "LW441a", title: "Head BA 工商管理系主任", style: "office", gcpIcon: "iam" },
     ],
     landmark: { id: "lm-lw4-1", svc: "vpc", label: "LW435–442 · 力學及工商管理", note: "All 8 individual rooms on IVE (LWL) 4/F: LW435–442." },
-    npc: { name: "BA LECTURER", sprite: "./assets/firered/characters/prof.png", dialogue: "李惠利四樓 (LW4) 全部 8 間房：LW435–437 模擬辦公及應用力學、LW438–440 市場創意、LW441–442 工商管理系！" },
+    npc: { name: "BA LECTURER", sprite: "./assets/overworld/characters/prof.png", dialogue: "李惠利四樓 (LW4) 全部 8 間房：LW435–437 模擬辦公及應用力學、LW438–440 市場創意、LW441–442 工商管理系！" },
   });
 }
 
@@ -1221,7 +1221,7 @@ function build5A() {
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-5a-1", col: 26, row: 23, svc: "pubsub", label: "5A Studios · A535 & A536", note: "Exact 5/F Tower A layout: A535 (middle) and A536 (right wide studio)." },
-    npc: { name: "STUDIO TUTOR A", sprite: "./assets/firered/characters/scout.png", col: 25, row: 30, dialogue: "跟足你張 5/F 放大圖：A座五樓 (5A) 就係中間 A535 同右邊大間 A536 兩間房！" },
+    npc: { name: "STUDIO TUTOR A", sprite: "./assets/overworld/characters/scout.png", col: 25, row: 30, dialogue: "跟足你張 5/F 放大圖：A座五樓 (5A) 就係中間 A535 同右邊大間 A536 兩間房！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 28, 37, 52, 40, ":");
       addRoom(g, rooms, { c1: 28, r1: 11, c2: 38, r2: 37, tower: "A", code: "A535", title: "Design Studio 設計室", style: "studio", gcpIcon: "pubsub", studyZone: true, doors: [{ c1: 28, r1: 23, c2: 28, r2: 26 }, { c1: 32, r1: 37, c2: 35, r2: 37 }] });
@@ -1244,7 +1244,7 @@ function build5B() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-5b-1", col: 48, row: 24, svc: "vpc", label: "5B Studio · B523, 525", note: "Exact 5/F Tower B layout: B523, 525 with East Lift Lobby." },
-    npc: { name: "MEDIA TUTOR B", sprite: "./assets/firered/characters/hiker.png", col: 49, row: 30, dialogue: "跟足 5/F 平面圖：B座五樓 (5B) 係 B523, 525 一間大工作室加右邊升降機大堂！" },
+    npc: { name: "MEDIA TUTOR B", sprite: "./assets/overworld/characters/hiker.png", col: 49, row: 30, dialogue: "跟足 5/F 平面圖：B座五樓 (5B) 係 B523, 525 一間大工作室加右邊升降機大堂！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 34, 46, 37, ":");
       addRoom(g, rooms, { c1: 23, r1: 15, c2: 45, r2: 34, tower: "B", code: "B523, 525", title: "Digital Studio 數碼室", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 33, r1: 34, c2: 37, r2: 34 }] });
@@ -1266,7 +1266,7 @@ function build5C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-5c-1", col: 37, row: 13, svc: "bigquery", label: "5C Studios · C520 & C522", note: "Exact 5/F Tower C layout: C520 stacked above C522 with North Lift Lobby." },
-    npc: { name: "PRODUCT TUTOR", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "跟足 5/F 平面圖：C座五樓 (5C) 上面 C520、下面 C522 兩間房！" },
+    npc: { name: "PRODUCT TUTOR", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "跟足 5/F 平面圖：C座五樓 (5C) 上面 C520、下面 C522 兩間房！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 29, tower: "C", code: "C520", title: "Product Studio 產品設計", style: "studio", gcpIcon: "bigquery", studyZone: true, doors: [{ c1: 45, r1: 21, c2: 45, r2: 23 }] });
@@ -1289,7 +1289,7 @@ function build5D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-5d-1", col: 48, row: 24, svc: "gke", label: "5D Fashion · D523 & D521", note: "Exact 5/F Tower D layout: D523 (left) and D521 (right) beside East Lift Lobby." },
-    npc: { name: "FASHION TUTOR", sprite: "./assets/firered/characters/leader.png", col: 49, row: 30, dialogue: "跟足 5/F 平面圖：D座五樓 (5D) 左邊 D523、右邊 D521 兩間相連大房！" },
+    npc: { name: "FASHION TUTOR", sprite: "./assets/overworld/characters/leader.png", col: 49, row: 30, dialogue: "跟足 5/F 平面圖：D座五樓 (5D) 左邊 D523、右邊 D521 兩間相連大房！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 34, r2: 37, tower: "D", code: "D523", title: "Fashion Studio 時裝", style: "studio", gcpIcon: "secretmanager", studyZone: true, doors: [{ c1: 28, r1: 18, c2: 30, r2: 18 }] });
@@ -1320,7 +1320,7 @@ function buildLW5() {
       { r1: 39, r2: 49, c2: 51, code: "LW552", title: "Print Making 印刷室", style: "studio", gcpIcon: "artifactregistry", studyZone: true },
     ],
     landmark: { id: "lm-lw5-1", svc: "compute", label: "LW543–553 · 機械與印刷工場", note: "Exact 10 individual rooms from 5/F IVE plan: LW545, LW544, LW543, LW553 LC, LW547–551, LW552." },
-    npc: { name: "CAE ENGINEER", sprite: "./assets/firered/characters/hiker.png", dialogue: "跟足 5/F 平面圖：左邊 LW545/544/543 機械工場同 LW553 語文中心，右邊 LW547–551 五間課室同 LW552 印刷室！" },
+    npc: { name: "CAE ENGINEER", sprite: "./assets/overworld/characters/hiker.png", dialogue: "跟足 5/F 平面圖：左邊 LW545/544/543 機械工場同 LW553 語文中心，右邊 LW547–551 五間課室同 LW552 印刷室！" },
   });
 }
 
@@ -1341,7 +1341,7 @@ function build6A() {
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-6a-1", col: 26, row: 23, svc: "pubsub", label: "6A Studios · A638–A641", note: "6/F Tower A: A638 (center) + A639, A640, A641 stacked on the right." },
-    npc: { name: "TUTOR A6", sprite: "./assets/firered/characters/scout.png", col: 25, row: 30, dialogue: "A座六樓 (6A) 中間 A638，右邊由上到下 A639、A640、A641！再上一層就係 7/F 空中平台！" },
+    npc: { name: "TUTOR A6", sprite: "./assets/overworld/characters/scout.png", col: 25, row: 30, dialogue: "A座六樓 (6A) 中間 A638，右邊由上到下 A639、A640、A641！再上一層就係 7/F 空中平台！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 38, 11, 40, 40, ":");
       fillRect(g, 28, 37, 40, 40, ":");
@@ -1367,7 +1367,7 @@ function build6B() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-6b-1", col: 48, row: 24, svc: "vpc", label: "6B Studios · B627 & B626", note: "6/F Tower B: B627 (left) & B626 (top-right)." },
-    npc: { name: "TUTOR B6", sprite: "./assets/firered/characters/hiker.png", col: 49, row: 30, dialogue: "B座六樓 (6B) 兩間房 B627 同 B626！上一層就係 7/F 空中平台。" },
+    npc: { name: "TUTOR B6", sprite: "./assets/overworld/characters/hiker.png", col: 49, row: 30, dialogue: "B座六樓 (6B) 兩間房 B627 同 B626！上一層就係 7/F 空中平台。" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 34, 46, 37, ":");
       addRoom(g, rooms, { c1: 23, r1: 15, c2: 37, r2: 34, tower: "B", code: "B627", title: "Studio B627 設計室", style: "lab", gcpIcon: "vpc", studyZone: true, doors: [{ c1: 29, r1: 34, c2: 32, r2: 34 }] });
@@ -1390,7 +1390,7 @@ function build6C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-6c-1", col: 37, row: 13, svc: "bigquery", label: "6C Studio · C623", note: "6/F Tower C consists of one full Design Studio (C623)." },
-    npc: { name: "TUTOR C6", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "C座六樓 (6C) 全層係 C623 設計室！上一層就係 7/F 空中平台。" },
+    npc: { name: "TUTOR C6", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "C座六樓 (6C) 全層係 C623 設計室！上一層就係 7/F 空中平台。" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 43, tower: "C", code: "C623", title: "Design Studio C623 設計室", style: "studio", gcpIcon: "bigquery", studyZone: true, doors: [{ c1: 45, r1: 27, c2: 45, r2: 31 }] });
@@ -1412,7 +1412,7 @@ function build6D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-6d-1", col: 48, row: 24, svc: "gke", label: "6D Studio · D624–625", note: "6/F Tower D: D624–625 wide Fashion Studio." },
-    npc: { name: "TUTOR D6", sprite: "./assets/firered/characters/leader.png", col: 49, row: 30, dialogue: "D座六樓 (6D) 全層係 D624–625 大型工作室！上一層就係 7/F D724 圖書館。" },
+    npc: { name: "TUTOR D6", sprite: "./assets/overworld/characters/leader.png", col: 49, row: 30, dialogue: "D座六樓 (6D) 全層係 D624–625 大型工作室！上一層就係 7/F D724 圖書館。" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 45, r2: 37, tower: "D", code: "D624–625", title: "Fashion Studio 時裝設計室", style: "studio", gcpIcon: "gke", studyZone: true, doors: [{ c1: 33, r1: 18, c2: 37, r2: 18 }] });
@@ -1443,7 +1443,7 @@ function buildLW6() {
       { r1: 39, r2: 49, c2: 51, code: "LW663", title: "Applied Optics 應用光學", style: "workshop", gcpIcon: "nat", studyZone: true },
     ],
     landmark: { id: "lm-lw6-1", svc: "nat", label: "LW654–664 · 應用光學樓層", note: "All 11 real rooms on IVE 6/F: LW654–664." },
-    npc: { name: "OPTICS EXPERT", sprite: "./assets/firered/characters/hiker.png", dialogue: "李惠利六樓 (LW6) 齊晒全部 11 間光學實驗室同教室（LW654–664）！上一層係 LW6M 鐘錶閣樓。" },
+    npc: { name: "OPTICS EXPERT", sprite: "./assets/overworld/characters/hiker.png", dialogue: "李惠利六樓 (LW6) 齊晒全部 11 間光學實驗室同教室（LW654–664）！上一層係 LW6M 鐘錶閣樓。" },
   });
 }
 
@@ -1470,7 +1470,7 @@ function buildLW6M() {
       { r1: 44, r2: 49, c1: 40, c2: 46, code: "LW6M74a", title: "Head EMT 工程管理系主任", style: "office", gcpIcon: "firestore" },
     ],
     landmark: { id: "lm-lw6m-1", svc: "firestore", label: "LW6M65–75 · 鐘錶及工程管理", note: "All 10 real rooms on IVE 6M/F: LW6M65–67, LW6M69–75." },
-    npc: { name: "WATCHMASTER", sprite: "./assets/firered/characters/rival.png", dialogue: "李惠利 6M/F 齊晒全部 10 間鐘錶工場同 EMT 課室（LW6M65–75）！上一層就係 7/F 珠寶翼！" },
+    npc: { name: "WATCHMASTER", sprite: "./assets/overworld/characters/rival.png", dialogue: "李惠利 6M/F 齊晒全部 10 間鐘錶工場同 EMT 課室（LW6M65–75）！上一層就係 7/F 珠寶翼！" },
   });
 }
 
@@ -1605,7 +1605,7 @@ function buildCampus7F() {
       { id: "lm-lw779", col: 94, row: 33, svc: "firestore", label: "LW776–782 · 珠寶工場", note: "IVE LWL 7/F Jewellery Wing across the 7/F Link-Bridge." },
     ],
     npc: {
-      name: "MINER LEO", sprite: "./assets/firered/characters/rival.png", col: 49, row: 36,
+      name: "MINER LEO", sprite: "./assets/overworld/characters/rival.png", col: 49, row: 36,
       dialogue: "七樓空中平台 (7/F Tabletop) 跟足官方平面圖設有 A/B/C/D 四座獨立電梯及洗手間核心筒、中庭採光天井、D724 LRC 圖書館、東翼 C714a 及李惠利珠寶翼（LW776–782a）！",
     },
   };
@@ -1764,7 +1764,7 @@ function buildCampus8F() {
       },
     ],
     npc: {
-      name: "LEADER SORA", sprite: "./assets/firered/characters/leader.png", col: 55, row: 37,
+      name: "LEADER SORA", sprite: "./assets/overworld/characters/leader.png", col: 55, row: 37,
       dialogue: "八樓空中平台 (8/F Tabletop) 跟足官方 8/F 平面圖設有 A/B/C/D 四座獨立電梯及洗手間核心筒、採光天井、B817 伺服器房、C822 互動媒體工作室及東翼 C819e，過八樓天橋係寬敞 2×3 導修格及 HKIIT 總部（LW883–897）！",
     },
   };
@@ -1837,7 +1837,7 @@ function buildCampus9F() {
       { id: "lm-9f-depts", col: 53, row: 34, svc: "monitoring", label: "9/F Towers · A9F / B940 / C936 / D938", note: "9/F HKDI 4 Symmetric Rooftop Towers: Tower A Pavilion (A9F), LC (B940), PID (C936), FID (D938)." },
     ],
     npc: {
-      name: "SUMMIT SAGE", sprite: "./assets/firered/characters/nurse.png", col: 46, row: 35,
+      name: "SUMMIT SAGE", sprite: "./assets/overworld/characters/nurse.png", col: 46, row: 35,
       dialogue: "九樓天台 (9/F Roof) 四座天台大樓對稱排列：A9F、B940 語文中心、C936 產品室內設計系、D938 時裝設計系，過九樓天橋就係李惠利 LW998 網球場同 BBQ 燒烤場！",
     },
   };
@@ -1860,7 +1860,7 @@ function build10A() {
     spawn: { col: 25, row: 25 }, stop: { col: 24, row: 21 },
     lobbyLabelPos: { col: 25, row: 16 },
     landmark: { id: "lm-10a-1", col: 26, row: 23, svc: "compute", label: "10A Top Pavilion · A10F", note: "10/F Tower A standalone top pavilion (no horizontal crossing to 10B/10C/10D; descend to 9/F)." },
-    npc: { name: "TOWER A CURATOR", sprite: "./assets/firered/characters/scout.png", col: 25, row: 30, dialogue: "A座十樓 (10A) 係獨立頂層大樓 A10F！十樓四座大樓各自獨立唔相通，要搭升降機落返 9/F 天台先可以行去其他座。" },
+    npc: { name: "TOWER A CURATOR", sprite: "./assets/overworld/characters/scout.png", col: 25, row: 30, dialogue: "A座十樓 (10A) 係獨立頂層大樓 A10F！十樓四座大樓各自獨立唔相通，要搭升降機落返 9/F 天台先可以行去其他座。" },
     buildRooms: (g, rooms) => {
       fillRect(g, 28, 37, 52, 40, ":");
       addRoom(g, rooms, { c1: 28, r1: 11, c2: 52, r2: 37, tower: "A", code: "A10F", title: "Tower A Top Pavilion A座頂層", style: "studio", gcpIcon: "compute", studyZone: true, doors: [{ c1: 28, r1: 23, c2: 28, r2: 26 }, { c1: 38, r1: 37, c2: 42, r2: 37 }] });
@@ -1880,7 +1880,7 @@ function build10B() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-b1041", col: 48, row: 24, svc: "monitoring", label: "10B DFS · B1041 / B1041b / B1041c", note: "10/F Tower B standalone pavilion: B1041 Dept of Foundation Studies (DFS), B1041b Head DFS, B1041c Principal Lecturer." },
-    npc: { name: "DFS HEAD", sprite: "./assets/firered/characters/prof.png", col: 49, row: 30, dialogue: "B座十樓 (10B) 係獨立頂層大樓：B1041 設計基礎學系 (DFS)、B1041b 系主任室同 B1041c 首席講師室！" },
+    npc: { name: "DFS HEAD", sprite: "./assets/overworld/characters/prof.png", col: 49, row: 30, dialogue: "B座十樓 (10B) 係獨立頂層大樓：B1041 設計基礎學系 (DFS)、B1041b 系主任室同 B1041c 首席講師室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 34, 46, 37, ":");
       addRoom(g, rooms, { c1: 23, r1: 15, c2: 36, r2: 34, tower: "B", code: "B1041", title: "DFS 設計基礎學系", style: "office", gcpIcon: "monitoring", studyZone: true, doors: [{ c1: 28, r1: 34, c2: 31, r2: 34 }] });
@@ -1902,7 +1902,7 @@ function build10C() {
     spawn: { col: 37, row: 11 }, stop: { col: 34, row: 11 },
     lobbyLabelPos: { col: 37.5, row: 9.5 },
     landmark: { id: "lm-c1038", col: 37, row: 13, svc: "logging", label: "10C CDM · C1038 / a / b / c", note: "10/F Tower C standalone pavilion: C1038 CDM Office, C1038a Head CDM, C1038b Meeting Room, C1038c Principal Lecturer." },
-    npc: { name: "CDM DIRECTOR", sprite: "./assets/firered/characters/rival.png", col: 40, row: 11, dialogue: "C座十樓 (10C) 係獨立頂層大樓：C1038 傳意設計及數碼媒體系 (CDM)、C1038a 系主任、C1038b 會議室同 C1038c 首席講師室！" },
+    npc: { name: "CDM DIRECTOR", sprite: "./assets/overworld/characters/rival.png", col: 40, row: 11, dialogue: "C座十樓 (10C) 係獨立頂層大樓：C1038 傳意設計及數碼媒體系 (CDM)、C1038a 系主任、C1038b 會議室同 C1038c 首席講師室！" },
     buildRooms: (g, rooms) => {
       fillRect(g, 45, 15, 49, 43, ":");
       addRoom(g, rooms, { c1: 26, r1: 15, c2: 45, r2: 26, tower: "C", code: "C1038", title: "CDM 傳意及數碼媒體系", style: "office", gcpIcon: "logging", studyZone: true, doors: [{ c1: 45, r1: 20, c2: 45, r2: 22 }] });
@@ -1925,7 +1925,7 @@ function build10D() {
     spawn: { col: 49, row: 26 }, stop: { col: 49, row: 22 },
     lobbyLabelPos: { col: 49, row: 20 },
     landmark: { id: "lm-d1039", col: 48, row: 24, svc: "vertexai", label: "10D Conference · D1039 & D1039e–f", note: "10/F Tower D standalone pavilion: D1039 HKDI Conference Room & D1039e–f Meeting Room." },
-    npc: { name: "HKDI DEAN", sprite: "./assets/firered/characters/prof.png", col: 49, row: 30, dialogue: "D座十樓 (10D) 係獨立頂層大樓：D1039 HKDI 會議室同 D1039e–f 會議室！搭升降機落返 9/F 天台。" },
+    npc: { name: "HKDI DEAN", sprite: "./assets/overworld/characters/prof.png", col: 49, row: 30, dialogue: "D座十樓 (10D) 係獨立頂層大樓：D1039 HKDI 會議室同 D1039e–f 會議室！搭升降機落返 9/F 天台。" },
     buildRooms: (g, rooms) => {
       fillRect(g, 23, 15, 45, 17, ":");
       addRoom(g, rooms, { c1: 23, r1: 18, c2: 36, r2: 37, tower: "D", code: "D1039", title: "HKDI Conference Room 會議室", style: "auditorium", gcpIcon: "vertexai", studyZone: true, doors: [{ c1: 28, r1: 18, c2: 31, r2: 18 }] });
@@ -1980,18 +1980,18 @@ export const SCENES = {
 //   - Keeps each scene's primary `sc.npc` intact for full backwards compatibility
 // ===========================================================================
 const SPRITE = Object.freeze({
-  prof: "./assets/firered/characters/prof.png",
-  leader: "./assets/firered/characters/leader.png",
-  rival: "./assets/firered/characters/rival.png",
-  scout: "./assets/firered/characters/scout.png",
-  nurse: "./assets/firered/characters/nurse.png",
-  hiker: "./assets/firered/characters/hiker.png",
-  studentCyan: "./assets/firered/characters/student_cyan.png",
-  studentAmber: "./assets/firered/characters/student_amber.png",
-  studentRose: "./assets/firered/characters/student_rose.png",
-  studentEmerald: "./assets/firered/characters/student_emerald.png",
-  studentIndigo: "./assets/firered/characters/student_indigo.png",
-  studentCoral: "./assets/firered/characters/student_coral.png",
+  prof: "./assets/overworld/characters/prof.png",
+  leader: "./assets/overworld/characters/leader.png",
+  rival: "./assets/overworld/characters/rival.png",
+  scout: "./assets/overworld/characters/scout.png",
+  nurse: "./assets/overworld/characters/nurse.png",
+  hiker: "./assets/overworld/characters/hiker.png",
+  studentCyan: "./assets/overworld/characters/student_cyan.png",
+  studentAmber: "./assets/overworld/characters/student_amber.png",
+  studentRose: "./assets/overworld/characters/student_rose.png",
+  studentEmerald: "./assets/overworld/characters/student_emerald.png",
+  studentIndigo: "./assets/overworld/characters/student_indigo.png",
+  studentCoral: "./assets/overworld/characters/student_coral.png",
 });
 
 const CAMPUS_LIFE_DATA = {
@@ -2007,16 +2007,16 @@ const CAMPUS_LIFE_DATA = {
       { name: "IVE FRESHMAN", sprite: SPRITE.scout, col: 90, row: 37, dialogue: "前面就係 LW001–LW003 三間大演講廳！搭李惠利升降機直上 3/F LW332 雲端創新應用中心好方便㗎！" },
     ],
     itemPickups: [
-      { id: "cloudstarter-item-1", col: 9, row: 25, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Found near A001 Lecture Theatre seats!" },
+      { id: "cloudstarter-item-1", col: 9, row: 25, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Found near A001 Lecture Theatre seats!" },
       { id: "cloudstarter-item-2", col: 27, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "HDTV Studio (A005) broadcast tuning bonus!" },
-      { id: "cloudstarter-item-3", col: 66, row: 8, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Stage rigging stash inside B004 Multimedia Studio!" },
+      { id: "cloudstarter-item-3", col: 66, row: 8, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Stage rigging stash inside B004 Multimedia Studio!" },
       { id: "cloudstarter-item-4", col: 65, row: 28, kind: "coffee", amount: 30, label: "Pacific Coffee Espresso (+30 XP)", note: "Freshly brewed at B002 Pacific Coffee!" },
       { id: "cloudstarter-item-5", col: 28, row: 37, kind: "bonus_xp", amount: 20, label: "+20 Bonus XP", note: "Design Boulevard orientation checkpoint!" },
-      { id: "cloudstarter-item-6", col: 62, row: 37, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "East Design Boulevard Cloud Supply Capsule!" },
+      { id: "cloudstarter-item-6", col: 62, row: 37, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "East Design Boulevard Cloud Supply Capsule!" },
       { id: "cloudstarter-item-7", col: 10, row: 53, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Exhibition catalogue inside D001 HKDI Gallery!" },
-      { id: "cloudstarter-item-8", col: 54, row: 53, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Motion-capture marker pack in C001 SFX Studio!" },
+      { id: "cloudstarter-item-8", col: 54, row: 53, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Motion-capture marker pack in C001 SFX Studio!" },
       { id: "cloudstarter-item-9", col: 65, row: 69, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "C004 Multi-purpose Hall showcase reward!" },
-      { id: "cloudstarter-item-10", col: 90, row: 11, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Left on the front desk of LW001 Lecture Theatre 1!" },
+      { id: "cloudstarter-item-10", col: 90, row: 11, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Left on the front desk of LW001 Lecture Theatre 1!" },
       { id: "cloudstarter-item-11", col: 88, row: 47, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Campus Secretariat (LW004) welcome kit!" },
       { id: "cloudstarter-item-12", col: 103, row: 66, kind: "coffee", amount: 30, label: "Food+ Iced Milk Tea (+30 XP)", note: "HK-style milk tea boost inside LW007 Food+!" },
     ],
@@ -2034,15 +2034,15 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "route1-item-1", col: 12, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Student Union (A111c) event flyer bonus!" },
-      { id: "route1-item-2", col: 31, row: 23, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Developer toolkit inside A112 Apple Shop!" },
+      { id: "route1-item-2", col: 31, row: 23, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Developer toolkit inside A112 Apple Shop!" },
       { id: "route1-item-3", col: 54, row: 11, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found inside B114 Studio!" },
-      { id: "route1-item-4", col: 66, row: 11, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Hidden corner capsule in B113!" },
+      { id: "route1-item-4", col: 66, row: 11, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Hidden corner capsule in B113!" },
       { id: "route1-item-5", col: 54, row: 27, kind: "coffee", amount: 30, label: "Electrolyte Boost (+30 XP)", note: "Refreshment inside B115–116 Fitness Zone!" },
-      { id: "route1-item-6", col: 15, row: 51, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Craft supply box inside D113 Accessories Studio!" },
+      { id: "route1-item-6", col: 15, row: 51, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Craft supply box inside D113 Accessories Studio!" },
       { id: "route1-item-7", col: 25, row: 51, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quality testing log inside D112 QA Lab!" },
-      { id: "route1-item-8", col: 29, row: 71, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Poolside south deck beside D114 Swimming Pool!" },
+      { id: "route1-item-8", col: 29, row: 71, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Poolside south deck beside D114 Swimming Pool!" },
       { id: "route1-item-9", col: 64, row: 67, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Three-point corner stash in C112 Basketball Court!" },
-      { id: "route1-item-10", col: 77, row: 45, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Mid-span capsule on the 1/F Link-Bridge to LW113!" },
+      { id: "route1-item-10", col: 77, row: 45, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Mid-span capsule on the 1/F Link-Bridge to LW113!" },
       { id: "route1-item-11", col: 88, row: 18, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in IVE 1/F LW110!" },
       { id: "route1-item-12", col: 102, row: 25, kind: "coffee", amount: 30, label: "Campus Cold Brew (+30 XP)", note: "Picked up inside IVE LW112!" },
     ],
@@ -2060,16 +2060,16 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "floor_2f-item-1", col: 15, row: 5, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Breezy sketchbook find on 2/F North Promenade!" },
-      { id: "floor_2f-item-2", col: 55, row: 5, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "East end of 2/F North Rooftop Promenade!" },
+      { id: "floor_2f-item-2", col: 55, row: 5, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "East end of 2/F North Rooftop Promenade!" },
       { id: "floor_2f-item-3", col: 30, row: 16, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Acoustic patch kit inside A217!" },
-      { id: "floor_2f-item-4", col: 31, row: 25, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Compact stash inside A219!" },
+      { id: "floor_2f-item-4", col: 31, row: 25, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Compact stash inside A219!" },
       { id: "floor_2f-item-5", col: 19, row: 25, kind: "coffee", amount: 30, label: "Studio Pour-Over (+30 XP)", note: "Design sprint coffee inside A220!" },
-      { id: "floor_2f-item-6", col: 45, row: 18, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Prototype drawer inside B218!" },
+      { id: "floor_2f-item-6", col: 45, row: 18, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Prototype drawer inside B218!" },
       { id: "floor_2f-item-7", col: 82, row: 11, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in IVE LW216!" },
-      { id: "floor_2f-item-8", col: 101, row: 10, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Top-east corner inside LW216a!" },
+      { id: "floor_2f-item-8", col: 101, row: 10, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Top-east corner inside LW216a!" },
       { id: "floor_2f-item-9", col: 83, row: 25, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Lab note inside LW214!" },
       { id: "floor_2f-item-10", col: 102, row: 35, kind: "coffee", amount: 30, label: "Matcha Latte (+30 XP)", note: "Study break pick-me-up in LW220!" },
-      { id: "floor_2f-item-11", col: 82, row: 64, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "Hidden deep in south LW221 Workshop!" },
+      { id: "floor_2f-item-11", col: 82, row: 64, kind: "cloud_balls", amount: 3, label: "+3 Deploy Tokens", note: "Hidden deep in south LW221 Workshop!" },
     ],
   },
 
@@ -2084,17 +2084,17 @@ const CAMPUS_LIFE_DATA = {
       { name: "IVE 7F STUDENT", sprite: SPRITE.scout, col: 95, row: 52, dialogue: "LW782 Pro-Act 珠寶中心同 LW781 工場成日都有作品展，行完記得搭 IVE 電梯上 8/F HKIIT 總部！" },
     ],
     itemPickups: [
-      { id: "forest-item-1", col: 10, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "NW corner studio A702 cache!" },
+      { id: "forest-item-1", col: 10, row: 7, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "NW corner studio A702 cache!" },
       { id: "forest-item-2", col: 27, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found on a drafting table in A701!" },
-      { id: "forest-item-3", col: 58, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "North Wing B708 design supply!" },
+      { id: "forest-item-3", col: 58, row: 7, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "North Wing B708 design supply!" },
       { id: "forest-item-4", col: 9, row: 30, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West gallery A705 studio find!" },
       { id: "forest-item-5", col: 59, row: 28, kind: "coffee", amount: 30, label: "Tabletop Espresso (+30 XP)", note: "Studio B712 caffeine boost!" },
       { id: "forest-item-6", col: 18, row: 53, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quiet study desk in D721!" },
-      { id: "forest-item-7", col: 18, row: 69, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Reading alcove in D723 LRC!" },
+      { id: "forest-item-7", col: 18, row: 69, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Reading alcove in D723 LRC!" },
       { id: "forest-item-8", col: 44, row: 69, kind: "bonus_xp", amount: 35, label: "+35 Bonus XP", note: "Rare cloud architecture handbook in D724 LRC!" },
-      { id: "forest-item-9", col: 58, row: 57, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Tower C core studio C717 pickup!" },
+      { id: "forest-item-9", col: 58, row: 57, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Tower C core studio C717 pickup!" },
       { id: "forest-item-10", col: 64, row: 69, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Corner studio C714 bonus!" },
-      { id: "forest-item-11", col: 102, row: 18, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Polished gem capsule in LW779 Casting Lab!" },
+      { id: "forest-item-11", col: 102, row: 18, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Polished gem capsule in LW779 Casting Lab!" },
       { id: "forest-item-12", col: 102, row: 56, kind: "coffee", amount: 30, label: "Artisan Tea (+30 XP)", note: "Break time refresh in LW781!" },
     ],
   },
@@ -2111,17 +2111,17 @@ const CAMPUS_LIFE_DATA = {
       { name: "EAST WING STUDENT", sprite: SPRITE.hiker, col: 98, row: 19, dialogue: "LW891–LW895 呢條三格闊走廊好寬敞，行完課室記住去 LW897 搵老師傾下畢業專題！" },
     ],
     itemPickups: [
-      { id: "ridge-item-1", col: 8, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Found in A804 North Studio!" },
+      { id: "ridge-item-1", col: 8, row: 7, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Found in A804 North Studio!" },
       { id: "ridge-item-2", col: 35, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Sketch folder in A801!" },
-      { id: "ridge-item-3", col: 67, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "NE corner studio B812 supply!" },
+      { id: "ridge-item-3", col: 67, row: 7, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "NE corner studio B812 supply!" },
       { id: "ridge-item-4", col: 7, row: 46, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "West wing D823 studio find!" },
-      { id: "ridge-item-5", col: 42, row: 29, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "High-security cache in B817 Server Room!" },
+      { id: "ridge-item-5", col: 42, row: 29, kind: "cloud_balls", amount: 3, label: "+3 Deploy Tokens", note: "High-security cache in B817 Server Room!" },
       { id: "ridge-item-6", col: 48, row: 36, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Cooling sensor check in B818 FM200!" },
       { id: "ridge-item-7", col: 28, row: 59, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Archival design blueprint inside D829!" },
-      { id: "ridge-item-8", col: 41, row: 59, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Studio lighting kit in D833!" },
+      { id: "ridge-item-8", col: 41, row: 59, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Studio lighting kit in D833!" },
       { id: "ridge-item-9", col: 69, row: 55, kind: "coffee", amount: 30, label: "Staff Room Espresso (+30 XP)", note: "Fresh roast in C819e East Wing!" },
       { id: "ridge-item-10", col: 88, row: 8, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Drawing board find in LW889!" },
-      { id: "ridge-item-11", col: 83, row: 24, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Tutorial room LW885 study pack!" },
+      { id: "ridge-item-11", col: 83, row: 24, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Tutorial room LW885 study pack!" },
       { id: "ridge-item-12", col: 104, row: 22, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW893 whiteboard bonus!" },
       { id: "ridge-item-13", col: 87, row: 54, kind: "coffee", amount: 35, label: "HKIIT Tech Roast (+35 XP)", note: "Developer fuel inside LW897 HKIIT Staff!" },
     ],
@@ -2137,17 +2137,17 @@ const CAMPUS_LIFE_DATA = {
       { name: "LOUNGE HOST", sprite: SPRITE.prof, col: 100, row: 57, dialogue: "LW999 教職員休息室氣氛寧靜舒適，辛苦晒各位收集徽章嘅同學，飲杯茶再衝最後十樓啦！" },
     ],
     itemPickups: [
-      { id: "sanctuary-item-1", col: 15, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Roof Pavilion A9F lookout cache!" },
+      { id: "sanctuary-item-1", col: 15, row: 14, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Roof Pavilion A9F lookout cache!" },
       { id: "sanctuary-item-2", col: 60, row: 15, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Language Centre B940 study reward!" },
-      { id: "sanctuary-item-3", col: 20, row: 57, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Fashion & Image Design (D938 FID) atelier box!" },
+      { id: "sanctuary-item-3", col: 20, row: 57, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Fashion & Image Design (D938 FID) atelier box!" },
       { id: "sanctuary-item-4", col: 59, row: 60, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Product & Interior Design (C936 PID) model prize!" },
       { id: "sanctuary-item-5", col: 7, row: 35, kind: "coffee", amount: 30, label: "Sky Terrace Cold Brew (+30 XP)", note: "Breezy west terrace refreshment!" },
-      { id: "sanctuary-item-6", col: 41, row: 9, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "North rooftop promenade capsule!" },
+      { id: "sanctuary-item-6", col: 41, row: 9, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "North rooftop promenade capsule!" },
       { id: "sanctuary-item-7", col: 41, row: 66, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "South rooftop walkway find!" },
-      { id: "sanctuary-item-8", col: 90, row: 14, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "North baseline ace inside LW998 Tennis Court!" },
+      { id: "sanctuary-item-8", col: 90, row: 14, kind: "cloud_balls", amount: 3, label: "+3 Deploy Tokens", note: "North baseline ace inside LW998 Tennis Court!" },
       { id: "sanctuary-item-9", col: 103, row: 17, kind: "coffee", amount: 35, label: "BBQ Honey Wings (+35 XP)", note: "Fresh off the grill in 9/F BBQ Area!" },
       { id: "sanctuary-item-10", col: 85, row: 56, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Quiet IVE 9/F south terrace corner!" },
-      { id: "sanctuary-item-11", col: 103, row: 61, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Staff Common Room (LW999) gift!" },
+      { id: "sanctuary-item-11", col: 103, row: 61, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Staff Common Room (LW999) gift!" },
     ],
   },
 
@@ -2158,9 +2158,9 @@ const CAMPUS_LIFE_DATA = {
       { name: "LANG TUTOR", sprite: SPRITE.nurse, col: 31, row: 41, dialogue: "LW334 語文中心幫同學提升技術演講同英文溝通技巧，上國際雲端比賽一樣無難度！" },
     ],
     itemPickups: [
-      { id: "harbor-item-1", col: 31, row: 7, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Computer Lab LW326 workstation stash!" },
+      { id: "harbor-item-1", col: 31, row: 7, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Computer Lab LW326 workstation stash!" },
       { id: "harbor-item-2", col: 45, row: 13, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Lab notes inside LW330!" },
-      { id: "harbor-item-3", col: 43, row: 25, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "WorldSkills Cloud Innovation Lab (LW332) bonus!" },
+      { id: "harbor-item-3", col: 43, row: 25, kind: "cloud_balls", amount: 3, label: "+3 Deploy Tokens", note: "WorldSkills Cloud Innovation Lab (LW332) bonus!" },
       { id: "harbor-item-4", col: 31, row: 31, kind: "coffee", amount: 30, label: "Dev Espresso (+30 XP)", note: "Late-night coding fuel in LW322!" },
     ],
   },
@@ -2172,7 +2172,7 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "lw4-item-1", col: 31, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Calibration kit in LW437!" },
-      { id: "lw4-item-2", col: 45, row: 26, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Creative brief in LW440!" },
+      { id: "lw4-item-2", col: 45, row: 26, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Creative brief in LW440!" },
       { id: "lw4-item-3", col: 31, row: 42, kind: "coffee", amount: 30, label: "BA Office Coffee (+30 XP)", note: "Found in LW442 BA Dept!" },
       { id: "lw4-item-4", col: 45, row: 41, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "LW441 Dept Office resource pack!" },
     ],
@@ -2184,9 +2184,9 @@ const CAMPUS_LIFE_DATA = {
       { name: "PRINT ARTIST", sprite: SPRITE.rival, col: 45, row: 44, dialogue: "LW552 印刷工作室可以印製海報、絲印同包裝樣板，設計系同工程系同學都好鍾意用！" },
     ],
     itemPickups: [
-      { id: "lw5-item-1", col: 31, row: 20, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Machined token in LW544!" },
+      { id: "lw5-item-1", col: 31, row: 20, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Machined token in LW544!" },
       { id: "lw5-item-2", col: 45, row: 7, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in LW547 Classroom!" },
-      { id: "lw5-item-3", col: 45, row: 27, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Study pack in LW551!" },
+      { id: "lw5-item-3", col: 45, row: 27, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Study pack in LW551!" },
       { id: "lw5-item-4", col: 31, row: 42, kind: "coffee", amount: 30, label: "Language Lounge Tea (+30 XP)", note: "Warm tea in LW553!" },
     ],
   },
@@ -2198,7 +2198,7 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "lw6-item-1", col: 31, row: 14, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Optical prism found in LW656!" },
-      { id: "lw6-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "CAD/CAM supply in LW654!" },
+      { id: "lw6-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "CAD/CAM supply in LW654!" },
       { id: "lw6-item-3", col: 45, row: 18, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW660 bonus!" },
       { id: "lw6-item-4", col: 46, row: 42, kind: "coffee", amount: 30, label: "Optics Lab Coffee (+30 XP)", note: "Refill inside LW663!" },
     ],
@@ -2211,7 +2211,7 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "lw6m-item-1", col: 31, row: 9, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Found in LW6M67!" },
-      { id: "lw6m-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 3, label: "+3 CloudBalls", note: "Precision gear case in LW6M65 Watch PDC!" },
+      { id: "lw6m-item-2", col: 31, row: 29, kind: "cloud_balls", amount: 3, label: "+3 Deploy Tokens", note: "Precision gear case in LW6M65 Watch PDC!" },
       { id: "lw6m-item-3", col: 45, row: 13, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Classroom LW6M70 study bonus!" },
       { id: "lw6m-item-4", col: 31, row: 42, kind: "coffee", amount: 30, label: "Watchmaker Espresso (+30 XP)", note: "Steady hands fuel in LW6M75!" },
     ],
@@ -2223,7 +2223,7 @@ const CAMPUS_LIFE_DATA = {
       { name: "RECORDS OFFICER", sprite: SPRITE.nurse, col: 38, row: 17, dialogue: "BM08 學生檔案室同 BM07 策劃辦公室都設喺 B 座閣樓，旁邊望過去係綜藝館挑空上層。" },
     ],
     itemPickups: [
-      { id: "floor_mf_b-item-1", col: 50, row: 14, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Editing bay stash in BM06!" },
+      { id: "floor_mf_b-item-1", col: 50, row: 14, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Editing bay stash in BM06!" },
       { id: "floor_mf_b-item-2", col: 37, row: 29, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Meeting notes in BM09!" },
       { id: "floor_mf_b-item-3", col: 44, row: 29, kind: "coffee", amount: 30, label: "Mezzanine Roast (+30 XP)", note: "Coffee mug in BM07 Planning Office!" },
     ],
@@ -2235,7 +2235,7 @@ const CAMPUS_LIFE_DATA = {
       { name: "STARTUP FOUNDER", sprite: SPRITE.rival, col: 30, row: 35, dialogue: "由 C 座或者 D 座電梯都可以直接落到嚟南翼閣樓！記得攞埋 DM11 入面嘅創業補給膠囊！" },
     ],
     itemPickups: [
-      { id: "floor_mf_cd-item-1", col: 31, row: 28, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Startup pitch deck bonus in DM11!" },
+      { id: "floor_mf_cd-item-1", col: 31, row: 28, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Startup pitch deck bonus in DM11!" },
       { id: "floor_mf_cd-item-2", col: 44, row: 36, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Enterprise innovation prize in DM11!" },
       { id: "floor_mf_cd-item-3", col: 25, row: 20, kind: "coffee", amount: 30, label: "Founder Flat White (+30 XP)", note: "Lobby espresso bar in M/F C/D!" },
     ],
@@ -2248,7 +2248,7 @@ const CAMPUS_LIFE_DATA = {
     ],
     itemPickups: [
       { id: "floor_mf_ive-item-1", col: 45, row: 10, kind: "bonus_xp", amount: 25, label: "+25 Bonus XP", note: "Conference folder in LWM08!" },
-      { id: "floor_mf_ive-item-2", col: 31, row: 32, kind: "cloud_balls", amount: 2, label: "+2 CloudBalls", note: "Foundation Design kit in LWM09k!" },
+      { id: "floor_mf_ive-item-2", col: 31, row: 32, kind: "cloud_balls", amount: 2, label: "+2 Deploy Tokens", note: "Foundation Design kit in LWM09k!" },
       { id: "floor_mf_ive-item-3", col: 31, row: 41, kind: "coffee", amount: 30, label: "Secretariat Tea (+30 XP)", note: "Hospitality boost in LWM09!" },
       { id: "floor_mf_ive-item-4", col: 43, row: 44, kind: "bonus_xp", amount: 30, label: "+30 Bonus XP", note: "Principal's commendation in LWM09b!" },
     ],

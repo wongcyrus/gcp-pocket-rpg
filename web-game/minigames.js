@@ -1,4 +1,4 @@
-// GCP Pocket Monster RPG — 11 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
+// HKIIT Cloud Guardians — 11 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
 // Standalone ES module: Hub Modal with Category Filters + 11 interactive games + localStorage high scores
 
 const STORAGE_KEY = "gcp_rpg_minigames_v1";
@@ -545,9 +545,9 @@ export function createMiniGamesManager({
     if (!playView) return;
     const rankColor = (RANK_REWARDS[rank] || RANK_REWARDS.C).color;
     const rewardNote = isFirstClear
-      ? `🎉 First Clear Reward: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} CloudBall${cloudBalls > 1 ? "s" : ""}` : ""}!`
+      ? `🎉 First Clear Reward: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
       : isNewBest
-        ? `🏆 New High Score Bonus: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} CloudBall${cloudBalls > 1 ? "s" : ""}` : ""}!`
+        ? `🏆 New High Score Bonus: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
         : `⚡ Practice Run Complete: +${xp} Bonus XP!`;
 
     playView.innerHTML = `
@@ -595,7 +595,7 @@ export function createMiniGamesManager({
     if (!els.modal || !els.hubView || !els.playView || !els.grid) return;
 
     els.title.textContent = "🕹️ HKDI & IVE (Lee Wai Lee) Cloud Arcade";
-    els.subtitle.textContent = `${MINIGAMES_CATALOG.length} Playable GCP & Campus Mini-Games · Earn Bonus XP & CloudBalls!`;
+    els.subtitle.textContent = `${MINIGAMES_CATALOG.length} Playable GCP & Campus Mini-Games · Earn Bonus XP & Deploy Tokens!`;
     els.backBtn?.classList.add("hidden");
     els.hubView.classList.remove("hidden");
     els.playView.classList.add("hidden");

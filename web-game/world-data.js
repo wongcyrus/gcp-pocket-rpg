@@ -1,4 +1,4 @@
-// Auto-generated from chriscourses/pokemon-style-game (70x40 @ 48px)
+// Campus overworld map data for HKIIT Cloud Guardians (70x40 @ 48px)
 export const WORLD_COLS = 70;
 export const WORLD_ROWS = 40;
 export const TILE_SIZE = 48;

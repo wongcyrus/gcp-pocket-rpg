@@ -1,4 +1,4 @@
-// Rich retro-modern Web Audio synthesizer for GCP Pocket Monster RPG
+// Rich retro-modern Web Audio synthesizer for HKIIT Cloud Guardians
 // Zero external audio files, CSP-safe, compressor-protected, with BGM ducking and elemental move SFX.
 
 export function createSoundEngine({
@@ -468,7 +468,7 @@ export function createSoundEngine({
 
         case "shake":
         case "throw": {
-          // Rising CloudBall arc whoosh -> latch click -> suspense wobble ticks
+          // Rising Deploy Token pulse whoosh -> sync latch click -> suspense lock ticks
           noise(0.16, { delay: 0, vol: 0.14, filterType: "bandpass", freq: 500, endFreq: 2600, q: 1.8 });
           voice(320, 0.15, { delay: 0, wave: "sine", endFreq: 780, vol: 0.14 });
           voice(1180, 0.055, { delay: 0.17, wave: "triangle", endFreq: 680, vol: 0.2 });
@@ -489,7 +489,7 @@ export function createSoundEngine({
 
         case "gotcha": {
           duckBgm(1.4, 0.05);
-          // Sparkle catch latch -> jubilant harmonized FireRed catch fanfare
+          // Sparkle certification latch -> jubilant harmonized catch fanfare
           voice(1568, 0.07, { delay: 0, wave: "sine", vol: 0.18 });
           voice(2093, 0.12, { delay: 0.05, wave: "triangle", vol: 0.2 });
           const notes = [

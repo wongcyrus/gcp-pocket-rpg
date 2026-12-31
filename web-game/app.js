@@ -7,7 +7,7 @@ import {
   buildFallbackBattleCallout,
   buildOfflineGcpCoachReply,
 } from "./gcp-catalog.js";
-import { getPokemonName } from "./pokemon-names.js";
+import { getPokemonName } from "./guardian-names.js";
 import {
   BUDDY_FIGHTERS,
   getBuddyById,
@@ -59,7 +59,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   const DEFAULT_GAME_ID = "game01";
   const API_BASE = String(window.POCKET_RPG_API_BASE || "").trim().replace(/\/+$/, "");
 
-  // Exact FireRed/Obsidian 32x32 tileset coordinates from blackscythe123/FireRed-RPG
+  // Campus overworld 32x32 tileset coordinates
   const TILE_SRC_OUT = {
     ".": { s: "outdoor", x: 0, y: 0, w: 32, h: 32 },
     ":": { s: "outdoor", x: 32, y: 96, w: 32, h: 32 },
@@ -513,7 +513,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     showDialogue(
       "👑 KONAMI CLOUD CROWN!",
       firstTime
-        ? "Secret code accepted! +3 CloudBalls & +50 Bonus XP — enjoy your golden Cloud Architect Crown!"
+        ? "Secret code accepted! +3 DeployTokens & +50 Bonus XP — enjoy your golden Cloud Architect Crown!"
         : state.konamiCrown
           ? "👑 Golden Cloud Architect Crown equipped!"
           : "Crown tucked away — enter the Konami Code anytime to wear it again!",
@@ -734,7 +734,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const conceptIcon = concept && concept.svc ? `./assets/gcp-icons/${concept.svc}.svg` : "./assets/gcp-icons/gcp-cloud.svg";
     const rewardSummary =
       item.kind === "cloud_balls"
-        ? `+${amt} CloudBalls`
+        ? `+${amt} DeployTokens`
         : item.kind === "coffee"
           ? `+${amt} Espresso Bonus XP`
           : `+${amt} Bonus XP`;
@@ -784,7 +784,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (domEl) domEl.textContent = `${quiz.domain || "GCP Architecture"} · Kiosk Quiz`;
     if (titleEl) titleEl.textContent = quiz.title || "GCP Scenario Micro-Quiz";
     if (qEl) qEl.textContent = quiz.question || "";
-    if (rewardBadge) rewardBadge.textContent = `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} CloudBall`;
+    if (rewardBadge) rewardBadge.textContent = `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} Deploy Token`;
     if (solvedPill) solvedPill.classList.toggle("hidden", !alreadySolved);
     if (expEl) {
       expEl.textContent = alreadySolved ? `✓ Solved! ${quiz.explanation}` : "";
@@ -828,7 +828,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             if (solvedPill) solvedPill.classList.remove("hidden");
             if (expEl) {
               expEl.textContent = firstTime
-                ? `🎉 Correct! +${quiz.xpReward || 15} Bonus XP & +${quiz.ballReward || 1} CloudBall! ${quiz.explanation}`
+                ? `🎉 Correct! +${quiz.xpReward || 15} Bonus XP & +${quiz.ballReward || 1} Deploy Token! ${quiz.explanation}`
                 : `✓ Correct! ${quiz.explanation}`;
               expEl.classList.remove("hidden");
             }
@@ -1398,7 +1398,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const bonusTag = isFirstClear ? "First Clear!" : isNewBest ? "New High Score!" : "Practice Run";
       showDialogue(
         "🕹️ CLOUD ARCADE",
-        `${title} — Rank ${rank} (${score} pts, ${bonusTag})! Earned +${xp} Bonus XP${cloudBalls > 0 ? ` & +${cloudBalls} CloudBall${cloudBalls > 1 ? "s" : ""}` : ""}!`,
+        `${title} — Rank ${rank} (${score} pts, ${bonusTag})! Earned +${xp} Bonus XP${cloudBalls > 0 ? ` & +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`,
         "./assets/gcp-icons/gcp-cloud.svg"
       );
     },
@@ -1461,31 +1461,31 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
     updateHud();
     playSfx("spin");
-    showDialogue(stop.name, `Spun ${stop.name}! Received +3 CloudBalls and +10 Bonus XP!`);
+    showDialogue(stop.name, `Spun ${stop.name}! Received +3 DeployTokens and +10 Bonus XP!`);
   }
 
   let minimapTerrainCanvas = null;
 
   function buildOverworldMap() {
     [
-      "./assets/firered/outdoor.png",
-      "./assets/firered/flowers.png",
-      "./assets/firered/house.png",
-      "./assets/firered/center.png",
-      "./assets/firered/mart.png",
-      "./assets/firered/characters/player.png",
-      "./assets/firered/characters/prof.png",
-      "./assets/firered/characters/leader.png",
-      "./assets/firered/characters/rival.png",
-      "./assets/firered/characters/scout.png",
-      "./assets/firered/characters/nurse.png",
-      "./assets/firered/characters/hiker.png",
-      "./assets/firered/characters/student_cyan.png",
-      "./assets/firered/characters/student_amber.png",
-      "./assets/firered/characters/student_rose.png",
-      "./assets/firered/characters/student_emerald.png",
-      "./assets/firered/characters/student_indigo.png",
-      "./assets/firered/characters/student_coral.png",
+      "./assets/overworld/outdoor.png",
+      "./assets/overworld/flowers.png",
+      "./assets/overworld/house.png",
+      "./assets/overworld/center.png",
+      "./assets/overworld/mart.png",
+      "./assets/overworld/characters/player.png",
+      "./assets/overworld/characters/prof.png",
+      "./assets/overworld/characters/leader.png",
+      "./assets/overworld/characters/rival.png",
+      "./assets/overworld/characters/scout.png",
+      "./assets/overworld/characters/nurse.png",
+      "./assets/overworld/characters/hiker.png",
+      "./assets/overworld/characters/student_cyan.png",
+      "./assets/overworld/characters/student_amber.png",
+      "./assets/overworld/characters/student_rose.png",
+      "./assets/overworld/characters/student_emerald.png",
+      "./assets/overworld/characters/student_indigo.png",
+      "./assets/overworld/characters/student_coral.png",
       "./assets/props/arcade_cabinet.png",
       "./assets/gcp-icons/gcp-cloud.svg",
       "./assets/gcp-icons/gemma.svg",
@@ -3151,7 +3151,7 @@ terraform init && terraform apply -auto-approve`;
         subEl.textContent = `Quest: ${state.activeMon.name} · ${etaIcon} Setup ~${formatEtaSeconds(setupSec)} · Clean ~${formatEtaSeconds(cleanupSec)} — pick a partner to battle, or click Run / Skip.`;
       } else {
         subEl.textContent =
-          "Each Pokémon brings its canon FireRed move and battle animation. Catch more CloudMon to unlock evolved & legendary fighters!";
+          "Each Cloud Guardian brings its signature cloud move and battle animation. Certify more CloudMon to unlock evolved & legendary fighters!";
       }
     }
     if (skipBtn) {
@@ -3448,7 +3448,7 @@ terraform init && terraform apply -auto-approve`;
     updateBattleXpUi();
     setBattleStatus(
       "idle",
-      `Quest: ${mon.name} — Complete the GCP task on the right, then throw a CloudBall to catch ${getMonDisplayName(mon)}!`
+      `Quest: ${mon.name} — Complete the GCP task on the right, then activate a Deploy Token to catch ${getMonDisplayName(mon)}!`
     );
 
     const btnThrow = document.getElementById("btn-throw-ball");
@@ -4294,13 +4294,13 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
-  async function handleThrowCloudBall() {
+  async function handleThrowDeployToken() {
     if (!state.activeSession || state.activeSession.status !== "ready") {
       setBattleStatus("error", "⏳ Lab setup is still in progress. Wait until status is READY before throwing!");
       return;
     }
     if (state.cloudBalls <= 0) {
-      setBattleStatus("error", "Out of CloudBalls! Spin a blue CloudStop on the map to get +3 CloudBalls.");
+      setBattleStatus("error", "Out of DeployTokens! Spin a blue CloudStop on the map to get +3 DeployTokens.");
       return;
     }
     state.cloudBalls -= 1;
@@ -4348,7 +4348,7 @@ terraform init && terraform apply -auto-approve`;
         if (res.caught) {
           onCloudMonCaught(res.mark);
         } else {
-          onCloudBallDeflected("escaped");
+          onDeployTokenDeflected("escaped");
         }
         await refreshDexAndMarks();
       }
@@ -4432,10 +4432,10 @@ terraform init && terraform apply -auto-approve`;
         Boolean(sess.failure_detail) ||
         (sess.last_phase === "check" && sess.last_passed === false);
       if (isCheckDeflection) {
-        onCloudBallDeflected("check", sess, { silent: fromResume });
+        onDeployTokenDeflected("check", sess, { silent: fromResume });
         btnThrow.disabled = state.combat.buddyHp <= 0;
       } else {
-        setBattleStatus("success", `READY — Solve in GCP Console & Throw CloudBall! (Session ${sess.session_id})`);
+        setBattleStatus("success", `READY — Solve in GCP Console & Activate Deploy Token! (Session ${sess.session_id})`);
         if (!fromResume) {
           playSfx("ready");
           triggerGemmaBattleCallout("success", "setup_ready", sess);
@@ -4483,7 +4483,7 @@ terraform init && terraform apply -auto-approve`;
       stopSessionStatusPolling();
       btnThrow.disabled = true;
       ballAnim.classList.add("hidden");
-      onCloudBallDeflected(st, sess, { silent: fromResume });
+      onDeployTokenDeflected(st, sess, { silent: fromResume });
     } else if (st === "skipped") {
       stopSessionStatusPolling();
       btnThrow.disabled = true;
@@ -4632,7 +4632,7 @@ terraform init && terraform apply -auto-approve`;
     showDialogue("MISSION SKIPPED", `Skipped ${taskName}.${cdNote}`);
   }
 
-  function onCloudBallDeflected(statusLabel, sess = state.activeSession, { silent = false } = {}) {
+  function onDeployTokenDeflected(statusLabel, sess = state.activeSession, { silent = false } = {}) {
     if (sess && typeof sess.trials_used === "number") {
       syncCombatFromSession(sess);
     } else {
@@ -5299,14 +5299,14 @@ terraform init && terraform apply -auto-approve`;
       return `Hold Shift to sprint at 2× speed with Running Shoes, or press R (or click ⚡ Run in the top bar) to toggle Auto-Run across our 112×78 campus!`;
     }
     if (q.includes("item") || q.includes("capsule") || q.includes("pickup") || q.includes("sparkle")) {
-      return `Watch for golden sparkles on the minimap — those glowing Cloud Supply Capsules unlock GCP Concept Flashcards plus CloudBalls & Bonus XP!`;
+      return `Watch for golden sparkles on the minimap — those glowing Cloud Supply Capsules unlock GCP Concept Flashcards plus DeployTokens & Bonus XP!`;
     }
     if (q.includes("pool") || q.includes("swim") || q.includes("basketball") || q.includes("tennis") || q.includes("bbq") || q.includes("sport") || q.includes("gym")) {
       return `Check out D114 Swimming Pool, C112 Basketball Court, and B115–116 Fitness Centre on 1/F, or ride up to 9/F for the LW998 Tennis Court and Rooftop BBQ area!`;
     }
     if (q.includes("quiz") || q.includes("kiosk")) {
       const dom = scene && FLOOR_GCP_DOMAINS[scene.id];
-      return `Click or bump into any glowing ? GCP Console Kiosk on ${sceneName} to test your ${dom ? dom.domain : "Google Cloud"} knowledge for +15 Bonus XP & +1 CloudBall!`;
+      return `Click or bump into any glowing ? GCP Console Kiosk on ${sceneName} to test your ${dom ? dom.domain : "Google Cloud"} knowledge for +15 Bonus XP & +1 Deploy Token!`;
     }
     if (q.includes("gate") || q.includes("route") || q.includes("where") || q.includes("go") || q.includes("room") || q.includes("邊度") || q.includes("點去")) {
       const gateList = (scene && scene.gates ? scene.gates.slice(0, 5).map((g) => g.label).join(", ") : "") || "the floor lifts and bridges";
@@ -5316,7 +5316,7 @@ terraform init && terraform apply -auto-approve`;
       return `First connect your GCP Project in the top bar, then open an encounter, click "1. Prepare GCP Lab", and wait until status turns READY.`;
     }
     if (q.includes("cloudball") || q.includes("catch") || q.includes("throw") || q.includes("ball")) {
-      return `Spin blue CloudStops for +3 CloudBalls or collect glowing Cloud Supply Capsules on the floor! Once your lab is READY and fixed, click "3. Throw CloudBall!".`;
+      return `Spin blue CloudStops for +3 DeployTokens or collect glowing Cloud Supply Capsules on the floor! Once your lab is READY and fixed, click "3. Activate Deploy Token!".`;
     }
     if (q.includes("armor") || q.includes("waf") || q.includes("ddos") || q.includes("ingress") || q.includes("cdn") || q.includes("dns")) {
       return `Cloud Armor sits on your External Application Load Balancer to block L3–L7 DDoS & OWASP attacks at Google's edge, while Cloud CDN caches static responses right beside users.`;
@@ -5350,7 +5350,7 @@ terraform init && terraform apply -auto-approve`;
 
     const byRole = {
       "PROF. CLOUD": `You're in ${sceneName}. Connect your GCP project, battle roaming CloudMon across HKDI & IVE (LWL), and earn all 6 Campus Badges!`,
-      "RANGER MEI": `1–2/F Studios (一至二樓) is full of Pub/Sub & Compute CloudMon. Spin the CloudStop near A111 SAO for extra CloudBalls!`,
+      "RANGER MEI": `1–2/F Studios (一至二樓) is full of Pub/Sub & Compute CloudMon. Spin the CloudStop near A111 SAO for extra DeployTokens!`,
       "ENGINEER KAI": `3–4/F Labs (三至四樓) links Tower A/B/C/D with IVE HKIIT Labs (LW322–333). Check the Nearby Radar for closest CloudMon!`,
       "MINER LEO": `5–7/F LRC (五至七樓空中平台) hides BigQuery, Firestore, and IAM CloudMon around D724 LRC & LW663 Optics!`,
       "LEADER SORA": `At 8/F Server & HKIIT (B817 中央伺服器房 · LW896 HKIIT), Cloud Run & Secret Manager CloudMon await!`,
@@ -6776,7 +6776,7 @@ terraform init && terraform apply -auto-approve`;
     "mtr_exit_a2", "hkdi_sculpture", "optical_display", "jewellery_bench",
     "photo_studio", "corridor_bench", "plaza_tree", "ceramic_kiln",
     "lw332_blue_pod", "lw332_banner", "lw332_cloud_logo",
-    "basketball_hoop", "pool_props", "tennis_net",
+    "court_hoop", "pool_props", "tennis_net",
     "b004_stage_console", "c822_videowall",
     "tower_letter_a", "tower_letter_b", "tower_letter_c", "tower_letter_d",
     "hkdi_black_monolith", "hkdi_footbridge_arch", "hkdi_digital_wall",
@@ -8346,7 +8346,7 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
-    // 6. Player (4x4 FireRed RMXP sprite sheet + optional Konami Cloud Architect Crown & aura!)
+    // 6. Player (4x4 character sprite sheet + optional Konami Cloud Architect Crown & aura!)
     if (state.konamiCrown) {
       const pcx = state.player.x + TILE_SIZE / 2;
       const pcy = state.player.y + TILE_SIZE - 6;
@@ -8365,7 +8365,7 @@ terraform init && terraform apply -auto-approve`;
     drawCharacter(
       state.player.x,
       state.player.y,
-      "./assets/firered/characters/player.png",
+      "./assets/overworld/characters/player.png",
       state.player.dir,
       state.player.moving ? state.player.stepFrame : 0,
       "YOU"
@@ -8746,7 +8746,7 @@ terraform init && terraform apply -auto-approve`;
     ctx.ellipse(cx, y + TILE_SIZE - 5, 14, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const charImg = getImg(spritePath || "./assets/firered/characters/player.png");
+    const charImg = getImg(spritePath || "./assets/overworld/characters/player.png");
     if (charImg) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -9425,12 +9425,12 @@ terraform init && terraform apply -auto-approve`;
     });
     document.getElementById("btn-mode-guide").addEventListener("click", unlockDetailedGuide);
     document.getElementById("btn-start-setup").addEventListener("click", handleStartSetup);
-    document.getElementById("btn-throw-ball").addEventListener("click", handleThrowCloudBall);
+    document.getElementById("btn-throw-ball").addEventListener("click", handleThrowDeployToken);
     document.getElementById("btn-skip-mission").addEventListener("click", handleSkipMission);
     const btnSwitchBuddy = document.getElementById("btn-switch-buddy");
     if (btnSwitchBuddy) btnSwitchBuddy.addEventListener("click", openBuddyPicker);
 
-    // Lightweight forensic behavior telemetry (sent only on Throw CloudBall; zero extra Firestore writes)
+    // Lightweight forensic behavior telemetry (sent only on Activate Deploy Token; zero extra Firestore writes)
     const briefContentEl = document.getElementById("brief-content");
     if (briefContentEl) {
       briefContentEl.addEventListener("copy", () => {
@@ -9553,12 +9553,12 @@ terraform init && terraform apply -auto-approve`;
     {
       art: "🐾🔵",
       heading: "Prof. Cloud Entrusts You with CloudPup!",
-      text: "Battle corrupted CloudMon using CloudPup's 4 moves to weaken them below 25% HP, and spin blue CloudStops along the routes for extra CloudBalls!",
+      text: "Battle corrupted CloudMon using CloudPup's 4 moves to weaken them below 25% HP, and spin blue CloudStops along the routes for extra DeployTokens!",
     },
     {
       art: "🏅🚀",
       heading: "Solve Real GCP Missions & Earn 6 Badges!",
-      text: "Once weakened, prepare the GCP habitat, fix or build the real resource in Google Cloud Console, and Throw CloudBall to purify each CloudMon and claim all 6 Region Gym Badges!",
+      text: "Once weakened, prepare the GCP habitat, fix or build the real resource in Google Cloud Console, and Activate Deploy Token to purify each CloudMon and claim all 6 Region Gym Badges!",
     },
   ];
 
@@ -9779,7 +9779,7 @@ terraform init && terraform apply -auto-approve`;
         }
       });
     }
-    setLoadingStatus("Connecting to GCP Pocket RPG...");
+    setLoadingStatus("Connecting to HKIIT Cloud Guardians...");
     // Kick off on-device Gemma 4 E2B background warm-up unconditionally (never skipped on fresh sign-in!)
     setTimeout(() => {
       localAi.startBackgroundLoad().catch(() => {});

@@ -1,6 +1,6 @@
 # Running Cost & Capacity Guide — 100-Student Classroom Model
 
-This document provides an auditable Google Cloud running cost estimate for operating **GCP Pocket Monster RPG** for a **100-student university or bootcamp cohort** over one month, based on the live Terraform architecture in [`terraform/main.tf`](../terraform/main.tf) (`us-central1` Tier 1 compute + `nam5` Firestore Native).
+This document provides an auditable Google Cloud running cost estimate for operating **HKIIT Cloud Guardians** for a **100-student university or bootcamp cohort** over one month, based on the live Terraform architecture in [`terraform/main.tf`](../terraform/main.tf) (`us-central1` Tier 1 compute + `nam5` Firestore Native).
 
 ---
 
@@ -24,7 +24,7 @@ This document provides an auditable Google Cloud running cost estimate for opera
 
 - **Active Cohort:** `100` monthly active students (Identity Platform email/password).
 - **Lab Volume:** `20` lab sessions per student per month (~5 labs/week) = **`2,000` total lab runs / month** (`~67` runs/day average; **`~200` runs/day** on peak class or exam days).
-- **Trials per Lab:** Average `2` `Throw CloudBall!` checks per lab (`setup` + `ready` + `2 × check` + `cleanup` = `5` `grader-worker` HTTP phase calls).
+- **Trials per Lab:** Average `2` `Activate Deploy Token!` checks per lab (`setup` + `ready` + `2 × check` + `cleanup` = `5` `grader-worker` HTTP phase calls).
 - **Active `grader-worker` Compute per Lab (`2 vCPU / 2 GiB`):**
   - `setup` (unpack GCS task + `terraform apply`): `~60s`
   - `ready` (readiness verification): `~15s`
@@ -96,7 +96,7 @@ Because Cloud Run uses request-based billing with `min_instance_count = 0`, rais
 
 ## 5. Student Sandbox Projects (Education Grants & Event Credits)
 
-**Intended Deployment Scope:** GCP Pocket Monster RPG is designed specifically for **isolated, throwaway student sandbox projects** provisioned via:
+**Intended Deployment Scope:** HKIIT Cloud Guardians is designed specifically for **isolated, throwaway student sandbox projects** provisioned via:
 - **Google Cloud Education Grants (Faculty / Teaching Credits):** Eligible university/college instructors receive teaching credits (typically up to `$50` per student and `$100` for faculty, requiring no student credit card) that students redeem into individual course sandbox projects.
 - **Community Event & Workshop Credits:** Temporary promotional credits distributed at **GDG DevFests**, **Cloud Study Jams**, **Buildathons**, and **student hackathons**.
 

@@ -1,6 +1,6 @@
 # Task Pack Static Manifest Contract (`game_manifest.json`)
 
-To keep **GCP Pocket Monster RPG** (`gcp-pocket-rpg`) completely decoupled from any specific curriculum or task pack (`gcp-game-rule-sample`, `gcp-game-rule-private`, etc.), the game engine contains **zero hardcoded task IDs**.
+To keep **HKIIT Cloud Guardians** (`hkiit-cloud-guardians`) completely decoupled from any specific curriculum or task pack (`gcp-game-rule-sample`, `gcp-game-rule-private`, etc.), the game engine contains **zero hardcoded task IDs**.
 
 Instead, each task pack owns its own static **`game_manifest.json`** inside `tests/<game>/game_manifest.json` (shipped automatically inside `<game>.zip`).
 
@@ -9,7 +9,7 @@ Instead, each task pack owns its own static **`game_manifest.json`** inside `tes
 ## Why Static Pack Manifests Matter
 
 1. **Add 100+ new tasks with zero game code changes:** Instructors can add new tasks, curate starter order, or swap `sample.zip` for a private `game01.zip` without editing Python/JavaScript or redeploying Cloud Run / Firebase Hosting.
-2. **Existing CloudMon never shuffle:** Pinning `pokemon_id`, `power_tier`, `starter_rank`, and `realm` in `game_manifest.json` guarantees that adding Task #31 never alters the Pokémon species, level, CP, or region of Tasks #1–#30.
+2. **Existing CloudMon never shuffle:** Pinning `pokemon_id` (retained as a backward-compatible JSON schema key), `power_tier`, `starter_rank`, and `realm` in `game_manifest.json` guarantees that adding Task #31 never alters the Cloud Guardian species, level, CP, or region of Tasks #1–#30.
 3. **Saved student progress never breaks:** Firestore marks (`marks`), discoveries (`discovered`), and hints (`hints_used`) are keyed by `task_id`, so adding new tasks strictly extends CloudDex.
 
 ---
@@ -52,9 +52,9 @@ Place `game_manifest.json` at `tests/<game>/game_manifest.json`:
 ### Supported Task Entry Fields
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `pokemon_id` | `int` (`1..386`) | Optional | Pinned Gen 1–3 Pokémon sprite ID (e.g., `10` = Caterpie, `16` = Pidgey, `150` = Mewtwo). |
-| `power_tier` | `int` (`0..5`) | Optional | Canon Pokémon BST power tier matching task difficulty & spawn distance ring. |
-| `starter_rank` | `int` (`>= 0`) | Optional | Values `< 10` promote the task into **CloudStarter Town's** inner starter ring (`0` = #1 nearest monster when the game starts). |
+| `pokemon_id` | `int` (`1..386`) | Optional | Pinned Cloud Guardian sprite ID (retained as a backward-compatible JSON schema key; e.g., `1` = Verdanode, `25` = Voltspark, `150` = Psymatrix). |
+| `power_tier` | `int` (`0..5`) | Optional | Cloud Guardian power tier matching task difficulty & spawn distance ring. |
+| `starter_rank` | `int` (`>= 0`) | Optional | Values `< 10` promote the task into **CloudStarter Town's** inner starter ring (`0` = #1 nearest Cloud Guardian when the game starts). |
 | `realm` | `string` | Optional | Explicit overworld realm override (`Cloudlands`, `Bucket Bay`, `VPC Route`, `Pub/Sub Forest`, `BigQuery Cavern`, `Firestore Ruins`, `Cloud Run Tower`, `Secret Vault`, `Monitoring Peak`). |
 | `level` / `cp` | `int` (`> 0`) | Optional | Explicit level / CP override (otherwise computed deterministically from `power_tier`, `starter_rank`, and service count). |
 
@@ -65,24 +65,24 @@ Place `game_manifest.json` at `tests/<game>/game_manifest.json`:
 When `platform-api` loads a pack in `_load_dex_catalog()`, every task resolves fields in strict priority order:
 
 1. **`tests/<game>/game_manifest.json`** (`tasks[task_id]`, or optional top-level `starter_tasks: [...]` shorthand)
-2. **Per-task `metadata.json`** (`power_tier`, `pokemon_id`, `starter_rank`, `realm`, `level`, `cp`)
+2. **Per-task `metadata.json`** (`power_tier`, `pokemon_id` backward-compatible schema key, `starter_rank`, `realm`, `level`, `cp`)
 3. **Stable deterministic fallback** (if a new task is not yet in `game_manifest.json`):
    - Derives `power_tier` (`1..5`) from `difficulty` + `task_type`
-   - Picks a canon BST-matched Pokémon from that tier via `FNV1a(task_id:primary_service)` (independent of total task count)
+   - Picks a tier-matched Cloud Guardian from that tier via `FNV1a(task_id:primary_service)` (independent of total task count)
    - Routes `realm` from the first domain GCP service (ignoring generic `"project"`)
 
 ---
 
-## 6 Canon Pokémon Power Tiers (Weaker = Near, Stronger = Far)
+## 6 Cloud Guardian Power Tiers (Weaker = Near, Stronger = Far)
 
-| `power_tier` | GCP Task Level | Canon Pokémon Pool (by Base Stat Total) | Level & CP | Spawn Distance Band |
+| `power_tier` | GCP Task Level | Cloud Guardian Pool | Level & CP | Spawn Distance Band |
 | ---: | --- | --- | --- | --- |
-| **`0`** | GCP 101 Starters (1-resource `create`) | Caterpie (195), Pidgey (251), Rattata (253), Togepi (245), Weedle, Magikarp, Pichu | `Lv.3–6` · CP `72–84` | **`3–7` tiles** *(right beside spawn)* |
-| **`1`** | Beginner `create` | Bulbasaur, Charmander, Squirtle, Pikachu, Eevee, Growlithe (BST `290–350`) | `Lv.8–14` · CP `135–175` | **`6–11` tiles** |
-| **`2`** | Beginner `modify` | Ivysaur, Charmeleon, Wartortle, Kadabra, Haunter, Dragonair (BST `385–425`) | `Lv.16–22` · CP `220–260` | **`11–17` tiles** |
-| **`3`** | Beginner `debug` / Inter `create` | Raichu, Scizor, Vaporeon, Jolteon, Gardevoir, Rhydon (BST `465–525`) | `Lv.24–34` · CP `315–385` | **`16–23` tiles** |
-| **`4`** | Inter `modify`/`debug` / Adv `create` | Charizard, Blastoise, Gengar, Gyarados, Dragonite, Tyranitar, Metagross (BST `525–600`) | `Lv.40–52` · CP `480–560` | **`21–28` tiles** |
-| **`5`** | Advanced `modify`/`debug` Bosses | Articuno, Zapdos, Moltres, Mewtwo, Lugia, Ho-Oh, Rayquaza (BST `580–680`) | `Lv.60–75` · CP `690–780` | **`24+` tiles** *(outer boss edge)* |
+| **`0`** | GCP 101 Starters (1-resource `create`) | Tier 0 Starter Cloud Guardians | `Lv.3–6` · CP `72–84` | **`3–7` tiles** *(right beside spawn)* |
+| **`1`** | Beginner `create` | Verdanode, Pyrobit, Aquapacket, Voltspark, Adaptnode | `Lv.8–14` · CP `135–175` | **`6–11` tiles** |
+| **`2`** | Beginner `modify` | Floramesh, Blazepod, Tiderelay, Mindnode, Cipherwisp | `Lv.16–22` · CP `220–260` | **`11–17` tiles** |
+| **`3`** | Beginner `debug` / Inter `create` | Voltcrest, Bladekern, Tidecore, Sparkfang, Auralattice | `Lv.24–34` · CP `315–385` | **`16–23` tiles** |
+| **`4`** | Inter `modify`/`debug` / Adv `create` | Ignisvault, Hydrocluster, Shadowproxy, Skykernel | `Lv.40–52` · CP `480–560` | **`21–28` tiles** |
+| **`5`** | Advanced `modify`/`debug` Bosses | Psymatrix, Stratowyrm & Tier 5 Legendaries | `Lv.60–75` · CP `690–780` | **`24+` tiles** *(outer boss edge)* |
 
 ---
 
@@ -117,7 +117,7 @@ Keep `task_ideas_memory.json`, `task_embeddings.json`, and `task_lessons.json` i
 ## Workflow: Adding New Tasks Without Touching Game Code
 
 1. Generate new verified tasks with `gcp-game-rule-builder` and place them into `tests/<game>/`.
-2. Run the append-only manifest sync helper (preserves all existing task mappings untouched and assigns unique unused BST-matched Pokémon to new tasks):
+2. Run the append-only manifest sync helper (preserves all existing task mappings untouched and assigns unique unused tier-matched Cloud Guardians to new tasks):
    ```bash
    python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/game01
    python scripts/sync_game_manifest.py --pack-dir ../gcp-game-rule-sample/tests/game02 --check

@@ -46,7 +46,7 @@ resource "random_id" "host_suffix" {
 
 resource "google_project" "host" {
   count               = var.create_host_project ? 1 : 0
-  name                = "GCP Pocket RPG Host"
+  name                = "HKIIT Cloud Guardians Host"
   project_id          = "${var.host_project_prefix}-${random_id.host_suffix.hex}"
   billing_account     = var.billing_account
   org_id              = var.org_id != "" ? var.org_id : null
@@ -68,7 +68,7 @@ resource "random_id" "sandbox_suffix" {
 
 resource "google_project" "sandbox" {
   count               = var.create_sandbox_project ? 1 : 0
-  name                = "GCP Pocket RPG Lab Sandbox"
+  name                = "HKIIT Cloud Guardians Lab Sandbox"
   project_id          = "${var.sandbox_project_prefix}-${random_id.sandbox_suffix.hex}"
   billing_account     = var.billing_account
   org_id              = var.org_id != "" ? var.org_id : null
@@ -139,7 +139,7 @@ resource "google_artifact_registry_repository" "repo" {
   project       = local.host_project_id
   location      = var.region
   repository_id = var.artifact_registry_repo
-  description   = "Docker images for GCP Pocket Monster RPG (platform-api & grader-worker)"
+  description   = "Docker images for HKIIT Cloud Guardians (platform-api & grader-worker)"
   format        = "DOCKER"
   depends_on    = [google_project_service.host_apis]
 }
@@ -151,14 +151,14 @@ resource "google_artifact_registry_repository" "repo" {
 resource "google_service_account" "grader_worker" {
   project      = local.host_project_id
   account_id   = "gcp-pocket-grader"
-  display_name = "GCP Pocket RPG Grader Worker"
+  display_name = "HKIIT Cloud Guardians Grader Worker"
   depends_on   = [google_project_service.host_apis]
 }
 
 resource "google_service_account" "platform_api" {
   project      = local.host_project_id
   account_id   = "gcp-pocket-api"
-  display_name = "GCP Pocket RPG Platform API"
+  display_name = "HKIIT Cloud Guardians Platform API"
   depends_on   = [google_project_service.host_apis]
 }
 
@@ -314,7 +314,7 @@ resource "google_apikeys_key" "firebase_web" {
   provider     = google.quota
   project      = local.host_project_id
   name         = "pocket-rpg-web-auth-key"
-  display_name = "GCP Pocket RPG Restricted Auth Key"
+  display_name = "HKIIT Cloud Guardians Restricted Auth Key"
 
   restrictions {
     browser_key_restrictions {

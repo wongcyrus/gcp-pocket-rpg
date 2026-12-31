@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-# Canon Pokémon power tiers ordered strictly by Base Stat Total (BST) & evolution stage.
+# Cloud Guardian power tiers ordered by difficulty & evolution stage.
 TIER_POKEMON_POOLS: dict[int, tuple[int, ...]] = {
     0: (10, 16, 19, 175, 13, 129, 172, 194, 41, 183),
     1: (1, 4, 7, 25, 37, 52, 54, 58, 63, 74, 81, 92, 133, 152, 155, 158, 252, 255, 258),
