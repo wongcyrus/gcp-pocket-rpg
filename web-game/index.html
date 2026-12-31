@@ -91,6 +91,9 @@
           <span class="status-dot"></span>
           <span id="btn-connect-label">Connect GCP</span>
         </button>
+        <button id="btn-open-arcade" class="btn btn-hud btn-hud-arcade" type="button" title="HKDI & HKIIT Cloud Arcade — 5 Playable Mini-Games">
+          🕹️ Arcade
+        </button>
         <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" title="CloudDex &amp; Marks">
           CloudDex
         </button>
@@ -770,6 +773,29 @@
         <p id="gcp-quiz-question" class="gcp-quiz-question"></p>
         <div id="gcp-quiz-options" class="gcp-quiz-options"></div>
         <div id="gcp-quiz-explanation" class="gcp-quiz-explanation hidden" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HKDI & HKIIT Cloud Arcade (5 Playable GCP & Campus Mini-Games) -->
+  <div id="modal-arcade" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="arcade-modal-title">
+    <div class="modal-card arcade-modal-card">
+      <div class="modal-header arcade-modal-header">
+        <div class="arcade-head-left">
+          <button id="btn-arcade-back" class="btn btn-sm btn-secondary hidden" type="button">← All Games</button>
+          <div>
+            <h2 id="arcade-modal-title">🕹️ HKDI &amp; HKIIT Cloud Arcade</h2>
+            <div id="arcade-modal-subtitle" class="arcade-subtitle">5 Playable GCP &amp; Campus Mini-Games</div>
+          </div>
+        </div>
+        <button id="btn-close-arcade" class="btn-close" type="button" aria-label="Close Cloud Arcade">&times;</button>
+      </div>
+      <div class="modal-body arcade-modal-body">
+        <div id="arcade-hub-view" class="arcade-hub-view">
+          <div id="arcade-hub-summary" class="mg-hub-summary"></div>
+          <div id="arcade-hub-grid" class="mg-hub-grid"></div>
+        </div>
+        <div id="arcade-play-view" class="arcade-play-view hidden"></div>
       </div>
     </div>
   </div>

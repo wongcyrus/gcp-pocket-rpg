@@ -1555,3 +1555,94 @@ test("area-scaled indoor room furnishing density across all 36 scenes: zero bare
   }
   assert.ok(lrcTotalSolid >= 35, `7/F combined L-shaped LRC Library must have >= 35 solid bookshelves/study tables/lounges, got ${lrcTotalSolid}`);
 });
+
+test("playable campus mini-game arcade stations (sc.minigameStations[]) across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 5 games covered", () => {
+  const VALID_MINIGAME_IDS = new Set([
+    "vpc_firewall",
+    "gke_stacker",
+    "iam_inspector",
+    "bq_optimizer",
+    "rooftop_hoops",
+  ]);
+  const seenStationIds = new Set();
+  const representedGames = new Set();
+  let totalStations = 0;
+
+  for (const sid of SCENE_ORDER) {
+    const sc = SCENES[sid];
+    assert.ok(Array.isArray(sc.minigameStations), `${sid}: sc.minigameStations must be an array`);
+    if (sc.minigameStations.length === 0) continue;
+
+    const unifiedSolid = getSceneSolidTileKeys(sc, 48);
+    // BFS from spawn respecting ALL solid props + indoor room furniture
+    const seen = new Set([`${sc.spawn.col},${sc.spawn.row}`]);
+    const q = [[sc.spawn.col, sc.spawn.row]];
+    while (q.length > 0) {
+      const [c, r] = q.shift();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr, nk = `${nc},${nr}`;
+        if (!seen.has(nk) && isWalkable(sc, nc, nr) && !unifiedSolid.has(nk)) {
+          seen.add(nk);
+          q.push([nc, nr]);
+        }
+      }
+    }
+
+    // Build door/portal/NPC/pickup/prop conflict sets
+    const busy = new Set(unifiedSolid);
+    busy.add(`${sc.spawn.col},${sc.spawn.row}`);
+    if (sc.iveSpawn) busy.add(`${sc.iveSpawn.col},${sc.iveSpawn.row}`);
+    if (sc.cloudStop) busy.add(`${sc.cloudStop.col},${sc.cloudStop.row}`);
+    for (const lm of sc.gcpLandmarks || []) busy.add(`${lm.col},${lm.row}`);
+    for (const n of [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])]) busy.add(`${n.col},${n.row}`);
+    for (const it of sc.itemPickups || []) busy.add(`${it.col},${it.row}`);
+    for (const gt of sc.gates || []) {
+      for (let r = gt.row - 1; r <= gt.row + gt.h; r++) {
+        for (let c = gt.col - 1; c <= gt.col + gt.w; c++) busy.add(`${c},${r}`);
+      }
+    }
+    for (const rm of sc.rooms || []) {
+      const c1 = rm.col - 1, c2 = rm.col + rm.wCols, r1 = rm.row - 1, r2 = rm.row + rm.hRows;
+      const markDoor = (c, r) => {
+        for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) busy.add(`${c + dc},${r + dr}`);
+      };
+      for (let c = rm.col; c < rm.col + rm.wCols; c++) {
+        if (isWalkable(sc, c, r1)) markDoor(c, r1);
+        if (isWalkable(sc, c, r2)) markDoor(c, r2);
+      }
+      for (let r = rm.row; r < rm.row + rm.hRows; r++) {
+        if (isWalkable(sc, c1, r)) markDoor(c1, r);
+        if (isWalkable(sc, c2, r)) markDoor(c2, r);
+      }
+    }
+
+    for (const st of sc.minigameStations) {
+      assert.ok(st.id && typeof st.id === "string", `${sid}: minigame station missing string id`);
+      assert.ok(!seenStationIds.has(st.id), `${sid}: duplicate minigame station id '${st.id}'`);
+      seenStationIds.add(st.id);
+      assert.ok(VALID_MINIGAME_IDS.has(st.minigameId), `${sid}: station '${st.id}' invalid minigameId '${st.minigameId}'`);
+      assert.ok(st.label && typeof st.label === "string", `${sid}: station '${st.id}' missing label`);
+      assert.ok(st.roomCode && typeof st.roomCode === "string", `${sid}: station '${st.id}' missing roomCode`);
+      assert.ok(st.sprite && typeof st.sprite === "string", `${sid}: station '${st.id}' missing sprite`);
+      assert.ok(st.col >= 0 && st.col < sc.cols && st.row >= 0 && st.row < sc.rows, `${sid}: station '${st.id}' out of bounds`);
+      assert.ok(isWalkable(sc, st.col, st.row) && sc.grid[st.row][st.col] !== "G", `${sid}: station '${st.id}' at (${st.col},${st.row}) must sit on walkable non-gate tile`);
+
+      const k = `${st.col},${st.row}`;
+      assert.ok(!busy.has(k), `${sid}: station '${st.id}' at (${k}) overlaps a doorway, portal, NPC, pickup, solid prop, or room furniture!`);
+      busy.add(k);
+
+      // Must be reachable AND have at least 1 orthogonally adjacent BFS-reachable walkable tile for walk-up interaction
+      assert.ok(seen.has(k), `${sid}: station '${st.id}' at (${k}) is unreachable from spawn with solid props/furniture blocking`);
+      const adjWalkable = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => seen.has(`${st.col + dc},${st.row + dr}`));
+      assert.ok(adjWalkable.length >= 1, `${sid}: station '${st.id}' at (${k}) has zero adjacent BFS-reachable interaction tiles`);
+
+      representedGames.add(st.minigameId);
+      totalStations++;
+    }
+  }
+
+  assert.equal(totalStations, 10, `expected 10 campus mini-game arcade stations across 6 floors, got ${totalStations}`);
+  for (const mgId of VALID_MINIGAME_IDS) {
+    assert.ok(representedGames.has(mgId), `minigameId '${mgId}' must be represented by at least one campus station`);
+  }
+});

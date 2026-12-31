@@ -42,6 +42,7 @@ import {
   getFloorLoreHint,
 } from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
+import { createMiniGamesManager } from "./minigames.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
 (() => {
@@ -1371,6 +1372,78 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     soundEngine.playSfx(type, opts);
   }
 
+  // HKDI & HKIIT Cloud Arcade (5 Playable GCP & Campus Mini-Games)
+  const miniGames = createMiniGamesManager({
+    onOpenModal: (id) => openModal(id),
+    onCloseModal: (id) => closeModal(id),
+    onReward: ({ title, rank, score, xp, cloudBalls, isFirstClear, isNewBest }) => {
+      if (xp > 0) {
+        state.bonusXp += xp;
+        try {
+          localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
+        } catch {
+          // Ignore storage error
+        }
+      }
+      if (cloudBalls > 0) {
+        state.cloudBalls += cloudBalls;
+        try {
+          localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
+        } catch {
+          // Ignore storage error
+        }
+      }
+      updateHud();
+      spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 28);
+      const bonusTag = isFirstClear ? "First Clear!" : isNewBest ? "New High Score!" : "Practice Run";
+      showDialogue(
+        "🕹️ CLOUD ARCADE",
+        `${title} — Rank ${rank} (${score} pts, ${bonusTag})! Earned +${xp} Bonus XP${cloudBalls > 0 ? ` & +${cloudBalls} CloudBall${cloudBalls > 1 ? "s" : ""}` : ""}!`,
+        "./assets/gcp-icons/gcp-cloud.svg"
+      );
+    },
+    onGoToRoom: (station) => {
+      if (!station || !station.sceneId || !SCENES[station.sceneId]) return;
+      const targetSc = SCENES[station.sceneId];
+      let destCol = targetSc.spawn ? targetSc.spawn.col : 20;
+      let destRow = targetSc.spawn ? targetSc.spawn.row : 20;
+      if (Number.isInteger(station.col) && Number.isInteger(station.row)) {
+        const adj = [
+          [0, 1], [0, -1], [1, 0], [-1, 0],
+          [1, 1], [-1, 1], [1, -1], [-1, -1],
+        ].find(([dc, dr]) => isWalkableInScene(targetSc, station.col + dc, station.row + dr));
+        if (adj) {
+          destCol = station.col + adj[0];
+          destRow = station.row + adj[1];
+        }
+      }
+      switchScene(station.sceneId, destCol, destRow);
+      showDialogue(
+        "🕹️ ARCADE STATION",
+        `Arrived at ${station.roomCode || targetSc.name} — walk up to ${station.label || "the Arcade Cabinet"} and press [Space] or click it to play!`,
+        "./assets/gcp-icons/gcp-cloud.svg"
+      );
+    },
+    playSfx: (type, opts) => playSfx(type, opts),
+    prefersReducedMotion: () => prefersReducedMotion(),
+    getStationsCatalog: () => {
+      const list = [];
+      for (const sid of SCENE_ORDER) {
+        const scObj = SCENES[sid];
+        if (!scObj || !Array.isArray(scObj.minigameStations)) continue;
+        for (const st of scObj.minigameStations) {
+          list.push({
+            ...st,
+            sceneId: sid,
+            sceneName: scObj.name,
+            sceneShort: HABITAT_SHORT_FLOOR[sid] || scObj.name,
+          });
+        }
+      }
+      return list;
+    },
+  });
+
   function spinCloudStop(stop) {
     const now = Date.now();
     const cooldownMs = 5 * 60 * 1000;
@@ -1413,6 +1486,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       "./assets/firered/characters/student_emerald.png",
       "./assets/firered/characters/student_indigo.png",
       "./assets/firered/characters/student_coral.png",
+      "./assets/props/arcade_cabinet.png",
       "./assets/gcp-icons/gcp-cloud.svg",
       "./assets/gcp-icons/gemma.svg",
       "./assets/gcp-icons/run.svg",
@@ -1886,7 +1960,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   // Modal helpers
   function isAnyModalOpen() {
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-arcade"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -2533,6 +2607,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const qz = getQuizForProp(sc.id, adjQuizProp.col, adjQuizProp.row);
       const solvedTag = qz && state.solvedQuizzes[qz.id] ? " ✓" : "";
       el.textContent = `[Space] 💡 GCP Quiz Kiosk${solvedTag}`;
+      el.classList.remove("hidden");
+      return;
+    }
+    const nearStation = (sc.minigameStations || []).find(
+      (st) => Math.abs(st.col - p.col) + Math.abs(st.row - p.row) <= 1
+    );
+    if (nearStation) {
+      el.textContent = `[Space] 🕹️ Play ${nearStation.label || "Mini-Game"}`;
       el.classList.remove("hidden");
       return;
     }
@@ -5657,6 +5739,17 @@ terraform init && terraform apply -auto-approve`;
       return;
     }
 
+    // Bump into ANY Cloud Arcade Mini-Game Station to launch it!
+    const hitStation = (sc && sc.minigameStations ? sc.minigameStations : []).find(
+      (st) => st && st.col === nc && st.row === nr
+    );
+    if (hitStation) {
+      clearMovementKeys();
+      clearClickMove();
+      miniGames.openMiniGame(hitStation.minigameId, hitStation);
+      return;
+    }
+
     if (!isWalkable(nc, nr)) return;
 
     state.player.targetCol = nc;
@@ -5826,6 +5919,13 @@ terraform init && terraform apply -auto-approve`;
     const adjQuizProp = getAdjacentQuizProp(sc);
     if (adjQuizProp) {
       openGcpQuizModal(adjQuizProp);
+      return;
+    }
+    const nearStation = (sc.minigameStations || []).find(
+      (st) => Math.abs(st.col - p.col) + Math.abs(st.row - p.row) <= 1
+    );
+    if (nearStation) {
+      miniGames.openMiniGame(nearStation.minigameId, nearStation);
       return;
     }
     const npc = getActiveNpcs().find((n) => n.col === fc && n.row === fr) || getAdjacentNpc();
@@ -6143,6 +6243,9 @@ terraform init && terraform apply -auto-approve`;
                 }
               }
               else if (pending.type === "quiz") openGcpQuizModal(pending.ref);
+              else if (pending.type === "minigame") {
+                if (pending.ref) miniGames.openMiniGame(pending.ref.minigameId, pending.ref);
+              }
               else if (pending.type === "stop") spinCloudStop(pending.ref);
               else if (pending.type === "mon") {
                 startEncounter(pending.ref.mon, {
@@ -7068,6 +7171,64 @@ terraform init && terraform apply -auto-approve`;
         ctx.fillText(solved ? "✓" : "?", bx, by + 3.5);
         ctx.restore();
       }
+    }
+
+    // Glowing Walk-Up Cloud Arcade Mini-Game Stations (sc.minigameStations[])
+    const pulse = prefersReducedMotion() ? 0.5 : (Math.sin(state.tick * 0.08) + 1) * 0.5;
+    const arcadeImg = getImg("./assets/props/arcade_cabinet.png");
+    for (const st of sc.minigameStations || []) {
+      if (!st || !Number.isInteger(st.col) || !Number.isInteger(st.row)) continue;
+      const cx = (st.col + 0.5) * TILE_SIZE;
+      const cy = (st.row + 0.5) * TILE_SIZE;
+      ctx.save();
+      // Subtle animated neon cyan/amber glow ring on floor around cabinet
+      const glowR = 23 + pulse * 4;
+      const g = ctx.createRadialGradient(cx, cy + 6, 4, cx, cy + 6, glowR);
+      g.addColorStop(0, `rgba(56, 189, 248, ${(0.34 + pulse * 0.22).toFixed(2)})`);
+      g.addColorStop(0.65, `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`);
+      g.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 8, glowR, glowR * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Render crisp arcade_cabinet.png prop (with clean procedural arcade fallback if still loading)
+      if (arcadeImg) {
+        const dw = 50;
+        const dh = 54;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 20, 20, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.drawImage(arcadeImg, Math.round(cx - dw / 2), Math.round(cy - dh / 2 - 4), dw, dh);
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.roundRect(cx - 16, cy - 22, 32, 42, 5);
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(cx - 11, cy - 15, 22, 14);
+      }
+
+      // Crisp floating arcade pill above cabinet
+      const tag = `🕹️ ${st.label || "Arcade"}`;
+      ctx.font = "bold 9.5px Inter, sans-serif";
+      const tw = Math.min(168, Math.ceil(ctx.measureText(tag).width) + 12);
+      const py = cy - 38;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, py, tw, 17, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.textAlign = "center";
+      ctx.fillText(tag, cx, py + 11.5, tw - 8);
+      ctx.restore();
     }
   }
 
@@ -8267,6 +8428,12 @@ terraform init && terraform apply -auto-approve`;
       mctx.fillRect(Math.round(s.col * sx) - 1, Math.round(s.row * sy) - 1, 3, 3);
     }
 
+    // Cloud Arcade Mini-Game Stations
+    mctx.fillStyle = "#c084fc";
+    for (const st of sc.minigameStations || []) {
+      mctx.fillRect(Math.round(st.col * sx) - 1, Math.round(st.row * sy) - 1, 4, 4);
+    }
+
     // GCP Landmarks
     mctx.fillStyle = "#fbbc05";
     for (const lm of (getScene().gcpLandmarks || [])) {
@@ -8768,6 +8935,27 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
+      // 3b2. Walk-up Cloud Arcade Mini-Game Station on clicked tile
+      const clickedStation = (getScene().minigameStations || []).find(
+        (st) => Math.abs(st.col - col) <= 0 && Math.abs(st.row - row) <= 0
+      );
+      if (clickedStation) {
+        if (Math.abs(p.col - clickedStation.col) + Math.abs(p.row - clickedStation.row) <= 1) {
+          clearClickMove();
+          miniGames.openMiniGame(clickedStation.minigameId, clickedStation);
+          return;
+        }
+        const path =
+          findPathToAdjacent(clickedStation.col, clickedStation.row) ||
+          findPath(p.col, p.row, clickedStation.col, clickedStation.row);
+        if (path && path.length > 0) {
+          state.clickPath = path;
+          state.clickTarget = { col: clickedStation.col, row: clickedStation.row };
+          state.clickInteract = { type: "minigame", ref: clickedStation };
+        }
+        return;
+      }
+
       // 3c. Clicking a special Easter-egg sports/BBQ/LW332/B002 room OR a room header with 3D Real Lab Tour
       const clickedRoom = getRoomAt(col, row, getScene());
       if (clickedRoom && clickedRoom.tour3dUrl && isSafeHttpUrl(clickedRoom.tour3dUrl) && row === clickedRoom.row) {
@@ -8865,6 +9053,7 @@ terraform init && terraform apply -auto-approve`;
         closeModal("modal-lift");
         closeModal("modal-tour3d");
         closeModal("modal-gcp-quiz");
+        miniGames.closeArcade();
         focusGameCanvas();
         return;
       }
@@ -8934,7 +9123,7 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
-      if (e.code === "Space" || e.code === "Enter" || e.key === " ") {
+      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE" || e.key === " ") {
         e.preventDefault();
         handleInteract();
       } else if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {
@@ -9041,6 +9230,28 @@ terraform init && terraform apply -auto-approve`;
         }
       }
     });
+
+    const btnOpenArcade = document.getElementById("btn-open-arcade");
+    if (btnOpenArcade) {
+      btnOpenArcade.addEventListener("click", () => {
+        playSfx("click");
+        miniGames.openArcadeHub();
+      });
+    }
+    const btnArcadeBack = document.getElementById("btn-arcade-back");
+    if (btnArcadeBack) {
+      btnArcadeBack.addEventListener("click", () => {
+        playSfx("click");
+        miniGames.openArcadeHub();
+      });
+    }
+    const btnCloseArcade = document.getElementById("btn-close-arcade");
+    if (btnCloseArcade) {
+      btnCloseArcade.addEventListener("click", () => {
+        playSfx("click");
+        miniGames.closeArcade();
+      });
+    }
 
     document.getElementById("btn-open-dex").addEventListener("click", () => {
       refreshDexAndMarks();
