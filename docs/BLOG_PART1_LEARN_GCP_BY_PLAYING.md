@@ -52,9 +52,9 @@ Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt th
 ![Unified 6 Connected Campus Floors blueprint showing G/F, 1/F, 2/F, 7/F, 8/F, and 9/F across HKDI Towers A-D and IVE Lee Wai Lee](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_UNIFIED_6_FLOORS.png)
 <figcaption>All 6 unified 112×78 cross-building floors exported directly from web-game/scenes.js — browse all 36 blueprints in docs/campus-maps/.</figcaption>
 
-| Complete 36-Floor Campus Blueprint Atlas (`6` Unified + `30` Zonal Towers/Wings) | Official Architectural Source-vs-Game Overlay (`13` Floor Plans) |
+| Complete 36-Floor Campus Blueprint Atlas (`6` Unified + `30` Zonal Towers/Wings) | 24 Independent HKDI Zonal Tower Floors (`Towers A/B/C/D` = `Zones a/b/c/d`) |
 | :--- | :--- |
-| ![All 36 Campus Floors Blueprint](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_ALL_36_FLOORS.png) | ![Official Source vs Game Overlay](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_SOURCE_VS_GAME_OVERLAY.png) |
+| ![All 36 Campus Floors Blueprint](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_ALL_36_FLOORS.png) | ![24 HKDI Zonal Tower Floors](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/campus-maps/OVERVIEW_HKDI_24_INDEPENDENT.png) |
 
 ![Live 360-degree Marzipano Virtual Lab Tour inside 3/F LW332 Cloud Innovation Centre](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_09_lw332_360_tour.png)
 <figcaption>Inside 3/F LW332 Cloud Innovation Centre (雲端創新應用中心) — interactive 360° Marzipano real-world lab tour launched directly from the in-game landmark.</figcaption>
@@ -179,13 +179,9 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 | :--- | :--- |
 | ![Partner Picker](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_03_partner_picker.png) | ![Live Failure Log & Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_04_battle_fail_log.png) |
 
-| On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed (`1 passed`) — Deploy Token Certification & Auto-Cleanup |
+| On-Device Gemma 4 Reading the Real `404` Error | Trial 2 Passed, Cleaned Up & Verdanode Unlocked as Playable Partner! |
 | :--- | :--- |
-| ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_05_ai_tutor_404.png) | ![Deploy Token Capture & Cleanup Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_06_battle_caught_flow.png) |
-
-| Verdanode Certified & Unlocked as Playable Partner! | Instructor Admin Console (`/admin.html`, Fail-Closed Gate) |
-| :--- | :--- |
-| ![Verdanode Unlocked](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_07_guardian_unlocked.png) | ![Instructor Admin Sign-In](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png) |
+| ![Gemma 4 AI Tutor](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_05_ai_tutor_404.png) | ![Verdanode Unlocked](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_07_guardian_unlocked.png) |
 
 ***
 

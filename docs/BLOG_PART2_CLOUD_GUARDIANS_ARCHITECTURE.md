@@ -102,13 +102,8 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 
 Running a `2.0 GB` quantized LLM (`gemma-4-E2B-it-web.litertlm`) inside an active 60 FPS canvas RPG initially caused noticeable frame drops during WASM initialization, OPFS reads, and WebGPU shader compilation on the main thread. Moving the entire LiteRT-LM lifecycle into a dedicated Web Worker (`web-game/local-ai-worker.js`) eliminated main-thread freezes—delivering a **`4.19s` warm OPFS boot** and **`47–60 FPS` (`p95 19ms` frame time)** during live streaming inference on integrated **Chromium WebGPU (`intel gen-12lp`)**.
 
-```mermaid
-flowchart LR
-    UI["Main Thread (60 FPS Canvas · 96 NPCs · AI Tutor)"] <-->|"postMessage (init / generate / cancel)"| W["Classic Worker (local-ai-worker.js)"]
-    W -->|"dynamic await import(+esm)"| CDN["@litert-lm/core@0.15.0 + locateFile(/wasm/)"]
-    W <-->|"Zero-copy stream (2.0 GB)"| OPFS["Browser OPFS Cache"]
-    W -->|"Serialized genQueue · TOP_P(k,p,temp,seed)"| GPU["LiteRT-LM WebGPU Engine"]
-```
+![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — GCP-style diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg)
+<figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, and WebGPU shader execution from the 60 FPS main thread.</figcaption>
 
 Three real-world Chromium + LiteRT-LM engineering lessons we hit (so you don't have to):
 
