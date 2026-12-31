@@ -91,9 +91,9 @@ What makes the campus feel alive as you explore:
 | :--- | :--- |
 | ![CloudDex GCP Concepts & Lore Eggs](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_10_clouddex_flashcards.png) | ![GCP Scenario Micro-Quiz Kiosk](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_11_micro_quiz_kiosk.png) |
 
-| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`11` Mini-Games Across `22` Stations) | Active GCP Drill: `VPC Firewall Rush` (`Cloud Armor · VPC`) |
+| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`11` Mini-Games Across `22` Stations) | Active GCP Drill: `IAM Least-Privilege Inspector` (`IAM Security`) |
 | :--- | :--- |
-| ![Cloud Arcade Hub](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_12_cloud_arcade_hub.png) | ![VPC Firewall Rush Mini-Game](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_13_arcade_vpc_firewall.png) |
+| ![Cloud Arcade Hub](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_12_cloud_arcade_hub.png) | ![IAM Least-Privilege Inspector Mini-Game](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_13_arcade_vpc_firewall.png) |
 
 ***
 
