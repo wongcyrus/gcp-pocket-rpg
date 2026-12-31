@@ -7,9 +7,9 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/m
 tags: googlecloud, gcp, gamedev, gde
 ---
 
-<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
-
 {% youtube lgXpJ5IzlJo %}
+
+> 🎬 **[Watch the Full 6-Minute Showcase on YouTube → `https://youtu.be/lgXpJ5IzlJo`](https://youtu.be/lgXpJ5IzlJo)** *(English · 粵語 Cantonese · 國語 Mandarin audio tracks & subtitles — switch via the YouTube ⚙️ gear menu → **Audio track**!)*
 
 > **Series Overview**:
 > - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
@@ -30,7 +30,25 @@ tags: googlecloud, gcp, gamedev, gde
 ![TL;DR Infographic showing GCP regions, 6 Cloud Guardian power tiers, 4-trial battle loop, 3 help modes, and classroom stats](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part1_learn_gcp_rpg.jpg)
 <figcaption>Part 1 at a glance — core gameplay loop, 6 Cloud Guardian power tiers, 3 help modes, and 100-student classroom cost.</figcaption>
 
-Passive cloud tutorials tell you what button to click, and five minutes later you forget why it mattered. **HKIIT Cloud Guardians** flips that script: every wild encounter across a 36-floor retro 2.5D campus is a live Google Cloud engineering problem running in your own isolated sandbox project—complete with real consequences when your configuration is wrong.
+***
+
+## Why Schools Need More Than Self-Paced Labs (Solving the "Start & End Lab" Problem)
+
+Why build a full Google Cloud RPG and automated grading platform for a school programme (**IT114115 Higher Diploma in Cloud and Data Centre Administration at HKIIT**) instead of just assigning existing online labs? Because in real classroom teaching, **engagement is only half the problem—verifiable mastery is the other half.**
+
+Traditional self-paced cloud lab platforms like **Google Cloud Skills Boost** are designed for individual self-study: they hand students a step-by-step copy-paste script from step 1 to the end. In a school cohort of 100+ students, this creates three recurring classroom blind spots for teachers:
+
+1. **The "Start & End Lab" Shortcut:** Students can click **"Start Lab"**, blindly copy-paste commands (or idle until the timer finishes), and click **"End Lab"** without ever understanding *why* an IAM binding failed or *how* a VPC route works.
+2. **Zero Visibility Into Genuine Troubleshooting:** Teachers cannot easily tell whether a student actually debugged a broken cloud architecture on their own, copied a classmate's commands in 15 seconds, or gave up the moment they hit a `403 PermissionDenied` or `404 NotFound` error.
+3. **No Penalty-Free Middle Ground Between "Stuck" and "Spoiled":** If a student gets stuck on a real console error, traditional labs either give away the exact answer immediately or leave the student blocked waiting for a lecturer.
+
+**HKIIT Cloud Guardians** was engineered specifically to solve this classroom assessment gap for schools and universities:
+
+| Classroom Challenge in Traditional Labs | How HKIIT Cloud Guardians Solves It for Schools & Teachers |
+| :--- | :--- |
+| **Students just click "Start Lab" & "End Lab" or copy-paste recipes** | **Objective Live `pytest` Verification:** Default **Challenge Mode (`100% XP`)** gives only the engineering problem brief—zero copy-paste steps. A Cloud Guardian is only certified when our server-side Cloud Workflows + Cloud Run `pytest` grader inspects the student's live GCP project via official Python SDKs (`test_05_check.py`). |
+| **Teachers don't know if students really completed or understood the exercise** | **Transparent 3-Tier Scaffolding (`100%` / `-50%` / `0%` XP):** Teachers see whether each student solved the task from the brief alone (`100% XP`), unlocked the server-gated **Detailed Guide (`-50% XP`)**, or used the **on-device Gemma 4 AI Tutor (`0% XP` penalty)** to explain their live `pytest` error trace without spoiling the solution. |
+| **No audit trail or academic-integrity checks across 100+ students** | **Instructor Admin Console (`/admin.html`), Exam Mode & Forensic `.xlsx` Export:** Every trial, solve duration, error signature, and full `pytest-html` / `.log` transcript is archived to Cloud Storage and exported into a 3-sheet Excel gradebook with completion-time ranking and 6 behavioral integrity flags (`ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, `same_device_fingerprint`). |
 
 > [!IMPORTANT]
 > **Built for Education Grants & Event Sandboxes:** Connect only a dedicated, throwaway sandbox project funded by **Google Cloud Education Grants** (faculty teaching credits—typically up to `$50` per student and `$100` for instructors, no student credit card required) or **community event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**). Never connect a production or personal-billing project.
@@ -158,14 +176,6 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 - **☕ Pacific Coffee Espresso Turbo:** Grab an espresso boost (`G/F B002` / `7/F D724` lore / chatting with the Barista) for 15 seconds of `2.5×` turbo sprint with a golden steam trail and live HUD countdown.
 - **🚀 Sky Escalator Zero-Downtime Rider (`G/F → 1/F → 7/F`):** Ride the entire 60m escalator span to trigger a Cloud Run autoscale rainbow burst and `+50 Bonus XP`.
 - **🏀🎾🍖🏆 Playable Facility Mini-Animations:** Shoot a hoop at `1/F C112` Basketball Court, volley on `9/F LW998` Rooftop Tennis Court, spark sizzling embers at the `9/F` BBQ Terrace, or activate a cobalt-blue WorldSkills circuit ripple inside `3/F LW332` Cloud Innovation Centre!
-
-***
-
-## Watch the Full 6-Minute Showcase (English · 粵語 Cantonese · 國語 Mandarin Audio Tracks)
-
-{% youtube lgXpJ5IzlJo %}
-
-> **[Watch Full Showcase on YouTube → `https://youtu.be/lgXpJ5IzlJo`](https://youtu.be/lgXpJ5IzlJo)** — Complete tour of **HKDI & IVE (Lee Wai Lee) Campus**, real `404` failure → on-device **Gemma 4 AI Tutor** (`0% XP` penalty) & Detailed Guide (`-50% XP`) → live Google Cloud Console fix → `1 passed` Deploy Token Catch & Auto-Cleanup, `LW332` 360° 3D Lab Tour, all **11 Cloud Arcade mini-games**, and the **Pure Google ADK 6-Agent Task Factory** (`187+` live-verified labs). *(Use the YouTube ⚙️ gear menu → **Audio track** to switch between English, Cantonese, and Mandarin!)*
 
 ***
 
