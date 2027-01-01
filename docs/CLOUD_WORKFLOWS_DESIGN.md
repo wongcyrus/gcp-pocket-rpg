@@ -2,6 +2,8 @@
 
 `src/workflows/grader_workflow.yaml` is the core orchestration engine of **HKIIT Cloud Guardians**. It turns long-running, multi-phase Terraform + `pytest` grading into a **durable, zero-idle-cost, failure-safe state machine**.
 
+This is the **assessment path**, not the multiplayer server. The [online campus](./ONLINE_CAMPUS_DESIGN.md) uses a separate WebSocket connection for avatars and paired chat. Losing that socket does not cancel a workflow; the browser reads mission status over HTTPS when the student returns.
+
 ---
 
 ## End-to-End Architecture Diagram
@@ -14,7 +16,7 @@
 
 ## Why Cloud Workflows Is the Key Architectural Choice
 
-1. **Zero idle billing while students think:** `events.await_callback` suspends the workflow execution for up to **2 hours** (`wait_timeout_seconds = 7200`) with **zero running Cloud Run containers**.
+1. **No grading worker waiting for the student:** `events.await_callback` suspends the workflow execution for up to **2 hours** (`wait_timeout_seconds = 7200`) without keeping a grader instance active. A connected multiplayer room has its own billing lifecycle.
 2. **No single-request timeouts:** Terraform provisioning (`30–120s`), student work (`5–60 min`), multi-trial verification, and `terraform destroy` cleanup never share one HTTP connection.
 3. **Strict server-side authority:** Every transition calls `grader-worker` and `platform-api` with **OIDC authentication**. Students cannot skip steps, forge `passed: true`, or read `answer.tf` / `test_05_check.py`.
 

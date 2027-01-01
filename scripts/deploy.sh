@@ -8,28 +8,33 @@ set -euo pipefail
 
 BILLING_ACCOUNT="${BILLING_ACCOUNT:-}"
 CREATE_HOST_PROJECT="${CREATE_HOST_PROJECT:-true}"
-HOST_PROJECT_PREFIX="${HOST_PROJECT_PREFIX:-gcp-pocket-host}"
+HOST_PROJECT_PREFIX="${HOST_PROJECT_PREFIX:-gcp-pocket-hk}"
 EXISTING_HOST_PROJECT_ID="${EXISTING_HOST_PROJECT_ID:-}"
 CREATE_SANDBOX_PROJECT="${CREATE_SANDBOX_PROJECT:-false}"
 SANDBOX_PROJECT_PREFIX="${SANDBOX_PROJECT_PREFIX:-gcp-pocket-lab}"
 ORG_ID="${ORG_ID:-}"
 FOLDER_ID="${FOLDER_ID:-}"
-REGION="${REGION:-us-central1}"
-FIRESTORE_LOCATION="${FIRESTORE_LOCATION:-nam5}"
+REGION="${REGION:-asia-east2}"
 ARTIFACT_REGISTRY_REPO="${ARTIFACT_REGISTRY_REPO:-gcp-pocket-rpg}"
 IMAGE_TAG="${IMAGE_TAG:-v1}"
 AUTH_MODE="${AUTH_MODE:-firebase}"
+ENABLE_MULTIPLAYER="${ENABLE_MULTIPLAYER:-false}"
 ALLOW_SELF_SIGNUP="${ALLOW_SELF_SIGNUP:-false}"
 EXAM_MODE="${EXAM_MODE:-false}"
 ALLOW_STUDENT_RESET="${ALLOW_STUDENT_RESET:-false}"
 PACKS_DIR="${PACKS_DIR:-}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
+BUILD_ONLY="${BUILD_ONLY:-0}"
+if [[ "${BUILD_ONLY}" == "1" && "${SKIP_BUILD}" == "1" ]]; then
+  echo "BUILD_ONLY and SKIP_BUILD cannot both be enabled" >&2
+  exit 1
+fi
 
-if [[ ("${CREATE_HOST_PROJECT}" == "true" || "${CREATE_SANDBOX_PROJECT}" == "true") && -z "${BILLING_ACCOUNT}" ]]; then
+if [[ "${BUILD_ONLY}" != "1" && ("${CREATE_HOST_PROJECT}" == "true" || "${CREATE_SANDBOX_PROJECT}" == "true") && -z "${BILLING_ACCOUNT}" ]]; then
   echo "ERROR: Set BILLING_ACCOUNT when CREATE_HOST_PROJECT or CREATE_SANDBOX_PROJECT is true." >&2
   exit 1
 fi
-if [[ "${CREATE_HOST_PROJECT}" != "true" && -z "${EXISTING_HOST_PROJECT_ID}" ]]; then
+if [[ "${BUILD_ONLY}" != "1" && "${CREATE_HOST_PROJECT}" != "true" && -z "${EXISTING_HOST_PROJECT_ID}" ]]; then
   echo "ERROR: Set EXISTING_HOST_PROJECT_ID when CREATE_HOST_PROJECT=false." >&2
   exit 1
 fi
@@ -48,64 +53,56 @@ COMMON_TF_VARS=(
   -var="org_id=${ORG_ID}"
   -var="folder_id=${FOLDER_ID}"
   -var="region=${REGION}"
-  -var="firestore_location=${FIRESTORE_LOCATION}"
   -var="artifact_registry_repo=${ARTIFACT_REGISTRY_REPO}"
+  -var="enable_multiplayer=${ENABLE_MULTIPLAYER}"
 )
+if [[ -n "${FIRESTORE_LOCATION:-}" ]]; then
+  COMMON_TF_VARS+=(-var="firestore_location=${FIRESTORE_LOCATION}")
+fi
+if [[ -n "${MULTIPLAYER_REGION:-}" ]]; then
+  COMMON_TF_VARS+=(-var="multiplayer_region=${MULTIPLAYER_REGION}")
+fi
 
 echo "==> [1/7] Initializing Terraform in ${TF_DIR}"
 terraform -chdir="${TF_DIR}" init
 
-echo "==> [2/7] Bootstrapping host project, APIs, and Artifact Registry repository"
-terraform -chdir="${TF_DIR}" apply \
-  -target="random_id.host_suffix" \
-  -target="google_project.host" \
-  -target="google_project_service.host_apis" \
-  -target="google_artifact_registry_repository.repo" \
-  "${COMMON_TF_VARS[@]}" \
-  -auto-approve
+if [[ "${BUILD_ONLY}" != "1" ]]; then
+  echo "==> [2/7] Bootstrapping host project, APIs, and Artifact Registry repository"
+  terraform -chdir="${TF_DIR}" apply \
+    -target="random_id.host_suffix" \
+    -target="google_project.host" \
+    -target="google_project_service.host_apis" \
+    -target="google_artifact_registry_repository.repo" \
+    "${COMMON_TF_VARS[@]}" \
+    -auto-approve
+fi
 
 HOST_PROJECT_ID="$(terraform -chdir="${TF_DIR}" output -raw host_project_id)"
+if [[ ! "${HOST_PROJECT_ID}" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]]; then
+  echo "Expected an initialized host_project_id in the selected Terraform workspace." >&2
+  exit 1
+fi
 AR_BASE="${REGION}-docker.pkg.dev/${HOST_PROJECT_ID}/${ARTIFACT_REGISTRY_REPO}"
-WORKER_IMAGE="${AR_BASE}/grader-worker:${IMAGE_TAG}"
-API_IMAGE="${AR_BASE}/platform-api:${IMAGE_TAG}"
 
 if [[ "${SKIP_BUILD}" != "1" ]]; then
-  BUILD_CFG="$(mktemp /tmp/pocket-rpg-cloudbuild.XXXXXX.yaml)"
+  BUILD_CFG="$(mktemp /tmp/pocket-rpg-cloudbuild.XXXXXX.json)"
   cleanup_tmp() {
     rm -f "${BUILD_CFG}"
   }
   trap cleanup_tmp EXIT
 
-  cat > "${BUILD_CFG}" <<EOF
-steps:
-  - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-f', 'src/grader_worker/Dockerfile', '-t', '${WORKER_IMAGE}', '.']
-  - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-f', 'scripts/Dockerfile.platform-api', '-t', '${API_IMAGE}', '.']
-images:
-  - '${WORKER_IMAGE}'
-  - '${API_IMAGE}'
-EOF
-
-  echo "==> [3/7] Building & pushing grader-worker and platform-api images via Cloud Build"
-  BUILD_OK=0
-  for ATTEMPT in 1 2 3; do
-    if gcloud builds submit "${REPO_ROOT}" --project="${HOST_PROJECT_ID}" --region="${REGION}" --config="${BUILD_CFG}"; then
-      BUILD_OK=1
-      break
-    fi
-    if [[ "${ATTEMPT}" -lt 3 ]]; then
-      echo "Cloud Build attempt ${ATTEMPT} failed (new-project IAM propagation); retrying in 20s..."
-      sleep 20
-    fi
-  done
-  if [[ "${BUILD_OK}" -ne 1 ]]; then
-    echo "ERROR: gcloud builds submit failed" >&2
-    exit 1
+  BUILD_ARGS=("${BUILD_CFG}" "${AR_BASE}" "${IMAGE_TAG}")
+  if [[ "${ENABLE_MULTIPLAYER}" == "true" ]]; then
+    BUILD_ARGS+=(--multiplayer)
   fi
+  python3 "${SCRIPT_DIR}/cloudbuild_config.py" "${BUILD_ARGS[@]}"
+  echo "==> [3/7] Building, scanning, and publishing images via Cloud Build"
+  gcloud builds submit "${REPO_ROOT}" --project="${HOST_PROJECT_ID}" --region="${REGION}" --default-buckets-behavior=regional-user-owned-bucket --config="${BUILD_CFG}"
 else
   echo "==> [3/7] Skipping Cloud Build (SKIP_BUILD=1)"
 fi
+
+if [[ "${BUILD_ONLY}" == "1" ]]; then exit 0; fi
 
 if [[ -n "${PACKS_DIR}" && -d "${PACKS_DIR}/sample" ]]; then
   echo "==> [4/7] Packaging and uploading sample.zip game pack"
@@ -139,11 +136,15 @@ PLATFORM_API_URL="$(terraform -chdir="${TF_DIR}" output -raw platform_api_url)"
 FIREBASE_SITE_ID="$(terraform -chdir="${TF_DIR}" output -raw firebase_hosting_site_id)"
 WEB_DIR="${REPO_ROOT}/web-game"
 if [[ -n "${FIREBASE_SITE_ID}" && -d "${WEB_DIR}" && -f "${SCRIPT_DIR}/deploy_firebase_hosting.py" ]]; then
+  ROOM_ARGS=()
+  if [[ "${ENABLE_MULTIPLAYER}" == "true" ]]; then
+    ROOM_ARGS=(--room-url "$(terraform -chdir="${TF_DIR}" output -raw multiplayer_room_url)")
+  fi
   python3 "${SCRIPT_DIR}/deploy_firebase_hosting.py" \
     --project "${HOST_PROJECT_ID}" \
     --site-id "${FIREBASE_SITE_ID}" \
     --web-dir "${WEB_DIR}" \
-    --api-base "${PLATFORM_API_URL}"
+    --api-base "${PLATFORM_API_URL}" "${ROOM_ARGS[@]}"
 fi
 
 echo "==> [7/7] Deployment complete! Outputs:"

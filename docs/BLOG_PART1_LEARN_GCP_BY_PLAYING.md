@@ -1,7 +1,7 @@
 ---
-title: "Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)"
+title: "Part 1: Learn Google Cloud on a Shared Campus, One Practical Lab at a Time"
 published: false
-description: "Why learning Google Cloud through playable consequences beats passive tutorials: a real-scale 36-floor, 258-room HKDI & IVE (LWL) / HKIIT campus, 101 GCP flashcards, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial live pytest battles, and off-thread Gemma 4 E2B AI."
+description: "Meet a classmate on a 36-floor online campus, pair by invitation, then solve a real Google Cloud lab in your own project. Only the server-verified work earns marks."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg?v=2
 tags: googlecloud, gcp, gamedev, gde
@@ -13,7 +13,7 @@ tags: googlecloud, gcp, gamedev, gde
 
 > **Series Overview**:
 > - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 203 NPCs, campus Easter eggs, and classroom Exam Mode.
-> - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
+> - **Part 2**: *Inside HKIIT Cloud Guardians* — why classmates meet over WebSockets but practical labs are graded through Cloud Workflows, plus Firebase admission, off-thread Gemma 4 and campus navigation.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
@@ -25,10 +25,10 @@ tags: googlecloud, gcp, gamedev, gde
 - **Real GCP labs, real consequences (`187+` live-verified tasks):** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, sprint across campus with **Running Shoes (`Shift` / `R`)**, battle with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
 - **19 Playable Cloud Arcade Mini-Games (`38` Walk-Up Stations):** Practice fast cloud reflexes with **16 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, Cloud Trace, Logging & SLO Commander, Cloud Pairs, and Cloud CDN Cache Dash) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
 - **Zero-penalty, off-thread AI:** On-device **Gemma 4 E2B** runs in a dedicated WebGPU Web Worker (`0% XP` penalty, `$0` cloud LLM cost, 47–60 FPS UI) powering both the **AI Tutor** and always-different `TOP_P` greetings across all 203 campus NPCs.
-- **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
+- **Solo by default, social by choice:** Join a timed campus room to see nearby classmates and exchange private messages by invitation. Exam Mode turns the room off; only individually verified GCP work earns marks.
 
 ![TL;DR Infographic showing GCP regions, 6 Cloud Guardian power tiers, 4-trial battle loop, 3 help modes, and classroom stats](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part1_learn_gcp_rpg.jpg)
-<figcaption>Part 1 at a glance — core gameplay loop, 6 Cloud Guardian power tiers, 3 help modes, and 100-student classroom cost.</figcaption>
+<figcaption>The original gameplay loop, power tiers and help modes. The cost pictured is the earlier US grading model, without multiplayer.</figcaption>
 
 ***
 
@@ -56,6 +56,16 @@ Traditional self-paced cloud lab platforms like **Google Cloud Skills Boost** ar
 ![HKIIT Cloud Guardians Gameplay Loop showing explore, battle, fix in GCP, verify, and catch phases](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/gameplay_loop_gcp_rpg.jpg)
 <figcaption>Core player journey from spawning on G/F Plaza to catching wild CloudMon in live GCP sandboxes.</figcaption>
 
+## Meet on campus, then solve in your own project
+
+Imagine asking a class to meet outside **LW332, the Cloud Innovation Centre**, before a storage lab. The instructor opens **Games & Settings → Campus room → Open for 45 minutes**. Students sign in to the [Hong Kong game](https://gcp-pocket-hk-63721756-web.web.app) with their course accounts, select the same game and choose **Join room**. Classmates in that floor's common area see one another under room nicknames rather than account names; students inside LW332 meet separately. Someone can stay solo and still do exactly the same lab.
+
+Suppose two students want to compare what *public access prevention* and *uniform bucket-level access* do. Both open **Private chat**. One creates a code and shows it to their partner in person. The partner enters it and chooses **Request chat**; the creator still has to accept. A third student standing next to them sees neither the code nor the conversation. There is no public chat channel or saved transcript.
+
+Now each student switches to Cloud Console. Hiding the game tab leaves the room and ends the chat, but **does not end the lab**. When they return and submit, the grader checks the actual bucket in **their own project**. The conversation helped them reason about the task; it didn't give either student a catch or a mark. For a formal assessment, the instructor can use Exam Mode instead.
+
+The [online campus guide](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/ONLINE_CAMPUS_DESIGN.md) has the exact controls, invite lifetime and reconnect behavior.
+
 ***
 
 ## Explore a Real-Scale 36-Floor, 258-Room Campus (`HKDI & IVE Lee Wai Lee / HKIIT`)
@@ -63,7 +73,7 @@ Traditional self-paced cloud lab platforms like **Google Cloud Skills Boost** ar
 Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt the entire world into a faithful, real-scale **36-floor, 258-room** 2.5D pixel-art twin of our home campus in Tseung Kwan O—**HKDI & IVE (Lee Wai Lee) / Hong Kong Institute of Information Technology (HKIIT)**—where architectural geography directly teaches Google Cloud topology:
 
 - **6 Unified Cross-Building Floors (`112×78` tiles):** `G/F Plaza`, `1/F Podium`, `2/F 2A·2B ↔ LW2`, `7/F Tabletop`, `8/F Tabletop`, and `9/F Roof`—connecting HKDI's four glass towers (`A, B, C, D`) with IVE (Lee Wai Lee) across **5 animated GCP Sky Bridges**.
-- **30 Independent Towers & Wings (`76×54` tiles):** `24` standalone HKDI tower & mezzanine floors (`M/F`, `2C–6D`, `10A–10D`) + `6` independent IVE (LWL) wings (`M/F`, `LW3–LW6M`). Because `3/F–6/F` towers stand completely separated, **`Towers A/B/C/D` naturally mirror isolated GCP Availability Zones (`us-central1-a/b/c/d`)**!
+- **30 Independent Towers & Wings (`76×54` tiles):** `24` standalone HKDI tower & mezzanine floors (`M/F`, `2C–6D`, `10A–10D`) + `6` independent IVE (LWL) wings (`M/F`, `LW3–LW6M`). The separation between towers on `3/F–6/F` illustrates zonal isolation. It is a map analogy, not a claim that the Hong Kong deployment has four zones.
 - **59 Single 4-Way Directional Lifts & Sky Escalator:** Real vertical elevator shafts with 3D alignment across floors, position-aware two-building lift isolation (zero accidental HKDI ↔ IVE teleports), and HKDI's famous 60m open-air **Sky Escalator** (`G/F → 1/F → 7/F`).
 - **Real 3D Marzipano Virtual Lab Tours Inside the Game:** Walk into HKIIT's real specialized labs—**`LW332` Cloud Innovation Centre (`雲端創新應用中心`)**, **`C822` Interactive Media Studio (`互動媒體工作室`)**, and **`B004` Multimedia Entertainment Studio (`多媒體娛樂工作室`)**—and launch official embeddable **360° Marzipano real-world lab tours** directly from the landmark modal (paired with a one-click fullscreen link).
 
@@ -180,7 +190,7 @@ Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** 
 - **Unlock Detailed Guide (`-50% XP`)**: Reveal step-by-step instructions if you want a walkthrough.
 - **✨ AI Tutor (Free, `0% XP` Penalty)**: Powered by **on-device Gemma 4 E2B** running off the main thread in a WebGPU Web Worker—click `Explain this GCP concept` or `Why did my last check fail?` for plain-English guidance grounded in the Challenge Brief (and the Detailed Guide *only* after unlock) without spoiling the solution, freezing the canvas, costing XP, or incurring a single cent of cloud LLM API spend.
 
-And for instructors running graded assessments, **opt-in Exam Mode** (`exam_mode = true`) bypasses overworld exploration and opens CloudDex directly so students can launch graded tasks immediately—while the entire serverless grading platform runs for roughly **`~$15 / month` (`~$0.15 / student`)** across 100 active students.
+For graded assessments, **Exam Mode** (`exam_mode = true`) opens CloudDex directly and disables the social room. Students can launch the same practical tasks without overworld exploration.
 
 ***
 
@@ -222,6 +232,6 @@ Exploring all 36 floors rewards curious learners with lighthearted architectural
 
 **Source code:** [github.com/wongcyrus/hkiit-cloud-guardians](https://github.com/wongcyrus/hkiit-cloud-guardians) (original engine/infrastructure under MIT; asset ownership & Google Cloud trademark non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/NOTICE.md)).
 
-*Next in Part 2: How do we run off-thread Gemma 4 E2B WebGPU at 60 FPS, verify a 36-floor / 2,475-solid-tile campus automatically, and safely grade live student GCP projects for `~$0.15 / student / month` without JSON keys or leaking Firebase secrets on GitHub?*
+*Next in [Part 2](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/BLOG_PART2_CLOUD_GUARDIANS_ARCHITECTURE.md): Why is a classmate’s position disposable, but a grading result durable? Follow the two network paths from the browser to Hong Kong.*
 
 #gde #GoogleDeveloperExperts

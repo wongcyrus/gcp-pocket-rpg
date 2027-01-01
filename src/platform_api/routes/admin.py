@@ -278,7 +278,8 @@ def build_admin_router(
         req: AdminConfigUpdateRequest, admin: dict[str, Any] = Depends(resolve_admin_user)
     ) -> dict[str, Any]:
         current = get_runtime_settings(force=True)
-        next_settings = dict(current)
+        # The store merges patches. Don't overwrite a concurrent class open/close.
+        next_settings: dict[str, Any] = {}
         games_map: dict[str, dict[str, Any]] = (
             {k: dict(v) for k, v in current["games"].items() if isinstance(v, dict)}
             if isinstance(current.get("games"), dict)
@@ -316,6 +317,8 @@ def build_admin_router(
         if req.exam_mode is not None:
             next_settings["exam_mode"] = bool(req.exam_mode)
             diff["exam_mode"] = bool(req.exam_mode)
+            if req.exam_mode or current.get("exam_mode") is True:
+                next_settings.update(multiplayer_ends_at=0, multiplayer_session_key="")
 
         if req.allow_student_reset is not None:
             next_settings["allow_student_reset"] = bool(req.allow_student_reset)

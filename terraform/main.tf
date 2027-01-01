@@ -55,6 +55,7 @@ resource "google_project" "host" {
   deletion_policy     = "DELETE"
 
   lifecycle {
+    prevent_destroy = true
     precondition {
       condition     = trimspace(var.billing_account) != ""
       error_message = "billing_account must be provided when create_host_project = true (prevents accidentally unlinking billing)."
@@ -68,7 +69,7 @@ resource "random_id" "sandbox_suffix" {
 
 resource "google_project" "sandbox" {
   count               = var.create_sandbox_project ? 1 : 0
-  name                = "HKIIT Cloud Guardians Lab Sandbox"
+  name                = "HKIIT Cloud Lab Sandbox"
   project_id          = "${var.sandbox_project_prefix}-${random_id.sandbox_suffix.hex}"
   billing_account     = var.billing_account
   org_id              = var.org_id != "" ? var.org_id : null
@@ -99,6 +100,7 @@ locals {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "cloudbuild.googleapis.com",
+    "logging.googleapis.com",
     "identitytoolkit.googleapis.com",
     "firebaserules.googleapis.com",
     "firebase.googleapis.com",
@@ -235,10 +237,14 @@ resource "google_firebase_hosting_site" "web_game" {
 resource "google_firestore_database" "default" {
   project         = local.host_project_id
   name            = "(default)"
-  location_id     = var.firestore_location
+  location_id     = coalesce(var.firestore_location, var.region)
   type            = "FIRESTORE_NATIVE"
   deletion_policy = "DELETE"
   depends_on      = [google_project_service.host_apis]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "google_firebaserules_ruleset" "firestore" {
@@ -277,6 +283,10 @@ resource "google_identity_platform_config" "default" {
     allow_duplicate_emails = false
 
     anonymous {
+      enabled = false
+    }
+
+    phone_number {
       enabled = false
     }
 
@@ -350,10 +360,18 @@ resource "random_password" "encounter_token_secret" {
 
 resource "google_secret_manager_secret" "encounter_token_secret" {
   project   = local.host_project_id
-  secret_id = "pocket-rpg-encounter-secret"
+  secret_id = "pocket-rpg-encounter-secret-${var.region}"
 
   replication {
-    auto {}
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 
   depends_on = [google_project_service.host_apis]
@@ -362,6 +380,9 @@ resource "google_secret_manager_secret" "encounter_token_secret" {
 resource "google_secret_manager_secret_version" "encounter_token_secret" {
   secret      = google_secret_manager_secret.encounter_token_secret.id
   secret_data = random_password.encounter_token_secret.result
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "google_secret_manager_secret_iam_member" "platform_api_encounter_secret" {
@@ -369,6 +390,9 @@ resource "google_secret_manager_secret_iam_member" "platform_api_encounter_secre
   secret_id = google_secret_manager_secret.encounter_token_secret.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.platform_api.email}"
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -533,6 +557,16 @@ resource "google_cloud_run_v2_service" "platform_api" {
         name  = "AUTH_MODE"
         value = var.auth_mode
       }
+      dynamic "env" {
+        for_each = var.enable_multiplayer ? {
+          MULTIPLAYER_ENABLED      = "true"
+          MULTIPLAYER_SIGNER_EMAIL = google_service_account.platform_api.email
+        } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
       env {
         name  = "ALLOW_SELF_SIGNUP"
         value = var.allow_self_signup ? "true" : "false"
@@ -548,6 +582,10 @@ resource "google_cloud_run_v2_service" "platform_api" {
       env {
         name  = "ADMIN_EMAILS"
         value = var.admin_emails
+      }
+      env {
+        name  = "ADMIN_UIDS"
+        value = var.admin_uids
       }
       env {
         name = "ENCOUNTER_TOKEN_SECRET"
@@ -603,6 +641,12 @@ resource "google_cloud_run_v2_service" "platform_api" {
 # Cloud Workflows (Durable Grader State Machine)
 # ---------------------------------------------------------------------------
 
+resource "google_project_service_identity" "workflows" {
+  provider = google-beta
+  project  = local.host_project_id
+  service  = google_project_service.host_apis["workflows.googleapis.com"].service
+}
+
 resource "google_workflows_workflow" "grader" {
   project         = local.host_project_id
   name            = "grader-state-machine"
@@ -615,7 +659,7 @@ resource "google_workflows_workflow" "grader" {
   }
 
   depends_on = [
-    google_project_service.host_apis,
+    google_project_service_identity.workflows,
     google_cloud_run_v2_service.grader_worker,
   ]
 }

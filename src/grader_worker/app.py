@@ -15,6 +15,7 @@ import time
 from typing import Any, Literal
 import zipfile
 
+from src.common import DEFAULT_REGION, PROJECT_OWNER_LABEL
 from src.common.pack_zip import safe_extract_zip
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -122,7 +123,7 @@ class PhaseRequest(BaseModel):
     task_id: str
     phase: Literal["setup", "ready", "answer", "challenge", "check", "cleanup"]
     target_project_id: str
-    target_region: str = "us-central1"
+    target_region: str = DEFAULT_REGION
     impersonate_sa: str | None = None
     session_json: dict[str, Any] = Field(default_factory=dict)
     timeout_seconds: int = Field(default=300, ge=10, le=1800)
@@ -148,6 +149,7 @@ class VerifyProjectResult(BaseModel):
     verified: bool
     project_id: str
     project_state: str | None = None
+    owner_label: str | None = None
     granted_permissions: list[str] = Field(default_factory=list)
     missing_permissions: list[str] = Field(default_factory=list)
     missing_roles: list[str] = Field(default_factory=list)
@@ -356,6 +358,7 @@ def verify_target_project(
             verified=True,
             project_id=safe_project,
             project_state=project_state,
+            owner_label=(proj_data.get("labels") or {}).get(PROJECT_OWNER_LABEL),
             granted_permissions=sorted(granted_set),
             missing_permissions=[],
             missing_roles=[],
@@ -524,7 +527,7 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
     safe_game = validate_safe_id(req.game, "game")
     safe_task = validate_safe_id(req.task_id, "task_id")
     safe_project = validate_project_id(req.target_project_id)
-    safe_region = (req.target_region or "").strip() or "us-central1"
+    safe_region = req.target_region.strip() or DEFAULT_REGION
     if not _REGION_RE.fullmatch(safe_region):
         raise ValueError(f"Invalid target_region: {req.target_region!r}")
     safe_impersonate_sa = validate_service_account(req.impersonate_sa)

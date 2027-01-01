@@ -327,3 +327,18 @@ def test_firestore_store_remaining_account_discovery_and_admin_list_helpers(
     assert store.append_session_timeline("s-1", {"step": "check"}) == {"session_id": "s-1"}
     assert store.append_session_timeline("missing", {"step": "check"}) is None
 
+
+def test_firestore_trainer_appearance_merges_once_and_survives_profile_sync(monkeypatch) -> None:
+    store = _make_store(monkeypatch)
+    store.save_trainer_profile("u1", {"email": "one@example.test", "legacy": True})
+    assert store.choose_trainer_avatar("u1", "indigo") == "indigo"
+    first = store.get_trainer_profile("u1")
+    assert first["email"] == "one@example.test" and first["legacy"] is True
+    assert store.choose_trainer_avatar("u1", "indigo") == "indigo"
+    assert store.choose_trainer_avatar("u1", "rose") == "indigo"
+    assert store.get_trainer_profile("u1") == first
+    store.save_trainer_profile("u1", {"email": "two@example.test"})
+    assert store.get_trainer_profile("u1")["trainer_avatar"] == "indigo"
+    assert store.choose_trainer_avatar("u2", "rose") == "rose"
+    assert store.get_trainer_profile("u2")["trainer_avatar"] == "rose"
+

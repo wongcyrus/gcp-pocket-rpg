@@ -54,6 +54,7 @@ jobs:
           node --check web-game/buddy-catalog.js
           node --check web-game/campus-path.js
           node --check web-game/scenes.js
+          node scripts/export_presence_rooms.mjs --check
           node --check web-game/room-furniture.js
           node --check web-game/gcp-world-data.js
           node --check web-game/minigames.js
@@ -63,12 +64,19 @@ jobs:
           node --check tests/e2e_admin_check.mjs
           node --test tests/*.test.mjs
 
+      - name: Campus room browser E2E
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:room-browser
+
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.9.8"
+          terraform_version: "1.17.3"
 
       - name: Terraform format & validate
         run: |
           terraform -chdir=terraform fmt -check -recursive
           terraform -chdir=terraform init -backend=false
           terraform -chdir=terraform validate
+          terraform -chdir=terraform test

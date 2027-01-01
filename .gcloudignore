@@ -1,15 +1,11 @@
-.git/
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.env
-terraform/
-*.tfvars
-*.tfstate*
-.terraform/
-*.xml
-*_credentials.csv
-*.html
-web-game/
-!web-game/*.html
+# Only runtime source and image inputs belong in Cloud Build; never upload local
+# Terraform workspaces, student exports, credentials or browser recordings.
+*
+!requirements.txt
+!src/
+!src/**
+!scripts/
+scripts/*
+!scripts/Dockerfile.platform-api
+**/__pycache__/
+**/*.py[cod]

@@ -6,7 +6,7 @@ import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS
 import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
 import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, CAMPUS_LORE_EGGS, ARCADE_STATIONS, getArcadeStationsForScene, getAllArcadeStations, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta, getLoreEggsForScene, getFloorLoreHint } from "../web-game/gcp-world-data.js";
 import { MINIGAMES_CATALOG } from "../web-game/minigames.js";
-import { findCampusPath, findCardTrail } from "../web-game/campus-path.js";
+import { findCampusPath, findCardTrail, findHuntRoute } from "../web-game/campus-path.js";
 import { getScoutProgress } from "../web-game/buddy-catalog.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
@@ -39,6 +39,18 @@ test("Buddy Trails prefer safe walking distance and leave ordinary click-to-walk
   const npc = { col: 1, row: 2, moving: true, targetCol: 0, targetRow: 2 };
   assert.equal(findCardTrail(scene, start, cards, [npc], canWalk), null);
   assert.equal(findCardTrail(scene, start, [], [], canWalk), null);
+});
+
+test("Auto Hunt approaches a reachable monster, ignoring actors only when requested and never crossing a gate", () => {
+  const scene = { cols: 7, rows: 1, gates: [{ col: 2, row: 0, w: 1, h: 1 }], minigameStations: [], props: [] };
+  const at = (col) => ({ col, row: 0 });
+  const start = at(3), acrossGate = at(1), target = at(6);
+  const walker = { ...at(5), moving: true, targetCol: 4, targetRow: 0 };
+  const plan = (actors, canEnter = () => true) => findHuntRoute(scene, start, [acrossGate, target], actors, canEnter);
+  assert.equal(plan([walker]), null);
+  assert.deepEqual(plan([]), { target, steps: [{ ...at(4), dir: "right" }, { ...at(5), dir: "right" }] });
+  assert.equal(plan([], (col) => col !== 4), null);
+  assert.deepEqual(findHuntRoute(scene, at(5), [target], [], () => true), { target, steps: [] });
 });
 
 test("the first G/F trail upgrades scouting, and every floor's cards can be hunted without transfers", () => {

@@ -1,18 +1,27 @@
 billing_account                    = "000000-000000-000000"
 create_host_project                = true
-host_project_prefix                = "gcp-pocket-host"
+host_project_prefix                = "gcp-pocket-hk"
 create_sandbox_project             = false
 sandbox_project_prefix             = "gcp-pocket-lab"
 grant_sandbox_iam_admin            = true
-region                             = "us-central1"
-firestore_location                 = "nam5"
+region                             = "asia-east2" # Choose the host region for your deployment.
+# Optional independent overrides; Firestore and the campus room otherwise follow region.
+# firestore_location = "nam5"
+# multiplayer_region = "us-central1"
 artifact_registry_repo             = "gcp-pocket-rpg"
 image_tag                          = "latest"
 auth_mode                          = "firebase"
 # Keep public self-registration disabled by default; set true only when intentionally opening sign-up.
 allow_self_signup                  = false
+# Optional: immutable Firebase UIDs for classroom instructors.
+# admin_uids = "instructor-uid-1,instructor-uid-2"
 # Keep Exam/Test Mode disabled by default; set true for direct CloudDex task launch without overworld gameplay.
 exam_mode                          = false
 # Keep student self-reset disabled by default for course integrity.
 allow_student_reset                = false
 allow_unauthenticated_platform_api = true
+# Optional: enable the in-memory campus room (closed until an instructor opens it).
+enable_multiplayer                 = false
+# Optional: an operator-built Ollama image with this model already bundled.
+# multiplayer_moderator_image = "REGION-docker.pkg.dev/PROJECT/REPO/gemma-moderator@sha256:..."
+# multiplayer_moderator_model = "gemma4:e2b"

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -17,6 +18,15 @@ import urllib.parse
 import urllib.request
 
 FIREBASE_HOSTING_BASE = "https://firebasehosting.googleapis.com/v1beta1"
+
+
+def room_origin(room_url: str) -> str:
+    if not room_url:
+        return ""
+    match = re.fullmatch(r"(wss://(?:[a-z0-9-]+\.)+run\.app)/room", room_url)
+    if not match:
+        raise ValueError("Expected the exact wss://<Cloud Run host>/room URL")
+    return match[1]
 
 
 def get_access_token() -> str:
@@ -38,7 +48,7 @@ def get_access_token() -> str:
 
 
 def build_manifest(
-    web_dir: Path, api_base: str
+    web_dir: Path, api_base: str, room_url: str = ""
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """Walk web_dir, override /config.js in memory, gzip with mtime=0, and hash."""
     if not web_dir.is_dir():
@@ -47,9 +57,10 @@ def build_manifest(
     path_to_hash: dict[str, str] = {}
     hash_to_gz: dict[str, bytes] = {}
     clean_api_base = str(api_base or "").strip().rstrip("/")
-    config_bytes = f"window.POCKET_RPG_API_BASE = {json.dumps(clean_api_base)};\n".encode(
-        "utf-8"
-    )
+    config = f"window.POCKET_RPG_API_BASE = {json.dumps(clean_api_base)};\n"
+    if room_origin(room_url):
+        config += f"window.POCKET_RPG_ROOM_URL = {json.dumps(room_url)};\n"
+    config_bytes = config.encode("utf-8")
 
     for file_path in sorted(web_dir.rglob("*")):
         if not file_path.is_file():
@@ -70,6 +81,11 @@ def build_manifest(
     return path_to_hash, hash_to_gz
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _default_request(
     url: str,
     *,
@@ -80,7 +96,7 @@ def _default_request(
 ) -> tuple[int, bytes]:
     req = urllib.request.Request(url, data=body, headers=headers or {}, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
             return int(resp.status), resp.read()
     except urllib.error.HTTPError as exc:
         return int(exc.code), exc.read()
@@ -99,7 +115,7 @@ def _request_json(
     status, resp_bytes = request_fn(
         url, method=method, headers=req_headers, body=body, timeout=30
     )
-    if status >= 400:
+    if not 200 <= status < 300:
         detail = resp_bytes.decode("utf-8", errors="replace")[:400]
         raise RuntimeError(f"Firebase Hosting API {method} {url} failed ({status}): {detail}")
     return json.loads(resp_bytes.decode("utf-8")) if resp_bytes else {}
@@ -113,6 +129,15 @@ def _upload_blob_with_retry(
     token: str,
     max_attempts: int = 4,
 ) -> None:
+    parsed = urllib.parse.urlsplit(upload_url)
+    if (
+        parsed.scheme != "https"
+        or parsed.netloc != "upload-firebasehosting.googleapis.com"
+        or not parsed.path.startswith("/upload/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Unexpected Firebase Hosting upload URL; no files sent")
     target = f"{upload_url.rstrip('/')}/{sha256_hash}"
     headers = {
         "Authorization": f"Bearer {token}",
@@ -122,7 +147,7 @@ def _upload_blob_with_retry(
         status, resp_bytes = request_fn(
             target, method="POST", headers=headers, body=gz_bytes, timeout=60
         )
-        if status < 400:
+        if 200 <= status < 300:
             return
         if status in {429, 500, 502, 503, 504} and attempt < max_attempts:
             time.sleep(0.5 * (2 ** (attempt - 1)))
@@ -131,7 +156,7 @@ def _upload_blob_with_retry(
         raise RuntimeError(f"Upload failed for {sha256_hash} ({status}): {detail}")
 
 
-def build_csp_header(api_base: str) -> str:
+def build_csp_header(api_base: str, room_url: str = "") -> str:
     """Return a strict Content-Security-Policy header scoped to the deployed API origin."""
     parsed = urllib.parse.urlparse(str(api_base or "").strip())
     api_origin = (
@@ -142,6 +167,7 @@ def build_csp_header(api_base: str) -> str:
     connect_sources = [
         "'self'",
         *([api_origin] if api_origin else []),
+        *([room_origin(room_url)] if room_url else []),
         "https://identitytoolkit.googleapis.com",
         "https://securetoken.googleapis.com",
         "https://huggingface.co",
@@ -171,6 +197,7 @@ def deploy_site(
     site_id: str,
     web_dir: Path,
     api_base: str,
+    room_url: str = "",
     token: str | None = None,
     request_fn: Callable[..., tuple[int, bytes]] = _default_request,
     max_workers: int = 16,
@@ -182,7 +209,7 @@ def deploy_site(
         "X-Goog-User-Project": project,
     }
 
-    path_to_hash, hash_to_gz = build_manifest(web_dir, api_base)
+    path_to_hash, hash_to_gz = build_manifest(web_dir, api_base, room_url)
 
     # 1. Create version with security & caching headers
     doc_security_headers = {
@@ -191,7 +218,7 @@ def deploy_site(
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-        "Content-Security-Policy": build_csp_header(api_base),
+        "Content-Security-Policy": build_csp_header(api_base, room_url),
     }
     version_payload = {
         "config": {
@@ -298,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--site-id", required=True, help="Firebase Hosting site ID.")
     parser.add_argument("--web-dir", required=True, help="Path to web-game directory.")
     parser.add_argument("--api-base", required=True, help="Deployed Platform API URL.")
+    parser.add_argument("--room-url", default="", help="Optional deployed campus WebSocket URL.")
     args = parser.parse_args(argv)
 
     summary = deploy_site(
@@ -305,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         site_id=args.site_id,
         web_dir=Path(args.web_dir),
         api_base=args.api_base,
+        room_url=args.room_url,
     )
     print(
         f"Firebase Hosting deployed: total_files={summary['total_files']} "

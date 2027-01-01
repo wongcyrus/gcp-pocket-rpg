@@ -11,7 +11,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from src.platform_api.app import create_app
+from src.platform_api.app import _trainer_project_label, create_app
 from src.platform_api.store import MemoryStore
 
 
@@ -302,6 +302,29 @@ def test_marks_v4_signed_url_generation(monkeypatch: pytest.MonkeyPatch) -> None
     assert sign_kwargs["method"] == "GET"
 
 
+def test_report_signing_uses_an_iam_token_not_the_storage_token(monkeypatch) -> None:
+    from unittest.mock import MagicMock
+    from google.auth.compute_engine import Credentials
+    from src.platform_api.app import _generate_report_signed_url
+
+    storage_token = Credentials(scopes=["https://www.googleapis.com/auth/devstorage.read_only"])
+    storage_token.token = "storage-only"
+    client = MagicMock()
+    client._credentials = storage_token
+    blob = client.bucket.return_value.blob.return_value
+    blob.generate_signed_url.return_value = "https://signed.example/report"
+
+    def refresh_scoped(scoped, _request):
+        assert scoped.scopes == ["https://www.googleapis.com/auth/iam"]
+        scoped.token = "iam-only"
+        scoped._service_account_email = "api@example.iam.gserviceaccount.com"
+
+    monkeypatch.setattr(Credentials, "refresh", refresh_scoped)
+    _generate_report_signed_url("reports/scoped.html", "reports-bucket", storage_client=client)
+    assert blob.generate_signed_url.call_args.kwargs["access_token"] == "iam-only"
+    assert storage_token.token == "storage-only"
+
+
 def test_firebase_identity_platform_jwt_verification(monkeypatch: pytest.MonkeyPatch) -> None:
     from google.oauth2 import id_token
 
@@ -319,7 +342,7 @@ def test_firebase_identity_platform_jwt_verification(monkeypatch: pytest.MonkeyP
     app = create_app(
         store=MemoryStore(),
         workflow_starter=lambda _s: None,
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("firebase-user-42")},
     )
     client = TestClient(app)
 
@@ -458,6 +481,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "auth_mode": "local",
         "api_key": "",
         "auth_domain": "host-proj-123.firebaseapp.com",
+        "default_region": "asia-east2",
         "allow_self_signup": False,
         "exam_mode": False,
         "allow_student_reset": False,
@@ -470,6 +494,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "email": "",
         "auth_mode": "local",
         "is_admin": False,
+        "trainer_avatar": None,
     }
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
@@ -485,6 +510,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "auth_mode": "firebase",
         "api_key": "AIzaFakeKeyForTest",
         "auth_domain": "host-proj-123.firebaseapp.com",
+        "default_region": "asia-east2",
         "allow_self_signup": False,
         "exam_mode": False,
         "allow_student_reset": False,
@@ -519,7 +545,63 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "email": "",
         "auth_mode": "firebase",
         "is_admin": False,
+        "trainer_avatar": None,
     }
+
+
+def test_trainer_appearance_first_choice_is_bound_to_uid(monkeypatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "appearance-fixture")
+    monkeypatch.setattr(id_token, "verify_firebase_token", lambda token, *a, **kw: {
+        "sub": token, "email": "shared@example.test",
+    })
+    store = MemoryStore()
+    store.save_trainer_profile("alice", {"email": "previous@example.test", "legacy": "keep"})
+    mark = store.save_mark("alice", "game01", "task", {"mark": 17})
+    client = TestClient(create_app(store=store))
+    url = "/api/trainer/appearance"
+    alice, bob = ({"Authorization": "Bearer " + uid} for uid in ("alice", "bob"))
+
+    assert client.put(url, json={"avatar": "rose"}).status_code == 401
+    for invalid in ({}, {"avatar": "teal"}, {"avatar": None}, {"avatar": "rose", "uid": "bob"}):
+        assert client.put(url, headers=alice, json=invalid).status_code == 422
+    assert "trainer_avatar" not in store.get_trainer_profile("alice")
+    for requested in ("rose", "rose", "indigo"):
+        response = client.put(url, headers=alice, json={"avatar": requested})
+        assert response.status_code == 200 and response.json() == {"avatar": "rose"}
+    assert store.get_trainer_profile("alice")["email"] == "previous@example.test"
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == "rose"
+    profile = store.get_trainer_profile("alice")
+    assert profile["legacy"] == "keep" and profile["email"] == "shared@example.test"
+    assert profile["trainer_avatar"] == "rose"
+    assert client.get("/api/auth/me", headers=bob).json()["trainer_avatar"] is None
+    assert client.put(url, headers=bob, json={"avatar": "emerald"}).json() == {"avatar": "emerald"}
+    assert client.get("/api/auth/me", headers=bob).json()["trainer_avatar"] == "emerald"
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == "rose"
+    assert store.get_mark("alice", "game01", "task") == mark
+
+
+def test_memory_concurrent_appearance_choices_and_email_sync() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    store = MemoryStore()
+    choices = ["cyan", "amber", "rose", "emerald", "indigo", "coral"]
+    start = Barrier(len(choices) + 1)
+
+    def choose(avatar):
+        start.wait(timeout=5)
+        return store.choose_trainer_avatar("alice", avatar)
+
+    with ThreadPoolExecutor(max_workers=len(choices)) as pool:
+        pending = [pool.submit(choose, avatar) for avatar in choices]
+        start.wait(timeout=5)
+        store.save_trainer_profile("alice", {"email": "alice@example.test"})
+        winners = {future.result() for future in pending}
+    saved = store.get_trainer_profile("alice")
+    assert winners == {saved["trainer_avatar"]} and saved["email"] == "alice@example.test"
 
 
 def test_provision_students_script(tmp_path: Path) -> None:
@@ -883,6 +965,7 @@ def test_security_hardening_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     assert hijack_b.status_code == 409
 
     # Non-local production guards (SSRF, direct score cheat, workflow caller OIDC)
+    store.accounts["student-a"]["ownership_verified"] = True
     monkeypatch.setenv("AUTH_MODE", "firebase")
     monkeypatch.setenv("EXAM_MODE", "true")
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
@@ -979,7 +1062,7 @@ def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -
     app = create_app(
         store=store,
         signed_url_generator=lambda bucket, obj: f"https://signed.example/{bucket}/{obj}",
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-lock-1")},
     )
     client = TestClient(app, base_url="http://platform-api-abc.a.run.app")
 
@@ -1167,7 +1250,7 @@ def test_grader_service_account_exposed_only_when_authenticated(
     app = create_app(
         store=MemoryStore(),
         workflow_starter=lambda _s: None,
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "granted_permissions": ["resourcemanager.projects.get"]},
+        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-007")},
     )
     client = TestClient(app)
 
@@ -1540,6 +1623,7 @@ def test_historical_project_ids_tracked_and_blocked_from_reuse_by_other_students
         project_verifier=lambda pid, _sa: {
             "verified": True,
             "project_id": pid,
+            "owner_label": _trainer_project_label("student-alice"),
             "granted_permissions": ["resourcemanager.projects.get"],
         },
     )
@@ -1602,6 +1686,37 @@ def test_historical_project_ids_tracked_and_blocked_from_reuse_by_other_students
         "proj-alpha-01",
         "proj-alpha-02",
     }
+
+
+def test_project_control_required_before_claim_or_legacy_grading(monkeypatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "classroom-example")
+    monkeypatch.setattr(id_token, "verify_firebase_token", lambda token, *a, **kw: {"sub": token})
+    store = MemoryStore()
+    project = "student-lab-example"
+    verified = {"verified": True, "project_id": project}
+    client = TestClient(create_app(store=store, project_verifier=lambda *args: verified))
+    student = {"Authorization": "Bearer student-one"}
+    other = {"Authorization": "Bearer student-two"}
+    url = "/api/gcpaccount"
+    status = lambda who: client.get(url + "/status", headers=who).json()
+    my_label = status(student)["ownership_label"]["cloud-guardians-trainer"]
+    assert "ownership_label" not in client.get("/api/auth/config").json()
+    for label in (None, status(other)["ownership_label"]["cloud-guardians-trainer"]):
+        verified["owner_label"] = label
+        response = client.post(url, headers=student, json={"project_id": project, "owner_label": my_label})
+        assert response.status_code == 403
+        assert store.get_project_history(project) is None and store.get_account("student-one") is None
+
+    store.save_account("student-one", {"project_id": project, "verified": True})
+    assert status(student)["connected"] is False
+    start = client.post("/api/mission/start", headers=student, json={"game": "game01", "task_id": "task"})
+    assert start.status_code == 403 and "ownership" in start.json()["detail"]
+    verified["owner_label"] = my_label
+    assert client.post(url, headers=student, json={"project_id": project}).status_code == 200
+    assert status(student)["account"]["ownership_verified"] is True
 
 
 def test_cloudstarter_places_101_starter_tasks_first(

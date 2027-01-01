@@ -17,7 +17,9 @@
 
 Students solve **practical Google Cloud tasks** in a dedicated sandbox project. A server-side grader runs `pytest` against their live resources. Only verified lab results earn marks; the RPG, quizzes and Arcade are optional practice. The game is set on a **36-floor, 258-room HKDI & IVE (Lee Wai Lee) / HKIIT campus** with an on-device Gemma 4 E2B tutor.
 
-![HKIIT Cloud Guardians Architecture](./docs/images/arch_hkiit_cloud_guardians.jpg)
+**[Play on the Hong Kong host](https://gcp-pocket-hk-63721756-web.web.app)** with an instructor-provisioned account. You start solo. When an instructor opens the campus room, choose **Join room** to see nearby classmates in the same game and physical campus room. Use **Private chat** to pair using a code exchanged outside the game. You can leave for Cloud Console without losing your lab. See the **[online campus design and classroom walkthrough](./docs/ONLINE_CAMPUS_DESIGN.md)** for what is shared, what is saved, and why the room cannot award marks.
+
+![HKIIT Cloud Guardians grading architecture](./docs/images/arch_hkiit_cloud_guardians.jpg)
 
 ---
 
@@ -73,7 +75,7 @@ Students solve **practical Google Cloud tasks** in a dedicated sandbox project. 
   - Auto-opens right after sign-in when no project is bound yet.
   - Authenticated-only `GET /api/gcpaccount/status` supplies `grader_service_account` (never exposed unauthenticated on `/api/auth/config`).
   - Displays ready-to-paste `gcloud projects add-iam-policy-binding` commands for Google Cloud Shell (`Open Cloud Shell ↗`), plus an optional self-contained Terraform alternative.
-  - **Live IAM Preflight Verification (`POST /verify-project`):** Clicking **Verify & Connect Project** calls `grader-worker` over OIDC to live-test Cloud Resource Manager v3 `GET project` + `:testIamPermissions` (`roles/editor` + `roles/resourcemanager.projectIamAdmin`) before saving—rejecting typos or missing roles (`422`) without locking a broken record.
+  - **Proof of project control:** Connect GCP shows a `gcloud alpha projects update` command with a trainer-specific `cloud-guardians-trainer` label. The project operator must apply it (or set the same key/value in the Google Cloud console's **Labels** page). On **Verify & Connect**, the private grader reads the label from the project and tests its IAM permissions through Cloud Resource Manager. Neither a project ID nor grader IAM access alone can bind a lab. A failed check writes no ownership record.
   - **Permanent Historical Project Tracking (`project_history`):** Records every project ID a student has ever bound (`first_bound_at`, `last_bound_at`, `bind_count`, `historical_project_ids`) using an atomic Firestore transaction; blocks other trainers (`409 Conflict`) from reusing any current **or historical** project ID even after a teacher-unlocked project switch or account reset.
   - Enforces 1-to-1 project exclusivity and teacher-locked project binding (single-use unlock cleared on switch).
 - **Opt-In Exam / Test Mode (`exam_mode = false` default)**:
@@ -83,13 +85,13 @@ Students solve **practical Google Cloud tasks** in a dedicated sandbox project. 
 
 ## Running Cost Estimate (100 Active Students / Month)
 
-Designed for classroom budgets with scale-to-zero Cloud Run, `$0` durable waiting in Cloud Workflows (`events.await_callback`), and `$0` AI Tutor spend via on-device Gemma 4 E2B WebGPU.
+This historical **grading-only** estimate uses US prices, not Hong Kong prices. It excludes the optional WebSocket room. For a live class, [budget separately for connected time and bandwidth](./docs/RUNNING_COST_100_STUDENTS.md#budgeting-for-online-classes-in-hong-kong).
 
 | Scenario (`us-central1` + `nam5`, 20 labs / student = 2,000 lab runs / mo) | Host Platform / mo | Per Student / mo |
 | --- | ---: | ---: |
 | **Idle (Between Semesters)** | **`$0.06`** (`$0.00` w/ Artifact Registry cleanup) | `$0.00` |
 | **100 Active Students (With GCP Free Tier)** | **`~$15.15 / mo`** | **`~$0.15`** |
-| **100 Active Students (Zero Free Tier / Pure Pay-As-You-Go)** | **`~$21.30 / mo`** | **`~$0.21`** |
+| **100 Active Students (Zero Free Tier / Pure Pay-As-You-Go)** | **`~$21.31 / mo`** | **`~$0.21`** |
 | **AI Tutor (`~6,000` prompts / mo via on-device Gemma 4 E2B)** | **`$0.00 / mo`** | **`$0.00`** |
 
 - **Primary cost driver:** `grader-worker` Cloud Run compute (`2 vCPU / 2 GiB`, `~180s` active per lab -> `~$13.86/mo` net with free tier, `~$19.08/mo` gross); Firebase Hosting, Identity Platform, Firestore (`nam5`), GCS, Secret Manager, and Cloud Logging all fit inside GCP Always Free allowances.
@@ -108,11 +110,13 @@ Designed for classroom budgets with scale-to-zero Cloud Run, `$0` durable waitin
 
 ### 1. Deploy to Isolated Host & Sandbox GCP Projects
 
+**Choose your region before creating the host.** Hong Kong (`asia-east2`) is the default, not a requirement. For direct Terraform use, set `region = "europe-west1"` (for example) in `terraform/terraform.tfvars`, or set `TF_VAR_region`. For the deployment scripts, use `-Region europe-west1` or `REGION=europe-west1`. Firestore and the optional campus room follow that region unless you set `firestore_location` or `multiplayer_region` separately (`-FirestoreLocation` / `FIRESTORE_LOCATION`, `-MultiplayerRegion` / `MULTIPLAYER_REGION`). Select a location supported by the services you enable. If adopting this configuration for an existing stack, **pin the database's actual location and review the plan before applying**: Firestore cannot be moved in place, and changing the host region can replace resources. The hosted Hong Kong game does not change when you configure your own installation.
+
 PowerShell (Windows):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 `
   -BillingAccount "<YOUR_BILLING_ACCOUNT_ID>" `
-  -Region "us-central1" `
+  -Region "asia-east2" `
   -AuthMode "firebase" `
   -ImageTag "v1" `
   -PacksDir "<PATH_TO_PACKS_DIR>"
@@ -121,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 `
 Bash (Linux / macOS):
 ```bash
 BILLING_ACCOUNT="<YOUR_BILLING_ACCOUNT_ID>" \
-REGION="us-central1" \
+REGION="asia-east2" \
 AUTH_MODE="firebase" \
 IMAGE_TAG="v1" \
 PACKS_DIR="<PATH_TO_PACKS_DIR>" \
@@ -129,7 +133,13 @@ PACKS_DIR="<PATH_TO_PACKS_DIR>" \
 ```
 
 Optional deployment flags:
-- `-SkipBuild` / `SKIP_BUILD=1`: Skip Cloud Build image builds for fast Terraform/static-only updates.
+- `-EnableMultiplayer` / `ENABLE_MULTIPLAYER=true`: Provision the separate Cloud Run room. It starts closed; an authorized instructor opens it under **Games & Settings → Campus room**. See the [classroom walkthrough](./docs/ONLINE_CAMPUS_DESIGN.md#running-a-class) for the student controls.
+- For the **[Hong Kong dev game](https://gcp-pocket-hk-63721756-web.web.app)**, select workspace `hk-dev` from its existing Terraform state before deployment and verify `host_project_id` is `gcp-pocket-hk-63721756`. The US host is retired. Keep multiplayer enabled and use a new image tag for changed containers. Compute, Firestore, storage, build staging, application logs and the encounter secret replica default to `asia-east2`. Firebase Hosting uses a global CDN, Firebase Authentication is project-wide, and the built-in `_Required` audit log bucket is global on this project.
+- **Previously linked student labs:** Before starting another lab, run the personal label command from **Connect GCP** and verify again. Grant the displayed roles to the new grader if migrating hosts; remove obsolete grants after cutover. Existing marks and project history are retained. The platform does not write the ownership label or migrate student IAM.
+- On a **closed, disposable HK dev room**, run `python tests/e2e_deployed_classroom.py --project <gcp-pocket-hk-xxxxxxxx> --browser` with an authorized dev-project operator account. This uses real Firebase sign-in and WebSockets for a private-pair and spectator check. For browser checks, install the dev dependencies with `npm ci` and `npx playwright install chromium`. Pass `--lab-project <hk-lab-e2e-suffix>` only for an empty, billing-enabled test project bound to the new grader IAM roles; this also completes the `game01` storage practical and verifies the signed report.
+- Add `--load-students 100` to exercise 100 **simultaneous authenticated room sockets**, not 100 GCP practicals. The fixture provisions disposable users four at a time, checks `game01` and `game02`, and measures eight movement/badge waves across four game/room groups. It checks convergence, nearest-eight scope, JSON/delta/gzip traffic and unchanged marks, then cleans up. Use a maintenance window; never run it alongside a real class. See the [edge-case checklist](./docs/ONLINE_CAMPUS_DESIGN.md#classroom-release-edge-cases).
+- New Cloud Builds scan each finished image before publishing any tags. A critical vulnerability or scanner failure stops the build. If IAM on a newly created project has not propagated, wait before retrying. `-SkipBuild` / `SKIP_BUILD=1` reuses existing images without scanning or rebuilding them; use it only for previously verified artifacts.
+- `-BuildOnly` / `BUILD_ONLY=1`: Build images for the host in the selected, already provisioned Terraform workspace; no Terraform apply takes place. Terraform blocks destruction or replacement of a managed host project or Firestore database. Deliberate retirement requires backups and a separately reviewed change to those lifecycle guards.
 - `-AllowSelfSignup` / `ALLOW_SELF_SIGNUP=true`: Opt-in to public Identity Platform registration (disabled `false` by default).
 - `-ExamMode` / `EXAM_MODE=true`: Enable direct-launch Exam Mode in CloudDex (disabled `false` by default).
 - `-AllowStudentReset` / `ALLOW_STUDENT_RESET=true`: Allow students to call `POST /api/reset` to clear marks (disabled `false` by default).
@@ -161,12 +171,12 @@ Authorized instructors can manage the live game from **`https://<site-id>.web.ap
 - **Enable / Disable Games & Classroom Modes:** Toggle any game pack on/off live, rename titles, switch default game, toggle Exam Mode, allow/disable student reset, or pause new lab submissions (stored in a single 60s-cached Firestore doc `platform_config/settings`).
 - **Student Recovery, Isolation & Audit Log:** Unlock student GCP project changes, force-release stuck lab locks, inspect recent grading sessions + Pytest reports, reset marks per game, and review the immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` / `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
 
-Authorize instructor email(s) via CLI (fail-closed by default — empty `ADMIN_EMAILS` denies all `/api/admin/*` requests with `403`):
+Prefer instructor Firebase UIDs (`TF_VAR_admin_uids`) or an administrator-issued `admin: true` custom claim. For an email allowlist (`TF_VAR_admin_emails`), the Firebase token must also have `email_verified: true`; a matching address alone never grants access. To update the running service directly:
 ```bash
 gcloud run services update platform-api \
   --project "<HOST_PROJECT_ID>" \
-  --region "us-central1" \
-  --update-env-vars="ADMIN_EMAILS=teacher1@school.edu,teacher2@school.edu"
+  --region "asia-east2" \
+  --update-env-vars="^|^ADMIN_EMAILS=teacher1@school.edu,teacher2@school.edu"
 ```
 
 Alternatively, instructors can also export every trainer's progress, earned XP, derived **Player Level** (`1 + XP // 20`), Trainer Rank, connected/historical GCP project IDs, first-try aces, hints used, and anti-cheat anomaly flags directly from the CLI (zero `pip` dependencies required):
@@ -231,6 +241,7 @@ python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/g
 # Terraform formatting & validation
 terraform -chdir=terraform fmt -check -recursive
 terraform -chdir=terraform validate
+terraform -chdir=terraform test
 
 # Frontend JS syntax checks & pure Node unit tests (zero npm dependencies)
 node --check web-game/utils.js
@@ -248,6 +259,11 @@ node --check web-game/minigames-gcp-aiops.js
 node --check web-game/minigames-gcp-puzzles.js
 node --test tests/*.test.mjs
 
+# Three browser clients exercising the online room locally; no cloud credentials required
+npm ci
+npx playwright install chromium
+npm run test:room-browser
+
 # Live Playwright E2E (against deployed Firebase Hosting URL)
 GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
 GAME_URL="https://<site-id>.web.app" node tests/e2e_admin_check.mjs
@@ -258,8 +274,8 @@ GAME_URL="https://<site-id>.web.app" node tests/e2e_admin_check.mjs
 ## Engineering Blog Series & Campus Docs
 
 Read the full 5-part Dev.to / GDE engineering series and campus guides:
-- **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
-- **Part 2 (this repository)**: [Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification](./docs/BLOG_PART2_CLOUD_GUARDIANS_ARCHITECTURE.md)
+- **Part 1 (this repository):** [Learning Google Cloud on a shared campus: meet a classmate, solve your own lab](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
+- **Part 2 (this repository):** [Why presence uses WebSockets and practical grading uses Cloud Workflows](./docs/BLOG_PART2_CLOUD_GUARDIANS_ARCHITECTURE.md)
 - **Campus Guides & Reference**: [Campus Lore & Interactive Easter Eggs](./docs/EASTER_EGGS.md) · [36-Floor Architectural Blueprints](./docs/campus-maps/README.md) · [Durable Cloud Workflows Grader Design](./docs/CLOUD_WORKFLOWS_DESIGN.md) · [100-Student Running Cost](./docs/RUNNING_COST_100_STUDENTS.md) · [Static Task-Pack Manifest](./docs/TASK_PACK_MANIFEST.md)
 - **Part 3**: [Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
 - **Part 4**: [Inside Google ADK: SkillToolset, Middleware & FinOps](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)

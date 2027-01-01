@@ -2,36 +2,40 @@
 .SYNOPSIS
 Repeatable end-to-end deployment for HKIIT Cloud Guardians using isolated GCP projects, Cloud Build, Artifact Registry, Terraform, and Firebase Hosting.
 .EXAMPLE
-.\scripts\deploy.ps1 -BillingAccount "000000-000000-000000" -Region "us-central1" -PacksDir "..\gcp-game-rule-sample\tests"
+.\scripts\deploy.ps1 -BillingAccount "000000-000000-000000" -Region "asia-east2" -PacksDir "..\gcp-game-rule-sample\tests"
 #>
 [CmdletBinding()]
 param(
     [string]$BillingAccount = "",
     [bool]$CreateHostProject = $true,
-    [string]$HostProjectPrefix = "gcp-pocket-host",
+    [string]$HostProjectPrefix = "gcp-pocket-hk",
     [string]$ExistingHostProjectId = "",
     [bool]$CreateSandboxProject = $false,
     [string]$SandboxProjectPrefix = "gcp-pocket-lab",
     [string]$OrgId = "",
     [string]$FolderId = "",
-    [string]$Region = "us-central1",
-    [string]$FirestoreLocation = "nam5",
+    [string]$Region = "asia-east2",
+    [string]$FirestoreLocation = "",
     [string]$ArtifactRegistryRepo = "gcp-pocket-rpg",
     [string]$ImageTag = "v1",
     [string]$AuthMode = "firebase",
+    [switch]$EnableMultiplayer,
+    [string]$MultiplayerRegion = "",
     [switch]$AllowSelfSignup,
     [switch]$ExamMode,
     [switch]$AllowStudentReset,
     [string]$PacksDir = "",
+    [switch]$BuildOnly,
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
+if ($BuildOnly -and $SkipBuild) { throw "-BuildOnly cannot be combined with -SkipBuild" }
 
-if (($CreateHostProject -or $CreateSandboxProject) -and (-not $BillingAccount)) {
+if (-not $BuildOnly -and ($CreateHostProject -or $CreateSandboxProject) -and (-not $BillingAccount)) {
     throw "Pass -BillingAccount when CreateHostProject or CreateSandboxProject is true."
 }
-if ((-not $CreateHostProject) -and (-not $ExistingHostProjectId)) {
+if (-not $BuildOnly -and (-not $CreateHostProject) -and (-not $ExistingHostProjectId)) {
     throw "Pass -ExistingHostProjectId when -CreateHostProject is `$false."
 }
 
@@ -48,57 +52,51 @@ $CommonTfVars = @(
     "-var=org_id=$OrgId",
     "-var=folder_id=$FolderId",
     "-var=region=$Region",
-    "-var=firestore_location=$FirestoreLocation",
     "-var=artifact_registry_repo=$ArtifactRegistryRepo"
+    "-var=enable_multiplayer=$($EnableMultiplayer.IsPresent.ToString().ToLower())"
 )
+if ($FirestoreLocation) { $CommonTfVars += "-var=firestore_location=$FirestoreLocation" }
+if ($MultiplayerRegion) { $CommonTfVars += "-var=multiplayer_region=$MultiplayerRegion" }
 
 Write-Host "==> [1/7] Initializing Terraform in $TfDir" -ForegroundColor Cyan
 terraform -chdir="$TfDir" init
 if ($LASTEXITCODE -ne 0) { throw "terraform init failed" }
 
-Write-Host "==> [2/7] Bootstrapping host project, APIs, and Artifact Registry repository" -ForegroundColor Cyan
-$BootstrapArgs = @(
-    "-chdir=$TfDir", "apply",
-    "-target=random_id.host_suffix",
-    "-target=google_project.host",
-    "-target=google_project_service.host_apis",
-    "-target=google_artifact_registry_repository.repo"
-) + $CommonTfVars + @("-auto-approve")
-terraform @BootstrapArgs
-if ($LASTEXITCODE -ne 0) { throw "terraform bootstrap apply failed" }
+if (-not $BuildOnly) {
+    Write-Host "==> [2/7] Bootstrapping host project, APIs, and Artifact Registry repository" -ForegroundColor Cyan
+    $BootstrapArgs = @(
+        "-chdir=$TfDir", "apply",
+        "-target=random_id.host_suffix",
+        "-target=google_project.host",
+        "-target=google_project_service.host_apis",
+        "-target=google_artifact_registry_repository.repo"
+    ) + $CommonTfVars + @("-auto-approve")
+    terraform @BootstrapArgs
+    if ($LASTEXITCODE -ne 0) { throw "terraform bootstrap apply failed" }
+}
 
 $HostProjectId = (terraform -chdir="$TfDir" output -raw host_project_id).Trim()
-if (-not $HostProjectId) { throw "Failed to resolve host_project_id from Terraform output" }
+if ($LASTEXITCODE -ne 0 -or $HostProjectId -notmatch '^[a-z][a-z0-9-]{4,28}[a-z0-9]$') {
+    throw "Expected an initialized host_project_id in the selected Terraform workspace."
+}
 
 $ArBase = "$Region-docker.pkg.dev/$HostProjectId/$ArtifactRegistryRepo"
-$WorkerImage = "${ArBase}/grader-worker:${ImageTag}"
-$ApiImage = "${ArBase}/platform-api:${ImageTag}"
+$PythonExe = @(
+    (Join-Path $RepoRoot ".venv\Scripts\python.exe"),
+    (Join-Path (Split-Path $RepoRoot -Parent) "gcp-game-rule-builder\.venv\Scripts\python.exe")
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $PythonExe) { $PythonExe = "python" }
 
 if (-not $SkipBuild) {
-    $BuildCfg = Join-Path ([System.IO.Path]::GetTempPath()) "pocket-rpg-cloudbuild.yaml"
-    @"
-steps:
-  - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-f', 'src/grader_worker/Dockerfile', '-t', '$WorkerImage', '.']
-  - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-f', 'scripts/Dockerfile.platform-api', '-t', '$ApiImage', '.']
-images:
-  - '$WorkerImage'
-  - '$ApiImage'
-"@ | Set-Content -Path $BuildCfg -Encoding UTF8
-
-    Write-Host "==> [3/7] Building & pushing grader-worker and platform-api images via Cloud Build" -ForegroundColor Cyan
+    $BuildCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("pocket-rpg-" + [Guid]::NewGuid().ToString("N") + ".json")
+    Write-Host "==> [3/7] Building, scanning, and publishing images via Cloud Build" -ForegroundColor Cyan
     try {
-        $BuildOk = $false
-        for ($Attempt = 1; $Attempt -le 3; $Attempt++) {
-            gcloud builds submit "$RepoRoot" --project="$HostProjectId" --region="$Region" --config="$BuildCfg"
-            if ($LASTEXITCODE -eq 0) { $BuildOk = $true; break }
-            if ($Attempt -lt 3) {
-                Write-Host "Cloud Build attempt $Attempt failed (new-project IAM propagation); retrying in 20s..." -ForegroundColor Yellow
-                Start-Sleep -Seconds 20
-            }
-        }
-        if (-not $BuildOk) { throw "gcloud builds submit failed" }
+        $CfgArgs = @($BuildCfg, $ArBase, $ImageTag)
+        if ($EnableMultiplayer) { $CfgArgs += "--multiplayer" }
+        & $PythonExe (Join-Path $PSScriptRoot "cloudbuild_config.py") @CfgArgs
+        if ($LASTEXITCODE -ne 0) { throw "Failed to generate Cloud Build config" }
+        gcloud builds submit "$RepoRoot" --project="$HostProjectId" --region="$Region" --default-buckets-behavior=regional-user-owned-bucket --config="$BuildCfg"
+        if ($LASTEXITCODE -ne 0) { throw "Cloud Build did not pass; images were not released." }
     }
     finally {
         Remove-Item -Path $BuildCfg -Force -ErrorAction SilentlyContinue
@@ -107,6 +105,8 @@ images:
 else {
     Write-Host "==> [3/7] Skipping Cloud Build (-SkipBuild)" -ForegroundColor Yellow
 }
+
+if ($BuildOnly) { return }
 
 if ($PacksDir -and (Test-Path (Join-Path $PacksDir "sample"))) {
     Write-Host "==> [4/7] Packaging and uploading sample.zip game pack" -ForegroundColor Cyan
@@ -117,9 +117,8 @@ if ($PacksDir -and (Test-Path (Join-Path $PacksDir "sample"))) {
     terraform @BucketArgs
     if ($LASTEXITCODE -ne 0) { throw "terraform bucket apply failed" }
 
-    $ZipStage = Join-Path ([System.IO.Path]::GetTempPath()) "pocket-rpg-pack-stage"
-    $ZipFile = Join-Path ([System.IO.Path]::GetTempPath()) "sample.zip"
-    Remove-Item -Path $ZipStage, $ZipFile -Recurse -Force -ErrorAction SilentlyContinue
+    $ZipStage = Join-Path ([System.IO.Path]::GetTempPath()) ("pocket-rpg-pack-" + [Guid]::NewGuid().ToString("N"))
+    $ZipFile = "$ZipStage.zip"
     New-Item -ItemType Directory -Path (Join-Path $ZipStage "tests") -Force | Out-Null
     Copy-Item -Path (Join-Path $PacksDir "sample") -Destination (Join-Path $ZipStage "tests\sample") -Recurse
     $PackRepoRoot = Split-Path (Resolve-Path $PacksDir).Path -Parent
@@ -171,14 +170,15 @@ $PlatformApiUrl = (terraform -chdir="$TfDir" output -raw platform_api_url).Trim(
 $FirebaseSiteId = (terraform -chdir="$TfDir" output -raw firebase_hosting_site_id).Trim()
 $WebDir = Join-Path $RepoRoot "web-game"
 $DeployHostingPy = Join-Path $PSScriptRoot "deploy_firebase_hosting.py"
-$PythonExe = @(
-    (Join-Path $RepoRoot ".venv\Scripts\python.exe"),
-    (Join-Path (Split-Path $RepoRoot -Parent) "gcp-game-rule-builder\.venv\Scripts\python.exe")
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $PythonExe) { $PythonExe = "python" }
 
 if ($FirebaseSiteId -and (Test-Path $WebDir) -and (Test-Path $DeployHostingPy)) {
-    & $PythonExe $DeployHostingPy --project "$HostProjectId" --site-id "$FirebaseSiteId" --web-dir "$WebDir" --api-base "$PlatformApiUrl"
+    $HostingArgs = @("--project", $HostProjectId, "--site-id", $FirebaseSiteId, "--web-dir", $WebDir, "--api-base", $PlatformApiUrl)
+    if ($EnableMultiplayer) {
+        $RoomUrl = (terraform -chdir="$TfDir" output -raw multiplayer_room_url).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $RoomUrl) { throw "Missing multiplayer_room_url" }
+        $HostingArgs += @("--room-url", $RoomUrl)
+    }
+    & $PythonExe $DeployHostingPy @HostingArgs
     if ($LASTEXITCODE -ne 0) { throw "deploy_firebase_hosting.py failed" }
 }
 

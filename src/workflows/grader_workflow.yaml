@@ -10,7 +10,7 @@ main:
           - game: ${default(map.get(input, "game"), "sample")}
           - task_id: ${input.task_id}
           - target_project_id: ${input.target_project_id}
-          - target_region: ${default(map.get(input, "target_region"), "us-central1")}
+          - target_region: ${default(map.get(input, "target_region"), sys.get_env("GOOGLE_CLOUD_LOCATION"))}
           - impersonate_sa: ${default(map.get(input, "impersonate_sa"), null)}
           - session_json: ${default(map.get(input, "session_json"), null)}
           - platform_api_url: ${default(sys.get_env("PLATFORM_API_URL"), default(map.get(input, "platform_api_url"), ""))}

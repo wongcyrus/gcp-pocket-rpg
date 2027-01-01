@@ -1,4 +1,9 @@
 import { createLocalAiManager } from "./local-ai.js";
+import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
+import { CampusRoom, roomEndpoint } from "./campus-room.js";
+import { mountCampusChat } from "./campus-chat.js";
+import { TRAINERS, initialTrainerPreview, knownTrainer, trainerSprite } from "./trainer-avatars.js";
+import { mountTrainerPicker } from "./trainer-picker.js";
 import {
   getServiceInfo,
   getServiceIconPath,
@@ -17,7 +22,7 @@ import {
   getBallSpriteForDifficulty,
   getScoutProgress,
 } from "./buddy-catalog.js";
-import { findCampusPath, findCardTrail, QUIZ_PROP_NAMES, TILE_DIRECTIONS } from "./campus-path.js";
+import { findCampusPath, findCardTrail, findHuntRoute, QUIZ_PROP_NAMES, TILE_DIRECTIONS } from "./campus-path.js";
 import {
   SCENE_COLS,
   SCENE_ROWS,
@@ -250,7 +255,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     idToken: sessionStorage.getItem("gcp_rpg_id_token") || "",
     refreshToken: sessionStorage.getItem("gcp_rpg_refresh_token") || "",
     trainerEmail: sessionStorage.getItem("gcp_rpg_trainer_email") || "",
+    trainerAvatar: initialTrainerPreview(),
     graderServiceAccount: "",
+    ownershipLabel: "",
     accountStatusLoaded: false,
     account: null,
     dex: [],
@@ -397,6 +404,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     })(),
     dustPuffs: [],
+    ignoreInterruptions: localStorage.getItem("gcp_rpg_ignore_interruptions") === "true",
     clickPath: [],
     clickTarget: null,
     clickInteract: null,
@@ -640,7 +648,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  function clearClickMove() {
+  let autoHunt = null;
+  function clearClickMove(huntStatus = "") {
+    if (autoHunt) {
+      autoHunt.controller.abort();
+      autoHunt = null;
+      updateHuntUi(huntStatus);
+    }
     state.clickPath = [];
     state.clickTarget = null;
     state.clickInteract = null;
@@ -1104,7 +1118,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return ent.row < scRows / 2 ? "North Wing" : "South Wing";
   }
 
-  function spawnMapEntities() {
+  function spawnMapEntities(preferred = null) {
     const sc = getScene();
     const stops = getActiveCloudStops();
     const sceneNpcs = getActiveNpcs();
@@ -1140,6 +1154,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     let rawPool = nativePool;
     let isVisitorOnly = false;
+    if (!rawPool.length && preferred) {
+      rawPool = [preferred];
+      isVisitorOnly = getHabitatSceneForMon(preferred) !== floorHabitat;
+    }
     if (rawPool.length === 0) {
       if (state.dex.length === 0 && (state.sceneSpawns || []).length > 0) {
         rawPool = (state.sceneSpawns || []).filter((m) => m && !m.caught && m.task_id);
@@ -1166,6 +1184,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       chosenPool = shuffleInPlace([...starters.slice(0, targetCount), ...others].slice(0, targetCount));
     } else {
       chosenPool = shuffleInPlace([...rawPool]).slice(0, targetCount);
+    }
+
+    if (preferred && !chosenPool.some((m) => m.task_id === preferred.task_id)) {
+      chosenPool = [preferred, ...chosenPool].slice(0, targetCount);
     }
 
     // BFS from walkable origin so CloudMon never spawn inside unreachable voids or table legs
@@ -1348,7 +1370,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         homeCol: pos.col,
         homeRow: pos.row,
         homeRoomCode: pos.roomCode || null,
-        isWanderingVisitor: isVisitorOnly,
+        isWanderingVisitor: isVisitorOnly || (mon === preferred && getHabitatSceneForMon(mon) !== floorHabitat),
         x: pos.col * TILE_SIZE,
         y: pos.row * TILE_SIZE,
         targetCol: pos.col,
@@ -1504,12 +1526,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       "./assets/overworld/characters/scout.png",
       "./assets/overworld/characters/nurse.png",
       "./assets/overworld/characters/hiker.png",
-      "./assets/overworld/characters/student_cyan.png",
-      "./assets/overworld/characters/student_amber.png",
-      "./assets/overworld/characters/student_rose.png",
-      "./assets/overworld/characters/student_emerald.png",
-      "./assets/overworld/characters/student_indigo.png",
-      "./assets/overworld/characters/student_coral.png",
+      ...TRAINERS.map(({ id }) => trainerSprite(id)),
       "./assets/props/arcade_cabinet.png",
       "./assets/gcp-icons/gcp-cloud.svg",
       "./assets/gcp-icons/gemma.svg",
@@ -1612,6 +1629,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return true;
   }
 
+  function isPlayerWalkable(col, row) {
+    return state.ignoreInterruptions ? isWalkableInScene(getScene(), col, row) : isWalkable(col, row);
+  }
+
   function resolveWalkableTile(sc, col, row) {
     if (!sc) return { col: col || 0, row: row || 0 };
     const npcs = sc._npcRuntime || [...(sc.npc ? [sc.npc] : []), ...(sc.npcs || [])];
@@ -1658,13 +1679,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     state.buddyFrom = null;
     state.buddyTrail = null;
     state.cheerUntil = 0;
+    campusRoom?.move();
   }
 
-  function switchScene(sceneId, targetCol = null, targetRow = null) {
+  function switchScene(sceneId, targetCol = null, targetRow = null, arrivalSpawns = null) {
     const sc = SCENES[sceneId];
     if (!sc) return;
     clearMovementKeys();
-    clearClickMove();
+    if (!arrivalSpawns) clearClickMove();
     state.dustPuffs.length = 0;
     if (state.replacementTimer) {
       clearTimeout(state.replacementTimer);
@@ -1676,9 +1698,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const rawRow = targetRow !== null ? targetRow : sc.spawn.row;
     placePlayer(resolveWalkableTile(sc, rawCol, rawRow));
     closeNpcChat();
-    state.sceneSpawns = [];
-    spawnMapEntities();
-    fetchSceneSpawns(sc.id);
+    state.sceneSpawns = arrivalSpawns || [];
+    spawnMapEntities(arrivalSpawns?.[0]);
+    if (!arrivalSpawns) fetchSceneSpawns(sc.id);
     buildMinimapTerrainCache();
     updateHud();
     updateNearbyRadar();
@@ -1711,6 +1733,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   // API Helpers
+  function defaultLabRegion() {
+    return state.authConfig?.default_region || "asia-east2";
+  }
+
   function isFirebaseAuthActive() {
     return Boolean(
       state.authConfig &&
@@ -1738,11 +1764,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const full = String(raw || "").trim();
     elHudTrainer.textContent = formatTrainerHandle(full);
     elHudTrainer.title = full;
-    const pill = document.getElementById("hud-trainer-pill");
-    if (pill) pill.title = full ? `Trainer: ${full}` : "Trainer ID";
   }
 
   function updateAuthUi() {
+    syncCampusRoomHud();
     const signOutBtn = document.getElementById("btn-sign-out");
     if (isFirebaseAuthActive() && state.idToken) {
       signOutBtn.classList.remove("hidden");
@@ -1799,6 +1824,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (res.ok) {
         const data = await res.json();
         state.authConfig = {
+          default_region: data.default_region || "asia-east2",
           auth_mode: data.auth_mode || "firebase",
           api_key: data.api_key || "",
           auth_domain: data.auth_domain || "",
@@ -1831,7 +1857,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
+  const authSession = createAuthSession();
+
   async function signUpWithPassword(email, password) {
+    const session = authSession.change();
     const apiKey = state.authConfig.api_key;
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
@@ -1840,10 +1869,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       body: JSON.stringify({ email, password, returnSecureToken: true }),
     });
     const data = await res.json();
+    session.throwIfAborted();
     if (!res.ok) {
       const msg = (data.error && data.error.message) || `Sign-up failed (${res.status})`;
       throw new Error(msg);
     }
+    authSession.change();
     state.idToken = data.idToken || "";
     state.refreshToken = data.refreshToken || "";
     state.trainerEmail = data.email || email;
@@ -1854,6 +1885,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   async function signInWithPassword(email, password) {
+    const session = authSession.change();
     const apiKey = state.authConfig.api_key;
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(
       apiKey
@@ -1864,10 +1896,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       body: JSON.stringify({ email, password, returnSecureToken: true }),
     });
     const data = await res.json();
+    session.throwIfAborted();
     if (!res.ok) {
       const msg = (data.error && data.error.message) || `Sign-in failed (${res.status})`;
       throw new Error(msg);
     }
+    authSession.change();
     state.idToken = data.idToken || "";
     state.refreshToken = data.refreshToken || "";
     state.trainerEmail = data.email || email;
@@ -1877,35 +1911,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     updateAuthUi();
   }
 
-  async function refreshFirebaseToken() {
-    if (!isFirebaseAuthActive() || !state.refreshToken) return false;
-    const apiKey = state.authConfig.api_key;
-    const url = `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(apiKey)}`;
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(state.refreshToken)}`,
-      });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data.id_token) return false;
-      state.idToken = data.id_token;
-      if (data.refresh_token) state.refreshToken = data.refresh_token;
-      sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
-      sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   function signOutTrainer() {
+    authSession.change();
+    resetTrainerProfile();
     state.idToken = "";
     state.refreshToken = "";
     state.trainerEmail = "";
     state.accountStatusLoaded = false;
     state.account = null;
+    state.graderServiceAccount = "";
+    state.ownershipLabel = "";
     state.dex = [];
     state.marksByTask = {};
     state.totalMarks = 0;
@@ -1922,6 +1937,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       // Ignore storage access errors
     }
     updateAuthUi();
+    updateConnectUi();
     updateHud();
     if (isFirebaseAuthActive()) {
       const banner = document.getElementById("signin-status-banner");
@@ -1931,7 +1947,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  async function getAuthHeaders() {
+  function getAuthHeaders() {
     const headers = { "Content-Type": "application/json" };
     if (isLocalAuthActive()) {
       if (state.devUser) {
@@ -1943,13 +1959,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return headers;
   }
 
-  async function apiFetch(path, options = {}, _retried = false) {
-    const headers = await getAuthHeaders();
+  async function apiFetch(path, options = {}, _retried = false, session = authSession.signal) {
+    session.throwIfAborted();
+    const headers = getAuthHeaders();
+    const { optional = false, withHeaders = false, ...init } = options;
     const res = await fetch(`${API_BASE}${path}`, {
-      ...options,
+      ...init,
       headers: { ...headers, ...(options.headers || {}) },
     });
     const text = await res.text();
+    session.throwIfAborted();
     let data = {};
     try {
       data = text ? JSON.parse(text) : {};
@@ -1957,21 +1976,102 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       data = { detail: text };
     }
     if (res.status === 401 && isFirebaseAuthActive()) {
-      if (!_retried && (await refreshFirebaseToken())) {
-        return apiFetch(path, options, true);
+      if (!_retried && (await refreshFirebaseToken(state, session, options.signal))) {
+        return apiFetch(path, options, true, session);
       }
-      signOutTrainer();
+      session.throwIfAborted();
+      options.signal?.throwIfAborted();
+      if (!optional) signOutTrainer();
       throw new Error(data.detail || "Session expired. Please sign in again.");
     }
     if (!res.ok) {
       throw new Error(data.detail || `HTTP ${res.status}`);
     }
-    return data;
+    return withHeaders ? { data, headers: res.headers } : data;
   }
 
   // DOM Elements
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
+
+  const roomUrl = roomEndpoint(window.POCKET_RPG_ROOM_URL);
+  const campusRoom = roomUrl && typeof WebSocket === "function" ? new CampusRoom({
+    url: roomUrl, eligible: canJoinCampusRoom, getGame: () => state.gameId,
+    request: async (path, options) => {
+      const { data, headers } = await apiFetch(path, { ...options, optional: true, withHeaders: true });
+      return { ...data, windowTag: headers.get("ETag") };
+    },
+    getPosition: () => {
+      const { col, row, dir, moving } = state.player;
+      const inLab = !document.getElementById("modal-battle").classList.contains("hidden");
+      const area = getRoomAt(col, row);
+      const room = area ? `r${area.col}_${area.row}` : "common";
+      return { floor: state.currentScene, room, col, row, dir, moving: moving && !inLab, inLab };
+    },
+    getBounds: () => ({ cols: getSceneCols(), rows: getSceneRows() }),
+    onChat: (frame) => campusChat.receive(frame),
+    onSpaceChange: () => campusChat.resetSpace(),
+    onSocial: (profile, rejected) => {
+      campusChat.setPolicy(profile, rejected);
+      document.getElementById("campus-nickname").textContent = profile?.name || "";
+      document.getElementById("campus-name-form").classList.toggle("hidden", !profile?.custom);
+      if (!profile?.custom) document.getElementById("campus-name").value = "";
+      document.getElementById("campus-name-status").textContent = rejected === "name" ? "Nickname not changed. Try a different nickname." :
+        !profile ? "Join a moderated room to receive a random nickname." :
+        profile.custom ? "Nearby classmates can see this name. Changes require Gemma approval." :
+        "Random nickname for this visit. Custom names require Gemma on this device and in the room.";
+    },
+    onChange: (phase, note, count) => {
+      const busy = [...campusRoom.peers.values()].filter((p) => p.inLab).map((p) => p.name || "Classmate");
+      document.getElementById("nearby-lab-status").textContent = busy.length ? `In a lab: ${busy.join(", ")}.` : "";
+      campusChat.setOnline(phase === "online" && !!campusRoom.social);
+      document.getElementById("btn-campus-room").textContent =
+        phase === "solo" ? "Join room" : phase === "online" ? "Leave room" : "Cancel join";
+      document.getElementById("campus-room-status").textContent = {
+        solo: note, joining: "Joining…", retrying: "Reconnecting…", online: `${count} nearby`,
+      }[phase];
+    },
+  }) : null;
+  const campusChat = campusRoom && mountCampusChat((frame) => campusRoom.sendChat(frame), () => !isAnyModalOpen());
+  const trainerPicker = mountTrainerPicker({
+    getTrainer: () => state.trainerAvatar,
+    choose: async (id) => {
+      const session = authSession.signal;
+      const signal = AbortSignal.any ? AbortSignal.any([session, AbortSignal.timeout(15_000)]) : session;
+      const { avatar } = await apiFetch("/api/trainer/appearance", {
+        method: "PUT", body: JSON.stringify({ avatar: id }), optional: true, signal,
+      });
+      if (!knownTrainer(avatar)) throw new Error("Unknown trainer");
+      state.trainerAvatar = avatar;
+      return avatar;
+    },
+    reloadProfile: refreshAuthProfile,
+    suggest: (description, current) => localAi.suggestTrainer(description, current),
+    beforeOpen: () => {
+      if (isAnyModalOpen()) return false;
+      campusChat?.minimize();
+      clearMovementKeys();
+      clearClickMove();
+      return true;
+    },
+  });
+
+  function resetTrainerProfile() {
+    state.trainerAvatar = initialTrainerPreview();
+    trainerPicker.reset();
+  }
+
+  function canJoinCampusRoom() {
+    return !state.authConfigError && !isExamModeActive() &&
+      isFirebaseAuthActive() && !!state.idToken;
+  }
+
+  function syncCampusRoomHud() {
+    if (!campusRoom) return;
+    const allowed = canJoinCampusRoom();
+    if (!allowed && campusRoom.session) campusRoom.leave();
+    document.getElementById("campus-room-hud").classList.toggle("hidden", !allowed);
+  }
 
   const elHudZone = document.getElementById("hud-zone-label");
   const elHudCaught = document.getElementById("hud-caught");
@@ -1986,6 +2086,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   // Modal helpers
   function isAnyModalOpen() {
+    if (trainerPicker.isOpen()) return true;
     return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-arcade"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
@@ -2036,10 +2137,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     state.dustPuffs.length = 0;
     const modal = document.getElementById(id);
     if (!modal) return;
+    campusChat?.minimize();
     if (document.activeElement && !modal.contains(document.activeElement)) {
       lastFocusedByModal[id] = document.activeElement;
     }
     modal.classList.remove("hidden");
+    if (id === "modal-battle") campusRoom?.move();
     if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     const firstFocusable = modal.querySelector(
       "button:not([disabled]):not(.hidden), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])"
@@ -2068,6 +2171,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     }
     if (id === "modal-battle") stopSessionStatusPolling();
+    if (id === "modal-battle" || id === "modal-buddy") campusRoom?.move();
     if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     if (id === "modal-tour3d") {
       const frame = document.getElementById("tour3d-iframe");
@@ -2491,6 +2595,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function updateQuestCard() {
     updateBuddyHud();
+    const huntAvailable = canAutoHunt();
+    for (const id of ["btn-auto-hunt", "btn-dex-hunt"]) {
+      document.getElementById(id).classList.toggle("hidden", !huntAvailable);
+    }
+    if (!huntAvailable && autoHunt) clearClickMove();
     const questCard = document.getElementById("quest-card");
     const badge = document.getElementById("quest-step-badge");
     const text = document.getElementById("quest-text");
@@ -2498,7 +2607,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const projBadge = document.getElementById("quest-gcp-project");
     if (projBadge) {
       projBadge.textContent = state.account
-        ? `${state.account.project_id} · ${state.account.region || "us-central1"}`
+        ? `${state.account.project_id} · ${state.account.region || defaultLabRegion()}`
         : "No GCP Project";
     }
     const regionIconsEl = document.getElementById("quest-region-icons");
@@ -2668,6 +2777,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     try {
       const res = await apiFetch("/api/gcpaccount/status");
       state.graderServiceAccount = res.grader_service_account || "";
+      state.ownershipLabel = res.ownership_label?.["cloud-guardians-trainer"] || "";
       state.account = res.connected ? res.account : null;
       state.accountStatusLoaded = true;
       updateConnectUi();
@@ -2676,13 +2786,18 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
+  function requestSceneSpawns(sceneId, signal) {
+    const apiScene = SCENES[sceneId]?.apiScene || sceneId;
+    return apiFetch(`/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(apiScene)}`, { signal, cache: "no-store" });
+  }
+
+  let spawnRevision = 0;
   async function fetchSceneSpawns(sceneId = state.currentScene, { forceRespawn = false } = {}) {
     try {
-      const apiScene = (SCENES[sceneId] && SCENES[sceneId].apiScene) || sceneId;
-      const res = await apiFetch(
-        `/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(apiScene)}`
-      );
-      if (state.currentScene !== sceneId) return;
+      const revision = ++spawnRevision;
+      const game = state.gameId;
+      const res = await requestSceneSpawns(sceneId);
+      if (state.currentScene !== sceneId || state.gameId !== game || revision !== spawnRevision || autoHunt?.target) return;
       state.sceneSpawns = res.spawns || [];
       if (res.progression) state.dexProgression = res.progression;
 
@@ -2713,18 +2828,20 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   async function refreshDexAndMarks() {
     try {
+      const game = state.gameId;
       const [dexRes, marksRes] = await Promise.all([
-        apiFetch(`/api/dex?game=${encodeURIComponent(state.gameId)}`),
+        apiFetch(`/api/dex?game=${encodeURIComponent(game)}`),
         apiFetch("/api/marks"),
       ]);
+      if (state.gameId !== game) return;
       state.dex = dexRes.cloudmons || [];
       state.dexProgression = dexRes.progression || null;
       state.totalMarks = marksRes.total_marks || 0;
       state.marksByTask = {};
       for (const m of marksRes.items || []) {
-        state.marksByTask[m.task_id] = m;
+        if (m.game === game) state.marksByTask[m.task_id] = m;
       }
-      if (!state.replacementTimer) {
+      if (!state.replacementTimer && !autoHunt?.target) {
         spawnMapEntities();
       }
       updateHud();
@@ -2868,7 +2985,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const verifiedTag = state.account.verified ? "Verified & Connected" : "Connected";
       banner.textContent = `${verifiedTag} to ${state.account.project_id} (${state.account.region}) [${state.account.auth_mode}]`;
       projInput.value = state.account.project_id;
-      regInput.value = state.account.region || "us-central1";
+      regInput.value = state.account.region || defaultLabRegion();
       saInput.value = state.account.impersonate_sa || "";
     } else {
       btnConnectGcp.classList.add("btn-gcp-disconnected");
@@ -2880,7 +2997,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const connectModal = document.getElementById("modal-connect");
       if (!connectModal || connectModal.classList.contains("hidden")) {
         projInput.value = "";
-        regInput.value = "us-central1";
+        regInput.value = defaultLabRegion();
         saInput.value = "";
       }
     }
@@ -2897,24 +3014,36 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (!tfPre || !projInput || !saInput) return;
 
     const rawPid = projInput.value.trim();
-    const pid = rawPid || "your-student-project-id";
+    const isValidPid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(rawPid);
+    const pid = isValidPid ? rawPid : "your-student-project-id";
     const graderSa = state.graderServiceAccount || "<grader-service-account-from-instructor>";
-    const impSa = saInput.value.trim();
+    const impSa = /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(saInput.value.trim())
+      ? saInput.value.trim() : "";
 
     if (cloudShellBtn) {
-      const isValidPid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(rawPid);
       cloudShellBtn.href = isValidPid
         ? `https://shell.cloud.google.com/?cloudshell_project=${encodeURIComponent(rawPid)}`
         : "https://shell.cloud.google.com/";
     }
 
+    const hosted = isFirebaseAuthActive();
+    const missingSetup = hosted && (!/^t[a-f0-9]{32}$/.test(state.ownershipLabel) || !state.graderServiceAccount);
+    document.getElementById("btn-copy-tf").disabled = missingSetup;
+    if (missingSetup) {
+      tfPre.textContent = "Sign in and load your project settings to see your own setup commands.";
+      if (tfAltPre) tfAltPre.textContent = tfPre.textContent;
+      return;
+    }
+    const labelCmd = hosted
+      ? `gcloud alpha projects update "${pid}" --update-labels=cloud-guardians-trainer=${state.ownershipLabel}\n`
+      : "";
     const impCmd = impSa
       ? `\n\ngcloud iam service-accounts add-iam-policy-binding "${impSa}" \\\n  --project="${pid}" \\\n  --member="serviceAccount:${graderSa}" \\\n  --role="roles/iam.serviceAccountTokenCreator"`
       : "";
 
     tfPre.textContent =
 `# Run in Google Cloud Shell (one-time setup for project: ${pid})
-gcloud projects add-iam-policy-binding "${pid}" \\
+${labelCmd}gcloud projects add-iam-policy-binding "${pid}" \\
   --member="serviceAccount:${graderSa}" \\
   --role="roles/editor"
 
@@ -2927,7 +3056,7 @@ gcloud projects add-iam-policy-binding "${pid}" \\
         ? `\nresource "google_service_account_iam_member" "grader_token_creator" {\n  service_account_id = "projects/${pid}/serviceAccounts/${impSa}"\n  role               = "roles/iam.serviceAccountTokenCreator"\n  member             = "serviceAccount:${graderSa}"\n}`
         : "";
       tfAltPre.textContent =
-`mkdir -p ~/pocket-rpg-onboarding && cd ~/pocket-rpg-onboarding
+`${labelCmd}mkdir -p ~/pocket-rpg-onboarding && cd ~/pocket-rpg-onboarding
 cat <<'EOF' > main.tf
 terraform {
   required_providers {
@@ -3221,7 +3350,6 @@ terraform init && terraform apply -auto-approve`;
   function triggerPartnerBattleIntro(buddy = getActiveBuddy()) {
     const mon = state.activeMon;
     if (!mon) return;
-    const taskId = mon.task_id;
     const wildName = getMonDisplayName(mon);
     const svc = getMonPrimaryService(mon);
     const svcLabel = getServiceInfo(svc).label;
@@ -3240,7 +3368,7 @@ terraform init && terraform apply -auto-approve`;
         fallbackText: fallbackLine,
       })
       .then((res) => {
-        if (!state.activeMon || state.activeMon.task_id !== taskId) return;
+        if (state.activeMon !== mon) return;
         const modal = document.getElementById("modal-battle");
         if (!modal || modal.classList.contains("hidden")) return;
         if (state.activeSession && state.activeSession.status !== "pending") return;
@@ -3582,6 +3710,7 @@ terraform init && terraform apply -auto-approve`;
       btnStart.disabled = true;
       btnStart.textContent = "1. Lab Active";
       await loadMissionBrief(mon.task_id, reusingActive.session_id);
+      if (state.activeMon !== mon) return;
       handleSessionUpdate(reusingActive, { fromResume: true });
       if (
         reusingActive.status === "setting_up" ||
@@ -3592,6 +3721,7 @@ terraform init && terraform apply -auto-approve`;
       }
     } else {
       await loadMissionBrief(mon.task_id);
+      if (state.activeMon !== mon || document.getElementById("modal-battle").classList.contains("hidden")) return;
       openBuddyPicker({ forEncounter: true });
     }
   }
@@ -3798,7 +3928,6 @@ terraform init && terraform apply -auto-approve`;
   function triggerGemmaBattleCallout(kind, event, sess) {
     const mon = state.activeMon;
     if (!mon) return;
-    const taskId = mon.task_id;
     const monName = getMonDisplayName(mon);
     const services = mon.services || [];
     const trial = state.combat.trials;
@@ -3827,7 +3956,7 @@ terraform init && terraform apply -auto-approve`;
         fallbackText,
       })
       .then((res) => {
-        if (!state.activeMon || state.activeMon.task_id !== taskId) return;
+        if (state.activeMon !== mon) return;
         const modal = document.getElementById("modal-battle");
         if (!modal || modal.classList.contains("hidden")) return;
         if (res && res.text) {
@@ -3838,6 +3967,7 @@ terraform init && terraform apply -auto-approve`;
   }
 
   async function loadMissionBrief(taskId) {
+    const game = state.gameId, mon = state.activeMon;
     const elContent = document.getElementById("brief-content");
     elContent.innerHTML = "<p>Loading mission brief...</p>";
     try {
@@ -3850,8 +3980,9 @@ terraform init && terraform apply -auto-approve`;
           ? `&encounter_token=${encodeURIComponent(state.activeEncounterToken)}`
           : "";
       const brief = await apiFetch(
-        `/api/mission/brief?game=${encodeURIComponent(state.gameId)}&task_id=${encodeURIComponent(taskId)}${sessParam}${tokParam}`
+        `/api/mission/brief?game=${encodeURIComponent(game)}&task_id=${encodeURIComponent(taskId)}${sessParam}${tokParam}`
       );
+      if (state.gameId !== game || state.activeMon !== mon) return;
       state.activeBrief = brief;
       if (state.activeMon && brief.hint_used !== undefined) {
         state.activeMon.hint_used = Boolean(brief.hint_used);
@@ -3859,8 +3990,9 @@ terraform init && terraform apply -auto-approve`;
       updateBattleXpUi();
       renderBriefTab();
       if (!isExamModeActive() && (!state.activeMon || state.activeMon.discovered === false)) {
-        apiFetch(`/api/dex?game=${encodeURIComponent(state.gameId)}`)
+        apiFetch(`/api/dex?game=${encodeURIComponent(game)}`)
           .then((dexRes) => {
+            if (state.gameId !== game) return;
             state.dex = dexRes.cloudmons || [];
             if (dexRes.progression) state.dexProgression = dexRes.progression;
             renderDexGrid();
@@ -3868,6 +4000,7 @@ terraform init && terraform apply -auto-approve`;
           .catch(() => {});
       }
     } catch (err) {
+      if (state.gameId !== game || state.activeMon !== mon) return;
       elContent.innerHTML = `<p>Could not load brief from API (${escapeHtml(err.message)}).</p>`;
     }
   }
@@ -3882,7 +4015,7 @@ terraform init && terraform apply -auto-approve`;
   function renderCoachTab(elContent) {
     const mon = state.activeMon;
     const pid = (state.account && state.account.project_id) || "";
-    const reg = (state.account && state.account.region) || "us-central1";
+    const reg = (state.account && state.account.region) || defaultLabRegion();
     const services = (mon && mon.services) || [];
 
     elContent.innerHTML = "";
@@ -4373,7 +4506,7 @@ terraform init && terraform apply -auto-approve`;
   }
 
   async function handleStartSetup() {
-    if (!state.activeMon) return;
+    if (!state.activeMon || state.startingLab) return;
     if (!state.account) {
       setBattleStatus("error", "Please connect your GCP Project first using 'Connect GCP'!");
       return;
@@ -4390,6 +4523,7 @@ terraform init && terraform apply -auto-approve`;
     if (state.activeTab === "log") renderBriefTab();
     setBattleStatus("info", `⏳ Starting GCP Lab setup for ${state.activeMon.name}...`);
 
+    state.startingLab = true;
     try {
       const res = await apiFetch("/api/mission/start", {
         method: "POST",
@@ -4412,6 +4546,8 @@ terraform init && terraform apply -auto-approve`;
         detail: err.message,
       });
       setBattleStatus("error", `Start Setup failed: ${err.message}`);
+    } finally {
+      state.startingLab = false;
     }
   }
 
@@ -5266,6 +5402,8 @@ terraform init && terraform apply -auto-approve`;
   });
 
   function updateWebAiBadge(st) {
+    trainerPicker.setAiStatus(st.status);
+    campusRoom?.setAiReady(st.status === "ready");
     const pct = Math.round(Math.max(0, Math.min(1, Number(st?.progress) || 0)) * 100);
     const reasonText = String(st?.reason || "").trim();
     const canRetry = st?.status === "error" || st?.status === "idle";
@@ -5703,7 +5841,7 @@ terraform init && terraform apply -auto-approve`;
           ent.moveTimer = 55 + Math.floor(Math.random() * 95);
 
           if (
-            !state.encounterLocked &&
+            !state.encounterLocked && !autoHunt &&
             !isAnyModalOpen() &&
             ent.col === state.player.col &&
             ent.row === state.player.row
@@ -5835,7 +5973,7 @@ terraform init && terraform apply -auto-approve`;
 
     // Bump into ANY NPC to immediately open Gemma 4 / NPC chat!
     const hitNpc = getActiveNpcs().find((n) => n.col === nc && n.row === nr);
-    if (hitNpc) {
+    if (hitNpc && !state.ignoreInterruptions) {
       clearMovementKeys();
       clearClickMove();
       openNpcChat(hitNpc);
@@ -5865,11 +6003,12 @@ terraform init && terraform apply -auto-approve`;
       return;
     }
 
-    if (!isWalkable(nc, nr)) return;
+    if (!isPlayerWalkable(nc, nr)) return;
 
     state.player.targetCol = nc;
     state.player.targetRow = nr;
     state.player.moving = true;
+    campusRoom?.move();
     state.player.stepFrame = (state.player.stepFrame + 1) % 4;
     if (state.chattingNpc) {
       const nextDist = Math.abs(nc - state.chattingNpc.col) + Math.abs(nr - state.chattingNpc.row);
@@ -5914,8 +6053,8 @@ terraform init && terraform apply -auto-approve`;
 
   function findPath(startCol, startRow, goalCol, goalRow) {
     if (startCol === goalCol && startRow === goalRow) return [];
-    if (!isWalkable(goalCol, goalRow)) return null;
-    const path = findCampusPath(getScene(), { col: startCol, row: startRow }, [{ col: goalCol, row: goalRow }], isWalkable);
+    if (!isPlayerWalkable(goalCol, goalRow)) return null;
+    const path = findCampusPath(getScene(), { col: startCol, row: startRow }, [{ col: goalCol, row: goalRow }], isPlayerWalkable);
     return path ? path.map((step) => step.dir) : null;
   }
 
@@ -5929,7 +6068,7 @@ terraform init && terraform apply -auto-approve`;
     ];
     let bestPath = null;
     for (const c of candidates) {
-      if (!isWalkable(c.col, c.row)) continue;
+      if (!isPlayerWalkable(c.col, c.row)) continue;
       const path = findPath(p.col, p.row, c.col, c.row);
       if (path && (!bestPath || path.length < bestPath.length)) {
         bestPath = path;
@@ -6015,6 +6154,99 @@ terraform init && terraform apply -auto-approve`;
     const sid = (sceneId && SCENES[sceneId] ? sceneId : null) || SCENE_ORDER.find((id) => SCENES[id].name === zoneName);
     if (!sid) return;
     switchScene(sid);
+  }
+
+  function canAutoHunt() {
+    return Boolean(state.account && (isLocalAuthActive() || state.idToken)) &&
+      !isExamModeActive() && !isActiveMissionPending();
+  }
+
+  function updateHuntUi(message) {
+    const button = document.getElementById("btn-auto-hunt");
+    button.textContent = autoHunt ? "Stop hunt" : "Auto Hunt";
+    button.setAttribute("aria-pressed", String(Boolean(autoHunt)));
+    document.getElementById("hunt-status").textContent = message;
+  }
+
+  function huntBlockers() {
+    return state.ignoreInterruptions ? [] : [...getActiveNpcs(), ...state.mapEntities];
+  }
+
+  function planHunt(targets) {
+    const sc = getScene();
+    return findHuntRoute(sc, state.player, targets, huntBlockers(), (col, row) => isWalkableInScene(sc, col, row));
+  }
+
+  async function startAutoHunt() {
+    if (autoHunt) return clearClickMove("Hunt stopped.");
+    if (!canAutoHunt() || isAnyModalOpen() || state.encounterLocked) return;
+    clearMovementKeys();
+    clearClickMove();
+    campusChat?.minimize();
+    if (state.chattingNpc) closeNpcChat();
+    state.buddyTrail = null;
+    updateTrailAction();
+    const hunt = { controller: new AbortController(), target: null, steps: [] };
+    autoHunt = hunt;
+    updateHuntUi("Scanning for an uncaught assignment monster…");
+    const scan = async (sid) => {
+      const { spawns } = await requestSceneSpawns(sid, hunt.controller.signal);
+      return (spawns || []).filter((m) => m.task_id && !m.caught && m.encounter_token);
+    };
+    try {
+      let sid = state.currentScene;
+      let spawns = await scan(sid);
+      if (hunt !== autoHunt) return;
+      if (!spawns.length) return clearClickMove("No eligible assignment monsters right now.");
+      let preferred = spawns.find((m) => getHabitatSceneForMon(m) === getSceneHabitatGroup());
+      if (!preferred) {
+        const habitat = getHabitatSceneForMon(spawns[0]);
+        // A ticket belongs to its detector response; confirm the destination before travelling.
+        const there = (SCENES[habitat].apiScene || habitat) === (getScene().apiScene || sid) ? spawns : await scan(habitat);
+        if (hunt !== autoHunt) return;
+        preferred = there.find((m) => getHabitatSceneForMon(m) === habitat);
+        if (preferred) { sid = habitat; spawns = there; }
+        else preferred = spawns[0]; // The current detector offered a wandering visitor.
+      }
+      ++spawnRevision;
+      const tickets = new Map(spawns.map((m) => [m.task_id, m.encounter_token]));
+      if (sid !== state.currentScene) {
+        switchScene(sid, null, null, [preferred, ...spawns.filter((m) => m !== preferred)]);
+      } else {
+        state.sceneSpawns = spawns;
+        if (!state.mapEntities.some((e) => tickets.has(e.mon.task_id))) spawnMapEntities(preferred);
+        updateNearbyRadar();
+      }
+      const route = planHunt(state.mapEntities.filter((e) => tickets.has(e.mon.task_id) && !e.mon.caught));
+      if (!route) return clearClickMove("No clear route. Try Ignore interruptions or hunt again from another floor.");
+      Object.assign(hunt, route, { token: tickets.get(route.target.mon.task_id) });
+      updateHuntUi(`Tracking ${getMonDisplayName(route.target.mon)} · ${state.currentZone}`);
+    } catch {
+      if (autoHunt === hunt) clearClickMove("The detector is unavailable. Try Auto Hunt again.");
+    }
+  }
+
+  function advanceAutoHunt() {
+    const hunt = autoHunt;
+    const { target } = hunt;
+    if (!state.mapEntities.includes(target) || target.mon.caught || !canAutoHunt()) {
+      return clearClickMove("Target no longer available. Scan again.");
+    }
+    const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
+    if (distance(state.player, target) <= 1) {
+      clearClickMove();
+      startEncounter(target.mon, { encounterToken: hunt.token, encounterSource: "overworld_sprite" });
+      return;
+    }
+    const next = hunt.steps[0];
+    if (!next || distance(state.player, next) !== 1 || distance(target, hunt.steps.at(-1)) > 1 ||
+        huntBlockers().some((a) => distance(a, next) === 0 || (a.moving && a.targetCol === next.col && a.targetRow === next.row))) {
+      const route = planHunt([target]);
+      if (!route) return clearClickMove("The route is blocked. Try Ignore interruptions or scan again.");
+      hunt.steps = route.steps;
+    }
+    tryStep(hunt.steps.shift().dir);
+    if (!state.player.moving && autoHunt === hunt) clearClickMove("The route changed. Scan again.");
   }
 
   function updateNearbyRadar() {
@@ -6124,6 +6356,7 @@ terraform init && terraform apply -auto-approve`;
       btn.addEventListener("click", () => {
         const target = state.mapEntities.find((e) => e.mon.task_id === btn.dataset.radarId);
         if (!target) return;
+        clearClickMove();
         const p = state.player;
         const dist = Math.round(Math.hypot(target.col - p.col, target.row - p.row) * 10);
         const locClue = getEntityLocationClue(target, sc);
@@ -6136,7 +6369,7 @@ terraform init && terraform apply -auto-approve`;
           return;
         }
         const path =
-          (isWalkable(target.col, target.row) && findPath(p.col, p.row, target.col, target.row)) ||
+          (isPlayerWalkable(target.col, target.row) && findPath(p.col, p.row, target.col, target.row)) ||
           findPathToAdjacent(target.col, target.row);
         if (path && path.length > 0) {
           state.clickPath = path;
@@ -6151,6 +6384,8 @@ terraform init && terraform apply -auto-approve`;
       });
     });
   }
+
+  let roomStepFinished = false;
 
   // Canvas Rendering (2.5D top-down style)
   function updateLoop() {
@@ -6176,6 +6411,7 @@ terraform init && terraform apply -auto-approve`;
       else if (state.keys.has("down")) tryStep("down");
       else if (state.keys.has("left")) tryStep("left");
       else if (state.keys.has("right")) tryStep("right");
+      else if (autoHunt?.target) advanceAutoHunt();
       else if (state.clickPath.length > 0) {
         const nextDir = state.clickPath.shift();
         tryStep(nextDir);
@@ -6183,6 +6419,13 @@ terraform init && terraform apply -auto-approve`;
           clearClickMove();
         }
       }
+    }
+
+    // Tile boundaries briefly clear "moving" even when walking continuously. Only stop after
+    // held keys/click-path have had the chance to start the next step.
+    if (roomStepFinished) {
+      roomStepFinished = false;
+      if (!state.player.moving) campusRoom.move();
     }
 
     // Smooth interpolation (Espresso Turbo: 16px/frame [3 frames/tile]; Running Shoes: 12px/frame; Walk: 6px/frame)
@@ -6209,6 +6452,7 @@ terraform init && terraform apply -auto-approve`;
         state.player.col = state.player.targetCol;
         state.player.row = state.player.targetRow;
         state.player.moving = false;
+        roomStepFinished = campusRoom?.phase === "online";
         closeNpcChatIfTooFar();
         stepSfxCounter++;
         if (stepSfxCounter % 2 === 0) {
@@ -6286,7 +6530,7 @@ terraform init && terraform apply -auto-approve`;
             (ent) => ent.col === state.player.col && ent.row === state.player.row
           );
           const isIntendedSteppedEnt =
-            steppedEnt &&
+            steppedEnt && !autoHunt &&
             (!activeTarget ||
               (activeTarget.type === "mon" &&
                 activeTarget.ref &&
@@ -8417,6 +8661,8 @@ terraform init && terraform apply -auto-approve`;
     if (state.fieldBuddy) drawFieldBuddy();
     if (state.buddyTrail) drawBuddyTrail();
 
+    if (campusRoom?.peers.size) campusRoom.draw(sc.id, drawClassmate);
+
     // 6. Player (4x4 character sprite sheet + optional Konami Cloud Architect Crown & aura!)
     if (state.konamiCrown) {
       const pcx = state.player.x + TILE_SIZE / 2;
@@ -8436,7 +8682,7 @@ terraform init && terraform apply -auto-approve`;
     drawCharacter(
       state.player.x,
       state.player.y,
-      "./assets/overworld/characters/player.png",
+      trainerSprite(state.trainerAvatar),
       state.player.dir,
       state.player.moving ? state.player.stepFrame : 0,
       "YOU"
@@ -8464,10 +8710,11 @@ terraform init && terraform apply -auto-approve`;
     }
 
     // 7. Click-to-move target marker ring
-    if (state.clickTarget) {
-      const pulse = (Math.sin(state.tick * 0.16) + 1) / 2;
-      const tx = (state.clickTarget.col + 0.5) * TILE_SIZE;
-      const ty = (state.clickTarget.row + 0.5) * TILE_SIZE;
+    const mapTarget = autoHunt?.target || state.clickTarget;
+    if (mapTarget) {
+      const pulse = prefersReducedMotion() ? 0.5 : (Math.sin(state.tick * 0.16) + 1) / 2;
+      const tx = (mapTarget.col + 0.5) * TILE_SIZE;
+      const ty = (mapTarget.row + 0.5) * TILE_SIZE;
       ctx.save();
       ctx.strokeStyle = `rgba(14, 165, 233, ${0.55 + pulse * 0.4})`;
       ctx.lineWidth = 2.4;
@@ -8597,6 +8844,16 @@ terraform init && terraform apply -auto-approve`;
     for (const ent of state.mapEntities) {
       mctx.fillStyle = ent.mon.caught ? "#4ade80" : ent.isBoss ? "#fbbf24" : "#f43f5e";
       mctx.fillRect(Math.round(ent.col * sx), Math.round(ent.row * sy), 2, 2);
+      if (ent === autoHunt?.target) {
+        mctx.strokeStyle = "#0c4a6e";
+        mctx.lineWidth = 3;
+        mctx.beginPath();
+        mctx.arc(Math.round(ent.col * sx) + 1, Math.round(ent.row * sy) + 1, 5, 0, Math.PI * 2);
+        mctx.stroke();
+        mctx.strokeStyle = "#7dd3fc";
+        mctx.lineWidth = 1.5;
+        mctx.stroke();
+      }
     }
 
     // Player pulsing dot
@@ -8873,6 +9130,22 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  function drawClassmate(col, row, dir, moving, avatar, name, inLab) {
+    const overlap = Math.abs(col - state.player.col) < 0.5 && Math.abs(row - state.player.row) < 0.5;
+    const x = col * TILE_SIZE + (overlap ? 14 : 0), y = row * TILE_SIZE - (overlap ? 9 : 0);
+    drawCharacter(x, y, trainerSprite(avatar), dir, moving && !inLab ? Math.floor(state.tick / 8) % 4 : 0, name || "CLASSMATE");
+    if (inLab) {
+      const cx = x + TILE_SIZE / 2;
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      const width = Math.ceil(ctx.measureText("In a lab").width) + 10;
+      ctx.fillStyle = "#164e63";
+      ctx.fillRect(cx - width / 2, y - 31, width, 14);
+      ctx.fillStyle = "#fff";
+      ctx.fillText("In a lab", cx, y - 20);
+    }
+  }
+
   function drawCharacter(x, y, spritePath, dir, stepFrame, label) {
     const cx = x + TILE_SIZE / 2;
 
@@ -8917,6 +9190,42 @@ terraform init && terraform apply -auto-approve`;
 
   // Event Wiring
   function bindEvents() {
+    const quietControls = document.querySelectorAll(".hunt-quiet");
+    const syncQuiet = () => {
+      for (const input of quietControls) input.checked = state.ignoreInterruptions;
+      campusChat?.setQuiet(state.ignoreInterruptions);
+      if (autoHunt) autoHunt.steps = [];
+    };
+    syncQuiet();
+    for (const input of quietControls) input.addEventListener("change", () => {
+      state.ignoreInterruptions = input.checked;
+      try { localStorage.setItem("gcp_rpg_ignore_interruptions", String(input.checked)); } catch { /* device storage unavailable */ }
+      if (input.checked && state.chattingNpc) closeNpcChat();
+      syncQuiet();
+    });
+    document.getElementById("btn-auto-hunt").addEventListener("click", startAutoHunt);
+    document.getElementById("btn-dex-hunt").addEventListener("click", () => {
+      closeModal("modal-dex");
+      document.getElementById("btn-auto-hunt").focus({ preventScroll: true });
+      startAutoHunt();
+    });
+    document.getElementById("campus-name-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("campus-name");
+      if (campusRoom?.requestName(input.value.trim())) {
+        input.value = "";
+        document.getElementById("campus-name-status").textContent = "Checking nickname…";
+      }
+    });
+    if (campusRoom) document.getElementById("btn-campus-room").addEventListener("click", () => {
+      if (campusRoom.session) campusRoom.leave();
+      else if (trainerPicker.hasSaved()) campusRoom.join();
+      else trainerPicker.open(() => campusRoom.join());
+    });
+    document.getElementById("campus-chat-dialog").addEventListener("focusin", () => {
+      clearMovementKeys();
+      clearClickMove();
+    });
     canvas.addEventListener("click", (e) => {
       const chatInp = document.getElementById("input-npc-chat");
       if (chatInp && document.activeElement === chatInp) chatInp.blur();
@@ -8924,6 +9233,7 @@ terraform init && terraform apply -auto-approve`;
       if (state.encounterLocked || isAnyModalOpen()) return;
       const tile = canvasEventToTile(e);
       if (!tile) return;
+      if (autoHunt) clearClickMove();
 
       const { col, row } = tile;
       const p = state.player;
@@ -8962,7 +9272,7 @@ terraform init && terraform apply -auto-approve`;
           return;
         }
         const path =
-          (isWalkable(clickedMon.col, clickedMon.row) && findPath(p.col, p.row, clickedMon.col, clickedMon.row)) ||
+          (isPlayerWalkable(clickedMon.col, clickedMon.row) && findPath(p.col, p.row, clickedMon.col, clickedMon.row)) ||
           findPathToAdjacent(clickedMon.col, clickedMon.row);
         if (path && path.length > 0) {
           state.clickPath = path;
@@ -8977,7 +9287,7 @@ terraform init && terraform apply -auto-approve`;
       let bestNpcDist = Infinity;
       for (const n of getActiveNpcs()) {
         const pxDist = Math.hypot(tile.worldX - (n.x + TILE_SIZE / 2), tile.worldY - (n.y + TILE_SIZE / 2));
-        if ((pxDist <= TILE_SIZE * 0.85 || (n.col === col && n.row === row)) && pxDist < bestNpcDist) {
+        if (((!state.ignoreInterruptions && pxDist <= TILE_SIZE * 0.85) || (n.col === col && n.row === row)) && pxDist < bestNpcDist) {
           bestNpcDist = pxDist;
           clickedNpc = n;
         }
@@ -9193,7 +9503,9 @@ terraform init && terraform apply -auto-approve`;
     let konamiIdx = 0;
 
     window.addEventListener("keydown", (e) => {
+      if (trainerPicker.isOpen() || e.target.closest?.("#campus-chat-dialog")) return;
       if (e.code === "Escape") {
+        campusChat?.minimize();
         clearMovementKeys();
         clearClickMove();
         closeNpcChat();
@@ -9223,7 +9535,7 @@ terraform init && terraform apply -auto-approve`;
 
       const activeEl = document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
-      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || (activeEl && activeEl.isContentEditable)) {
+      if ((activeTag === "INPUT" && !activeEl.matches(".hunt-quiet")) || activeTag === "TEXTAREA" || (activeEl && activeEl.isContentEditable)) {
         return;
       }
 
@@ -9279,10 +9591,11 @@ terraform init && terraform apply -auto-approve`;
         if (!e.repeat) toggleBuddyTrail();
         return;
       }
-      if (activeEl?.closest("#buddy-scout") && (e.code === "Space" || e.code === "Enter")) return;
+      if (activeEl?.closest("#buddy-scout, #campus-room-hud, #hud-trainer-pill, .hunt-controls") && (e.code === "Space" || e.code === "Enter")) return;
 
       if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE" || e.key === " ") {
         e.preventDefault();
+        if (autoHunt) clearClickMove();
         handleInteract();
       } else if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {
         renderDexGrid();
@@ -9427,13 +9740,19 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("form-connect-gcp").addEventListener("submit", async (e) => {
       e.preventDefault();
       const project_id = document.getElementById("input-project-id").value.trim();
-      const region = document.getElementById("input-region").value.trim() || "us-central1";
+      const region = document.getElementById("input-region").value.trim() || defaultLabRegion();
       const impersonate_sa = document.getElementById("input-impersonate-sa").value.trim() || null;
       const devUserField = document.getElementById("field-dev-user");
       if (devUserField) devUserField.classList.toggle("hidden", !isLocalAuthActive());
       if (isLocalAuthActive()) {
         const devUser = document.getElementById("input-dev-user").value.trim();
+        const changed = state.devUser !== devUser;
+        if (changed) authSession.change();
         state.devUser = devUser;
+        if (changed) {
+          resetTrainerProfile();
+          void refreshAuthProfile();
+        }
         if (devUser) sessionStorage.setItem("gcp_rpg_dev_user", devUser);
         else sessionStorage.removeItem("gcp_rpg_dev_user");
       }
@@ -9611,6 +9930,7 @@ terraform init && terraform apply -auto-approve`;
       });
     }
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden && autoHunt) clearClickMove("Hunt stopped while you were away.");
       const modal = document.getElementById("modal-battle");
       const battleOpen = Boolean(modal && !modal.classList.contains("hidden") && state.activeMon);
       if (!state.battleTelemetry) return;
@@ -9761,6 +10081,8 @@ terraform init && terraform apply -auto-approve`;
       }
       if (!res || !res.active || !res.session) return false;
       const sess = res.session;
+      if (sess.game && sess.game !== state.gameId) await switchGame(sess.game);
+      if (sess.game && sess.game !== state.gameId) return false;
       const mon =
         res.mon ||
         state.dex.find((m) => m.task_id === sess.task_id) ||
@@ -9810,8 +10132,7 @@ terraform init && terraform apply -auto-approve`;
         state.availableGames = list;
         const validIds = list.map((g) => g.game);
         if (!validIds.includes(state.gameId)) {
-          state.gameId = validIds.includes(data.default_game) ? data.default_game : list[0].game;
-          localStorage.setItem("gcp_rpg_game", state.gameId);
+          selectGameWorld(validIds.includes(data.default_game) ? data.default_game : list[0].game);
         }
       }
       renderGameSelector();
@@ -9820,19 +10141,37 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
+  function selectGameWorld(newGameId) {
+    clearClickMove();
+    if (campusRoom?.session) campusRoom.leave("World changed · solo");
+    if (state.buddyPickerForEncounter) closeModal("modal-buddy");
+    if (!document.getElementById("modal-battle").classList.contains("hidden")) closeModal("modal-battle");
+    clearTimeout(state.replacementTimer);
+    state.replacementTimer = null;
+    state.activeMon = state.activeEncounterToken = state.activeSession = state.activeBrief = null;
+    state.gameId = newGameId;
+    localStorage.setItem("gcp_rpg_game", newGameId);
+    state.dex = [];
+    state.sceneSpawns = [];
+    state.dexProgression = null;
+    state.marksByTask = {};
+    state.mapEntities = [];
+    updateNearbyRadar();
+    updateHud();
+    renderDexGrid();
+  }
+
   async function switchGame(newGameId) {
     if (!newGameId || newGameId === state.gameId) return;
-    if (state.activeSession && ["setting_up", "ready", "checking", "cleaning_up"].includes(state.activeSession.status)) {
+    if (state.startingLab || isActiveMissionPending()) {
       showDialogue("ACTIVE LAB", "Finish or Give Up your active GCP lab before switching games!");
       renderGameSelector();
       return;
     }
-    state.gameId = newGameId;
-    localStorage.setItem("gcp_rpg_game", newGameId);
-    state.dex = [];
-    state.mapEntities = [];
+    selectGameWorld(newGameId);
     renderGameSelector();
     await Promise.all([refreshDexAndMarks(), fetchSceneSpawns(state.currentScene)]);
+    if (state.gameId !== newGameId) return;
     updateHud();
     renderDexGrid();
     showDialogue("GAME SWITCHED", `Loaded ${getActiveGameLabel()} (${state.dex.length} CloudMon).`);
@@ -9840,7 +10179,13 @@ terraform init && terraform apply -auto-approve`;
 
   async function refreshAuthProfile() {
     try {
-      const me = await apiFetch("/api/auth/me");
+      const me = await apiFetch("/api/auth/me", { cache: "no-store" });
+      if (knownTrainer(me.trainer_avatar)) {
+        state.trainerAvatar = me.trainer_avatar;
+        trainerPicker.setProfile(me.trainer_avatar);
+      } else if (me.trainer_avatar === null && !trainerPicker.hasSaved()) {
+        trainerPicker.setProfile(null);
+      }
       const adminBtn = document.getElementById("btn-admin-console");
       if (adminBtn) {
         adminBtn.classList.toggle("hidden", !(me && me.is_admin === true));

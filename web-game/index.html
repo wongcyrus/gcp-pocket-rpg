@@ -63,10 +63,12 @@
           <span class="stat-label">XP</span>
           <span class="stat-value" id="hud-xp">0</span>
         </div>
-        <div class="stat-pill stat-pill-trainer" id="hud-trainer-pill" title="Trainer ID">
+        <button class="stat-pill stat-pill-trainer" id="hud-trainer-pill" type="button" title="Choose your trainer" aria-label="Choose your trainer" aria-haspopup="dialog" aria-controls="trainer-dialog">
+          <span class="trainer-preview trainer-badge" aria-hidden="true"><img id="hud-trainer-sprite" alt="" /></span>
           <span class="stat-label">TRAINER</span>
           <span class="stat-value" id="hud-trainer">Not signed in</span>
-        </div>
+          <span aria-hidden="true">▾</span>
+        </button>
       </div>
 
       <div class="hud-actions">
@@ -97,6 +99,11 @@
         <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" title="CloudDex &amp; Marks">
           CloudDex
         </button>
+        <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Optional campus room">
+          <button id="btn-campus-room" class="btn btn-hud btn-secondary" type="button" aria-describedby="campus-room-status" title="See nearby students in this game and campus room. Does not affect marks or battles.">Join room</button>
+          <span id="campus-room-status" role="status">Solo</span>
+          <button id="btn-campus-chat" class="btn btn-hud btn-secondary hidden" type="button" aria-haspopup="dialog" aria-controls="campus-chat-dialog" aria-expanded="false" aria-live="polite">Private chat</button>
+        </div>
         <a id="btn-admin-console" class="btn btn-hud btn-secondary hidden" href="./admin.html" target="_blank" rel="noopener noreferrer" title="Instructor Admin Console">
           🛠 Admin
         </a>
@@ -106,9 +113,106 @@
       </div>
     </header>
 
+    <dialog id="trainer-dialog" class="trainer-picker" aria-labelledby="trainer-title">
+      <h2 id="trainer-title">Choose your trainer</h2>
+      <p id="trainer-intro">Preview as many looks as you like. You'll confirm one permanent look for this account.</p>
+      <div id="trainer-card" class="trainer-card hidden">
+        <span class="trainer-preview" aria-hidden="true"><img id="trainer-card-sprite" alt="" /></span>
+        <div><strong id="trainer-card-name"></strong><small id="trainer-card-look"></small></div>
+      </div>
+      <fieldset id="trainer-nickname" class="hidden">
+        <legend>Campus nickname</legend>
+        <strong id="campus-nickname"></strong>
+        <small id="campus-name-status" role="status">Join a room to receive a random nickname.</small>
+        <form id="campus-name-form" class="hidden">
+          <label for="campus-name">New nickname (not your real name)</label>
+          <div class="trainer-prompt">
+            <input id="campus-name" maxlength="20" required autocomplete="off" />
+            <button type="submit" class="btn btn-secondary">Check nickname</button>
+          </div>
+        </form>
+      </fieldset>
+      <div id="trainer-creation">
+        <fieldset>
+          <legend>Creation mode</legend>
+          <div class="trainer-modes">
+            <label><input type="radio" name="trainer-mode" id="trainer-mode-manual" checked /> Manual</label>
+            <label><input type="radio" name="trainer-mode" id="trainer-mode-gemma" aria-describedby="trainer-ai-status" disabled /> Gemma stylist</label>
+          </div>
+          <small id="trainer-ai-status" role="status">Manual works without Gemma.</small>
+        </fieldset>
+        <form id="trainer-stylist">
+          <label id="trainer-prompt-label" for="trainer-description">Find a trainer by color (optional)</label>
+          <small id="trainer-help">Pick any look below, or match a color without AI.</small>
+          <div class="trainer-prompt">
+            <input id="trainer-description" type="text" maxlength="160" autocomplete="off" aria-describedby="trainer-help" placeholder="Blue, green, pink..." />
+            <button id="btn-trainer-suggest" type="submit" class="btn btn-secondary">Match color</button>
+          </div>
+          <p id="trainer-reply" role="status"></p>
+        </form>
+        <fieldset>
+          <legend>Preview a look</legend>
+          <div id="trainer-options" class="trainer-options"></div>
+        </fieldset>
+      </div>
+      <p id="trainer-save-status" role="status"></p>
+      <div class="trainer-actions">
+        <button id="btn-trainer-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="btn-trainer-save" type="button" class="btn btn-primary">Review trainer</button>
+      </div>
+    </dialog>
+
     <!-- Main Overworld Stage -->
     <main class="overworld-stage">
-      <canvas id="game-canvas" width="1024" height="576" tabindex="0" aria-label="GCP Region Overworld Map"></canvas>
+      <dialog id="campus-chat-dialog" class="campus-chat" aria-labelledby="campus-chat-title">
+        <div class="campus-chat-heading">
+          <div class="campus-chat-title">
+            <h2 id="campus-chat-title">Private chat</h2>
+            <small id="chat-mode-note" class="hidden"></small>
+          </div>
+          <button id="btn-chat-leave" class="btn btn-secondary hidden" type="button">Cancel invite</button>
+          <button id="btn-chat-back" class="btn btn-secondary" type="button" aria-label="Minimize chat" title="Minimize chat (Esc)" autofocus>Minimize</button>
+        </div>
+        <div class="campus-chat-body">
+          <p id="chat-status" role="status">Not connected.</p>
+          <div id="chat-start">
+            <button id="btn-chat-invite" class="btn btn-primary" type="button">Create invite code</button>
+            <form id="chat-redeem-form">
+              <label for="chat-redeem-code">Or enter their code</label>
+              <div class="campus-chat-row">
+                <input id="chat-redeem-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required />
+                <button class="btn btn-secondary" type="submit">Request chat</button>
+              </div>
+            </form>
+            <details id="chat-help">
+              <summary>How invites work</summary>
+              <p>Meet in the same game and campus room, then share the code outside the game. Accept only a request you expect. Minimize keeps chat open; changing rooms or games ends it and clears the messages.</p>
+            </details>
+          </div>
+          <div id="chat-invite" class="hidden">
+            <label for="chat-share-code">Your single-use code</label>
+            <div class="campus-chat-row">
+              <input id="chat-share-code" readonly autocomplete="off" spellcheck="false" translate="no" />
+              <button id="btn-chat-copy" class="btn btn-secondary" type="button">Copy code</button>
+            </div>
+          </div>
+          <button id="btn-chat-accept" class="btn btn-primary hidden" type="button">Accept request</button>
+          <div id="chat-conversation" class="hidden">
+            <ol id="chat-history" role="log" aria-label="Private conversation" aria-relevant="additions" translate="no" tabindex="0"></ol>
+            <form id="chat-quick-form" class="campus-chat-row">
+              <select id="chat-quick" aria-label="Quick message" required></select>
+              <button class="btn btn-primary" type="submit" aria-label="Send quick message">Send</button>
+            </form>
+            <form id="chat-send-form" class="campus-chat-row hidden">
+              <input id="chat-text" aria-label="Message (up to 240 characters)" placeholder="Write a message…" autocomplete="off" spellcheck="false" translate="no" maxlength="480" required />
+              <button class="btn btn-primary" type="submit">Send</button>
+            </form>
+            <button id="btn-chat-compose" class="btn btn-secondary hidden" type="button">Write a message</button>
+          </div>
+        </div>
+      </dialog>
+      <canvas id="game-canvas" width="1024" height="576" tabindex="0" aria-label="GCP Region Overworld Map" aria-describedby="nearby-lab-status"></canvas>
+      <span id="nearby-lab-status" hidden></span>
 
       <!-- Floating Quest / Objective Card (Top-Left) -->
       <aside id="quest-card" class="quest-card hidden" aria-label="Current Objective">
@@ -151,6 +255,11 @@
       <div class="overworld-right-stack">
         <aside id="nearby-radar" class="nearby-radar" aria-label="Nearby CloudMon Radar">
           <div class="radar-header">📡 NEARBY RADAR</div>
+          <div class="hunt-controls">
+            <button id="btn-auto-hunt" class="btn btn-sm btn-primary hidden" type="button" aria-pressed="false">Auto Hunt</button>
+            <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+          </div>
+          <small id="hunt-status" role="status"></small>
           <div id="radar-list" class="radar-list"></div>
         </aside>
 
@@ -263,8 +372,9 @@
           </div>
           <div class="form-field">
             <label for="input-region">Default Region *</label>
-            <input id="input-region" name="region" type="text" value="us-central1" list="gcp-regions" required />
+            <input id="input-region" name="region" type="text" value="asia-east2" list="gcp-regions" required />
             <datalist id="gcp-regions">
+              <option value="asia-east2"></option>
               <option value="us-central1"></option>
               <option value="us-east1"></option>
               <option value="europe-west1"></option>
@@ -299,7 +409,7 @@
           </div>
           <ol class="cloudshell-steps">
             <li>Enter your dedicated <strong>Target GCP Project ID</strong> above (each student uses their own lab project).</li>
-            <li>Click <strong>Open Cloud Shell ↗</strong> (or open <code>&gt;_</code> Cloud Shell in Google Cloud Console), paste the command below, and press <strong>Enter</strong> to grant zero-key IAM access to the Grader Service Account.</li>
+            <li>Open <strong>Cloud Shell ↗</strong> in your disposable lab project. Run your own commands below to label it for your trainer account and grant the grader access. Do not use another student's label.</li>
             <li>Return here and click <strong>Verify &amp; Connect Project</strong> (we live-test IAM access before saving).</li>
           </ol>
           <pre id="tf-snippet" class="code-block"></pre>
@@ -505,6 +615,10 @@
         </div>
 
         <div id="dex-mon-panel">
+          <div class="hunt-controls">
+            <button id="btn-dex-hunt" class="btn btn-sm btn-primary hidden" type="button">Auto Hunt on map</button>
+            <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+          </div>
         <div class="dex-summary-bar">
           <div class="dex-progress-wrap">
             <div class="dex-progress-label">

@@ -1,3 +1,5 @@
+import { TRAINERS, knownTrainer, matchTrainerColor } from "./trainer-avatars.js";
+
 export const GEMMA4_MODEL = Object.freeze({
   id: "litert-community/gemma-4-E2B-it-litert-lm",
   revision: "cbb97a3e73fd566bd089ca762461458c78ed4761",
@@ -648,6 +650,25 @@ export function createLocalAiManager({
     return { text: safeFallback, source: "fallback" };
   }
 
+  async function suggestTrainer(description, current) {
+    const prompt = String(description || "").trim().slice(0, 160);
+    if (prompt && !disposed && status === "ready" && engine) {
+      const systemPrompt = [
+        "You are the campus trainer stylist. Pick the closest available look for the player's request.",
+        ...TRAINERS.map(({ id, look }) => `${id}: ${look}`),
+        `The current preview is ${knownTrainer(current) ? current : "cyan"}. Use it for follow-up requests.`,
+        "Return only the chosen lowercase ID, without formatting or explanation.",
+      ].join("\n");
+      try {
+        const generation = engine.generate(prompt, { systemPrompt, temperature: 0, maxTokens: 16 });
+        const raw = await withTimeout(generation, Math.min(timeoutMs, 8000), () => generation?.cancel?.());
+        const id = cleanReplyText(typeof raw === "string" ? raw : raw?.text).toLowerCase();
+        if (knownTrainer(id)) return { id, source: "gemma4" };
+      } catch { /* Do not log the player's description or model reply. */ }
+    }
+    return { id: matchTrainerColor(prompt), source: "fallback" };
+  }
+
   function dispose() {
     disposed = true;
     const prev = engine;
@@ -666,6 +687,7 @@ export function createLocalAiManager({
     replyAsNpc,
     narrateBattleEvent,
     coachBattleTask,
+    suggestTrainer,
     getStatus,
     dispose,
   };

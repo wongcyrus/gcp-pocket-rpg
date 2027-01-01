@@ -6,7 +6,7 @@ variable "create_host_project" {
 
 variable "host_project_prefix" {
   type        = string
-  default     = "gcp-pocket-host"
+  default     = "gcp-pocket-hk"
   description = "Prefix used when create_host_project = true (random 8-hex suffix is appended)."
 }
 
@@ -54,14 +54,15 @@ variable "grant_sandbox_iam_admin" {
 
 variable "region" {
   type        = string
-  default     = "us-central1"
-  description = "Primary GCP region for Cloud Run, Artifact Registry, Cloud Storage, and Cloud Workflows."
+  default     = "asia-east2"
+  nullable    = false
+  description = "Host region for regional resources. Select a region supported by all services you enable."
 }
 
 variable "firestore_location" {
   type        = string
-  default     = "nam5"
-  description = "Firestore Native location."
+  default     = null
+  description = "Firestore Native location; defaults to region. Set explicitly for a multi-region or to preserve the location of an existing database."
 }
 
 variable "artifact_registry_repo" {
@@ -86,6 +87,40 @@ variable "platform_api_image" {
   type        = string
   default     = ""
   description = "Optional full container image URI for platform-api. Defaults to Artifact Registry repo/platform-api:image_tag."
+}
+
+variable "enable_multiplayer" {
+  type        = bool
+  default     = false
+  description = "Deploy the optional campus room. An instructor must still open a session."
+}
+
+variable "multiplayer_region" {
+  type        = string
+  default     = null
+  description = "Optional room region; defaults to the host region without moving existing services."
+}
+
+variable "multiplayer_image" {
+  type        = string
+  default     = ""
+  description = "Optional full room image URI; defaults to campus-room:image_tag in the host registry."
+}
+
+variable "multiplayer_moderator_image" {
+  type        = string
+  default     = ""
+  description = "Optional operator-built Ollama image with the Gemma 4 moderation model preloaded. Empty keeps the room in fixed-message mode."
+}
+
+variable "multiplayer_moderator_model" {
+  type        = string
+  default     = "gemma4:e2b"
+  description = "Exact Ollama Gemma 4 tag bundled in the optional moderator image."
+  validation {
+    condition     = can(regex("^gemma4:[a-zA-Z0-9._-]{1,60}$", var.multiplayer_moderator_model))
+    error_message = "Use a tagged Gemma 4 model (for example gemma4:e2b)."
+  }
 }
 
 variable "auth_mode" {
@@ -126,7 +161,13 @@ variable "allow_student_reset" {
 variable "admin_emails" {
   type        = string
   default     = ""
-  description = "Comma-separated instructor email addresses allowed to access /admin.html and /api/admin/* (empty = fail-closed; can also be updated via CLI on Cloud Run)."
+  description = "Comma-separated instructor email addresses. Email-based admin access requires a verified Firebase email."
+}
+
+variable "admin_uids" {
+  type        = string
+  default     = ""
+  description = "Comma-separated immutable Firebase UIDs allowed to administer the classroom."
 }
 
 variable "grader_worker_max_instances" {

@@ -1,7 +1,7 @@
 ---
-title: "Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification"
+title: "Part 2: Inside HKIIT Cloud Guardians — WebSockets for Classmates, Workflows for Grades"
 published: false
-description: "Under the hood of HKIIT Cloud Guardians: Cloud Workflows durable grading, hardened Firebase auth, Classic Web Worker Gemma 4 E2B WebGPU lessons, data-driven 36-floor collision/blueprint verification, and ~$15/mo FinOps for 100 students."
+description: "How the Hong Kong campus shares nearby avatars and consent-based chat without writing movement to Firestore, while durable Cloud Workflows grade individual GCP labs."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg?v=2
 tags: googlecloud, gcp, terraform, gde
@@ -13,25 +13,49 @@ tags: googlecloud, gcp, terraform, gde
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 203 NPCs, campus Easter eggs, and classroom Exam Mode.
-> - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
+> - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — the Hong Kong campus room, Firebase admission, durable grading, on-device AI and verification.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
 
 ## TL;DR
 
-- **Durable grading at `$0` idle wait:** **Cloud Workflows** (`grader-state-machine`) suspends executions during student Console debugging with zero running Cloud Run containers, self-heals `404` callbacks, and wraps cleanup in `try / except`.
+- **Two different lifetimes:** A Cloud Run WebSocket shares nearby avatars while classmates are connected. Cloud Workflows can wait for a student to finish a practical without keeping a grading worker running. Closing the socket only affects the first path.
 - **Off-thread Gemma 4 E2B WebGPU (`web-game/local-ai-worker.js`):** A **Classic Web Worker** runs LiteRT-LM WebGPU + OPFS caching completely off the UI thread (`4.19s` warm boot, `47–60 FPS`, `p95 19ms` frame time on Intel Gen-12LP) while fixing three subtle Chromium/WASM pitfalls.
-- **Data-driven 36-floor engine & automated verification:** `scenes.js`, `room-furniture.js` (`5,138` solid collision tiles across props and room furniture), `campus-path.js` (Buddy Trails & click-to-walk BFS), `gcp-world-data.js`, `minigames.js` + `minigames-gcp-puzzles.js` (**19 playable Cloud Arcade mini-games** across 38 walk-up stations), a 13-floor Official Source-vs-Game Overlay Diff pipeline, **92 `pytest` tests** + **42 Node tests**, and **`187+` live-verified GCP tasks** in the private curriculum pack.
-- **Safe for public GitHub repos & classroom FinOps:** Isolated random-suffixed Terraform projects, referrer/API-restricted Firebase keys, deny-all `firestore.rules`, fail-closed `K_SERVICE` auth guards, `~$0.06 / mo` idle, **`~$15.15 / mo` active** for 100 students (`2,000` labs/mo), and **`$0.00` AI Tutor spend**.
+- **Data-driven campus:** The browser handles collision, pathfinding and arcade play locally. Remote avatars are drawn on top; a position message cannot move the local player or complete a task.
+- **Separate cost drivers:** Grader compute follows lab runs; room compute follows time with open sockets. Neither player movement nor chat is written to Firestore. The historical US cost table below excludes the room.
 
 ![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part2_security_finops.jpg)
-<figcaption>Part 2 at a glance — serverless pipeline, defense-in-depth controls, and 100-student monthly cost.</figcaption>
+<figcaption>The original grading pipeline and US cost model. The optional campus room is a separate service.</figcaption>
 
 In **Part 1**, we explored the 36-floor player experience of **HKIIT Cloud Guardians**. Now let's look under the hood at how we grade live student GCP projects durably at `$0` idle cost, harden Firebase and Terraform for a public GitHub repo, run **on-device Gemma 4 E2B WebGPU** smoothly inside a Classic Web Worker, and mathematically verify all 36 campus floors in CI.
 
 ![HKIIT Cloud Guardians full architecture diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/arch_hkiit_cloud_guardians.jpg)
-<figcaption>End-to-end architecture connecting Firebase Hosting, Cloud Run, Cloud Workflows, Firestore, and isolated student sandboxes.</figcaption>
+<figcaption>The assessment path connects Firebase Hosting, Cloud Run, Cloud Workflows, Firestore and isolated student sandboxes. No classmate traffic traverses the grading workflow.</figcaption>
+
+## Why walking across a floor should not write to a database
+
+Say 30 students leave the plaza at once. Their browsers need smooth movement, but nobody needs a permanent record of each tile. The local canvas moves immediately. The browser sends a start, stop, turn or room change, with a position correction roughly once a second during uninterrupted walking. A separate Cloud Run service, `campus-room`, holds those positions in memory. Every 250 ms it checks for changes and sends each player only a changed view of their nearest eight classmates in the same game, scene and room. This is not a broadcast to the whole class on every animation frame.
+
+A **room ticket** and a **chat code** serve different purposes. To join the room, a signed-in browser presents its Firebase ID token to the platform API. While the instructor’s window is open and Exam Mode is off, the API issues a class-bound, single-use ticket lasting at most 30 seconds. The browser sends that ticket in the first WebSocket message, never in a URL. The room validates the origin, ticket and class window; other players see a classmate avatar, not a Firebase identity. **To start a private conversation**, a player instead shares a short-lived invite outside the game. Redeeming it requests consent; it does not open chat until the creator accepts.
+
+The tradeoff for keeping a single room instance is deliberate. There is no database fan-out or transcript to recover, but a restart drops positions and conversations. A reconnect needs fresh admission. The room service account has no Firestore or grading role. If the room is closed, the player can still submit a lab and retrieve a signed report over HTTPS. The [design diagram and implementation links](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/ONLINE_CAMPUS_DESIGN.md) trace both paths.
+
+The live host is in **Hong Kong (`asia-east2`)**; the US host has been retired. Cloud Run, Workflows, Firestore, game packs, reports and application logs are regional. That is not a blanket data-residency claim: Firebase Hosting serves through a global CDN, Firebase Authentication is project-wide, and mandatory audit logs on this project use a global bucket.
+
+### What 100 connected students saw on the Hong Kong campus
+
+On January 1, 2027, we connected **100 simulated students** to the deployed room using real Firebase accounts and WebSockets. We put 25 in the plaza and 25 in classroom A004 in `game01`, then repeated that layout in `game02`. That put students at identical coordinates in different worlds. Across eight synchronized movement and lab-badge updates, two seconds apart, every client saw its nearest eight classmates in its own game and space. No avatar or badge appeared across that boundary.
+
+| What we measured at the client | Result |
+| --- | --- |
+| Time to join, from the saved-appearance request through ticket issuance to a ready socket; account creation excluded | 95th percentile: **531 ms** |
+| Time from issuing an update until all eight nearby avatars reflected it | 95th percentile: **234 ms**; slowest: **265 ms** across 800 observations |
+| Presence data received across all 100 clients | **685,004 payload bytes** in **900 frames**, excluding transport overhead |
+
+In two real Chromium browsers, the players declined a chat invitation, paired again, and exchanged a private message. A separate live check showed that walking through the classroom doorway ended the chat. The student's marks were the same before and after.
+
+We also completed **one** Cloud Storage practical in a disposable GCP project: the grader awarded marks, the signed HTML report downloaded, and the test bucket was removed. The 100-client result measures multiplayer, **not** 100 simultaneous graded labs or a full lesson at sustained load. The [release measurements and edge-case checklist](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/ONLINE_CAMPUS_DESIGN.md#classroom-release-edge-cases) distinguish what ran on GCP from what was tested locally.
 
 ***
 
@@ -77,14 +101,14 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
     - `web-game/app.js` stores tokens in `sessionStorage` (never `localStorage`), polls `GET /api/mission/status` with Bearer auth, and fails closed if `/api/auth/config` is unreachable.
 6. **Server-Side Anti-Bypass, Anti-DoS & Safe Skip Controls**:
     - **CloudDex Fog-of-War**: Unseen tasks are redacted (`???`) in `GET /api/dex` and blocked on `GET /api/mission/brief` (`403`) in Game Mode.
-    - **Secret Manager HMAC Encounter Tickets**: `GET /api/overworld/spawns` (rate-limited) mints 15-minute HMAC-SHA256 tokens signed with `pocket-rpg-encounter-secret`; `POST /api/mission/start` rejects missing or forged tickets (`403`).
+    - **Encounter tickets**: `GET /api/overworld/spawns` mints time-limited encounter tokens using the host region's Secret Manager replica. `POST /api/mission/start` checks these separately from campus-room admission.
     - **Server-Side Tier Progression Gates**: Students unlock `beginner → intermediate → advanced` server-side in Game Mode (bypassed automatically when `exam_mode = true`).
     - **Atomic Single-Active-Mission Lock (`active_locks/{user_id}`)**: A `@firestore.transactional` lock guarantees at most **1 active mission per student** even under parallel `/api/mission/start` bursts (`409 Conflict`), preventing duplicate Terraform runs and `.tfstate` corruption.
     - **Safe Skip with Automatic Cleanup**: Skipping during `setting_up`, `checking`, or `cleaning_up` is rejected (`409`). Skipping from `ready` sends `{"action": "skip"}` to the Cloud Workflows callback (`check_skip_action`) so execution jumps directly to **`phase_cleanup`**, destroys temporary lab resources, and releases the lock only after cleanup finishes.
     - **Persistent Rate Limits & Cooldowns (`rate_limits/{user_id}`)**: Enforces `60s` skip cooldown, `30s` fail cooldown, `15s` check submit cooldown, `3` starts / 10 min, `20` starts / 24h, and `5` project verifications / 10 min (`429 Too Many Requests` with `Retry-After`).
     - **Sanitized Per-Session Execution Flow (`timeline`)**: `grader-worker` and `platform-api` atomically append `{step, status, at, duration_s, trial}` via `firestore.ArrayUnion`, allowing players to inspect their own live workflow timeline inside **`📋 Log & Flow`** without exposing `callback_url`, `workflow_execution`, or extra IAM roles.
     - **Disabled Self-Reset & Solve-Time Telemetry**: `POST /api/reset` returns `403` by default (`allow_student_reset = false`), while sessions record `solve_duration_sec`, `trials_used`, `hint_used`, and anomaly flags.
-    - **HTTPS REST Polling vs. WebSockets**: Stateless `4s` polling (with `document.hidden` pause and an 8-error cap) during active `setting_up`/`checking`/`cleaning_up` windows keeps Cloud Run scale-to-zero (`min = 0`) with zero idle WebSocket billing—and since Chrome DevTools captures both WS and REST frames anyway, real security comes from keeping `answer.tf`, `test_05_check.py`, locked guides, and grading strictly server-side.
+    - **HTTPS for mission status**: The browser polls active grading phases at four-second intervals and pauses when hidden. Only the optional social room holds a WebSocket; neither transport exposes grader code or lets the client award a pass.
     - **Zero Firestore Read/Write Amplification**: O(1) active session lookup via `active_locks/{user_id}`, single `list_hints_used()` call per `/api/dex` request (no N+1 loop), O(1) `get_mark()` + `is_discovered()` on `/api/mission/brief`, and timeline events folded directly into primary session writes.
 
 ***
@@ -92,7 +116,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 ## 3. Zero-Key Cloud Shell Onboarding, Live IAM Verification & Hardened Hosting
 
 - **Designed Exclusively for Isolated Sandbox Projects (Education Grants & Events):** Students grant `roles/editor` and `roles/resourcemanager.projectIamAdmin` to the Grader Worker service account strictly on a dedicated throwaway sandbox project—such as projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required), **GDG Cloud Study Jams**, **DevFest Buildathons**, or **hackathons**—never on production or personal-billing projects.
-- **Authenticated-Only `grader_service_account`**: `GET /api/auth/config` never exposes `grader_service_account` or `project_id`. Only authenticated `GET /api/gcpaccount/status` returns `grader_service_account`, auto-filling the 3-step Google Cloud Shell `gcloud projects add-iam-policy-binding` commands. When no project is bound yet, the **Connect GCP Project** modal opens automatically right after sign-in.
+- **Proof of project control:** Only authenticated `GET /api/gcpaccount/status` supplies the grader identity and a trainer-specific project label. **Connect GCP Project** shows the Cloud Shell commands. The private grader reads the label from the target project; the API checks it against the signed-in trainer before claiming the project. Legacy bindings must be reverified before new grading sessions.
 - **Live Preflight IAM Check (`POST /verify-project`) & Permanent Historical Project Ledger (`project_history`):** Clicking **Verify & Connect Project** does not blindly store a string in Firestore. `platform-api` calls `grader-worker /verify-project` over OIDC, which queries Cloud Resource Manager v3 (`GET /v3/projects/{id}` + `:testIamPermissions`) to verify the project is `ACTIVE` and that the Grader Service Account holds both `roles/editor` (`resourcemanager.projects.get`, `serviceusage.services.enable`, `storage.buckets.create`, `pubsub.topics.create`) and `roles/resourcemanager.projectIamAdmin` (`getIamPolicy`, `setIamPolicy`). Missing roles or mistyped project IDs fail closed with HTTP `422` without locking a broken record. Once verified, an atomic Firestore transaction claims `project_history/{project_id}` permanently for that trainer so no other student can ever reuse a current or historical project ID (`409 Conflict`), even after a teacher-unlocked project switch or reset.
 - **Zero-npm Firebase Hosting Uploader (`scripts/deploy_firebase_hosting.py`)**: Uses Python 3 stdlib only to gzip, hash, and deploy `web-game/` with **`Content-Security-Policy`**, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` (applied to both `/` and `/*.{html,js,css}` so the root route is covered).
 - **Decoupled Static Task-Pack Manifest (`game_manifest.json` — `187+` Live-Verified GCP Tasks)**: Zero task IDs are hardcoded in `platform-api` or `web-game/app.js`. Each task pack ships its own `tests/<game>/game_manifest.json` pinning `pokemon_id` (retained as a backward-compatible JSON schema key across 6 Cloud Guardian Power Tiers), `power_tier`, `starter_rank`, and `realm`. Our private curriculum pack now powers **`187+` live-verified GCP tasks**, and `scripts/sync_game_manifest.py` appends newly generated tasks with unique unused Cloud Guardians without mutating existing entries—growing cleanly to 300+ tasks with zero game code edits or CloudDex breakage (see [`docs/TASK_PACK_MANIFEST.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/TASK_PACK_MANIFEST.md)).
@@ -147,11 +171,11 @@ Scaling from 6 toy regions to a faithful **36-floor, 258-room** recreation of **
 
 ***
 
-## 6. Real-World Running Cost for a 100-Student Classroom (~$15 / Month)
+## 6. Classroom costs: historical US baseline vs. live Hong Kong rooms
 
 Instructors often ask: *how much does it actually cost to run live Terraform + pytest cloud grading for a full 100-student course?*
 
-Modeling **100 active students** completing **20 labs/student/month** (**`2,000` lab runs/month**, avg `2` `Activate Deploy Token!` checks, `~180s` active `grader-worker` compute per lab) on `us-central1` Tier 1 + `nam5` Firestore:
+The table models **100 students × 20 labs/month** on the former `us-central1` + `nam5` architecture. It is **not a Hong Kong price quote** and includes **no multiplayer time or egress**. For HK, price grading at `asia-east2` rates and add room usage: 30 concurrent sockets sharing one instance for 45 minutes are about 45 active instance-minutes, not 30 separately billed instances. Fewer movement frames reduce bandwidth, but do not stop Cloud Run billing while a socket is open.
 
 | Service | 100-Student Monthly Usage (2,000 Labs) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
 | :--- | :--- | ---: | ---: | ---: |
@@ -162,7 +186,7 @@ Modeling **100 active students** completing **20 labs/student/month** (**`2,000`
 | **Firebase Hosting** | Static assets (`web-game/`), `~3.5 GB` cached transfer | `$0.00` | `$0.00` | `$0.53` |
 | **Identity Platform, GCS, Secret Mgr, Build & Logs** | `100` MAUs, `~0.5 GB` reports & `.log` (180d TTL), `1` secret | `$0.00` | `$0.00` | `$0.09` |
 | **Artifact Registry (`1.09 GB` across `10` tags)** | `0.59 GB` over `0.5 GB` free (`$0.00` w/ 2-tag cleanup) | `$0.06` | `$0.06` | `$0.11` |
-| **AI Tutor & 96 NPCs (On-Device Gemma 4 E2B WebGPU)** | `~6,000+` local prompts/mo (`0` Cloud AI calls) | `$0.00` | `$0.00` | `$0.00` |
+| **AI Tutor & NPCs (On-Device Gemma 4 E2B WebGPU)** | `~6,000+` local prompts/mo (`0` Cloud AI calls) | `$0.00` | `$0.00` | `$0.00` |
 | **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.31`** |
 
 *\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
@@ -185,7 +209,7 @@ For graded university courses, completion alone isn't always enough—instructor
 ![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png)
 <figcaption>Fail-closed Instructor Admin Console (/admin.html) protected by ADMIN_EMAILS, CSP, and X-Frame-Options: DENY.</figcaption>
 
-- **Fail-Closed RBAC & Zero Student-Account Control (`src/platform_api/routes/admin.py`)**: Empty `ADMIN_EMAILS` denies all requests with `403`. Instructors configure `ADMIN_EMAILS` via Cloud Run CLI, toggle game packs on/off live, pause submissions, and unlock stuck student labs via a single 60s-cached Firestore doc (`platform_config/settings`) with an immutable `admin_audit_logs` trail. Even an authorized (or compromised) admin **cannot control student GCP or Firebase Auth accounts**: `platform-api` holds strictly read-only `roles/firebaseauth.viewer`, `/unlock-project` strips `impersonate_sa` and `verified_permissions`, `/sessions` strips `session_json`, and `tfstate/` objects are never signed into URLs.
+- **Instructor access:** On the hosted game, the API checks the verified identity against `ADMIN_EMAILS`, `ADMIN_UIDS`, or the `admin: true` custom claim. Signing in as a student does not grant permission to open the room, pause submissions or unlock a lab. The API can read the Firebase roster but cannot edit Firebase accounts.
 - **Modular Codebase**: Shared zip-slip safe pack extraction lives in `src/common/pack_zip.py` (used by both `platform-api` and `grader-worker`), `/api/admin/*` lives in `src/platform_api/routes/admin.py`, **paginated Admin tables** (`25`/`50`/`100`/`250` rows/page; exports still include all matched rows) keep large cohorts snappy, and `web-game/app.js` + `admin.js` directly import the unit-tested pure helpers from `web-game/utils.js`. Audio in `web-game/sound-engine.js` auto-mutes/suspends on window `blur` and `hidden`.
 - **Completion-Time Ranked Final Marks**: First student to complete each task earns `+weight × base_mark` (configurable `0%`–`50%` in `/admin.html`, default `+25%`), scaling linearly down to `0%` for the last passer; leaderboard ties break by earliest `last_completed_at`.
 - **Full Pytest Logs in GCS Only (Never Firestore DB)**: `grader-worker` writes both the paired `pytest-html` report (`.html`) and full untruncated stdout/stderr (`.log`) directly to GCS (`180-day` retention) using its existing `roles/storage.objectAdmin` role—keeping `platform-api` strictly read-only (`roles/storage.objectViewer`). Firestore `trial_logs` holds only compact metadata, telemetry counters, a 12-char normalized `error_signature`, a `<=240`-char preview, and GCS object pointers signed via V4 URLs on demand.
@@ -196,13 +220,13 @@ For graded university courses, completion alone isn't always enough—instructor
 
 ## 8. Automated Verification & CI
 
-- **92 `pytest` tests (`89.13%` coverage across `src/`)** — covering `src/common/pack_zip.py` (`100%`), `src/platform_api/store.py` (`94%`), `src/platform_api/grades.py` (`93%`), `src/grader_worker/app.py` (`92%`), `src/platform_api/routes/admin.py` (`91%`), and `src/platform_api/app.py` (`86%`). Test suites: `test_platform_api.py`, `test_admin_api.py`, `test_export_grades.py`, `test_firestore_store.py`, `test_grader_worker.py` (including `check_runner.py` practical check evidence guard), `test_grader_workflow_yaml.py`, `test_pack_zip.py`, `test_deploy_firebase_hosting.py`, `test_reset_trainer.py`, and `test_sync_game_manifest.py`.
-- **42 Zero-Dependency Automated Node Tests (`node --test tests/*.test.mjs`)** across `tests/utils.test.mjs`, `tests/sound-engine.test.mjs`, `tests/local-ai.test.mjs`, `tests/scenes.test.mjs`, `tests/minigames.test.mjs`, and `tests/quiz.test.mjs` (covering campus navigation, Buddy Trails, kiosk quizzes, all 19 Cloud Arcade mini-games across 38 stations, 4-theme BGM & SFX audio engine, and on-device AI):
+- **Room and assessment tests:** `tests/test_multiplayer.py` exercises admission, expiry, consent, disconnect and message delivery with an observer present. Separate Python suites exercise the Firestore store, grader, workflow and gradebook.
+- **Browser engine unit tests (`node --test tests/*.test.mjs`)** cover movement throttling, idle and reconnect deadlines, and the local game:
     - **Full-campus BFS reachability & Buddy Trails** across all `36` floors, `258` walled rooms, `203` NPCs, `101` flashcards (verifying every floor's cards can be hunted via `findCardTrail` without transfers), `24` kiosks, and `8` lore eggs **with all `5,138` solid furniture & prop tiles blocking**.
     - **3D vertical elevator shaft alignment** (within `<= ±3`–`±4` tiles across unified floors), **zero floating lifts**, **zero street lifts**, and **position-aware two-building lift isolation** (zero HKDI ↔ IVE teleports).
     - **Worker-backed Gemma 4 lifecycle** (`init`, `progress`, off-thread `generate`, `TOP_P` greeting diversity, timeout cancellation, `dispose`).
     - **Asset existence & apolitical content guard:** asserts every sprite and GCP SVG exists on disk (zero 404s) and verifies all campus lore eggs and floor hints remain strictly architectural and apolitical.
-- **GitHub Actions CI (`.github/workflows/ci.yml`, passing in ~46s)** checking out the public `wongcyrus/gcp-game-rule-sample` pack side-by-side and running `pytest --cov=src --cov-fail-under=85`, JS syntax & unit checks, and `terraform fmt -check` + `terraform validate` on every push/PR to `main`.
+- **CI vs. live testing:** GitHub Actions runs the Python coverage gate, Node tests, a three-client Playwright room scenario with mocked network boundaries, and Terraform validation and plan tests. Separately, `tests/e2e_deployed_classroom.py --browser` on the HK dev host uses real Firebase accounts and sockets to check private delivery, re-pairing and unchanged marks. With a disposable lab project, it also checks a real GCS practical through cleanup and signed-report download; this is not part of CI.
 - **Playwright Live E2E (`tests/e2e_ui_check.mjs` & `tests/e2e_admin_check.mjs`)** verifying sign-in, zero HUD horizontal overflow across `1024×768` to `1440×900`, all 36 GCP SVG icons loading, non-overlapping Radar & Mini-Map, real overworld encounters, 4-step Battle Mission Progress Bar, `📋 Log & Flow`, `✨ AI Tutor (Free)`, and the fail-closed `/admin.html` gate (`200`, CSP, `X-Frame-Options: DENY`).
 
 ***

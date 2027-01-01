@@ -54,6 +54,10 @@ export function findCampusPath(scene, start, goals, canEnter) {
 }
 
 export function findCardTrail(scene, player, cards, actors, isWalkable) {
+  return findSafePath(scene, player, cards, actors, isWalkable);
+}
+
+function findSafePath(scene, player, goals, actors, isWalkable) {
   // Transfers, encounters and walk-up games interrupt movement even on open tiles.
   const blocked = new Set();
   const block = (col, row) => blocked.add(row * scene.cols + col);
@@ -70,7 +74,22 @@ export function findCardTrail(scene, player, cards, actors, isWalkable) {
     block(actor.col, actor.row);
     if (actor.moving) block(actor.targetCol, actor.targetRow);
   }
-  return findCampusPath(scene, player, cards, (col, row) =>
+  return findCampusPath(scene, player, goals, (col, row) =>
     !blocked.has(row * scene.cols + col) && isWalkable(col, row)
   );
+}
+
+export function findHuntRoute(scene, player, monsters, blockers, isWalkable) {
+  const goals = [];
+  for (const target of monsters) {
+    if (Math.abs(player.col - target.col) + Math.abs(player.row - target.row) <= 1) return { target, steps: [] };
+    for (const { dc, dr } of TILE_DIRECTIONS) {
+      const col = target.col + dc, row = target.row + dr;
+      if (col >= 0 && row >= 0 && col < scene.cols && row < scene.rows) goals.push({ col, row, target });
+    }
+  }
+  const steps = findSafePath(scene, player, goals, blockers, isWalkable);
+  if (!steps) return null;
+  const end = steps.at(-1) || player;
+  return { steps, target: goals.find((g) => g.col === end.col && g.row === end.row).target };
 }

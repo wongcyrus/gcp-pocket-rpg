@@ -2,6 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createLocalAiManager } from "../web-game/local-ai.js";
 
+test("trainer stylist uses on-device inference only when ready and never accepts arbitrary output", async () => {
+  let result = "indigo", attempts = 0;
+  const ai = createLocalAiManager({ navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
+    generate(prompt, { systemPrompt }) {
+      attempts++;
+      assert.match(systemPrompt, /current preview is amber/);
+      assert.ok(prompt.length <= 160);
+      return Promise.resolve(result);
+    },
+  }) });
+  assert.deepEqual(await ai.suggestTrainer("blue cap", "amber"), { id: "cyan", source: "fallback" });
+  assert.equal(attempts, 0);
+  await ai.startBackgroundLoad();
+  assert.deepEqual(await ai.suggestTrainer("a deeper shade than this".repeat(12), "amber"), { id: "indigo", source: "gemma4" });
+  result = "student_rose.png";
+  assert.deepEqual(await ai.suggestTrainer("綠色的外套", "amber"), { id: "emerald", source: "fallback" });
+  assert.deepEqual(await ai.suggestTrainer("surprise me", "amber"), { id: null, source: "fallback" });
+  assert.equal(attempts, 3);
+  ai.dispose();
+});
+
 test("replyAsNpc grounds Gemma 4 systemPrompt with npcRole, npcBio, and campusLocation", async () => {
   const seenCalls = [];
   const statuses = [];

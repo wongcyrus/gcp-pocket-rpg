@@ -6,12 +6,47 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.deploy_firebase_hosting import build_manifest, deploy_site
+from scripts.deploy_firebase_hosting import (
+    _upload_blob_with_retry,
+    build_csp_header,
+    build_manifest,
+    deploy_site,
+)
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.invalid/upload/files",
+    "http://upload-firebasehosting.googleapis.com/upload/files",
+])
+def test_upload_rejects_untrusted_destination_before_sending(url: str) -> None:
+    with pytest.raises(ValueError, match="Unexpected Firebase Hosting upload URL"):
+        _upload_blob_with_retry(lambda *a, **kw: pytest.fail("unexpected upload"),
+                                url, "hash", b"test", "test-token")
+
+
+def test_upload_does_not_treat_a_redirect_as_success() -> None:
+    with pytest.raises(RuntimeError, match=r"\(302\)"):
+        _upload_blob_with_retry(lambda *a, **kw: (302, b""),
+                                "https://upload-firebasehosting.googleapis.com/upload/files",
+                                "hash", b"test", "test-token")
+
+
+def test_multiplayer_config_and_csp_enable_only_the_deployed_room(tmp_path: Path) -> None:
+    api = "https://platform-api-abc.a.run.app"
+    url = "wss://campus-room-123.asia-east2.run.app/room"
+    files, blobs = build_manifest(tmp_path, api, url)
+    assert json.dumps(url).encode() in gzip.decompress(blobs[files["/config.js"]])
+    connect = next(d for d in build_csp_header(api, url).split("; ") if d.startswith("connect-src "))
+    assert [x for x in connect.split() if x.startswith("wss:")] == [url.removesuffix("/room")]
+    assert "wss:" not in build_csp_header(api)
+    with pytest.raises(ValueError):
+        build_manifest(tmp_path, api, "wss://*.run.app/room")
 
 
 def test_build_manifest_overrides_config_in_memory_without_touching_disk(

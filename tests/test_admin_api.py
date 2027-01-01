@@ -44,7 +44,12 @@ def test_admin_rbac_is_fail_closed_in_firebase_and_local_modes(
         if token == "student-tok":
             return {"sub": "stu-1", "email": "student@school.edu"}
         if token == "teacher-tok":
-            return {"sub": "tch-1", "email": "Teacher@School.edu"}
+            return {"sub": "tch-1", "email": "Teacher@School.edu", "email_verified": True}
+        if token in {"unverified", "missing", "not-boolean"}:
+            claims = {"sub": "other-uid", "email": "Teacher@School.edu"}
+            if token != "missing":
+                claims["email_verified"] = False if token == "unverified" else "true"
+            return claims
         if token == "claim-admin-tok":
             return {"sub": "tch-2", "email": "other@school.edu", "admin": True}
         raise ValueError("invalid")
@@ -71,6 +76,8 @@ def test_admin_rbac_is_fail_closed_in_firebase_and_local_modes(
 
     # Configure ADMIN_EMAILS -> case-insensitive email match works; student stays 403
     monkeypatch.setenv("ADMIN_EMAILS", "teacher@school.edu, co-admin@school.edu")
+    for token in ("unverified", "missing", "not-boolean"):
+        assert client.get("/api/admin/overview", headers={"Authorization": f"Bearer {token}"}).status_code == 403
     stu_me = client.get("/api/auth/me", headers={"Authorization": "Bearer student-tok"})
     assert stu_me.status_code == 200
     assert stu_me.json()["is_admin"] is False
@@ -83,6 +90,9 @@ def test_admin_rbac_is_fail_closed_in_firebase_and_local_modes(
     ov = client.get("/api/admin/overview", headers={"Authorization": "Bearer teacher-tok"})
     assert ov.status_code == 200
     assert ov.json()["admin"]["email"] == "teacher@school.edu"
+
+    monkeypatch.setenv("ADMIN_UIDS", "other-uid")
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer missing"}).json()["is_admin"] is True
 
     assert (
         client.get("/api/admin/grades", headers={"Authorization": "Bearer student-tok"}).status_code

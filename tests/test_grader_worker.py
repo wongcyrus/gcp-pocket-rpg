@@ -626,12 +626,15 @@ def test_verify_target_project_checks_project_and_iam_roles(
     ok_res = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-01"),
         http_client=_FakeHttp(
-            _FakeResp(200, {"projectId": "student-gcp-sandbox-01", "state": "ACTIVE"}),
+            _FakeResp(200, {"projectId": "student-gcp-sandbox-01", "state": "ACTIVE",
+                            "labels": {"cloud-guardians-trainer": "fixture-trainer", "unrelated": "private"}}),
             _FakeResp(200, {"permissions": list(worker_mod._ALL_VERIFY_PERMS)}),
         ),
         token_getter=lambda _sa: "fake-token",
     )
     assert ok_res.verified is True
+    assert ok_res.owner_label == "fixture-trainer"
+    assert "unrelated" not in ok_res.model_dump_json()
     assert ok_res.missing_roles == []
     assert ok_res.missing_permissions == []
 

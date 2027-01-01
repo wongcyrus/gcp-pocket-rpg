@@ -18,6 +18,11 @@ output "platform_api_url" {
   description = "Deployed Cloud Run v2 URL for platform-api."
 }
 
+output "multiplayer_room_url" {
+  value       = var.enable_multiplayer ? "${replace(google_cloud_run_v2_service.campus_room[0].uri, "https://", "wss://")}/room" : ""
+  description = "Browser WebSocket endpoint, empty when multiplayer is disabled."
+}
+
 output "grader_worker_url" {
   value       = google_cloud_run_v2_service.grader_worker.uri
   description = "Deployed Cloud Run v2 URL for grader-worker."

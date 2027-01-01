@@ -1,10 +1,22 @@
 # Running Cost & Capacity Guide — 100-Student Classroom Model
 
-This document provides an auditable Google Cloud running cost estimate for operating **HKIIT Cloud Guardians** for a **100-student university or bootcamp cohort** over one month, based on the live Terraform architecture in [`terraform/main.tf`](../terraform/main.tf) (`us-central1` Tier 1 compute + `nam5` Firestore Native).
+The active host is in **Hong Kong (`asia-east2`)**. The dollar tables below preserve the original **US grading-only baseline** (`us-central1` + `nam5`); they are neither a Hong Kong quote nor a measured multiplayer bill.
+
+## Budgeting for online classes in Hong Kong
+
+Use the [Cloud Run pricing calculator](https://cloud.google.com/products/calculator) with Hong Kong rates and your billing account's available free tier. Budget the [campus room](./ONLINE_CAMPUS_DESIGN.md) separately from the API, grading workers and student projects:
+
+| What drives usage | How to estimate it |
+| --- | --- |
+| Connected time | A WebSocket is one ongoing request. With one room instance, 30 students connected for the **same** 45 minutes use roughly 2,700 active instance-seconds, **not** 30 × 2,700. At 1 vCPU and 512 MiB that's about 2,700 vCPU-seconds and 1,350 GiB-seconds, before startup, reconnects, network transfer or free-tier adjustments. An open class window with no sockets is not 45 minutes of room compute. |
+| Network transfer | Sum bytes **sent to recipients**, not tiles walked. Each client gets at most four presence updates per second for up to eight classmates in its game, scene and room. One synthetic eight-peer view was about 1.3 kB as JSON or 0.25 kB with gzip; a subsequent badge change needed only 69 bytes. These exclude transport overhead and are not a production egress estimate. Use observed outbound bytes from a representative class. |
+| Firestore and API | No movement or chat writes. Opening/closing a class updates its settings document. Admission reads settings, and the occupied room checks class policy through the API about every five seconds for the whole room, not once per student per tick. Grading still has its own reads and writes. |
+
+Hiding the tab or going idle disconnects the browser. This matters when a whole class switches to Cloud Console: the room can scale to zero, while Cloud Workflows independently waits for submissions.
 
 ---
 
-## Executive Summary
+## Historical US baseline: executive summary
 
 | Scenario | Host Platform / Month | Cost per Student / Month | Cost per Lab Run |
 | --- | ---: | ---: | ---: |
@@ -41,7 +53,7 @@ This document provides an auditable Google Cloud running cost estimate for opera
 
 ## 2. Service-by-Service Monthly Cost Breakdown (`us-central1` / `nam5`)
 
-| Service | Deployed Config (`terraform/main.tf`) | 100-Student Usage (2,000 Labs / mo) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
+| Service | Configuration modeled | 100-Student Usage (2,000 Labs / mo) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
 | --- | --- | --- | ---: | ---: | ---: |
 | **Cloud Run (`grader-worker`)** | `min=0`, `max=10`, `2 vCPU / 2 GiB`, request-billed | `720k` vCPU-s, `720k` GiB-s, `10k` reqs | `$0.00` | `$13.86`* | `$19.08` |
 | **Cloud Run (`platform-api`)** | `min=0`, `max=5`, `1 vCPU / 512 MiB`, request-billed | `18k` vCPU-s, `9k` GiB-s, `120k` reqs | `$0.00` | `$0.45`* | `$0.50` |
@@ -102,7 +114,7 @@ Because Cloud Run uses request-based billing with `min_instance_count = 0`, rais
 
 Because `grader-worker` requires `roles/editor` + `roles/resourcemanager.projectIamAdmin` (live-verified via `POST /verify-project` before saving) to provision and tear down real lab infrastructure, students should **never** connect a production or personal-billing GCP project.
 
-The **host platform** bill is predictable (`~$15–$21/month` for 100 students). The main variable cost risk lives inside the **student target sandbox projects** (`gcp-pocket-lab-*`):
+The historical US estimate covers the host only. Student sandbox projects have a separate bill, especially for resources created manually rather than by the grader:
 
 - **Normal ephemeral lab cost (`~$0.00–$0.10 / student / month`):** `grader-worker` executes `terraform destroy` during `cleanup` after pass, escape, error, or timeout, so short-lived serverless/IAM/storage/VPC lab resources cost pennies or stay inside each student project's free tier.
 - **What can spike a sandbox bill:**

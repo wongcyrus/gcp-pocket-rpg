@@ -4,7 +4,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import os
+from threading import RLock
 from typing import Any
+
+from src.common import DEFAULT_REGION
+from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
 
 
 def _utc_now() -> str:
@@ -47,6 +51,7 @@ class MemoryStore:
     discovered: set[str] = field(default_factory=set)
     platform_settings: dict[str, Any] = field(default_factory=dict)
     trainer_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    _profile_lock: RLock = field(default_factory=RLock, init=False, repr=False, compare=False)
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
     trial_logs: list[dict[str, Any]] = field(default_factory=list)
 
@@ -85,7 +90,7 @@ class MemoryStore:
         project_id: str,
         user_id: str,
         *,
-        region: str = "us-central1",
+        region: str = DEFAULT_REGION,
         active: bool = True,
     ) -> dict[str, Any]:
         now = _utc_now()
@@ -300,17 +305,28 @@ class MemoryStore:
         return dict(payload)
 
     def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        existing = self.trainer_profiles.get(user_id) or {}
-        payload = {**existing, **data, "user_id": user_id, "updated_at": _utc_now()}
-        self.trainer_profiles[user_id] = payload
-        return dict(payload)
+        with self._profile_lock:
+            existing = self.trainer_profiles.get(user_id) or {}
+            payload = {**existing, **data, "user_id": user_id, "updated_at": _utc_now()}
+            self.trainer_profiles[user_id] = payload
+            return dict(payload)
+
+    def choose_trainer_avatar(self, user_id: str, avatar: TrainerAvatar) -> TrainerAvatar:
+        with self._profile_lock:
+            saved = saved_trainer_avatar(self.trainer_profiles.get(user_id))
+            if saved is not None:
+                return saved
+            self.save_trainer_profile(user_id, {"trainer_avatar": avatar})
+            return avatar
 
     def get_trainer_profile(self, user_id: str) -> dict[str, Any] | None:
-        rec = self.trainer_profiles.get(user_id)
-        return dict(rec) if rec is not None else None
+        with self._profile_lock:
+            rec = self.trainer_profiles.get(user_id)
+            return dict(rec) if rec is not None else None
 
     def list_trainer_profiles(self) -> list[dict[str, Any]]:
-        return [dict(v) for v in self.trainer_profiles.values()]
+        with self._profile_lock:
+            return [dict(v) for v in self.trainer_profiles.values()]
 
     def list_all_accounts(self) -> list[dict[str, Any]]:
         return [dict(v) for v in self.accounts.values()]
@@ -430,7 +446,7 @@ class FirestoreStore:
         project_id: str,
         user_id: str,
         *,
-        region: str = "us-central1",
+        region: str = DEFAULT_REGION,
         active: bool = True,
     ) -> dict[str, Any]:
         from google.cloud import firestore
@@ -728,6 +744,21 @@ class FirestoreStore:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
         self.db.collection("trainer_profiles").document(user_id).set(payload, merge=True)
         return payload
+
+    def choose_trainer_avatar(self, user_id: str, avatar: TrainerAvatar) -> TrainerAvatar:
+        from google.cloud import firestore
+
+        ref = self.db.collection("trainer_profiles").document(user_id)
+
+        @firestore.transactional
+        def choose(txn: Any) -> TrainerAvatar:
+            saved = saved_trainer_avatar(ref.get(transaction=txn).to_dict())
+            if saved is not None:
+                return saved
+            txn.set(ref, {"user_id": user_id, "trainer_avatar": avatar, "updated_at": _utc_now()}, merge=True)
+            return avatar
+
+        return choose(self.db.transaction())
 
     def get_trainer_profile(self, user_id: str) -> dict[str, Any] | None:
         snap = self.db.collection("trainer_profiles").document(user_id).get()

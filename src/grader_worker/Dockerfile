@@ -1,6 +1,6 @@
-FROM python:3.12-slim
+FROM hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f AS terraform_cli
 
-ARG TARGETARCH=amd64
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,12 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TF_IN_AUTOMATION=1 \
     TF_PLUGIN_CACHE_DIR=/opt/tf_plugin_cache
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl unzip ca-certificates gnupg \
-    && curl -fsSL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_${TARGETARCH}.zip" -o /tmp/tf.zip \
-    && unzip /tmp/tf.zip -d /usr/local/bin \
-    && rm -f /tmp/tf.zip \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=terraform_cli /bin/terraform /usr/local/bin/terraform
 
 # Pre-warm hashicorp/google provider cache inside image for fast Cloud Run cold starts
 RUN mkdir -p /opt/tf_plugin_cache /tmp/tf_warmup && \
@@ -23,7 +18,10 @@ RUN mkdir -p /opt/tf_plugin_cache /tmp/tf_warmup && \
 
 WORKDIR /app
 COPY src/grader_worker/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 && \
+    python -m pip install --no-cache-dir -r requirements.txt && \
+    python -m pip check && python -m pip uninstall -y pip && \
+    rm -rf /usr/local/lib/python3.12/ensurepip
 
 COPY src/ ./src/
 RUN adduser --disabled-password --gecos "" appuser && \

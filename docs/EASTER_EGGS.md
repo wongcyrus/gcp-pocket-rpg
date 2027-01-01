@@ -54,7 +54,7 @@ All 8 scrolls are tracked live inside **CloudDex (`M`) → `📘 GCP Concepts` �
 
 7. **🏙️ City in the Sky & Sunlit Lightwells** (`egg-four-towers` — `ridge` 8/F at `(75, 38)`)
    - **Campus Lore:** HKDI's four structural towers (`A`, `B`, `C`, `D`) stand completely separated on `3/F–6/F` and `10/F`, while huge sculpted lightwells cut through the `7/F–8/F` Tabletop to pour natural daylight all the way down to Design Boulevard.
-   - **Cloud Analogy:** True physical **Zonal Isolation** (`us-central1-a/b/c/d`), bridged only where deliberate regional services unite.
+   - **Cloud analogy:** The four separate towers illustrate zonal isolation. The tower letters describe the campus, not literal zone names or a count of zones in the Hong Kong region.
 
 8. **🎾 9/F Sky Secret Terrace** (`egg-rooftop-court` — `sanctuary` 9/F at `(87, 36)`)
    - **Campus Lore:** Tucked nine stories above Tseung Kwan O sits a breezy green rooftop garden, four symmetric HKDI sky pavilions, a tournament-grade tennis court (`LW998`), and a panoramic BBQ terrace—the ultimate post-lab celebration spot.

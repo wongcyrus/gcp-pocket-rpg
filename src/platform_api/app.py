@@ -22,9 +22,12 @@ import zipfile
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from src.common import DEFAULT_REGION, PROJECT_OWNER_LABEL
 from src.common.pack_zip import safe_extract_zip
+from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
+from src.platform_api.routes.multiplayer import build_multiplayer_router
 from src.grader_worker.app import validate_project_id, validate_safe_id, validate_service_account
 from src.platform_api.routes.admin import (
     AdminConfigUpdateRequest,
@@ -131,8 +134,13 @@ _EPHEMERAL_ENCOUNTER_SECRET = secrets.token_hex(32)
 
 class GcpAccountRequest(BaseModel):
     project_id: str
-    region: str = "us-central1"
+    region: str = DEFAULT_REGION
     impersonate_sa: str | None = None
+
+
+class TrainerAppearanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    avatar: TrainerAvatar
 
 
 class MissionStartRequest(BaseModel):
@@ -346,13 +354,27 @@ def _is_admin_identity(uid: str, email: str, claims: dict[str, Any], auth_mode: 
         for u in os.getenv("ADMIN_UIDS", "").split(",")
         if u.strip()
     }
-    if email and email.lower() in admin_emails:
+    if claims.get("email_verified") is True and email and email.lower() in admin_emails:
         return True
     if uid and uid in admin_uids:
         return True
     if auth_mode == "local" and not admin_emails and not admin_uids:
         return uid in {"admin-local", "trainer-admin"}
     return False
+
+
+def _firebase_project_id() -> str:
+    return (
+        os.getenv("FIREBASE_PROJECT_ID")
+        or os.getenv("IDENTITY_PLATFORM_PROJECT_ID")
+        or os.getenv("GCP_HOST_PROJECT_ID")
+        or ""
+    ).strip()
+
+
+def _trainer_project_label(user_id: str) -> str:
+    # A public label, not a secret: proof comes from reading it from the target project.
+    return "t" + hashlib.sha256(f"{_firebase_project_id()}\0{user_id}".encode()).hexdigest()[:32]
 
 
 def _resolve_user_identity(
@@ -371,12 +393,9 @@ def _resolve_user_identity(
             "is_admin": _is_admin_identity(uid, email, {}, mode),
         }
     token = _extract_bearer_token(authorization)
-    audience = (
-        os.getenv("FIREBASE_PROJECT_ID")
-        or os.getenv("IDENTITY_PLATFORM_PROJECT_ID")
-        or os.getenv("GCP_HOST_PROJECT_ID")
-        or ""
-    ).strip() or None
+    audience = _firebase_project_id()
+    if not audience:
+        raise HTTPException(status_code=503, detail="Firebase project is not configured")
     try:
         from google.auth.transport import requests as auth_requests
         from google.oauth2 import id_token
@@ -395,9 +414,9 @@ def _resolve_user_identity(
         }
     except HTTPException:
         raise
-    except Exception as exc:
-        logger.warning("Firebase/Identity Platform token verification failed: %s", exc)
-        raise HTTPException(status_code=401, detail="Invalid auth token") from exc
+    except Exception:
+        logger.warning("Firebase/Identity Platform token verification failed")
+        raise HTTPException(status_code=401, detail="Invalid auth token") from None
 
 
 def _resolve_user_id(
@@ -775,7 +794,7 @@ def _start_cloud_workflow(
     if os.getenv("WORKFLOW_MODE", "").strip().lower() == "disabled":
         return None
 
-    region = os.getenv("GCP_HOST_REGION", "us-central1").strip() or "us-central1"
+    region = os.getenv("GCP_HOST_REGION", "").strip() or DEFAULT_REGION
     workflow_name = (
         os.getenv("GRADER_WORKFLOW_NAME", "grader-state-machine").strip()
         or "grader-state-machine"
@@ -876,6 +895,9 @@ def _generate_report_signed_url(
     if creds is not None and not hasattr(creds, "sign_bytes") and hasattr(creds, "service_account_email"):
         from google.auth.transport import requests as auth_requests
 
+        # Storage's metadata token is scoped to GCS; IAM signBlob needs its own scope.
+        if hasattr(creds, "with_scopes"):
+            creds = creds.with_scopes(["https://www.googleapis.com/auth/iam"])
         if not getattr(creds, "valid", False):
             creds.refresh(auth_requests.Request())
         sign_kwargs["service_account_email"] = creds.service_account_email
@@ -1488,7 +1510,6 @@ def create_app(
 
     # Per-app 60s cached runtime settings (single Firestore doc: platform_config/settings)
     _settings_cache: dict[str, Any] = {"expires_at": 0.0, "data": {}}
-    _profile_email_seen: dict[str, str] = {}
     _identity_roster_cache: dict[str, Any] = {"expires_at": 0.0, "users": {}}
     _grades_snapshot_cache: dict[str, Any] = {"expires_at": 0.0, "data": None}
 
@@ -1509,8 +1530,8 @@ def create_app(
     def _invalidate_settings_cache() -> None:
         _settings_cache["expires_at"] = 0.0
 
-    def _effective_exam_mode() -> bool:
-        s = _get_runtime_settings()
+    def _effective_exam_mode(settings: dict[str, Any] | None = None) -> bool:
+        s = settings if settings is not None else _get_runtime_settings()
         if isinstance(s.get("exam_mode"), bool):
             return bool(s["exam_mode"])
         return _is_exam_mode()
@@ -1525,8 +1546,8 @@ def create_app(
         s = _get_runtime_settings()
         return bool(s.get("submissions_paused") is True)
 
-    def _is_game_enabled(game_id: str) -> bool:
-        s = _get_runtime_settings()
+    def _is_game_enabled(game_id: str, settings: dict[str, Any] | None = None) -> bool:
+        s = settings if settings is not None else _get_runtime_settings()
         g_map = s.get("games") if isinstance(s.get("games"), dict) else {}
         entry = g_map.get(game_id)
         if isinstance(entry, dict) and isinstance(entry.get("enabled"), bool):
@@ -1652,12 +1673,7 @@ def create_app(
     @app.get("/api/auth/config")
     def get_auth_config() -> dict[str, Any]:
         auth_mode = _get_auth_mode_http()
-        project_id = (
-            os.getenv("FIREBASE_PROJECT_ID")
-            or os.getenv("IDENTITY_PLATFORM_PROJECT_ID")
-            or os.getenv("GCP_HOST_PROJECT_ID")
-            or ""
-        ).strip()
+        project_id = _firebase_project_id()
         api_key = os.getenv("FIREBASE_WEB_API_KEY", "").strip()
         auth_domain = f"{project_id}.firebaseapp.com" if project_id else ""
         allow_self_signup = os.getenv("ALLOW_SELF_SIGNUP", "false").strip().lower() == "true"
@@ -1668,6 +1684,7 @@ def create_app(
             "auth_mode": auth_mode,
             "api_key": api_key,
             "auth_domain": auth_domain,
+            "default_region": DEFAULT_REGION,
             "allow_self_signup": allow_self_signup,
             "exam_mode": exam_mode,
             "allow_student_reset": allow_student_reset,
@@ -1675,28 +1692,29 @@ def create_app(
         }
 
     @app.get("/api/auth/me")
-    def get_auth_me(ident: dict[str, Any] = Depends(_resolve_user_identity)) -> dict[str, Any]:
+    def get_auth_me(response: Response, ident: dict[str, Any] = Depends(_resolve_user_identity)) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
         uid = str(ident["uid"])
         email = str(ident.get("email") or "").strip().lower()
-        if email and _profile_email_seen.get(uid) != email:
-            _profile_email_seen[uid] = email
-            if hasattr(backing_store, "save_trainer_profile"):
-                try:
-                    existing = (
-                        backing_store.get_trainer_profile(uid)
-                        if hasattr(backing_store, "get_trainer_profile")
-                        else None
-                    )
-                    if not existing or existing.get("email") != email:
-                        backing_store.save_trainer_profile(uid, {"email": email})
-                except Exception as exc:
-                    logger.debug("Trainer profile sync skipped for %s: %s", uid, exc)
+        profile = backing_store.get_trainer_profile(uid) or {}
+        if email and profile.get("email") != email:
+            try:
+                backing_store.save_trainer_profile(uid, {"email": email})
+            except Exception as exc:
+                logger.debug("Trainer profile sync skipped for %s: %s", uid, exc)
         return {
             "uid": uid,
             "email": email,
             "auth_mode": str(ident["auth_mode"]),
             "is_admin": bool(ident.get("is_admin")),
+            "trainer_avatar": saved_trainer_avatar(profile),
         }
+
+    @app.put("/api/trainer/appearance")
+    def choose_trainer_appearance(
+        req: TrainerAppearanceRequest, user_id: str = Depends(_resolve_user_id)
+    ) -> dict[str, TrainerAvatar]:
+        return {"avatar": backing_store.choose_trainer_avatar(user_id, req.avatar)}
 
     @app.post("/api/gcpaccount")
     def register_gcp_account(
@@ -1731,7 +1749,7 @@ def create_app(
                 status_code=403, detail="Cannot target a platform-managed project"
             )
 
-        region = (req.region or "us-central1").strip() or "us-central1"
+        region = req.region.strip() or DEFAULT_REGION
         if not _REGION_RE.fullmatch(region):
             raise HTTPException(status_code=400, detail=f"Invalid GCP region: {region!r}")
 
@@ -1786,6 +1804,17 @@ def create_app(
             )
             raise HTTPException(status_code=422, detail=detail)
 
+        hosted = _get_auth_mode_http() == "firebase"
+        if hosted and (
+            verify_res.get("project_id") != project_id
+            or verify_res.get("owner_label") != _trainer_project_label(user_id)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Project ownership not verified. Apply your {PROJECT_OWNER_LABEL} label "
+                "from Connect GCP to the target project, then retry.",
+            )
+
         # Preserve previous project in permanent history before switching
         prev_project_id = (existing_acct or {}).get("project_id")
         if prev_project_id and prev_project_id != project_id:
@@ -1793,7 +1822,7 @@ def create_app(
                 backing_store.claim_project_history(
                     str(prev_project_id),
                     user_id,
-                    region=str((existing_acct or {}).get("region") or "us-central1"),
+                    region=str((existing_acct or {}).get("region") or DEFAULT_REGION),
                     active=False,
                 )
             except ProjectAlreadyClaimedError:
@@ -1825,6 +1854,7 @@ def create_app(
                 "impersonate_sa": impersonate_sa,
                 "auth_mode": "impersonation" if impersonate_sa else "cross_project_iam",
                 "verified": True,
+                "ownership_verified": hosted,
                 "verified_at": datetime.now(timezone.utc).isoformat(),
                 "verified_permissions": list(verify_res.get("granted_permissions") or []),
                 "historical_project_ids": history_ids,
@@ -1846,16 +1876,12 @@ def create_app(
         for pid in list((acct or {}).get("historical_project_ids") or []):
             if pid and pid not in hist_ids:
                 hist_ids.append(str(pid))
-        if not acct:
-            return {
-                "connected": False,
-                "account": None,
-                "grader_service_account": grader_sa,
-                "historical_project_ids": hist_ids,
-            }
+        hosted = _get_auth_mode_http() == "firebase"
+        connected = bool(acct and (not hosted or acct.get("ownership_verified") is True))
         return {
-            "connected": True,
-            "account": acct,
+            "connected": connected,
+            "account": acct if connected else None,
+            "ownership_label": {PROJECT_OWNER_LABEL: _trainer_project_label(user_id)} if hosted else {},
             "grader_service_account": grader_sa,
             "historical_project_ids": hist_ids,
         }
@@ -2032,6 +2058,8 @@ def create_app(
             raise HTTPException(
                 status_code=403, detail="Cannot target a platform-managed project"
             )
+        if _get_auth_mode_http() == "firebase" and acct.get("ownership_verified") is not True:
+            raise HTTPException(status_code=403, detail="Reconnect your lab via Connect GCP to verify project ownership.")
         acct_sa = acct.get("impersonate_sa")
         if acct_sa:
             local_mode = _get_auth_mode_http() == "local"
@@ -2376,7 +2404,7 @@ def create_app(
         gcp_region = (
             (sess or {}).get("target_region")
             or (acct or {}).get("region")
-            or "us-central1"
+            or DEFAULT_REGION
         )
         sess_json = (sess or {}).get("session_json") or {}
         seed = str(sess_json.get("seed") or f"{user_id}:{safe_game}:{safe_task}")
@@ -2842,6 +2870,15 @@ def create_app(
     def _invalidate_grades_cache() -> None:
         _grades_snapshot_cache["expires_at"] = 0.0
 
+    app.include_router(build_multiplayer_router(
+        store=backing_store,
+        resolve_identity=_resolve_user_identity,
+        resolve_admin=_resolve_admin_user,
+        exam_mode=_effective_exam_mode,
+        invalidate_settings=_invalidate_settings_cache,
+        game_enabled=_is_game_enabled,
+        game_exists=lambda game: any(g["game"] == game for g in _list_available_games()),
+    ))
     app.include_router(
         build_admin_router(
             backing_store=backing_store,

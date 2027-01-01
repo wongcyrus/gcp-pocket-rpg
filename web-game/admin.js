@@ -1,9 +1,16 @@
 import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js";
+import { roomEndpoint, roomDeadline } from "./campus-room.js";
+import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 
 (() => {
   "use strict";
 
   const API_BASE = (window.POCKET_RPG_API_BASE || "").replace(/\/+$/, "");
+  const roomConfigured = !!roomEndpoint(window.POCKET_RPG_ROOM_URL);
+  const authSession = createAuthSession();
+  let roomRevision = 0;
+  let roomActionPending = false;
+  let roomEndTimer;
 
   const state = {
     authConfig: { auth_mode: "firebase", api_key: "" },
@@ -94,28 +101,6 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
     toastTimer = setTimeout(() => el.classList.add("hidden"), 5000);
   }
 
-  async function refreshFirebaseToken() {
-    if (isLocalAuth() || !state.refreshToken || !state.authConfig.api_key) return false;
-    const url = `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(state.authConfig.api_key)}`;
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(state.refreshToken)}`,
-      });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data.id_token) return false;
-      state.idToken = data.id_token;
-      if (data.refresh_token) state.refreshToken = data.refresh_token;
-      sessionStorage.setItem("gcp_rpg_id_token", state.idToken);
-      sessionStorage.setItem("gcp_rpg_refresh_token", state.refreshToken);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   function buildAuthHeaders(extra = {}) {
     const headers = { "Content-Type": "application/json", ...extra };
     if (isLocalAuth()) {
@@ -126,16 +111,20 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
     return headers;
   }
 
-  async function apiFetch(path, options = {}, _retried = false) {
+  async function apiFetch(path, options = {}, _retried = false, session = authSession.signal) {
+    session.throwIfAborted();
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers: buildAuthHeaders(options.headers || {}),
     });
+    session.throwIfAborted();
     if (res.status === 401 && !_retried && !isLocalAuth() && state.refreshToken) {
-      const ok = await refreshFirebaseToken();
-      if (ok) return apiFetch(path, options, true);
+      const ok = await refreshFirebaseToken(state, session);
+      session.throwIfAborted();
+      if (ok) return apiFetch(path, options, true, session);
     }
     const text = await res.text();
+    session.throwIfAborted();
     let data = {};
     try {
       data = text ? JSON.parse(text) : {};
@@ -168,6 +157,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
   }
 
   async function signInFirebase(email, password) {
+    const session = authSession.change();
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(
       state.authConfig.api_key
     )}`;
@@ -177,9 +167,11 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
       body: JSON.stringify({ email, password, returnSecureToken: true }),
     });
     const data = await res.json();
+    session.throwIfAborted();
     if (!res.ok) {
       throw new Error((data.error && data.error.message) || `Sign-in failed (${res.status})`);
     }
+    authSession.change();
     state.idToken = data.idToken || "";
     state.refreshToken = data.refreshToken || "";
     state.email = data.email || email;
@@ -189,6 +181,10 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
   }
 
   function showGate(msg, kind = "info") {
+    roomRevision++;
+    roomActionPending = false;
+    clearTimeout(roomEndTimer);
+    document.getElementById("campus-room-admin").classList.add("hidden");
     document.getElementById("admin-auth-gate").classList.remove("hidden");
     document.getElementById("admin-dashboard").classList.add("hidden");
     document.getElementById("admin-user-pill").classList.add("hidden");
@@ -208,6 +204,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
   }
 
   function signOutAdmin() {
+    authSession.change();
     state.idToken = "";
     state.refreshToken = "";
     state.email = "";
@@ -221,7 +218,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
     const me = await apiFetch("/api/auth/me");
     if (!me || !me.is_admin) {
       showGate(
-        "Access denied (403): this account is not in ADMIN_EMAILS. Sign in with an instructor account.",
+        "Access denied (403): sign in with an authorized instructor account. Email-based access requires a verified email.",
         "error"
       );
       return false;
@@ -409,18 +406,23 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
     );
   }
 
-  async function apiFetchBlob(path, _retried = false) {
+  async function apiFetchBlob(path, _retried = false, session = authSession.signal) {
+    session.throwIfAborted();
     const res = await fetch(`${API_BASE}${path}`, {
       headers: buildAuthHeaders(),
     });
+    session.throwIfAborted();
     if (res.status === 401 && !_retried && !isLocalAuth() && state.refreshToken) {
-      const ok = await refreshFirebaseToken();
-      if (ok) return apiFetchBlob(path, true);
+      const ok = await refreshFirebaseToken(state, session);
+      session.throwIfAborted();
+      if (ok) return apiFetchBlob(path, true, session);
     }
     if (!res.ok) {
       throw new Error(`Export failed (${res.status})`);
     }
-    return res.blob();
+    const blob = await res.blob();
+    session.throwIfAborted();
+    return blob;
   }
 
   function triggerDownload(filename, content, mimeType) {
@@ -659,10 +661,54 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
   }
 
   // --- Tab 2: Config & Games ---
+  async function updateRoomControls(action = null) {
+    if (!roomConfigured || isLocalAuth() || roomActionPending ||
+        document.getElementById("admin-dashboard").classList.contains("hidden")) return;
+    const revision = ++roomRevision;
+    roomActionPending = !!action;
+    clearTimeout(roomEndTimer);
+    document.getElementById("campus-room-admin").classList.remove("hidden");
+    const status = document.getElementById("admin-room-status");
+    const open = document.getElementById("btn-room-open");
+    const close = document.getElementById("btn-room-close");
+    open.disabled = close.disabled = true;
+    status.textContent = "Checking room…";
+    try {
+      if (action) {
+        await apiFetch(`/api/admin/multiplayer/${action}`, {
+          method: "POST", ...(action === "open" ? { body: JSON.stringify({ minutes: 45 }) } : {}),
+        });
+      }
+      if (revision !== roomRevision) return;
+      const data = await apiFetch("/api/multiplayer/status", { cache: "no-store" });
+      if (revision !== roomRevision) return;
+      if (typeof data?.open !== "boolean" || !Number.isSafeInteger(data.ends_at)) throw new Error();
+      const end = roomDeadline(data);
+      const displayClosed = () => {
+        const exam = state.configData?.exam_mode === true;
+        status.textContent = exam ? "Closed · exam mode" : "Closed";
+        open.disabled = exam;
+        close.disabled = true;
+      };
+      if (end) {
+        status.textContent = `Open until ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        close.disabled = false;
+        roomEndTimer = setTimeout(displayClosed, end - Date.now());
+      } else {
+        displayClosed();
+      }
+    } catch {
+      if (revision === roomRevision) status.textContent = "Room unavailable. Refresh to check again.";
+    } finally {
+      if (revision === roomRevision) roomActionPending = false;
+    }
+  }
+
   async function loadConfig() {
     const data = await apiFetch("/api/admin/config");
     state.configData = data;
     renderConfigUi();
+    updateRoomControls();
   }
 
   function renderConfigUi() {
@@ -733,6 +779,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
       });
       state.configData = updated;
       renderConfigUi();
+      updateRoomControls();
       await loadOverview(false);
       showToast("success", "Saved live platform settings! Changes take effect immediately.");
     } catch (err) {
@@ -948,6 +995,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
       btn.disabled = true;
       try {
         if (isLocalAuth()) {
+          authSession.change();
           state.devUser = document.getElementById("input-admin-devuser").value.trim() || "admin-local";
           localStorage.setItem("gcp_rpg_admin_dev_user", state.devUser);
         } else {
@@ -998,6 +1046,10 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
     document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
+    if (roomConfigured) {
+      document.getElementById("btn-room-open").addEventListener("click", () => updateRoomControls("open"));
+      document.getElementById("btn-room-close").addEventListener("click", () => updateRoomControls("close"));
+    }
     document.getElementById("filter-student-search").addEventListener("input", () => {
       state.studentsPage = 1;
       renderStudentsTable();

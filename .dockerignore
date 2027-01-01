@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!src/
+!src/**
+!scripts/
+scripts/*
+!scripts/Dockerfile.platform-api
+**/__pycache__/
+**/*.py[cod]
