@@ -3,7 +3,7 @@ title: "Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading
 published: false
 description: "Under the hood of HKIIT Cloud Guardians: Cloud Workflows durable grading, hardened Firebase auth, Classic Web Worker Gemma 4 E2B WebGPU lessons, data-driven 36-floor collision/blueprint verification, and ~$15/mo FinOps for 100 students."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg?v=2
 tags: googlecloud, gcp, terraform, gde
 ---
 

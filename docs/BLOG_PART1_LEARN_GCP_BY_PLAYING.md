@@ -3,7 +3,7 @@ title: "Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Ca
 published: false
 description: "Why learning Google Cloud through playable consequences beats passive tutorials: a real-scale 36-floor, 256-room HKDI & IVE (LWL) / HKIIT campus, 101 GCP flashcards, 24 micro-quiz kiosks, 4-trial live pytest battles, and off-thread Gemma 4 E2B AI."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg?v=2
 tags: googlecloud, gcp, gamedev, gde
 ---
 
