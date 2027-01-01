@@ -157,6 +157,10 @@ main:
 
             - check_failed_phase:
                 switch:
+                  - condition: ${check_res.body.exit_code == 5}
+                    assign:
+                      - failed_phase: "no_checks"
+                      - failure_detail: ${check_res.body.stdout_tail}
                   - condition: ${not check_passed}
                     assign:
                       - failed_phase: "check"
@@ -164,7 +168,7 @@ main:
 
             - maybe_retry_check:
                 switch:
-                  - condition: ${not check_passed and trial_count < max_trials}
+                  - condition: ${failed_phase == "check" and trial_count < max_trials}
                     steps:
                       - create_retry_callback:
                           call: events.create_callback_endpoint
@@ -190,6 +194,10 @@ main:
                                         report_object: ${best_report}
                                         log_object: ${best_log}
                                     result: register_res
+                      - clear_previous_failure:
+                          assign:
+                            - failed_phase: ""
+                            - failure_detail: null
                     next: await_student_submit
         except:
           as: e

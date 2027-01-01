@@ -15,7 +15,7 @@
 - **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 17 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
 - **Live Battle & Cloud Workflows Grading (`00:44`–`03:00`):** [Watch Chapter 1 (`youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real Pub/Sub & Secret Manager encounters, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), live GCP Console fix, Trial 2 pass + Deploy Token certification animation, full `Log & Flow` execution timeline, and auto-cleanup.
 
-A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36-floor, 256-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**, where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **off-thread on-device Gemma 4 E2B Classic Web Worker AI** (`0% XP` penalty, `$0` API cost).
+Students solve **practical Google Cloud tasks** in a dedicated sandbox project. A server-side grader runs `pytest` against their live resources. Only verified lab results earn marks; the RPG, quizzes and Arcade are optional practice. The game is set on a **36-floor, 258-room HKDI & IVE (Lee Wai Lee) / HKIIT campus** with an on-device Gemma 4 E2B tutor.
 
 ![HKIIT Cloud Guardians Architecture](./docs/images/arch_hkiit_cloud_guardians.jpg)
 
@@ -23,14 +23,15 @@ A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36
 
 ## Core Features
 
-### 1. 36-Floor, 256-Room HKDI & IVE (Lee Wai Lee) / HKIIT Real-Scale Campus
+### 1. HKDI & IVE (Lee Wai Lee) / HKIIT Real-Scale Campus
 - **Architectural Scale & Navigation** ([36-Floor Architectural Blueprints & Source-vs-Game Overlay Diff](./docs/campus-maps/README.md)):
-  - **36 Floors & 256 Walled Rooms**: **6 unified `112×78` connected floors** (`G/F`, `1/F`, `2/F`, `7/F`, `8/F`, `9/F`) + **30 independent `76×54` towers/wings** (**24** HKDI standalone towers & mezzanines `M/F (B)`, `M/F (CD)`, `2C–6D`, `10A–10D` + **6** IVE/HKIIT floors `M/F`, `LW3–LW6M`).
+  - **36 Floors & 258 Walled Rooms**: **6 unified `112×78` connected floors** (`G/F`, `1/F`, `2/F`, `7/F`, `8/F`, `9/F`) + **30 independent `76×54` towers/wings** (**24** HKDI standalone towers & mezzanines `M/F (B)`, `M/F (CD)`, `2C–6D`, `10A–10D` + **6** IVE/HKIIT floors `M/F`, `LW3–LW6M`).
   - **Realistic Vertical & Cross-Building Circulation**: **59 single 4-way directional lifts** with 3D vertical shaft alignment (`±4` tiles across unified floors) and strict position-aware two-building lift isolation (zero `HKDI ↔ IVE` lift teleports), **5 animated Sky Link-Bridges**, HKDI's iconic 60m open-air **Sky Escalator** (`G/F → 1/F → 7/F`), and interactive 360° Marzipano lab tours (`LW332`, `C822`, `B004`).
-  - **Physical Collision & Furnished Interiors**: **2,475 solid collision tiles** (`198` wall-hugging campus props + `1,551` indoor room furniture pieces in `web-game/room-furniture.js`), 100% BFS-reachable across all 36 floors.
+  - **Physical Collision & Furnished Interiors**: Props and room furniture occupy **5,138 solid tiles** across 36 floors. Navigation tests check that rooms, pickups and Arcade cabinets remain reachable.
 - **Living Google Cloud Architecture World (`web-game/gcp-world-data.js`)**:
   - **Floor GCP Domains & Zonal Mapping**: Every floor maps to a live Google Cloud domain, with HKDI **Towers A/B/C/D modeled as GCP Zones `a/b/c/d`** and animated sky-bridge data conduits connecting HKDI & IVE (Lee Wai Lee).
-  - **Interactive Study Objects & 17 Cloud Arcade Mini-Games (`34` Walk-Up Stations)**: **101 collectible GCP Concept Flashcards** tracked in CloudDex's **`📘 GCP Concepts`** tab, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **17 playable Cloud Arcade mini-games across 34 campus stations** (**14 GCP Drills** — VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, and Cloud Trace, Logging & SLO Commander — plus **3 Campus Breaks**), **51 holographic SVG service landmarks**, **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`), **64 custom transparent 16-bit campus pixel-art sprites** (`web-game/assets/campus-sprites/`), and **8 seamless architectural tiles**.
+  - **Optional practice**: Collect **101 GCP Concept Flashcards**, try **24 scenario quizzes**, or play **19 Cloud Arcade mini-games** (16 GCP drills and 3 campus breaks) at **38 walk-up stations** or from the Arcade menu. In **Cloud Pairs**, match services to jobs from memory (`1–6` and `A–F`). In **Cloud CDN Cache Dash**, use the next five requests to decide which file to replace (`1–3`). Arcade scores and Bonus XP stay in the browser and never affect lab marks.
+  - **Campus artwork:** **52 holographic landmarks**, **36 Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`), **64 custom transparent 16-bit campus pixel-art sprites** (`web-game/assets/campus-sprites/`), and **8 seamless architectural tiles**.
 - **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**:
   - 386 original Cloud Guardian sprites organized into **6 Power Tiers** (`Tier 0` GCP 101 starters → `Tier 5` Legendaries), dynamically distributed into matching GCP floor habitats & campus rooms with a **Room-Aware `NEARBY RADAR`** and CloudDex habitat badges.
   - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id` backward-compatible JSON schema key, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
@@ -38,13 +39,14 @@ A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36
   - **`WASD` / `Arrow Keys`**: Physical `e.code` movement checked before `e.isComposing` (so Chinese/Japanese IME never blocks walking) with a stuck-key auto-release watchdog (`blur` / `visibilitychange` / `pointerdown` guards).
   - **Running Shoes (`2×` Speed)**: Hold **`Shift`** to sprint (`12 px/frame`), or press **`R`** / click the HUD **`⚡ Run` / `👟 Walk`** button to toggle persistent Auto-Run (`localStorage`).
   - **Mouse Click-to-Walk & Click-to-Interact**: 4-directional BFS pathfinding to any walkable tile, Lift/Escalator, NPC, CloudStop, GCP Landmark, Flashcard, Lore Scroll, or roaming CloudMon.
+  - **Buddy Trails**: Click your partner’s portrait to switch companions. Press **`F`** or **Find card** to reveal gold arrows to the nearest reachable flashcard on this floor. Follow them on foot, or press **`F`** again to stop. Your partners share a Scout rank: at **0 / 20 / 80 / 200 / 500 Bonus XP** they reveal **3 / 4 / 5 / 6 / 7 steps** ahead. Bonus XP stays in this browser and never affects grades. Trails are off in Exam Mode.
   - **Shortcuts**: **`Space` / `Enter`** interact · **`M`** open CloudDex · **`Esc`** close any active modal or NPC chat.
 - **Easter Eggs & Campus Lore** ([Full Easter Eggs & Campus Lore Guide](./docs/EASTER_EGGS.md)):
   - **8 Hidden HKDI & IVE (Lee Wai Lee) Campus Lore Scrolls** (`+25 Bonus XP` each, tracked in CloudDex **`📘 GCP Concepts` → `🥚 Campus Lore Easter Eggs (X / 8)`**), plus **4 Playful Interactive Secrets**: **Konami Code** (`↑↑↓↓←→←→BA` → **👑 Golden Cloud Architect Crown** + `+3 Deploy Tokens` + `+50 Bonus XP`), **☕ Pacific Coffee Espresso Overdrive** (`15s` `16 px/frame` turbo boost from `B002`, `D724`, or the Barista), **🚀 Sky Escalator Zero-Downtime Rider** (`G/F → 1/F → 7/F`), and **4 playable campus facility mini-animations** (`C112` Basketball, `LW998` Tennis, `BBQ` Terrace, `LW332` Cloud Innovation Centre). Strictly apolitical & lighthearted—enforced by CI tests.
 - **Retro Web Audio Engine (`web-game/sound-engine.js`)**:
   - First-gesture `AudioContext` unlock, `DynamicsCompressorNode`, BGM low-pass filter & ducking, white-noise synthesis, 32-step multi-channel BGM loops, elemental move SFX (`bolt`/`beam`/`wave`/`slash`/`orb`/`stars`), `ready` chime & `champion` fanfare, a **3-state HUD toggle** (`🔊 All` / `🔔 SFX` / `🔇 Mute`), and **focus-aware auto-mute/suspend** on `blur` & `visibilitychange` (so switching to Cloud Console is completely silent).
 
-### 2. Battle Arena, Off-Thread Gemma 4 E2B Web Worker & 96 Campus NPCs
+### 2. Battle Arena, Off-Thread Gemma 4 E2B Web Worker & Campus NPCs
 - **4-Step Student Mission Progress Bar, Per-Phase ETAs & Full Test Log Tab**: `1. Prepare Lab → 2. Solve in GCP → 3. Verify & Catch → 4. Cleanup` (synced via authenticated `4s` `GET /api/mission/status` polling with `document.hidden` pause), showing **per-phase estimated waiting times**, a **long-running lab notice** so players can skip before setup with zero penalty, a live elapsed timer, and a spacious `📋 Log & Flow` tab with root-cause error summary, one-click log copy, and direct `✨ Ask AI Tutor` troubleshooting.
 - **1-Click Google Cloud Console Deep Links**: Opens the exact GCP Console pages for `mon.services` scoped to the student's connected project.
 - **4-Trial Capture Loop**:
@@ -52,7 +54,7 @@ A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36
   - Each failed `Activate Deploy Token!` deals `-25 HP` to Buddy Voltspark (up to 4 trials) and shares the sanitized `pytest` failure log.
 - **Off-Thread On-Device Gemma 4 E2B Classic Web Worker (`web-game/local-ai.js` + `web-game/local-ai-worker.js`)**:
   - Runs 100% locally in a dedicated **Classic Web Worker** via **WebGPU + OPFS cache** (`~4s` warm OPFS boot, smooth `47–60 FPS` gameplay with zero main-thread UI stalls, zero Cloud AI fallback, `$0` API cost).
-  - **96 Grounded Campus NPCs**: Each NPC is grounded in its real campus role, floor, and GCP domain, using `SamplerType.TOP_P` sampling for always-different greetings and **physical-proximity NPC chat** (auto-closes if you walk away).
+  - **203 campus NPCs**: Greetings use the character's role, floor and GCP domain. **Proximity chat** closes when you walk away.
   - **Battle Narration & `✨ AI Tutor (Free)`**: Delivers real-time battle callouts plus `0% XP` penalty plain-English concept explanations and `pytest` error decoding.
 
 ### 3. Production Security & Hardened Firebase
@@ -216,7 +218,7 @@ python scripts/export_grades.py \
 ```
 
 ### 4. Run Tests & Verification
-GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **26 `node --test` unit tests** covering campus topology, solid prop/furniture BFS, 3D vertical lift alignment, 17 Cloud Arcade mini-games across 34 stations, Easter egg apolitical guards, and worker-backed Gemma 4 AI):
+GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main`. The Node suite covers campus navigation, Buddy Trails, kiosk quizzes, Cloud Arcade, audio, and on-device AI.
 
 ```bash
 # Backend suite with coverage gate (includes mocked FirestoreStore, workflow YAML contract & shared pack_zip tests)
@@ -230,7 +232,7 @@ python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/g
 terraform -chdir=terraform fmt -check -recursive
 terraform -chdir=terraform validate
 
-# Frontend JS syntax checks & 26 pure Node unit tests (zero npm dependencies)
+# Frontend JS syntax checks & pure Node unit tests (zero npm dependencies)
 node --check web-game/utils.js
 node --check web-game/app.js
 node --check web-game/admin.js
@@ -243,7 +245,8 @@ node --check web-game/gcp-world-data.js
 node --check web-game/minigames.js
 node --check web-game/minigames-gcp-infra.js
 node --check web-game/minigames-gcp-aiops.js
-node --test tests/utils.test.mjs tests/sound-engine.test.mjs tests/scenes.test.mjs tests/local-ai.test.mjs
+node --check web-game/minigames-gcp-puzzles.js
+node --test tests/*.test.mjs
 
 # Live Playwright E2E (against deployed Firebase Hosting URL)
 GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
@@ -258,7 +261,9 @@ Read the full 5-part Dev.to / GDE engineering series and campus guides:
 - **Part 1 (this repository)**: [Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)](./docs/BLOG_PART1_LEARN_GCP_BY_PLAYING.md)
 - **Part 2 (this repository)**: [Part 2: Inside HKIIT Cloud Guardians — Durable Cloud Workflows Grading, Off-Thread Gemma 4 WebGPU & 36-Floor Verification](./docs/BLOG_PART2_CLOUD_GUARDIANS_ARCHITECTURE.md)
 - **Campus Guides & Reference**: [Campus Lore & Interactive Easter Eggs](./docs/EASTER_EGGS.md) · [36-Floor Architectural Blueprints](./docs/campus-maps/README.md) · [Durable Cloud Workflows Grader Design](./docs/CLOUD_WORKFLOWS_DESIGN.md) · [100-Student Running Cost](./docs/RUNNING_COST_100_STUDENTS.md) · [Static Task-Pack Manifest](./docs/TASK_PACK_MANIFEST.md)
-- **Parts 3–5** (in `gcp-game-rule-builder`): *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator*, *Inside Google ADK (SkillToolset & Middleware)*, and *One Complete `$0.26` Cycle End-to-End*.
+- **Part 3**: [Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
+- **Part 4**: [Inside Google ADK: SkillToolset, Middleware & FinOps](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
+- **Part 5**: [One Complete $0.26 Cycle & $80 Scale-Up Benchmarks](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)
 
 ---
 

@@ -61,6 +61,22 @@ def test_grader_workflow_yaml_structure_and_cleanup_guarantees() -> None:
     assert "maybe_retry_check" in inner
 
 
+def test_ungraded_check_bypasses_student_retries_and_reaches_completion() -> None:
+    steps = _step_map(_load_workflow()["main"]["steps"])
+    inner = _step_map(steps["run_with_cleanup"]["try"]["steps"])
+    no_checks, failed = inner["check_failed_phase"]["switch"]
+    assert no_checks["condition"] == "${check_res.body.exit_code == 5}"
+    assert _step_map(no_checks["assign"])["failed_phase"] == "no_checks"
+    assert _step_map(failed["assign"])["failed_phase"] == "check"
+    retry = inner["maybe_retry_check"]["switch"][0]
+    assert 'failed_phase == "check"' in retry["condition"]
+    assert retry["next"] == "await_student_submit"
+    reset = _step_map(retry["steps"][-1]["clear_previous_failure"]["assign"])
+    assert not reset["failed_phase"] and not reset["failure_detail"]
+    complete = _step_map(steps["maybe_report_complete"]["switch"][0]["steps"])
+    assert complete["report_complete"]["args"]["body"]["failed_phase"] == "${failed_phase}"
+
+
 def test_grader_workflow_forwards_report_and_log_objects_matching_api_models() -> None:
     raw = (_ROOT / "src" / "workflows" / "grader_workflow.yaml").read_text(encoding="utf-8")
     wf = _load_workflow()

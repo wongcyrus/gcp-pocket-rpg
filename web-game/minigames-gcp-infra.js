@@ -396,7 +396,7 @@ export function startCloudRunScaler(container, gameMeta, helpers = {}) {
       const pts = 140 * Math.min(3, combo) + speedBonus;
       score += pts;
       combo = Math.min(4, combo + 1);
-      playSfx("gotcha");
+      playSfx("score", { streak: combo });
       renderGauges(rd.afterGauges, true);
       elFeedback.className = "mg-feedback-banner is-ok";
       elFeedback.textContent = `✅ Optimal Tuning (+${pts} pts)! ${picked.explain}`;
@@ -675,7 +675,7 @@ export function startGcsLifecycle(container, gameMeta, helpers = {}) {
       patience = 100;
       feedback = `✅ Routed to ${expectedMeta.label} (+${pts} pts)! ${ds.reason}`;
       feedbackCls = "is-ok";
-      playSfx(combo >= 3 ? "gotcha" : "spin");
+      playSfx("score", { streak: combo });
       dIdx++;
       render();
     } else {
@@ -826,7 +826,7 @@ const CLOUDSQL_INCIDENTS = [
       {
         label: "Remove 0.0.0.0/0, switch to Private IP (VPC peering/PSC) + Cloud SQL Auth Proxy with IAM Database Authentication",
         correct: true,
-        explain: "Cloud SQL Auth Proxy + Private IP encrypts connections with ephemeral TLS certificates and IAM identity, eliminating public 0.0.0.0/0 exposure and static passwords!",
+        explain: "Removing 0.0.0.0/0 closes the broad allowlist. Private IP provides the network path, the proxy encrypts traffic to Cloud SQL with TLS, and IAM database authentication replaces the static password with short-lived tokens.",
       },
       {
         label: "Keep 0.0.0.0/0 open but change the PostgreSQL port from 5432 to 15432",
@@ -1056,7 +1056,7 @@ export function startCloudSqlHa(container, gameMeta, helpers = {}) {
       const pts = 140 * Math.min(3, combo) + speedBonus;
       score += pts;
       combo = Math.min(4, combo + 1);
-      playSfx("gotcha");
+      playSfx("score", { streak: combo });
       renderTopology(rd.topology, true);
       elFeedback.className = "mg-feedback-banner is-ok";
       elFeedback.textContent = `✅ Incident Resolved (+${pts} pts)! ${picked.explain}`;

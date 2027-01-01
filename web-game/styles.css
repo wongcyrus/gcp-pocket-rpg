@@ -475,6 +475,62 @@ html, body {
   gap: 8px;
 }
 
+.buddy-scout {
+  width: 220px;
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(115deg, rgba(30, 41, 59, 0.96), rgba(8, 17, 36, 0.94));
+}
+
+.buddy-scout-partner, .scout-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #e2e8f0;
+  font: 600 12px var(--font-sans);
+}
+
+.buddy-scout-partner {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.buddy-scout-partner img {
+  image-rendering: pixelated;
+  background: #0f172a;
+  border: 1px solid var(--buddy-color);
+  border-radius: 50%;
+}
+
+.buddy-scout-partner > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+#scout-name {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fef3c7;
+}
+
+#scout-rank { font-size: 11px; color: #bae6fd; }
+#scout-cards::first-letter { text-transform: uppercase; }
+.buddy-scout-partner:hover #scout-name { text-decoration: underline; }
+.buddy-scout button:focus-visible { outline: 2px solid #fef08a; outline-offset: 3px; }
+.scout-meter { background: #475569; height: 5px; border-radius: 4px; overflow: hidden; }
+#scout-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fef08a); }
+#btn-scout[aria-pressed="true"] { color: #422006; background: #fde68a; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #scout-fill { transition: width 0.24s ease-out; }
+}
+
 .interact-prompt {
   position: absolute;
   top: 58%;
@@ -1463,6 +1519,8 @@ html, body {
   background: rgba(14, 165, 233, 0.18);
 }
 
+.gcp-quiz-option:disabled { cursor: default; }
+
 .gcp-quiz-option.is-correct {
   border-color: #34d399;
   background: rgba(16, 185, 129, 0.24);
@@ -1470,6 +1528,7 @@ html, body {
 }
 
 .gcp-quiz-option.is-wrong {
+  text-decoration: line-through;
   border-color: #fb7185;
   background: rgba(244, 63, 94, 0.22);
   color: #ffe4e6;
@@ -2003,6 +2062,22 @@ html, body {
   display: block;
   border-radius: 6px;
   image-rendering: pixelated;
+}
+
+@media (max-width: 650px) {
+  .buddy-scout { top: 84px; left: 8px; }
+  .buddy-scout:not(.hidden) ~ .overworld-right-stack { top: 84px; right: 8px; }
+  .buddy-scout:not(.hidden):has([aria-pressed="true"]) ~ .overworld-right-stack .minimap-wrap { display: none; }
+}
+
+@media (max-width: 500px) {
+  .buddy-scout { width: 138px; padding: 7px; }
+  .buddy-scout-partner img { width: 28px; height: 28px; }
+  .buddy-scout-partner > span:last-child { display: none; }
+  #scout-name { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+  .scout-actions { flex-direction: column; }
+  .buddy-scout:not(.hidden) ~ .overworld-right-stack { max-width: calc(100vw - 162px); }
+  .nearby-radar, .minimap-wrap, #minimap-canvas { max-width: 100%; }
 }
 
 .dex-badges-bar {
@@ -4116,7 +4191,7 @@ html, body {
   transform: translateY(-1px);
 }
 
-/* ===== HKDI & HKIIT Cloud Arcade (17 Playable Mini-Games) ===== */
+/* ===== HKDI & HKIIT Cloud Arcade ===== */
 .btn-hud-arcade {
   background: linear-gradient(135deg, #0284c7, #6366f1);
   color: #f8fafc;
@@ -4389,6 +4464,93 @@ html, body {
   background: rgba(220, 38, 38, 0.22);
   border-color: rgba(248, 113, 113, 0.55);
   color: #fecaca;
+}
+
+.mg-puzzle-label {
+  margin: 10px 0 6px;
+  color: #bfdbfe;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mg-pair-grid,
+.mg-cache-slots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mg-hud-bar [hidden] { display: none; }
+.mg-puzzle-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 106px;
+  padding: 6px;
+  border: 1px solid #5582bc;
+  border-radius: 10px;
+  color: #f1f5f9;
+  background: linear-gradient(145deg, #1e3a63, #15213d);
+  font: 600 14px/1.2 var(--font-sans);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mg-puzzle-tile:enabled:hover { border-color: #7dd3fc; background: #214673; }
+.mg-puzzle-tile:focus-visible { outline: 3px solid #fde047; outline-offset: 1px; }
+.mg-puzzle-tile:disabled { cursor: default; opacity: 1; }
+.mg-puzzle-tile kbd { color: #bae6fd; font: 700 13px var(--font-sans); }
+.mg-puzzle-tile img { width: 26px; height: 26px; }
+.mg-puzzle-tile.is-up { background: #12233e; border-color: #7dd3fc; }
+.mg-puzzle-tile.is-matched { background: #103b38; border-color: #4ade80; }
+.mg-puzzle-tile.is-matched kbd { color: #86efac; }
+.mg-pair-grid .mg-puzzle-tile:not(.is-up) span { font-size: 28px; color: #bfdbfe; }
+
+.mg-cache-lane {
+  display: grid;
+  grid-template-columns: 1fr 5fr;
+  gap: 12px;
+}
+.mg-cache-lane [data-queue] {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+.mg-cache-lane [data-queue] > div,
+.mg-cache-lane [data-current] > div {
+  padding: 10px 0;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  text-align: center;
+  background: #17243d;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+.mg-cache-lane [data-current] > div { background: #492b17; border-color: #fbbf24; }
+.mg-cache-lane span,
+.mg-cache-slots span { display: block; font-size: 24px; }
+.mg-cache-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
+.mg-cache-trail { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+.mg-cache-trail span { background: #1e293b; text-align: center; border-radius: 4px; }
+.mg-cache-trail .is-hit { background: #14532d; color: #bbf7d0; }
+.mg-cache-trail .is-fetch { background: #78350f; color: #fef3c7; }
+.mg-cache-note { color: #cbd5e1; font-size: 13px; margin: 8px 0 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mg-puzzle-tile.is-matched, .mg-cache-trail .is-hit { animation: puzzle-pop 180ms ease-out; }
+  @keyframes puzzle-pop { 50% { transform: scale(1.04); } }
+}
+
+@media (max-width: 760px) {
+  .mg-pair-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .mg-puzzle-tile { min-height: 88px; padding: 4px; font-size: 12px; }
+  .mg-puzzle-tile img { width: 20px; height: 20px; }
+  .mg-cache-trail { grid-template-columns: repeat(10, 1fr); }
+  .mg-cache-lane { gap: 6px; }
+  .mg-cache-lane [data-queue] > div, .mg-cache-lane [data-current] > div { font-size: 11px; }
+  .mg-cache-lane span { font-size: 18px; }
 }
 
 /* GKE Pod Stacker */

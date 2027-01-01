@@ -404,7 +404,7 @@ export function startWorkflowsOrchestrator(container, gameMeta, helpers = {}) {
       const pts = 155 + speedBonus + streakBonus;
       score += pts;
       stepState = "done";
-      playSfx("gotcha");
+      playSfx("score", { streak });
       elYaml.textContent = `${rd.yaml}\n        # ✅ PATCHED: ${rd.resolvedStepPatch}`;
       elFeedback.className = "mg-feedback-banner is-ok";
       elFeedback.textContent = `✅ State Machine Verified (+${pts} pts)! ${rd.explain}`;
@@ -781,7 +781,7 @@ export function startVertexRagTuner(container, gameMeta, helpers = {}) {
       const pts = 155 + speedBonus + streakBonus;
       score += pts;
       curMetrics = { ...rd.afterMetrics };
-      playSfx("gotcha");
+      playSfx("score", { streak });
       elCode.textContent = `${rd.code}\n${rd.patchedCode}`;
       elFeedback.className = "mg-feedback-banner is-ok";
       elFeedback.textContent = `✅ Architecture Tuned (+${pts} pts)! ${rd.explain}`;
@@ -1147,7 +1147,7 @@ export function startObservabilitySre(container, gameMeta, helpers = {}) {
       const streakBonus = Math.min(4, streak) * 15;
       const pts = 155 + speedBonus + streakBonus;
       score += pts;
-      playSfx("gotcha");
+      playSfx("score", { streak });
       renderWaterfall(rd.waterfall, true);
       elFeedback.className = "mg-feedback-banner is-ok";
       elFeedback.textContent = `✅ Outage Mitigated (+${pts} pts)! ${rd.explain}`;

@@ -714,6 +714,46 @@ def test_mission_complete_handles_setup_failure(monkeypatch: pytest.MonkeyPatch)
     assert sess["report_object"] == "reports/sess-1/164_setup.html"
 
 
+@pytest.mark.parametrize("previous_pass", [False, True])
+def test_ungraded_check_preserves_marks_and_releases_lab(
+    monkeypatch: pytest.MonkeyPatch, previous_pass: bool
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.delenv("GAME_PACKS_BUCKET", raising=False)
+    monkeypatch.delenv("GRADER_REPORTS_BUCKET", raising=False)
+    store = MemoryStore()
+    client = TestClient(create_app(store=store))
+    user, game, task, sid = "trainer-demo", "sample", "001_demo", "sess-ungraded"
+    if previous_pass:
+        store.save_mark(user, game, task, {"passed": True, "mark": 20})
+    before = store.list_marks(user)
+    store.claim_active_session_lock(user, sid, task)
+    store.save_session(
+        sid, {"user_id": user, "game": game, "task_id": task, "trials_used": 1, "status": "checking"}
+    )
+    response = client.post(
+        "/api/mission/complete",
+        json={
+            "session_id": sid,
+            "passed": False,
+            "failed_phase": "no_checks",
+            "failure_detail": "Lab ungraded: all checks skipped",
+            "cleanup_passed": True,
+        },
+    )
+    assert response.json() == {"caught": False, "mark": None}
+    assert store.list_marks(user) == before
+    assert store.get_active_session_lock(user) is None
+    assert store.get_session(sid)["status"] == "failed"
+    assert store.get_session(sid)["cleanup_passed"] is True
+    trial, = store.list_all_trial_logs()
+    assert trial["outcome"] == "ungraded"
+    assert trial["phase"] == "check"
+    assert trial["mark_awarded"] == 0
+    assert client.get("/api/mission/active").json()["cooldown_remaining_sec"] == 0
+
+
 def test_mission_skip_marks_session_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AUTH_MODE", "local")
     monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")

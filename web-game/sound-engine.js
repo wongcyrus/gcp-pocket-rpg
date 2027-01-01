@@ -12,6 +12,7 @@ export function createSoundEngine({
   let bgmGain = null;
   let bgmFilter = null;
   let noiseBuffer = null;
+  const sources = { bgm: new Set(), sfx: new Set() };
 
   let bgmTimer = null;
   let bgmTrack = null;
@@ -78,7 +79,7 @@ export function createSoundEngine({
   }
 
   async function ensureReady() {
-    if (!isWindowFocused()) return null;
+    if (isMuted() || !isWindowFocused()) return null;
     try {
       const c = ensureGraph();
       if (!c) return null;
@@ -97,18 +98,32 @@ export function createSoundEngine({
     }
   }
 
-  function suspendForFocusLoss() {
+  function schedule(source, bus, start, duration) {
+    const active = sources[bus];
+    active.add(source);
+    source.onended = () => active.delete(source);
+    source.start(start);
+    source.stop(start + duration + 0.02);
+  }
+
+  function stopSources(bus) {
+    // A fanfare schedules its later notes up front. Cancel them even on a quick mute/unmute.
+    for (const source of sources[bus]) source.stop();
+    sources[bus].clear();
+  }
+
+  function stopAll() {
     stopBgm();
     if (!ctx) return;
-    if (masterGain) {
-      try {
-        masterGain.gain.cancelScheduledValues(ctx.currentTime);
-        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      } catch {
-        // Ignore scheduling errors while suspending
-      }
-    }
-    if (ctx.state === "running" && typeof ctx.suspend === "function") {
+    stopSources("sfx");
+    masterGain.gain.setValueAtTime(0, ctx.currentTime);
+    bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+    bgmGain.gain.setValueAtTime(0.38, ctx.currentTime);
+  }
+
+  function suspendForFocusLoss() {
+    stopAll();
+    if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
       try {
         ctx.suspend().catch(() => {});
       } catch {
@@ -118,7 +133,7 @@ export function createSoundEngine({
   }
 
   function resumeOnFocus() {
-    if (!isWindowFocused()) return;
+    if (isMuted() || !isWindowFocused()) return;
     if (!ctx) return;
     if (masterGain) {
       try {
@@ -128,7 +143,7 @@ export function createSoundEngine({
         // Ignore scheduling errors while resuming
       }
     }
-    if (ctx.state === "suspended" && unlocked && !isMuted() && typeof ctx.resume === "function") {
+    if (ctx.state === "suspended" && unlocked && typeof ctx.resume === "function") {
       try {
         ctx.resume().catch(() => {});
       } catch {
@@ -194,8 +209,7 @@ export function createSoundEngine({
       osc.connect(gain);
     }
     gain.connect(target);
-    osc.start(t0);
-    osc.stop(t0 + safeDur + 0.02);
+    schedule(osc, bus, t0, safeDur);
   }
 
   function noise(
@@ -237,14 +251,14 @@ export function createSoundEngine({
     src.connect(filt);
     filt.connect(gain);
     gain.connect(target);
-    src.start(t0);
-    src.stop(t0 + safeDur + 0.02);
+    schedule(src, bus, t0, safeDur);
   }
 
-  // --- Rich 32-Step GBA-Inspired BGM Patterns ---
+  // The longer melodies play a second phrase over the same backing pattern.
   const BGM_TRACKS = {
     overworld: {
       stepMs: 245, // ~122 BPM warm upbeat adventure groove
+      leadTone: { wave: "triangle", vol: 0.14, cutoff: 2800 },
       lead: [
         523.25, 0, 659.25, 783.99, 880.0, 0, 783.99, 659.25,
         587.33, 659.25, 698.46, 0, 659.25, 587.33, 523.25, 0,
@@ -265,8 +279,59 @@ export function createSoundEngine({
       ],
       hat: [1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0],
     },
+    sky: {
+      stepMs: 320,
+      leadTone: { wave: "sine", vol: 0.14, attack: 0.025 },
+      sustain: 1.8,
+      lead: [
+        659, 0, 0, 784, 988, 0, 880, 0,
+        740, 0, 587, 0, 0, 494, 587, 0,
+        523, 0, 659, 0, 784, 0, 0, 659,
+        587, 0, 0, 494, 440, 0, 0, 0,
+        494, 0, 659, 740, 784, 0, 988, 0,
+        1175, 0, 0, 988, 880, 0, 740, 0,
+        784, 0, 659, 0, 0, 523, 659, 0,
+        587, 0, 440, 0, 494, 0, 0, 0,
+      ],
+      harm: [
+        392, 0, 247, 0, 330, 0, 247, 0,
+        294, 0, 220, 0, 370, 0, 220, 0,
+        330, 0, 196, 0, 262, 0, 196, 0,
+        294, 0, 220, 0, 370, 0, 220, 0,
+      ],
+      bass: [
+        165, 0, 0, 0, 0, 123, 0, 0,
+        147, 0, 0, 0, 0, 110, 0, 0,
+        131, 0, 0, 0, 0, 98, 0, 0,
+        147, 0, 0, 0, 0, 110, 0, 0,
+      ],
+    },
+    arcade: {
+      stepMs: 205,
+      leadTone: { wave: "square", vol: 0.075, cutoff: 1650 },
+      lead: [
+        440, 0, 659, 880, 0, 784, 659, 0,
+        523, 0, 0, 659, 784, 0, 523, 0,
+        587, 0, 880, 0, 784, 587, 0, 494,
+        392, 0, 494, 587, 0, 659, 0, 0,
+        880, 0, 1047, 0, 988, 0, 880, 659,
+        784, 0, 659, 523, 0, 0, 392, 0,
+        587, 0, 740, 880, 0, 740, 587, 0,
+        494, 0, 392, 0, 0, 494, 587, 659,
+      ],
+      bass: [
+        110, 0, 220, 0, 165, 0, 0, 220,
+        131, 0, 262, 0, 196, 0, 262, 0,
+        147, 0, 294, 0, 220, 0, 0, 294,
+        98, 0, 196, 0, 147, 0, 196, 0,
+      ],
+      kick: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0],
+      snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+      hat: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
+    },
     battle: {
       stepMs: 185, // ~162 BPM driving wild encounter battle theme
+      leadTone: { wave: "square", vol: 0.11, cutoff: 2600 },
       lead: [
         659.25, 783.99, 987.77, 783.99, 880.0, 783.99, 659.25, 587.33,
         659.25, 783.99, 987.77, 1174.66, 987.77, 880.0, 783.99, 0,
@@ -296,6 +361,7 @@ export function createSoundEngine({
       bgmTimer = null;
     }
     bgmTrack = null;
+    stopSources("bgm");
   }
 
   function startBgm(trackName = null) {
@@ -317,20 +383,14 @@ export function createSoundEngine({
         return;
       }
       if (!ctx || ctx.state !== "running") return;
-      const i = bgmStep % pat.lead.length;
       const pIdx = bgmStep % 16;
 
-      const lead = pat.lead[i];
-      const harm = pat.harm ? pat.harm[i] : 0;
-      const bass = pat.bass[i];
+      const lead = pat.lead[bgmStep % pat.lead.length];
+      const harm = pat.harm ? pat.harm[bgmStep % pat.harm.length] : 0;
+      const bass = pat.bass[bgmStep % pat.bass.length];
 
       if (lead) {
-        voice(lead, stepSec * 0.78, {
-          wave: desired === "battle" ? "square" : "triangle",
-          vol: desired === "battle" ? 0.11 : 0.14,
-          cutoff: desired === "battle" ? 2600 : 2800,
-          bus: "bgm",
-        });
+        voice(lead, stepSec * (pat.sustain || 0.78), { ...pat.leadTone, bus: "bgm" });
         // Subtle detuned shimmer octave for rich GBA chorus feel
         if (desired === "overworld") {
           voice(lead, stepSec * 0.65, {
@@ -512,6 +572,21 @@ export function createSoundEngine({
           break;
         }
 
+        case "setup": {
+          // Three relays latch in sequence as the lab powers up.
+          [196, 294, 392].forEach((freq, i) => {
+            noise(0.032, { delay: i * 0.095, freq: 2400, vol: 0.13 });
+            voice(freq, 0.16, { delay: i * 0.095, wave: "square", cutoff: 900, vol: 0.1 });
+          });
+          break;
+        }
+
+        case "cleanup": {
+          noise(0.28, { freq: 2800, endFreq: 320, vol: 0.12, attack: 0.03 });
+          voice(490, 0.3, { wave: "sine", endFreq: 145, vol: 0.13 });
+          break;
+        }
+
         case "ready": {
           // Bright uplifting chime when GCP Terraform lab finishes setup!
           duckBgm(0.6, 0.16);
@@ -556,6 +631,30 @@ export function createSoundEngine({
           break;
         }
 
+        case "pace": {
+          const [from, to] = opts.running ? [220, 660] : [660, 220];
+          noise(0.14, { freq: from * 4, endFreq: to * 4, vol: 0.13 });
+          voice(from, 0.12, { endFreq: to, vol: 0.14 });
+          voice(to, 0.085, { delay: 0.075, wave: "sine", vol: 0.12 });
+          break;
+        }
+
+        case "lift": {
+          [830, 622].forEach((freq, i) => {
+            voice(freq, 0.44, { delay: i * 0.19, wave: "sine", vol: 0.16 });
+            voice(freq * 2.01, 0.16, { delay: i * 0.19, wave: "sine", vol: 0.065 });
+          });
+          break;
+        }
+
+        case "dex": {
+          noise(0.12, { freq: 540, endFreq: 4200, q: 3, vol: 0.14 });
+          voice(320, 0.09, { wave: "sawtooth", endFreq: 1280, cutoff: 1800, vol: 0.1 });
+          voice(1175, 0.06, { delay: 0.1, wave: "sine", vol: 0.14 });
+          voice(1175, 0.09, { delay: 0.18, wave: "sine", vol: 0.12 });
+          break;
+        }
+
         case "gate": {
           // Shimmering zone teleport warp sweep
           noise(0.28, { delay: 0, vol: 0.09, filterType: "bandpass", freq: 1200, endFreq: 4200, q: 2.0 });
@@ -572,10 +671,129 @@ export function createSoundEngine({
           break;
         }
 
+        case "token": {
+          voice(988, 0.085, { wave: "square", cutoff: 2300, vol: 0.1 });
+          voice(1319, 0.3, { delay: 0.065, wave: "sine", vol: 0.17 });
+          voice(2650, 0.13, { delay: 0.065, wave: "sine", vol: 0.055 });
+          break;
+        }
+
+        case "espresso": {
+          noise(0.34, { filterType: "highpass", freq: 4800, endFreq: 2300, vol: 0.1, attack: 0.045 });
+          [260, 390, 520].forEach((freq, i) => {
+            voice(freq, 0.095, { delay: 0.09 + i * 0.075, wave: "sine", endFreq: freq * 1.7, vol: 0.16 });
+          });
+          break;
+        }
+
+        case "buddy": {
+          const pitch = { bolt: 740, beam: 440, wave: 494, slash: 587, orb: 330, stars: 880 }[opts.vfx] || 523;
+          voice(pitch, 0.105, { endFreq: pitch * 1.8, vol: 0.16 });
+          voice(pitch * 1.5, 0.18, { delay: 0.095, wave: "sine", endFreq: pitch, vol: 0.17 });
+          break;
+        }
+
         case "talk": {
           // Authentic soft GBA dialogue pip
           voice(740, 0.042, { delay: 0, wave: "triangle", endFreq: 980, vol: 0.16 });
           voice(1046, 0.048, { delay: 0.04, wave: "sine", vol: 0.13 });
+          break;
+        }
+
+        case "scout": {
+          // Sonar ping and a softer reply from the trail.
+          voice(440, 0.16, { wave: "sine", endFreq: 880, vol: 0.19 });
+          voice(1320, 0.24, { delay: 0.14, wave: "sine", vol: 0.14 });
+          voice(1320, 0.16, { delay: 0.3, wave: "sine", vol: 0.06 });
+          break;
+        }
+
+        case "arcade": {
+          voice(392, 0.07, { wave: "square", vol: 0.1, cutoff: 1800 });
+          voice(784, 0.08, { delay: 0.065, wave: "square", vol: 0.1, cutoff: 2400 });
+          voice(1175, 0.19, { delay: 0.13, wave: "triangle", vol: 0.17 });
+          break;
+        }
+
+        case "flip": {
+          noise(0.095, { freq: 4800, endFreq: 850, vol: 0.22, attack: 0.015 });
+          voice(340, 0.055, { delay: 0.045, endFreq: 155, vol: 0.12, attack: 0.002 });
+          break;
+        }
+
+        case "score": {
+          // Short enough for rapid answers; save the fanfare for the result screen.
+          const scale = [392, 494, 587, 784, 988, 1175];
+          const note = scale[Math.min(scale.length, Math.max(1, opts.streak || 1)) - 1];
+          voice(note, 0.12, { wave: "triangle", vol: 0.17, attack: 0.003 });
+          voice(note * 1.5, 0.15, { delay: 0.055, wave: "sine", vol: 0.16 });
+          break;
+        }
+
+        case "packet": {
+          voice(520, 0.08, { wave: "sawtooth", endFreq: 180, vol: 0.12, cutoff: 1400 });
+          for (let i = 0; i < Math.min(4, opts.hits); i++) {
+            voice(880 + i * 220, 0.085, { delay: 0.055 * (i + 1), wave: "sine", vol: 0.16 });
+          }
+          break;
+        }
+
+        case "shield": {
+          const [from, to] = opts.blocking ? [250, 990] : [990, 250];
+          voice(from, 0.09, { wave: "sawtooth", endFreq: to, cutoff: 1700, vol: 0.11 });
+          voice(to, 0.07, { delay: 0.055, wave: "sine", vol: 0.14 });
+          break;
+        }
+
+        case "pod": {
+          noise(0.04, { freq: 1600, vol: 0.17 });
+          voice(185, 0.08, { endFreq: 74, vol: 0.16, attack: 0.002 });
+          voice(300 + opts.load * 80, 0.12, { delay: 0.03, vol: 0.13 });
+          break;
+        }
+
+        case "toss": {
+          voice(175, 0.12, { wave: "sine", endFreq: 66, vol: 0.2, attack: 0.002 });
+          noise(0.19, { freq: 500, endFreq: 3200, vol: 0.18, attack: 0.04 });
+          break;
+        }
+
+        case "basket": {
+          if (opts.bank) voice(280, 0.085, { endFreq: 105, vol: 0.2, attack: 0.002 });
+          const delay = opts.bank ? 0.07 : 0;
+          noise(0.23, { delay, freq: 4300, endFreq: 620, vol: 0.24, attack: 0.03, q: 0.7 });
+          voice(784, 0.12, { delay: delay + 0.1, wave: "sine", endFreq: 1175, vol: 0.15 });
+          break;
+        }
+
+        case "rim": {
+          noise(0.06, { freq: 2400, vol: 0.22 });
+          [410, 942, 1530].forEach((freq) => {
+            voice(freq, 0.29, { wave: "sine", vol: 0.09, attack: 0.002 });
+          });
+          break;
+        }
+
+        case "tennis": {
+          [340, 490, 380].forEach((freq, i) => {
+            noise(0.05, { delay: i * 0.26, freq: 3000, vol: 0.16 });
+            voice(freq, 0.09, { delay: i * 0.26, endFreq: freq / 2, vol: 0.19, attack: 0.002 });
+          });
+          break;
+        }
+
+        case "sizzle": {
+          noise(0.61, { filterType: "highpass", freq: 2400, vol: 0.1, attack: 0.08 });
+          [0.06, 0.13, 0.28, 0.31, 0.49].forEach((delay) => {
+            noise(0.035, { delay, freq: 1100, q: 0.6, vol: 0.2, attack: 0.001 });
+          });
+          break;
+        }
+
+        case "splash": {
+          noise(0.2, { freq: 2600, endFreq: 540, vol: 0.24, q: 0.7, attack: 0.012 });
+          voice(opts.left ? 310 : 380, 0.1, { wave: "sine", endFreq: 610, vol: 0.12 });
+          if (opts.perfect) voice(720, 0.08, { delay: 0.06, wave: "sine", endFreq: 1120, vol: 0.12 });
           break;
         }
 
@@ -598,21 +816,28 @@ export function createSoundEngine({
         }
 
         case "step": {
-          // Subtle alternating grass-rustle / stone footstep micro-percussion
           stepToggle = !stepToggle;
-          noise(0.032, {
+          const pitch = (stepToggle ? 1.08 : 0.92) * (0.96 + Math.random() * 0.08);
+          if (opts.surface === "grass") {
+            noise(0.085, { freq: 3600 * pitch, endFreq: 1150, vol: opts.running ? 0.14 : 0.1, q: 0.8 });
+            break;
+          }
+          if (opts.surface === "bridge") {
+            voice(560 * pitch, 0.12, { wave: "sine", vol: 0.052, attack: 0.002 });
+          }
+          noise(0.045, {
             delay: 0,
-            vol: 0.042,
+            vol: opts.running ? 0.1 : 0.075,
             filterType: "bandpass",
-            freq: stepToggle ? 1150 : 950,
+            freq: 1050 * pitch * (opts.running ? 1.55 : 1),
             q: 1.6,
             attack: 0.003,
           });
-          voice(stepToggle ? 132 : 114, 0.028, {
+          voice(155 * pitch, 0.045, {
             delay: 0,
             wave: "sine",
             endFreq: 72,
-            vol: 0.045,
+            vol: opts.running ? 0.085 : 0.065,
             attack: 0.002,
           });
           break;
@@ -635,6 +860,7 @@ export function createSoundEngine({
     resumeOnFocus,
     startBgm,
     stopBgm,
+    stopAll,
     playSfx,
   };
 }

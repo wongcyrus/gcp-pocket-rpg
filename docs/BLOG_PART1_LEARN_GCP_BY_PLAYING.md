@@ -1,7 +1,7 @@
 ---
 title: "Part 1: Learn Google Cloud by Playing a Cloud Guardians RPG (36-Floor Campus, 101 GCP Flashcards & On-Device Gemma 4)"
 published: false
-description: "Why learning Google Cloud through playable consequences beats passive tutorials: a real-scale 36-floor, 256-room HKDI & IVE (LWL) / HKIIT campus, 101 GCP flashcards, 24 micro-quiz kiosks, 4-trial live pytest battles, and off-thread Gemma 4 E2B AI."
+description: "Why learning Google Cloud through playable consequences beats passive tutorials: a real-scale 36-floor, 258-room HKDI & IVE (LWL) / HKIIT campus, 101 GCP flashcards, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial live pytest battles, and off-thread Gemma 4 E2B AI."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg?v=2
 tags: googlecloud, gcp, gamedev, gde
@@ -12,7 +12,7 @@ tags: googlecloud, gcp, gamedev, gde
 > 🎬 **[Watch the Full 6-Minute Showcase on YouTube → `https://youtu.be/lgXpJ5IzlJo`](https://youtu.be/lgXpJ5IzlJo)** *(English · 粵語 Cantonese · 國語 Mandarin audio tracks & subtitles — switch via the YouTube ⚙️ gear menu → **Audio track**!)*
 
 > **Series Overview**:
-> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 17 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 203 NPCs, campus Easter eggs, and classroom Exam Mode.
 > - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
@@ -20,11 +20,11 @@ tags: googlecloud, gcp, gamedev, gde
 
 ## TL;DR
 
-- **36-Floor, 256-Room Real-Scale Campus:** Explore a 2.5D pixel-art recreation of **HKDI & IVE (Lee Wai Lee) / HKIIT** (`6` unified `112×78` floors + `30` independent `76×54` towers/wings, `59` 4-way directional lifts, `5` animated GCP sky bridges, and real **3D Marzipano virtual lab tours** inside `LW332` Cloud Innovation Centre, `B004` Multimedia Entertainment Studio, and `C822` Interactive Media Studio).
-- **Living Google Cloud Architecture World:** Every floor maps to a GCP Architecture Domain (`Towers A/B/C/D = GCP Zones a/b/c/d`), packed with **101 collectible GCP Concept Flashcards**, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **36 holographic SVG landmarks**, **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**, and **96 campus NPCs**.
+- **36-Floor, 258-Room Real-Scale Campus:** Explore a 2.5D pixel-art recreation of **HKDI & IVE (Lee Wai Lee) / HKIIT** (`6` unified `112×78` floors + `30` independent `76×54` towers/wings, `59` 4-way directional lifts, `5` animated GCP sky bridges, and real **3D Marzipano virtual lab tours** inside `LW332` Cloud Innovation Centre, `B004` Multimedia Entertainment Studio, and `C822` Interactive Media Studio).
+- **Living Google Cloud Architecture World & Buddy Trails (`F`):** Every floor maps to a GCP Architecture Domain (`Towers A/B/C/D = GCP Zones a/b/c/d`), packed with **101 collectible GCP Concept Flashcards** (huntable with your live field companion's **Buddy Trails**), **24 interactive GCP Scenario Micro-Quiz Kiosks** (with shuffled options and retry hints), **52 holographic landmarks**, **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**, and **203 campus NPCs**.
 - **Real GCP labs, real consequences (`187+` live-verified tasks):** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, sprint across campus with **Running Shoes (`Shift` / `R`)**, battle with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
-- **17 Playable Cloud Arcade Mini-Games (`34` Walk-Up Stations):** Practice fast cloud reflexes with **14 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, and Cloud Trace, Logging & SLO Commander) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
-- **Zero-penalty, off-thread AI:** On-device **Gemma 4 E2B** runs in a dedicated WebGPU Web Worker (`0% XP` penalty, `$0` cloud LLM cost, 47–60 FPS UI) powering both the **AI Tutor** and always-different `TOP_P` greetings across all 96 NPCs.
+- **19 Playable Cloud Arcade Mini-Games (`38` Walk-Up Stations):** Practice fast cloud reflexes with **16 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, Cloud Trace, Logging & SLO Commander, Cloud Pairs, and Cloud CDN Cache Dash) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
+- **Zero-penalty, off-thread AI:** On-device **Gemma 4 E2B** runs in a dedicated WebGPU Web Worker (`0% XP` penalty, `$0` cloud LLM cost, 47–60 FPS UI) powering both the **AI Tutor** and always-different `TOP_P` greetings across all 203 campus NPCs.
 - **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
 
 ![TL;DR Infographic showing GCP regions, 6 Cloud Guardian power tiers, 4-trial battle loop, 3 help modes, and classroom stats](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part1_learn_gcp_rpg.jpg)
@@ -58,9 +58,9 @@ Traditional self-paced cloud lab platforms like **Google Cloud Skills Boost** ar
 
 ***
 
-## Explore a Real-Scale 36-Floor, 256-Room Campus (`HKDI & IVE Lee Wai Lee / HKIIT`)
+## Explore a Real-Scale 36-Floor, 258-Room Campus (`HKDI & IVE Lee Wai Lee / HKIIT`)
 
-Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt the entire world into a faithful, real-scale **36-floor, 256-room** 2.5D pixel-art twin of our home campus in Tseung Kwan O—**HKDI & IVE (Lee Wai Lee) / Hong Kong Institute of Information Technology (HKIIT)**—where architectural geography directly teaches Google Cloud topology:
+Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt the entire world into a faithful, real-scale **36-floor, 258-room** 2.5D pixel-art twin of our home campus in Tseung Kwan O—**HKDI & IVE (Lee Wai Lee) / Hong Kong Institute of Information Technology (HKIIT)**—where architectural geography directly teaches Google Cloud topology:
 
 - **6 Unified Cross-Building Floors (`112×78` tiles):** `G/F Plaza`, `1/F Podium`, `2/F 2A·2B ↔ LW2`, `7/F Tabletop`, `8/F Tabletop`, and `9/F Roof`—connecting HKDI's four glass towers (`A, B, C, D`) with IVE (Lee Wai Lee) across **5 animated GCP Sky Bridges**.
 - **30 Independent Towers & Wings (`76×54` tiles):** `24` standalone HKDI tower & mezzanine floors (`M/F`, `2C–6D`, `10A–10D`) + `6` independent IVE (LWL) wings (`M/F`, `LW3–LW6M`). Because `3/F–6/F` towers stand completely separated, **`Towers A/B/C/D` naturally mirror isolated GCP Availability Zones (`us-central1-a/b/c/d`)**!
@@ -99,23 +99,24 @@ Every floor, bridge, kiosk, and room is wired into a cohesive **Living Google Cl
 What makes the campus feel alive as you explore:
 
 - **101 Collectible GCP Concept Flashcards + CloudDex `📘 GCP Concepts` Tab:** Glowing architecture pickups tucked inside real labs, studios, and corridors unlock bite-sized exam-grade GCP cards—permanently tracked in CloudDex alongside your caught CloudMon.
-- **24 Interactive GCP Scenario Micro-Quiz Kiosks:** Walk up to glowing architecture kiosks across the floors to answer rapid-fire multiple-choice GCP scenario questions for instant Bonus XP without even launching Terraform.
-- **36 Holographic Official GCP SVG Landmarks:** Press `Space` or click any holographic landmark to read real architecture field notes tied to that room's engineering role.
+- **Buddy Trails (`F` / `Find card`) & Field Companion:** Your selected Cloud Guardian partner walks right behind you on the overworld. Press **`F`** (or click **Find card [F]** on the top-left partner card) to reveal gold directional arrows toward the nearest reachable flashcard on the current floor (automatically routing around gates, kiosks, arcade cabinets, and roaming encounters). All partners share a **Scout Rank** (`0 / 20 / 80 / 200 / 500 Bonus XP` → revealing `3 / 4 / 5 / 6 / 7` steps ahead; Bonus XP stays in the browser and never affects lab grades; disabled in Exam Mode).
+- **24 Interactive GCP Scenario Micro-Quiz Kiosks:** Walk up to glowing architecture kiosks across the floors to answer rapid-fire multiple-choice GCP scenario questions (with shuffled options on each open and non-spoiling retry hints when ruling out wrong answers) for instant Bonus XP without even launching Terraform.
+- **52 Holographic GCP Service Landmarks (`36` Product SVG Icons):** Press `Space` or click any holographic landmark to read real architecture field notes tied to that room's engineering role.
 - **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning:** Wild CloudMon no longer clump around a single spawn tile—they dynamically inhabit matching floor domains and spread across real indoor rooms, tracked live by the **Room-Aware `NEARBY RADAR`** and **CloudDex habitat pills** so you always know which floor and room holds the CloudMon you need next.
 - **Running Shoes (`Shift` / `R`) & Smooth Navigation:** Move with IME-safe `WASD`/Arrows, click-to-walk BFS pathfinding, or toggle **`2×` Running Shoes** (`Shift`, `R`, or the HUD button) to zip across 112-tile corridors.
-- **96 Campus NPCs Powered by On-Device Gemma 4 E2B:** Professors, lab technicians, baristas, and fellow students across all 36 floors greet you with **always-different `SamplerType.TOP_P` dialogue** grounded in their exact room and role, using **physical-proximity chat** that automatically closes as you walk away.
+- **203 Campus NPCs Powered by On-Device Gemma 4 E2B:** Professors, lab technicians, baristas, and fellow students across all 36 floors greet you with **always-different `SamplerType.TOP_P` dialogue** grounded in their exact room and role, using **physical-proximity chat** that automatically closes as you walk away.
 
 | CloudDex `📘 GCP Concepts` (`101` Flashcards + `🥚 Campus Lore Easter Eggs`) | Interactive GCP Scenario Micro-Quiz Kiosk (`+15 Bonus XP` & `+1 Deploy Token`) |
 | :--- | :--- |
 | ![CloudDex GCP Concepts & Lore Eggs](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_10_clouddex_flashcards.png) | ![GCP Scenario Micro-Quiz Kiosk](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_11_micro_quiz_kiosk.png) |
 
-| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`17` Mini-Games Across `34` Stations) | Active GCP Drill: `IAM Least-Privilege Inspector` (`IAM Security`) |
+| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`19` Mini-Games Across `38` Stations) | Active GCP Drill: `IAM Least-Privilege Inspector` (`IAM Security`) |
 | :--- | :--- |
 | ![Cloud Arcade Hub](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_12_cloud_arcade_hub.png) | ![IAM Least-Privilege Inspector Mini-Game](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_13_arcade_vpc_firewall.png) |
 
-### 17 Cloud Arcade Mini-Games (`14` GCP Drills + `3` Campus Breaks)
+### 19 Cloud Arcade Mini-Games (`16` GCP Drills + `3` Campus Breaks)
 
-Walk up to arcade cabinets across campus—or open the **🕹️ Arcade Hub** from the HUD—to sharpen real-world Google Cloud troubleshooting instincts in 60–90 seconds:
+Walk up to arcade cabinets across campus—or open the **🕹️ Arcade Hub** from the HUD—to sharpen real-world Google Cloud troubleshooting instincts in 60–90 seconds (each showing your next unearned rank target `B → A → S` or personal-best goal):
 
 - **8 Core Infrastructure, Data & Security Drills:**
     - **🛡️ VPC Firewall Defender** (priority evaluation order, ingress/egress CIDR rules, default-deny posture)
@@ -126,13 +127,15 @@ Walk up to arcade cabinets across campus—or open the **🕹️ Arcade Hub** fr
     - **🔐 Cloud KMS & Secret Manager Vault** (CMEK rotation schedules, envelope encryption, IAM secret accessor bindings)
     - **📡 Pub/Sub Dead-Letter & Ordering Wiring** (ACK deadlines, dead-letter topics, ordering keys, push/pull subscriptions)
     - **🧱 Terraform Plan & Policy Audit** (`terraform plan` diff inspection, `force_destroy`, `disable_on_destroy = false`)
-- **6 New Serverless, Storage, Database, Orchestration, GenAI & SRE Drills:**
+- **8 Serverless, Storage, Database, Orchestration, GenAI, SRE & Strategy Puzzle Drills:**
     - **🚀 Cloud Run Autoscaler & Cold-Start Tuner** (`--min-instances`, `--concurrency=1 vs 80`, `--cpu-boost`, `--no-cpu-throttling`)
     - **🗄️ Cloud Storage Tier & FinOps Sorter** (`Standard`, `Nearline 30d`, `Coldline 90d`, `Archive 365d` & early-deletion rules)
     - **🛡️ Cloud SQL HA & Read Replica Commander** (Regional HA synchronous standby failover, Read Replicas, Auth Proxy + IAM DB Auth, PITR)
     - **🔄 Cloud Workflows & Eventarc Orchestrator** (`$0` idle wait, retry backoff, Saga `try/except` compensation, Eventarc & Cloud Tasks)
     - **🧠 Vertex AI & Gemini Architecture Tuner** (`gemini-embedding-001` RAG, Context Caching, `response_schema`, ADK `include_contents="none"`, Model Armor)
     - **📈 Cloud Trace, Logging & SLO Commander** (Cloud Trace waterfalls, Log Router exclusion filters, Global Uptime Checks, SLO error-budget burn-rate alerts)
+    - **🧩 Cloud Pairs (`G/F B001` & `9/F B940`)** (study the board, hide the cards, and match 6 Google Cloud services `1–6` to their architecture jobs `A–F` from memory)
+    - **⚡ Cloud CDN Cache Dash (`2/F Deck` & `8/F LW897`)** (manage a 3-slot edge cache across 20 festival requests using a 5-request lookahead preview `1–3` to maximize cache-hit streaks)
 - **3 Campus Breaks:** **🏀 Rooftop Hoops (`1/F C112` & `9/F`)**, **🏊 Pool Swim Sprint (`1/F D114`)**, and **🍱 Canteen Rush**!
 
 ***

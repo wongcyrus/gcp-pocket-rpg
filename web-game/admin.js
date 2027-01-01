@@ -561,7 +561,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
                 ? "pill-green"
                 : r.outcome === "failed"
                   ? "pill-red"
-                  : r.outcome === "setup_failed"
+                  : r.outcome === "setup_failed" || r.outcome === "ungraded"
                     ? "pill-amber"
                     : "pill-muted";
             const htmlLink = isSafeHttpUrl(r.report_url)
@@ -593,7 +593,7 @@ import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js"
               <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div>${ipMeta}</td>
               <td class="mono"><div>${escapeHtml(r.game)}</div><div class="muted-text">${escapeHtml(r.task_id)}</div></td>
               <td class="mono">#${escapeHtml(r.trial_number || 0)}</td>
-              <td><span class="pill ${pillCls}">${escapeHtml(r.outcome)}</span>${r.hint_used ? ' <span class="pill pill-amber">-50%</span>' : ""}<div class="mono muted-text">${escapeHtml(r.mark_awarded)}/${escapeHtml(r.full_marks)} XP</div></td>
+              <td><span class="pill ${pillCls}">${escapeHtml(r.outcome)}</span>${r.hint_used && r.outcome !== "ungraded" ? ' <span class="pill pill-amber">-50%</span>' : ""}<div class="mono muted-text">${r.outcome === "ungraded" ? "No mark" : `${escapeHtml(r.mark_awarded)}/${escapeHtml(r.full_marks)} XP`}</div></td>
               <td class="mono muted-text">${escapeHtml(telBits.join(" · ") || "-")}</td>
               <td>${flagsHtml}${r.error_signature ? `<div class="mono muted-text">sig:${escapeHtml(r.error_signature)}</div>` : ""}</td>
               <td><div>${linksRow || '<span class="muted-text">-</span>'}</div>${errPreview}</td>

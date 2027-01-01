@@ -1,8 +1,11 @@
-// HKIIT Cloud Guardians — 17 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
-// Standalone ES module: Hub Modal with Category Filters + 17 interactive games + localStorage high scores
+// HKIIT Cloud Guardians — GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
+// Standalone ES module: Hub Modal with Category Filters + localStorage high scores
 
 import { INFRA_MINIGAMES_CATALOG, INFRA_MINIGAME_RUNNERS } from "./minigames-gcp-infra.js";
 import { AIOPS_MINIGAMES_CATALOG, AIOPS_MINIGAME_RUNNERS } from "./minigames-gcp-aiops.js";
+import { PUZZLE_MINIGAMES_CATALOG, PUZZLE_MINIGAME_RUNNERS } from "./minigames-gcp-puzzles.js";
+
+const MODULE_RUNNERS = { ...INFRA_MINIGAME_RUNNERS, ...AIOPS_MINIGAME_RUNNERS, ...PUZZLE_MINIGAME_RUNNERS };
 
 const STORAGE_KEY = "gcp_rpg_minigames_v1";
 
@@ -137,6 +140,7 @@ export const MINIGAMES_CATALOG = Object.freeze([
   },
   ...INFRA_MINIGAMES_CATALOG,
   ...AIOPS_MINIGAMES_CATALOG,
+  ...PUZZLE_MINIGAMES_CATALOG,
   {
     id: "rooftop_hoops",
     category: "campus",
@@ -212,10 +216,10 @@ const IAM_CARDS = [
   },
   {
     principal: "student-analyst@hkiit.edu.hk",
-    task: "Run read-only SQL reports on course BigQuery dataset",
+    task: "Query the course dataset. The analyst already has BigQuery Job User on the project.",
     requested: "roles/bigquery.dataViewer",
     answer: "approve",
-    reason: "Read-only dataset viewer grants query access without allowing table deletion.",
+    reason: "Grant Data Viewer on the course dataset to read its tables. The existing roles/bigquery.jobUser grant lets the analyst run query jobs.",
   },
   {
     principal: "worker-sub@hkdi-prod.iam",
@@ -249,11 +253,11 @@ const IAM_CARDS = [
   },
   {
     principal: "bi-dashboard-sa@hkdi-data.iam",
-    task: "Read BigQuery summary views for a Looker chart",
+    task: "Run Looker queries on an authorized BigQuery view. The dashboard already has Data Viewer on the view.",
     requested: "roles/bigquery.admin",
     answer: "downgrade",
-    betterRole: "roles/bigquery.dataViewer",
-    reason: "Dashboards only read data — downgrade bigquery.admin to roles/bigquery.dataViewer.",
+    betterRole: "roles/bigquery.jobUser",
+    reason: "Job User on the query project grants bigquery.jobs.create. The authorized view already provides the data, so the dashboard needs neither admin access nor direct access to the source tables.",
   },
   {
     principal: "event-emitter-fn@hkdi-app.iam",
@@ -431,6 +435,27 @@ function computeRank(gameMeta, score) {
   return "C";
 }
 
+function formatPoints(count) {
+  return `${count} ${count === 1 ? "point" : "points"}`;
+}
+
+export function getArcadeGoal(gameMeta, { previousBest = null, score = null } = {}) {
+  const rank = computeRank(gameMeta, score ?? previousBest ?? 0);
+  const nextRank = { C: "B", B: "A", A: "S" }[rank];
+  if (nextRank) {
+    const target = gameMeta.thresholds[nextRank];
+    return score === null
+      ? `Goal: ${target} for Rank ${nextRank}`
+      : `${formatPoints(target - score)} to Rank ${nextRank} (${target})`;
+  }
+
+  if (score === null) return `Rank S · Match your best of ${previousBest}`;
+  if (previousBest === null) return "Top rank on your first run!";
+  if (score === previousBest) return "Top rank! You matched your personal best.";
+  if (score > previousBest) return `Top rank! You beat your best by ${formatPoints(score - previousBest)}.`;
+  return `Top rank! ${formatPoints(previousBest - score)} to match your best of ${previousBest}.`;
+}
+
 function formatBytesScanned(tbVal) {
   if (tbVal >= 1) return `${tbVal.toFixed(2)} TB`;
   const gb = tbVal * 1024;
@@ -546,8 +571,12 @@ export function createMiniGamesManager({
       });
     }
 
-    const { playView } = getModalElements();
+    const { playView, subtitle } = getModalElements();
     if (!playView) return;
+    subtitle.textContent = getArcadeGoal(gameMeta, {
+      previousBest: isFirstClear ? null : prev.bestScore,
+      score: cleanScore,
+    });
     const rankColor = (RANK_REWARDS[rank] || RANK_REWARDS.C).color;
     const rewardNote = isFirstClear
       ? `🎉 First Clear Reward: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
@@ -580,7 +609,6 @@ export function createMiniGamesManager({
       </div>
     `;
     playView.querySelector("#mg-btn-replay")?.addEventListener("click", () => {
-      playSfx("click");
       openMiniGame(gameMeta.id, { label: activeStationLabel });
     });
     playView.querySelector("#mg-btn-hub")?.addEventListener("click", () => {
@@ -591,6 +619,7 @@ export function createMiniGamesManager({
       playSfx("click");
       closeArcade();
     });
+    playView.querySelector("#mg-btn-replay")?.focus();
   }
 
   function openArcadeHub(categoryOverride = null) {
@@ -673,7 +702,6 @@ export function createMiniGamesManager({
 
     els.grid.querySelectorAll("[data-mg-play]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        playSfx("click");
         openMiniGame(btn.dataset.mgPlay);
       });
     });
@@ -711,12 +739,14 @@ export function createMiniGamesManager({
 
     const rawTitle = activeStationLabel || gameMeta.title;
     els.title.textContent = rawTitle.startsWith(gameMeta.icon) ? rawTitle : `${gameMeta.icon} ${rawTitle}`;
-    els.subtitle.textContent = `${gameMeta.controlsHint}`;
+    const goal = getArcadeGoal(gameMeta, { previousBest: stats[gameMeta.id]?.bestScore });
+    els.subtitle.textContent = `${goal} · ${gameMeta.controlsHint}`;
     els.backBtn?.classList.remove("hidden");
     els.hubView.classList.add("hidden");
     els.playView.classList.remove("hidden");
     els.playView.innerHTML = "";
 
+    playSfx("arcade");
     if (typeof onOpenModal === "function") onOpenModal("modal-arcade");
 
     if (gameMeta.id === "vpc_firewall") startVpcFirewall(els.playView, gameMeta);
@@ -730,19 +760,13 @@ export function createMiniGamesManager({
     else if (gameMeta.id === "tf_plan_audit") startTfPlanAudit(els.playView, gameMeta);
     else if (gameMeta.id === "swim_sprint") startSwimSprint(els.playView, gameMeta);
     else if (gameMeta.id === "canteen_rush") startCanteenRush(els.playView, gameMeta);
-    else if (typeof INFRA_MINIGAME_RUNNERS[gameMeta.id] === "function") {
-      activeCleanup = INFRA_MINIGAME_RUNNERS[gameMeta.id](els.playView, gameMeta, {
+    else if (typeof MODULE_RUNNERS[gameMeta.id] === "function") {
+      activeCleanup = MODULE_RUNNERS[gameMeta.id](els.playView, gameMeta, {
         recordFinish,
         playSfx,
         escapeHtml,
         prefersReducedMotion,
-      });
-    } else if (typeof AIOPS_MINIGAME_RUNNERS[gameMeta.id] === "function") {
-      activeCleanup = AIOPS_MINIGAME_RUNNERS[gameMeta.id](els.playView, gameMeta, {
-        recordFinish,
-        playSfx,
-        escapeHtml,
-        prefersReducedMotion,
+        shuffleCopy,
       });
     }
   }
@@ -892,7 +916,7 @@ export function createMiniGamesManager({
             blockedCount++;
             score += 45 * combo;
             combo = Math.min(5, combo + 1);
-            playSfx("spin");
+            playSfx("score", { streak: combo });
             addBurst(pk.x, GATE_Y, "#38bdf8");
             flashMsg = { text: `🛡️ Blocked ${pk.label}! +${45 * (combo - 1 || 1)}`, color: "#38bdf8", ttl: 0.9 };
           } else if (pk.isBad && !shielded) {
@@ -904,7 +928,7 @@ export function createMiniGamesManager({
           } else if (!pk.isBad && !shielded) {
             passedCount++;
             score += 25 * combo;
-            playSfx("click");
+            playSfx("packet", { hits: 1 });
             addBurst(pk.x, GATE_Y + 12, "#4ade80");
           } else {
             // Blocked good traffic!
@@ -1159,7 +1183,7 @@ export function createMiniGamesManager({
         score += pts;
         combo = Math.min(5, combo + 1);
         feedback = `⚡ AUTOPILOT SCALE-CLEAR on Node ${idx + 1}! +${pts} pts (Combo x${combo})`;
-        playSfx("gotcha");
+        playSfx("score", { streak: combo });
         render(idx, "clear");
       } else if (total > NODE_CAP) {
         nodes[idx] = [];
@@ -1280,7 +1304,7 @@ export function createMiniGamesManager({
         correctCount++;
         const pts = 70 + Math.min(5, streak) * 15;
         score += pts;
-        playSfx("spin");
+        playSfx("score", { streak });
         elFeedback.className = "mg-feedback-banner is-ok";
         elFeedback.textContent = `✅ Spot on (+${pts})! ${c.betterRole ? `Downgraded → ${c.betterRole}. ` : ""}${c.reason}`;
       } else {
@@ -1427,7 +1451,7 @@ export function createMiniGamesManager({
         const elapsedSec = (performance.now() - roundStartTs) / 1000;
         const speedBonus = goodPicked >= 3 ? Math.max(0, Math.round(60 - elapsedSec * 2)) : 0;
         score += 75 + speedBonus;
-        playSfx(goodPicked >= 3 ? "gotcha" : "spin");
+        playSfx("score", { streak: goodPicked });
         elFeedback.className = "mg-feedback-banner is-ok";
         elFeedback.textContent = `✅ ${opt.note}${goodPicked >= 3 ? ` Round optimized (+${speedBonus} speed bonus)!` : ""}`;
         renderState();
@@ -1598,7 +1622,7 @@ export function createMiniGamesManager({
             netSwing = 1.0;
             ball.vx *= 0.15;
             ball.vy = 130;
-            playSfx(ball.outcome === "swish" ? "gotcha" : "spin");
+            playSfx(ball.outcome === "swish" ? "spin" : "score", { streak });
             callout = {
               text: `${ball.outcome === "swish" ? "🔥 SWISH!" : "🏀 BANK IN!"} +${pts}${mult > 1 ? ` (ON FIRE x${mult}!)` : ""}`,
               color: ball.outcome === "swish" ? "#facc15" : "#4ade80",
@@ -1911,7 +1935,7 @@ export function createMiniGamesManager({
         combo = Math.min(5, combo + 1);
         feedback = `⚡ Low-Latency Perfect! ${REGIONS[idx].label} (${chosenLat}ms) +${pts} pts`;
         feedbackCls = "is-ok";
-        playSfx("spin");
+        playSfx("packet", { hits: combo });
       } else {
         const pts = 45;
         score += pts;
@@ -2189,7 +2213,7 @@ export function createMiniGamesManager({
         streak++;
         const pts = bonus + Math.min(5, streak) * 15;
         score += pts;
-        playSfx(mode === "line" ? "gotcha" : "spin");
+        playSfx("score", { streak });
         elFeedback.className = "mg-feedback-banner is-ok";
         elFeedback.textContent = `✅ ${mode === "line" ? "Pinpoint Leak Caught" : isLeaked ? "Secret Revoked" : "Approved"} (+${pts})! ${sn.reason}`;
       } else {
@@ -2345,12 +2369,12 @@ export function createMiniGamesManager({
         if (streak > 0 && streak % 5 === 0) {
           backlog = Math.max(5, backlog - 16);
           feedback = `🚀 Auto-Scaling Burst (Streak ${streak})! Backlog drained & +${pts} pts!`;
-          playSfx("gotcha");
+          playSfx("spin");
         } else {
           feedback = toDlq
             ? `☠️ Poison Pill (${head.kind}) quarantined to Dead-Letter Topic! +${pts}`
             : `✅ Valid Event (${head.kind}) Acked by Cloud Run! +${pts}`;
-          playSfx("spin");
+          playSfx("packet", { hits: mult });
         }
         feedbackCls = "is-ok";
       } else {
@@ -2528,7 +2552,7 @@ export function createMiniGamesManager({
         const speedBonus = Math.max(0, Math.round(70 - (performance.now() - roundStart) / 300));
         const pts = 150 + speedBonus;
         score += pts;
-        playSfx("gotcha");
+        playSfx("score", { streak: correctCount });
         elFeedback.className = "mg-feedback-banner is-ok";
         elFeedback.textContent = `✅ Sharp IaC Review (+${pts})! ${rd.explain}`;
       } else {
@@ -2627,7 +2651,7 @@ export function createMiniGamesManager({
         const pts = inSweetSpot ? 35 : 20;
         score += pts;
         armPhase += 1;
-        playSfx(inSweetSpot ? "spin" : "click");
+        playSfx("splash", { left: side === "left", perfect: inSweetSpot });
         if (!prefersReducedMotion()) {
           const sx = 64 + (posM / 50) * (canvas.width - 128);
           ripples.push({ x: sx, y: 162, r: 8, life: 0.65 });
@@ -2917,7 +2941,6 @@ export function createMiniGamesManager({
       const need = front.items[front.step];
       if (need && need.id === menuId) {
         front.step++;
-        playSfx("click");
         if (front.step >= front.items.length) {
           served++;
           const pts = 110 * combo;
@@ -2925,10 +2948,11 @@ export function createMiniGamesManager({
           combo = Math.min(5, combo + 1);
           feedback = `🍽️ Order up for ${front.student}! +${pts} pts (Rush x${combo})`;
           feedbackCls = "is-ok";
-          playSfx("gotcha");
+          playSfx("score", { streak: combo });
           orders.shift();
           orders.push(makeOrder());
         } else {
+          playSfx("click");
           feedback = `✅ Plated ${need.icon} ${need.name} — next item!`;
           feedbackCls = "";
         }

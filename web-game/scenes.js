@@ -2958,7 +2958,7 @@ const CAMPUS_SKYBRIDGE_META = Object.freeze({
 
 // ===========================================================================
 // Playable Campus Mini-Game Walk-Up Arcade Stations (`sc.minigameStations[]`)
-//   17 playable GCP & campus mini-games across 7 iconic floors (34 stations total):
+//   19 playable GCP & campus mini-games across 7 iconic floors (38 stations total):
 //     - vpc_firewall           : G/F B001 Cloud Arcade Hub & LW3 (harbor) LW332 Cloud Innovation Centre
 //     - gke_stacker            : 1/F Serverless Podium & 8/F LW896 HKIIT HQ
 //     - iam_inspector          : 7/F D724 LRC Library Main Hall & 9/F B940 Language Centre
@@ -2976,6 +2976,8 @@ const CAMPUS_SKYBRIDGE_META = Object.freeze({
 //     - workflows_orchestrator : LW3 (harbor) LW332 Cloud Innovation Centre & 9/F B940 Language Centre
 //     - vertex_rag_tuner       : LW3 (harbor) LW332 Cloud Innovation Centre & 8/F LW897 HKIIT HQ
 //     - observability_sre      : G/F B001 Cloud Arcade Hub & 7/F D724w LRC West Reading Gallery
+//     - cloud_pairs            : G/F B001 Cloud Arcade Hub & 9/F B940 Language Centre
+//     - cdn_cache              : 2/F Twin Core Central Deck & 8/F LW897 HKIIT HQ
 // ===========================================================================
 const CAMPUS_MINIGAME_STATIONS = Object.freeze({
   cloudstarter: [
@@ -2983,6 +2985,7 @@ const CAMPUS_MINIGAME_STATIONS = Object.freeze({
     { id: "mg_gf_lb", minigameId: "lb_router", col: 36, row: 4, label: "🌐 Cloud Load Balancer Router", roomCode: "A004", sprite: "arcade_cabinet" },
     { id: "mg_gf_canteen", minigameId: "canteen_rush", col: 99, row: 47, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "LW007", sprite: "arcade_cabinet" },
     { id: "mg_gf_sre", minigameId: "observability_sre", col: 52, row: 21, label: "📈 Cloud Trace & SLO Commander", roomCode: "B001", sprite: "arcade_cabinet" },
+    { id: "mg_gf_pairs", minigameId: "cloud_pairs", col: 55, row: 22, label: "🧩 Cloud Pairs", roomCode: "B001", sprite: "arcade_cabinet" },
   ],
   harbor: [
     { id: "mg_lw3_vpc", minigameId: "vpc_firewall", col: 44, row: 23, label: "⚡ LW332 VPC Firewall Rush", roomCode: "LW332", sprite: "arcade_cabinet" },
@@ -3001,6 +3004,7 @@ const CAMPUS_MINIGAME_STATIONS = Object.freeze({
   floor_2f: [
     { id: "mg_2f_pubsub", minigameId: "pubsub_wiring", col: 49, row: 30, label: "📨 Pub/Sub DLQ Pipeline", roomCode: "2/F Deck", sprite: "arcade_cabinet" },
     { id: "mg_2f_gcs", minigameId: "gcs_lifecycle", col: 51, row: 30, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "2/F Deck", sprite: "arcade_cabinet" },
+    { id: "mg_2f_cdn", minigameId: "cdn_cache", col: 57, row: 30, label: "⚡ Cloud CDN Cache Dash", roomCode: "2/F Deck", sprite: "arcade_cabinet" },
   ],
   forest: [
     { id: "mg_7f_iam", minigameId: "iam_inspector", col: 39, row: 51, label: "🔒 IAM Least-Privilege Inspector", roomCode: "D724", sprite: "arcade_cabinet" },
@@ -3019,12 +3023,14 @@ const CAMPUS_MINIGAME_STATIONS = Object.freeze({
     { id: "mg_8f_gcs", minigameId: "gcs_lifecycle", col: 102, row: 34, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "LW895", sprite: "arcade_cabinet" },
     { id: "mg_8f_sql", minigameId: "cloudsql_ha", col: 105, row: 50, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "LW896", sprite: "arcade_cabinet" },
     { id: "mg_8f_rag", minigameId: "vertex_rag_tuner", col: 92, row: 49, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW897", sprite: "arcade_cabinet" },
+    { id: "mg_8f_cdn", minigameId: "cdn_cache", col: 87, row: 49, label: "⚡ Cloud CDN Cache Dash", roomCode: "LW897", sprite: "arcade_cabinet" },
   ],
   sanctuary: [
     { id: "mg_9f_hoops", minigameId: "rooftop_hoops", col: 86, row: 34, label: "🏀 9/F Rooftop Hoops", roomCode: "LW998", sprite: "arcade_cabinet" },
     { id: "mg_9f_iam", minigameId: "iam_inspector", col: 58, row: 10, label: "🔒 IAM Policy Challenge", roomCode: "B940", sprite: "arcade_cabinet" },
     { id: "mg_9f_swim", minigameId: "swim_sprint", col: 96, row: 34, label: "🏊 D114 Pool Lap Sprint", roomCode: "LW998", sprite: "arcade_cabinet" },
     { id: "mg_9f_wf", minigameId: "workflows_orchestrator", col: 60, row: 10, label: "🔄 Cloud Workflows Orchestrator", roomCode: "B940", sprite: "arcade_cabinet" },
+    { id: "mg_9f_pairs", minigameId: "cloud_pairs", col: 54, row: 10, label: "🧩 Cloud Pairs", roomCode: "B940", sprite: "arcade_cabinet" },
   ],
 });
 

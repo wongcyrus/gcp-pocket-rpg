@@ -66,9 +66,14 @@ def derive_power_tier(difficulty: str, task_type: str) -> int:
 
 def _pick_pokemon_id(task_id: str, primary_svc: str, tier: int, used_ids: set[int]) -> int:
     pool = TIER_POKEMON_POOLS.get(tier, TIER_POKEMON_POOLS[1])
-    start = _fnv1a_32(f"{task_id}:{primary_svc}") % len(pool)
+    h = _fnv1a_32(f"{task_id}:{primary_svc}")
+    start = h % len(pool)
     for offset in range(len(pool)):
         cand = pool[(start + offset) % len(pool)]
+        if cand not in used_ids:
+            return cand
+    for offset in range(386):
+        cand = ((h + offset) % 386) + 1
         if cand not in used_ids:
             return cand
     return pool[start]

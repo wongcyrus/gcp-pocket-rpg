@@ -118,6 +118,42 @@ def test_grader_worker_executes_isolated_phase(
 
 
 @pytest.mark.parametrize(
+    ("checks", "exit_code"),
+    [
+        ("", 5),
+        ("def test_bucket(): pytest.skip('GCP unavailable')", 5),
+        ("def test_bucket(): pytest.xfail('not implemented')", 5),
+        ("@pytest.mark.xfail(strict=False)\ndef test_bucket(): pass", 5),
+        ("def test_bucket(): pass\ndef test_optional(): pytest.skip()", 0),
+        ("def test_bucket(): pass\ndef test_policy(): assert False", 1),
+    ],
+)
+def test_practical_grade_requires_a_real_passing_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, checks: str, exit_code: int
+) -> None:
+    pack = _setup_pack(tmp_path)
+    check = pack / "tests" / "sample" / "001_demo" / "test_05_check.py"
+    check.write_text(f"import pytest\n{checks}\n", encoding="utf-8")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(pack / "tests"))
+    monkeypatch.setenv("STATEFUL_TMP_ROOT", str(tmp_path / "work"))
+    monkeypatch.setenv("STORE_MODE", "memory")
+    monkeypatch.delenv("GRADER_REPORTS_BUCKET", raising=False)
+
+    result = worker_mod.run_phase_in_workspace(
+        worker_mod.PhaseRequest(
+            session_id="sess-practical",
+            user_id="trainer-1",
+            task_id="001_demo",
+            phase="check",
+            target_project_id="student-gcp-sandbox-01",
+        )
+    )
+    assert result.exit_code == exit_code, result.stdout_tail
+    assert result.passed is (exit_code == 0)
+    assert ("Lab ungraded" in result.stdout_tail) is (exit_code == 5)
+
+
+@pytest.mark.parametrize(
     ("phase", "expected_file", "expected_status"),
     [
         ("setup", "test_01_setup.py", "setting_up"),

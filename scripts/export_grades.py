@@ -552,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--outcome",
         default="",
-        choices=("", "passed", "failed", "setup_failed", "skipped"),
+        choices=("", "passed", "failed", "setup_failed", "ungraded", "skipped"),
         help="Optional outcome filter when --trials is set.",
     )
     parser.add_argument(

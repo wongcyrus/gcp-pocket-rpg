@@ -36,11 +36,15 @@ function installFakeAudioEnv({ hidden = false, focused = true } = {}) {
       this.attack = new FakeParam(0.004);
       this.release = new FakeParam(0.18);
     }
-    connect() {}
-    start() {
-      events.push({ start: true });
+    connect(target) {
+      if (target === FakeAudioContext.last.destination) FakeAudioContext.last.master = this;
     }
-    stop() {}
+    start(when) {
+      events.push({ start: true, when, source: this });
+    }
+    stop(when = 0) {
+      this.stopTime = when;
+    }
   }
   class FakeAudioContext {
     constructor() {
@@ -83,6 +87,7 @@ function installFakeAudioEnv({ hidden = false, focused = true } = {}) {
   globalThis.window = { AudioContext: FakeAudioContext };
   return {
     events,
+    starts: () => events.filter((event) => event.start),
     setState({ nextHidden, nextFocused }) {
       if (nextHidden !== undefined) doc.hidden = nextHidden;
       if (nextFocused !== undefined) doc.hasFocus = () => nextFocused;
@@ -136,4 +141,59 @@ test("soundEngine suspends immediately on blur and resumes cleanly on focus", as
   engine.resumeOnFocus();
   assert.equal(ctx.resumeCalls, prevResumes + 1);
   engine.stopBgm();
+});
+
+test("SFX-only stops music; mute cancels scheduled fanfare notes even across focus and input", async (t) => {
+  const env = installFakeAudioEnv();
+  let mode = "all";
+  const engine = createSoundEngine({ getMode: () => mode });
+  t.after(() => engine.stopAll());
+  const ctx = await engine.ensureReady();
+  engine.startBgm();
+  const music = env.starts();
+  assert.ok(music.length);
+  engine.playSfx("gotcha");
+  await Promise.resolve();
+  const fanfare = env.starts().slice(music.length);
+  assert.ok(fanfare.some(({ when }) => when > 0));
+
+  mode = "sfx";
+  engine.stopBgm();
+  assert.ok(music.every(({ source }) => source.stopTime === 0));
+  assert.ok(fanfare.every(({ source }) => source.stopTime > 0));
+
+  mode = "mute";
+  engine.stopAll();
+  engine.resumeOnFocus();
+  assert.equal(await engine.ensureReady(), null);
+  assert.equal(ctx.master.gain.value, 0);
+  assert.ok(fanfare.every(({ source }) => source.stopTime === 0));
+
+  mode = "all";
+  engine.playSfx("click");
+  await Promise.resolve();
+  assert.ok(ctx.master.gain.value > 0);
+  assert.ok(env.starts().at(-1).source.stopTime > 0);
+});
+
+test("rapid arcade wins rise in pitch without scheduling a full result fanfare", async () => {
+  const env = installFakeAudioEnv();
+  const engine = createSoundEngine({ getMode: () => "sfx" });
+  await engine.ensureReady();
+  const play = async (type, streak) => {
+    const before = env.starts().length;
+    engine.playSfx(type, { streak });
+    await Promise.resolve();
+    const notes = env.starts().slice(before);
+    return {
+      pitch: notes[0].source.frequency.value,
+      end: Math.max(...notes.map(({ source }) => source.stopTime)),
+    };
+  };
+  const first = await play("score", 1);
+  const second = await play("score", 2);
+  const longRun = await play("score", 100);
+  const finish = await play("gotcha");
+  assert.ok(first.pitch < second.pitch && second.pitch < longRun.pitch);
+  assert.ok(longRun.end < 0.3 && longRun.end < finish.end);
 });

@@ -359,7 +359,7 @@ const CONCEPT_ENTRIES = [
   ["cloudstarter-item-9", "cloudstarter", "cdn", "Signed URLs & Signed Cookies", "Time-limited cryptographic tokens grant private access to cached Cloud CDN media without exposing public buckets."],
   ["cloudstarter-item-10", "cloudstarter", "dns", "DNSSEC Cryptographic Validation", "Signs Cloud DNS zone records with cryptographic keys to prevent DNS spoofing and cache-poisoning attacks."],
   ["cloudstarter-item-11", "cloudstarter", "iam", "Service Account Impersonation", "Use short-lived impersonated credentials instead of downloading long-lived JSON service account keys."],
-  ["cloudstarter-item-12", "cloudstarter", "sql", "Cloud SQL Auth Proxy", "Establishes IAM-authenticated, TLS-encrypted tunnels to Cloud SQL without opening public 0.0.0.0/0 firewall rules."],
+  ["cloudstarter-item-12", "cloudstarter", "sql", "Cloud SQL Auth Proxy", "The proxy uses IAM to authorize connections and TLS to encrypt traffic to Cloud SQL. Database login is separate: use a database password or configure IAM database authentication."],
 
   // M/F B (3)
   ["floor_mf_b-item-1", "floor_mf_b", "run", "Cloud Run Traffic Splitting", "Gradually route 10% -> 50% -> 100% of live traffic across immutable container revisions for safe canary releases."],
@@ -519,6 +519,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Ingress & Edge Networking",
     svc: "armor",
     title: "Block Edge Layer-7 DDoS",
+    hint: "Look for a firewall that inspects web requests before they reach the app.",
     question: "An HKDI exhibition web app behind a Global External Application Load Balancer is hit by a Layer-7 SQLi & DDoS flood. Which GCP service blocks malicious traffic at the edge?",
     options: ["Cloud Armor Security Policy", "Cloud NAT Gateway", "Cloud Scheduler", "VPC Flow Logs"],
     correctIdx: 0,
@@ -532,6 +533,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Ingress & Edge Networking",
     svc: "cdn",
     title: "Cut Global Asset Latency",
+    hint: "Which option caches copies close to visitors?",
     question: "Overseas visitors streaming portfolio images from Cloud Storage report high latency. What is the lowest-effort way to serve static assets from edge PoPs worldwide?",
     options: ["Deploy VMs in 20 regions", "Enable Cloud CDN on a Global External LB", "Switch to Coldline storage", "Add Cloud NAT rules"],
     correctIdx: 1,
@@ -545,10 +547,11 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Ingress & Edge Networking",
     svc: "sql",
     title: "Secure Cloud SQL Connection",
-    question: "Your G/F Pacific Coffee ordering backend needs an encrypted, IAM-authenticated connection to Cloud SQL without whitelisting 0.0.0.0/0. What should you use?",
-    options: ["Open TCP port 3306 publicly", "Cloud SQL Auth Proxy or Private IP", "Store root password in client JS", "Disable TLS"],
+    hint: "A private address tells the app where to connect. What encrypts the traffic and proves who is logging in?",
+    question: "The Pacific Coffee backend can reach Cloud SQL for MySQL over private IP. How can it encrypt traffic to Cloud SQL and log in with its service account instead of a database password?",
+    options: ["Use private IP alone", "Use the Cloud SQL Auth Proxy with automatic IAM database authentication", "Use a database password over TLS", "Grant Cloud SQL Client and connect directly without TLS"],
     correctIdx: 1,
-    explanation: "Cloud SQL Auth Proxy (or Private Service Access) automatically handles IAM authentication and TLS encryption without exposing public firewall openings.",
+    explanation: "Private IP provides a network path, not encryption or login. The proxy encrypts traffic to Cloud SQL with TLS. With IAM database authentication enabled and the service account added as a database user, the proxy can refresh login tokens automatically.",
     xpReward: 15,
     ballReward: 1,
   },
@@ -558,6 +561,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Ingress & Edge Networking",
     svc: "iam",
     title: "Least-Privilege Bucket Access",
+    hint: "Check both the permissions and where the role is granted.",
     question: "An intern only needs to read files inside one Cloud Storage bucket. Which IAM role follows the Principle of Least Privilege?",
     options: ["roles/owner on the project", "roles/editor on the project", "roles/storage.objectViewer on that single bucket", "roles/storage.admin on the org"],
     correctIdx: 2,
@@ -573,6 +577,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Serverless & Event-Driven Architecture",
     svc: "run",
     title: "Zero-Idle Container Hosting",
+    hint: "Which service starts containers on demand without an always-on VM?",
     question: "A student event registration microservice receives bursty traffic during orientation week and zero traffic overnight. Which compute option scales to zero automatically?",
     options: ["Cloud Run", "Compute Engine Standard VM", "Bare Metal Solution", "Cloud Spanner"],
     correctIdx: 0,
@@ -586,6 +591,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Serverless & Event-Driven Architecture",
     svc: "pubsub",
     title: "Handle Poison-Pill Messages",
+    hint: "Where could a message go after too many failed retries?",
     question: "A Pub/Sub subscriber crashes repeatedly on malformed JSON payloads, stalling queue processing. Which Pub/Sub feature isolates failing messages cleanly?",
     options: ["Dead-Letter Topic with max delivery attempts", "Cloud CDN caching", "VPC Peering", "Cloud DNSSEC"],
     correctIdx: 0,
@@ -599,6 +605,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Serverless & Event-Driven Architecture",
     svc: "eventarc",
     title: "Trigger Cloud Run on File Upload",
+    hint: "An upload is an event. What routes events to a service?",
     question: "You want a Cloud Run service to auto-generate thumbnails the moment a design student uploads a PNG to a Cloud Storage bucket. Which service connects them natively?",
     options: ["Eventarc", "Cloud NAT", "Cloud Trace", "Cloud Armor"],
     correctIdx: 0,
@@ -612,6 +619,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Serverless & Event-Driven Architecture",
     svc: "storage",
     title: "Archive Compliance Media Cheaply",
+    hint: "With so few reads, cheaper storage matters more than retrieval fees.",
     question: "Graduation videos must be kept for 7 years and are accessed less than once a year. Which Cloud Storage class minimizes storage cost?",
     options: ["Standard", "Nearline", "Archive", "Firestore"],
     correctIdx: 2,
@@ -627,6 +635,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "VPC & Hybrid Networking",
     svc: "vpc",
     title: "Connect HKDI & IVE VPCs Privately",
+    hint: "Look for a direct link between two private networks.",
     question: "Two teams have separate VPCs (hkdi-vpc and ive-lwl-vpc) with non-overlapping RFC 1918 CIDRs and need private low-latency communication with zero public internet hop. What should you configure?",
     options: ["VPC Network Peering", "Public External IPs on every VM", "Cloud CDN", "Cloud Scheduler"],
     correctIdx: 0,
@@ -640,6 +649,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "VPC & Hybrid Networking",
     svc: "nat",
     title: "Patch Private-Only VMs Safely",
+    hint: "The VMs need outbound address translation, not inbound access.",
     question: "Production Compute Engine VMs have no external IP addresses, yet they need outbound HTTPS access to download OS security updates from external repositories. What enables this?",
     options: ["Cloud NAT", "Cloud Armor", "Cloud Trace", "Secret Manager"],
     correctIdx: 0,
@@ -653,6 +663,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "VPC & Hybrid Networking",
     svc: "vpc",
     title: "Private Google API Access",
+    hint: "The destination is a Google API, not an arbitrary internet host.",
     question: "A private-IP-only VM needs to read objects from Cloud Storage without traversing the public internet or attaching an external IP. Which subnet setting enables this?",
     options: ["Private Google Access", "Auto-mode VPC conversion", "Cloud CDN signed cookies", "Preemptible scheduling"],
     correctIdx: 0,
@@ -668,6 +679,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Enterprise Compute Mezzanine (Zones C/D)",
     svc: "compute",
     title: "Auto-Heal Unhealthy VMs",
+    hint: "Who will replace a failed VM and adjust the number of replicas?",
     question: "An enterprise web tier runs on Compute Engine VMs and must automatically recreate crashed instances and scale out when CPU exceeds 70%. Which feature handles both?",
     options: ["Managed Instance Group (MIG) with Autohealing & Autoscaling", "Single Unmanaged Instance Group", "Cloud DNS Private Zone", "Static External IP"],
     correctIdx: 0,
@@ -681,6 +693,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Governance & FinOps Mezzanine (IVE LWL)",
     svc: "iam",
     title: "Enforce Region Guardrails Org-Wide",
+    hint: "Which rule can every project inherit from its parent?",
     question: "Campus IT security requires that NO team in any project can deploy resources outside asia-east2 or asia-east1. What is the cleanest enforcement mechanism?",
     options: ["Organization Policy Resource Location Restriction", "Emailing every developer", "Manual firewall rules", "Cloud Trace sampling"],
     correctIdx: 0,
@@ -696,6 +709,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
     svc: "gke",
     title: "Keyless Pod Auth in GKE",
+    hint: "Think short-lived credentials tied to a pod’s identity.",
     question: "Pods in LW332's GKE cluster need to write to BigQuery without storing downloaded JSON service account key files in Kubernetes Secrets. What is the recommended GCP feature?",
     options: ["GKE Workload Identity Federation", "Mount owner key via ConfigMap", "Make BigQuery dataset public", "Use Compute Engine default root password"],
     correctIdx: 0,
@@ -709,6 +723,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
     svc: "artifactregistry",
     title: "Secure Container Supply Chain",
+    hint: "You need both an image store and a deployment gate.",
     question: "You want to store private Docker images, scan them for OS vulnerabilities automatically, and block unverified images from deploying to GKE. Which pair works together?",
     options: ["Artifact Registry + Binary Authorization", "Cloud DNS + Cloud NAT", "Cloud Scheduler + Firestore", "Dataproc + Cloud CDN"],
     correctIdx: 0,
@@ -722,6 +737,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Compute, Containers & CI/CD (IVE 4/F)",
     svc: "compute",
     title: "Cut Fault-Tolerant Batch Compute Cost",
+    hint: "Checkpoints let you trade guaranteed availability for a discount.",
     question: "An engineering rendering farm runs checkpointed 20-minute batch jobs that can restart cleanly if interrupted. How do you cut VM costs by 60–91%?",
     options: ["Use Spot VMs", "Upgrade to Sole-Tenant Nodes", "Enable Cloud Armor", "Use Cloud Spanner"],
     correctIdx: 0,
@@ -735,6 +751,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Precision Timing & Distributed State (IVE 6M/F)",
     svc: "dataflow",
     title: "Streaming Windowed Analytics",
+    hint: "Look for a stream processor that groups events by time.",
     question: "You need a serverless pipeline to ingest millions of IoT events per minute from Pub/Sub, compute 5-minute tumbling averages, and write to BigQuery. Which GCP service fits best?",
     options: ["Dataflow (Apache Beam)", "Cloud DNS", "Cloud KMS", "Artifact Registry"],
     correctIdx: 0,
@@ -750,6 +767,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Data, Analytics & Security",
     svc: "bigquery",
     title: "Slash Petabyte BigQuery Scan Costs",
+    hint: "Use both filters to skip reading irrelevant data.",
     question: "Analysts filter a 10 TB events table by event_date and department_id every day, paying for full table scans. What schema optimization cuts cost and latency the most?",
     options: ["Partition by event_date and Cluster by department_id", "Use SELECT * on every query", "Store CSVs in Compute Engine local disk", "Disable column compression"],
     correctIdx: 0,
@@ -763,6 +781,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Data, Analytics & Security",
     svc: "secretmanager",
     title: "Manage Rotating API Keys Safely",
+    hint: "Look for a central store with versioning and access logs.",
     question: "Multiple Cloud Run services share a third-party payment API key that must rotate every 30 days with full audit logging. Where should it live?",
     options: ["Secret Manager", "Hardcoded in Git repo", "Public Cloud Storage bucket", "Browser localStorage"],
     correctIdx: 0,
@@ -776,6 +795,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Data, Analytics & Security",
     svc: "kms",
     title: "Prevent Cloud Data Exfiltration",
+    hint: "IAM covers who can read. What limits where the data can go?",
     question: "A regulated dataset in BigQuery and Cloud Storage must be protected so even a compromised user with IAM read access cannot copy data to an outside personal GCP project. What adds this perimeter?",
     options: ["VPC Service Controls", "Cloud CDN", "Cloud Scheduler", "HTTP Load Balancing"],
     correctIdx: 0,
@@ -791,6 +811,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Observability, SRE & HKIIT Cloud Core",
     svc: "trace",
     title: "Pinpoint Microservice Tail Latency",
+    hint: "Follow one request across services and compare its span durations.",
     question: "Users see intermittent 4-second spikes across a 5-microservice Cloud Run chain, and you need to identify exactly which RPC call is slow. Which tool visualizes end-to-end spans?",
     options: ["Cloud Trace", "Cloud Armor", "Cloud DNS", "Cloud KMS"],
     correctIdx: 0,
@@ -804,6 +825,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "Observability, SRE & HKIIT Cloud Core",
     svc: "monitoring",
     title: "SRE Error-Budget Alerting",
+    hint: "How quickly are you using up the allowed downtime?",
     question: "Your HKIIT SRE team wants alerts that fire only when user-facing reliability threatens your 99.9% monthly target rather than noisy transient CPU spikes. What should you alert on?",
     options: ["Cloud Monitoring SLO Burn Rate", "Every single 1-second CPU spike > 60%", "Manual daily SSH checks", "DNS TTL expiration"],
     correctIdx: 0,
@@ -819,6 +841,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "AI & Multi-Region Summit",
     svc: "spanner",
     title: "Global Active-Active Relational SQL",
+    hint: "Which relational database coordinates writes across regions?",
     question: "A global e-commerce ledger needs strongly consistent ACID SQL transactions across North America, Europe, and Asia with 99.999% uptime and horizontal write scaling. Which database fits?",
     options: ["Cloud Spanner", "Single-zone Cloud SQL", "Cloud CDN", "Memorystore Redis"],
     correctIdx: 0,
@@ -832,6 +855,7 @@ export const GCP_KIOSK_QUIZZES = Object.freeze([
     domain: "AI & Multi-Region Summit",
     svc: "vertexai",
     title: "Reduce LLM Hallucinations in Production",
+    hint: "The model needs relevant passages from the handbooks at answer time.",
     question: "An HKIIT campus assistant built on Gemini/Gemma must answer policy questions accurately using official VTC handbooks without inventing rules. Which technique anchors responses to trusted docs?",
     options: ["Vertex AI Grounding / RAG with Vector Search", "Increasing temperature to 2.0", "Disabling system instructions", "Removing context limits"],
     correctIdx: 0,
@@ -859,6 +883,15 @@ export function getQuizForProp(sceneId, col = 0, row = 0) {
   }
   const idx = Math.abs(Math.round(col) * 31 + Math.round(row) * 17) % pool.length;
   return pool[idx];
+}
+
+export function createKioskQuizRound(quiz, shuffleInPlace) {
+  const order = shuffleInPlace(quiz.options.map((_, i) => i));
+  return {
+    ...quiz,
+    options: order.map((i) => quiz.options[i]),
+    correctIdx: order.indexOf(quiz.correctIdx),
+  };
 }
 
 // ===========================================================================
@@ -1074,7 +1107,7 @@ export function getFloorLoreHint(sceneId) {
 }
 
 // ===========================================================================
-// 7. Walk-Up Cloud Arcade Stations (`ARCADE_STATIONS`) — 17 Mini-Games (34 Stations)
+// 7. Walk-Up Cloud Arcade Stations (`ARCADE_STATIONS`) — 19 Mini-Games (38 Stations)
 // ===========================================================================
 export const ARCADE_STATIONS = Object.freeze({
   cloudstarter: Object.freeze([
@@ -1082,6 +1115,7 @@ export const ARCADE_STATIONS = Object.freeze({
     Object.freeze({ id: "mg_gf_lb", minigameId: "lb_router", col: 36, row: 4, label: "🌐 Cloud Load Balancer Router", roomCode: "A004", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_gf_canteen", minigameId: "canteen_rush", col: 99, row: 47, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "LW007", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_gf_sre", minigameId: "observability_sre", col: 52, row: 21, label: "📈 Cloud Trace & SLO Commander", roomCode: "B001", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_gf_pairs", minigameId: "cloud_pairs", col: 55, row: 22, label: "🧩 Cloud Pairs", roomCode: "B001", sprite: "arcade_cabinet" }),
   ]),
   harbor: Object.freeze([
     Object.freeze({ id: "mg_lw3_vpc", minigameId: "vpc_firewall", col: 44, row: 23, label: "⚡ LW332 VPC Firewall Rush", roomCode: "LW332", sprite: "arcade_cabinet" }),
@@ -1100,6 +1134,7 @@ export const ARCADE_STATIONS = Object.freeze({
   floor_2f: Object.freeze([
     Object.freeze({ id: "mg_2f_pubsub", minigameId: "pubsub_wiring", col: 49, row: 30, label: "📨 Pub/Sub DLQ Pipeline", roomCode: "2/F Deck", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_2f_gcs", minigameId: "gcs_lifecycle", col: 51, row: 30, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "2/F Deck", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_2f_cdn", minigameId: "cdn_cache", col: 57, row: 30, label: "⚡ Cloud CDN Cache Dash", roomCode: "2/F Deck", sprite: "arcade_cabinet" }),
   ]),
   forest: Object.freeze([
     Object.freeze({ id: "mg_7f_iam", minigameId: "iam_inspector", col: 39, row: 51, label: "🔒 IAM Least-Privilege Inspector", roomCode: "D724", sprite: "arcade_cabinet" }),
@@ -1118,12 +1153,14 @@ export const ARCADE_STATIONS = Object.freeze({
     Object.freeze({ id: "mg_8f_gcs", minigameId: "gcs_lifecycle", col: 102, row: 34, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "LW895", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_8f_sql", minigameId: "cloudsql_ha", col: 105, row: 50, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "LW896", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_8f_rag", minigameId: "vertex_rag_tuner", col: 92, row: 49, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW897", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_cdn", minigameId: "cdn_cache", col: 87, row: 49, label: "⚡ Cloud CDN Cache Dash", roomCode: "LW897", sprite: "arcade_cabinet" }),
   ]),
   sanctuary: Object.freeze([
     Object.freeze({ id: "mg_9f_hoops", minigameId: "rooftop_hoops", col: 86, row: 34, label: "🏀 9/F Rooftop Hoops", roomCode: "LW998", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_9f_iam", minigameId: "iam_inspector", col: 58, row: 10, label: "🔒 IAM Policy Challenge", roomCode: "B940", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_9f_swim", minigameId: "swim_sprint", col: 96, row: 34, label: "🏊 D114 Pool Lap Sprint", roomCode: "LW998", sprite: "arcade_cabinet" }),
     Object.freeze({ id: "mg_9f_wf", minigameId: "workflows_orchestrator", col: 60, row: 10, label: "🔄 Cloud Workflows Orchestrator", roomCode: "B940", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_9f_pairs", minigameId: "cloud_pairs", col: 54, row: 10, label: "🧩 Cloud Pairs", roomCode: "B940", sprite: "arcade_cabinet" }),
   ]),
 });
 

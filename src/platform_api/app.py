@@ -1053,7 +1053,7 @@ def _record_mission_result(
     failed_phase: str | None = None,
     failure_detail: str | None = None,
     cleanup_passed: bool | None = None,
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     user_id = sess["user_id"]
     hint_used = backing_store.is_hint_used(user_id, sess["game"], sess["task_id"])
     full_marks = 20
@@ -1069,7 +1069,7 @@ def _record_mission_result(
         status = "caught"
     elif failed_phase == "skipped":
         status = "skipped"
-    elif failed_phase in {"setup", "ready", "timeout_or_error"}:
+    elif failed_phase in {"setup", "ready", "timeout_or_error", "no_checks"}:
         status = "failed"
     else:
         status = "escaped"
@@ -1122,6 +1122,9 @@ def _record_mission_result(
     if hasattr(backing_store, "save_trial_log"):
         if passed:
             outcome = "passed"
+            trial_phase = "check"
+        elif failed_phase == "no_checks":
+            outcome = "ungraded"
             trial_phase = "check"
         elif failed_phase == "skipped":
             outcome = "skipped"
@@ -1197,6 +1200,8 @@ def _record_mission_result(
         )
     if hasattr(backing_store, "release_active_session_lock"):
         backing_store.release_active_session_lock(user_id, sess["session_id"])
+    if failed_phase == "no_checks":
+        return None
     if status in {"failed", "escaped"}:
         _set_user_cooldown(
             backing_store, user_id, "fail", _env_int("MISSION_FAIL_COOLDOWN_SEC", 30)
@@ -2702,17 +2707,18 @@ def create_app(
             safe_log = _validate_report_object(req.log_object)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        passed = req.passed and req.failed_phase != "no_checks"
         mark_rec = _record_mission_result(
             backing_store,
             sess,
-            passed=req.passed,
+            passed=passed,
             report_object=safe_report,
             log_object=safe_log,
             failed_phase=req.failed_phase,
             failure_detail=req.failure_detail,
             cleanup_passed=req.cleanup_passed,
         )
-        return {"caught": req.passed, "mark": mark_rec}
+        return {"caught": passed, "mark": mark_rec}
 
     @app.post("/api/mission/skip")
     def skip_mission(

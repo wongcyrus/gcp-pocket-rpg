@@ -187,6 +187,17 @@ export const BUDDY_FIGHTERS = [
   },
 ];
 
+// Shared across partners. The first G/F orientation pickup unlocks the second rank.
+const SCOUT_THRESHOLDS = [0, 20, 80, 200, 500];
+
+export function getScoutProgress(bonusXp) {
+  const xp = Number.isFinite(bonusXp) ? Math.max(0, bonusXp) : 0;
+  const level = SCOUT_THRESHOLDS.filter((threshold) => xp >= threshold).length;
+  const base = SCOUT_THRESHOLDS[level - 1];
+  const next = SCOUT_THRESHOLDS[level] ?? null;
+  return { xp, level, range: level + 2, next, fraction: next ? (xp - base) / (next - base) : 1 };
+}
+
 export function getBuddyById(id) {
   const num = Number(id || 25);
   return BUDDY_FIGHTERS.find((b) => b.id === num) || BUDDY_FIGHTERS[0];

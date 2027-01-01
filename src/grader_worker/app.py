@@ -601,10 +601,14 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
         else:
             env.pop("GCP_GAME_SESSION_JSON", None)
 
+        runner = (
+            [str(Path(__file__).with_name("check_runner.py"))]
+            if req.phase == "check"
+            else ["-m", "pytest"]
+        )
         cmd = [
             sys.executable,
-            "-m",
-            "pytest",
+            *runner,
             str(test_file),
             "-v",
             "--tb=short",

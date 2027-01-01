@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
+import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, TILE_SIZE, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
 import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, CAMPUS_LORE_EGGS, ARCADE_STATIONS, getArcadeStationsForScene, getAllArcadeStations, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta, getLoreEggsForScene, getFloorLoreHint } from "../web-game/gcp-world-data.js";
 import { MINIGAMES_CATALOG } from "../web-game/minigames.js";
+import { findCampusPath, findCardTrail } from "../web-game/campus-path.js";
+import { getScoutProgress } from "../web-game/buddy-catalog.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -15,6 +17,63 @@ function isWalkable(sc, c, r) {
   if (c < 0 || c >= cols || r < 0 || r >= rows) return false;
   return !BLOCKED.has(sc.grid[r][c]);
 }
+
+test("Buddy Trails prefer safe walking distance and leave ordinary click-to-walk destinations accessible", () => {
+  const scene = {
+    cols: 6, rows: 4,
+    gates: [{ col: 1, row: 0, w: 1, h: 2 }],
+    minigameStations: [{ col: 2, row: 1 }],
+    props: [{ col: 4, row: 2, name: "info_kiosk" }],
+  };
+  const start = { col: 0, row: 0 };
+  const acrossGate = { col: 2, row: 0 };
+  const downHall = { col: 0, row: 3 };
+  const canWalk = (c, r) => !(c === 1 && r === 3);
+  const cards = [acrossGate, downHall];
+  const walk = findCampusPath(scene, start, [acrossGate], canWalk);
+  assert.deepEqual(walk.map((step) => step.dir), ["right", "right"]);
+  const trail = findCardTrail(scene, start, cards, [], canWalk);
+  assert.deepEqual(trail.map((step) => step.dir), ["down", "down", "down"]);
+  const detour = findCardTrail(scene, start, [acrossGate], [], canWalk);
+  assert.deepEqual(detour.map((step) => step.dir), ["down", "down", "right", "right", "right", "up", "up", "left"]);
+  const npc = { col: 1, row: 2, moving: true, targetCol: 0, targetRow: 2 };
+  assert.equal(findCardTrail(scene, start, cards, [npc], canWalk), null);
+  assert.equal(findCardTrail(scene, start, [], [], canWalk), null);
+});
+
+test("the first G/F trail upgrades scouting, and every floor's cards can be hunted without transfers", () => {
+  for (const scene of Object.values(SCENES)) {
+    const remaining = [...scene.itemPickups];
+    const solids = getSceneSolidTileKeys(scene, TILE_SIZE);
+    const actors = [scene.npc, ...scene.npcs].filter(Boolean);
+    const canWalk = (c, r) => isWalkable(scene, c, r) && !solids.has(`${c},${r}`);
+    let player = scene.spawn;
+    while (remaining.length) {
+      const trail = findCardTrail(scene, player, remaining, actors, canWalk);
+      assert.ok(trail?.length, `No route to ${remaining.map((item) => item.id)}`);
+      const end = trail.at(-1);
+      const index = remaining.findIndex((card) => card.col === end.col && card.row === end.row);
+      assert.notEqual(index, -1);
+      const [card] = remaining.splice(index, 1);
+      if (scene.id === "cloudstarter" && player === scene.spawn) {
+        assert.equal(card.kind, "bonus_xp");
+        assert.ok(getScoutProgress(card.amount).range > getScoutProgress(0).range);
+      }
+      player = end;
+    }
+  }
+});
+
+test("scout progress carries excess Bonus XP into the next rank and caps the preview", () => {
+  const before = getScoutProgress(19);
+  const after = getScoutProgress(25);
+  assert.equal(after.level, before.level + 1);
+  assert.equal(after.fraction, 5 / (after.next - before.next));
+  const max = getScoutProgress(500);
+  assert.equal(max.next, null);
+  assert.equal(max.fraction, 1);
+  assert.equal(getScoutProgress(99999).range, max.range);
+});
 
 function reachableFrom(sc, startCol, startRow) {
   const seen = new Set();
@@ -1557,7 +1616,7 @@ test("area-scaled indoor room furnishing density across all 36 scenes: zero bare
   assert.ok(lrcTotalSolid >= 35, `7/F combined L-shaped LRC Library must have >= 35 solid bookshelves/study tables/lounges, got ${lrcTotalSolid}`);
 });
 
-test("playable campus mini-game arcade stations (sc.minigameStations[]) & MINIGAMES_CATALOG across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 17 games (14 GCP + 3 Campus) covered", () => {
+test("campus Arcade stations match the catalog, avoid obstacles and are reachable from spawn", () => {
   const webRoot = path.resolve(process.cwd(), "web-game");
   const VALID_MINIGAME_IDS = new Set([
     "vpc_firewall",
@@ -1575,13 +1634,15 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) & MINIGA
     "workflows_orchestrator",
     "vertex_rag_tuner",
     "observability_sre",
+    "cloud_pairs",
+    "cdn_cache",
     "swim_sprint",
     "canteen_rush",
   ]);
-  assert.equal(MINIGAMES_CATALOG.length, 17, `expected 17 mini-games in MINIGAMES_CATALOG, got ${MINIGAMES_CATALOG.length}`);
+  assert.equal(MINIGAMES_CATALOG.length, VALID_MINIGAME_IDS.size);
   const gcpGames = MINIGAMES_CATALOG.filter((g) => g.category === "gcp");
   const campusGames = MINIGAMES_CATALOG.filter((g) => g.category === "campus");
-  assert.equal(gcpGames.length, 14, `expected 14 GCP drills in MINIGAMES_CATALOG, got ${gcpGames.length}`);
+  assert.equal(gcpGames.length, 16);
   assert.equal(campusGames.length, 3, `expected 3 Campus breaks in MINIGAMES_CATALOG, got ${campusGames.length}`);
 
   for (const game of MINIGAMES_CATALOG) {
@@ -1610,6 +1671,7 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) & MINIGA
   for (const sid of SCENE_ORDER) {
     const sc = SCENES[sid];
     assert.ok(Array.isArray(sc.minigameStations), `${sid}: sc.minigameStations must be an array`);
+    assert.deepEqual(sc.minigameStations, getArcadeStationsForScene(sid), `${sid}: station catalogs disagree`);
     if (sc.minigameStations.length === 0) continue;
 
     const unifiedSolid = getSceneSolidTileKeys(sc, 48);
@@ -1680,8 +1742,8 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) & MINIGA
     }
   }
 
-  assert.equal(totalStations, 34, `expected 34 campus mini-game arcade stations across 7 floors, got ${totalStations}`);
-  assert.equal(getAllArcadeStations().length, 34, "getAllArcadeStations() must return all 34 stations");
+  assert.equal(totalStations, 38);
+  assert.equal(getAllArcadeStations().length, totalStations);
   assert.equal(Object.keys(ARCADE_STATIONS).length, 7, "ARCADE_STATIONS must cover 7 campus floors");
   for (const mgId of VALID_MINIGAME_IDS) {
     assert.ok(representedGames.has(mgId), `minigameId '${mgId}' must be represented by at least one campus station`);

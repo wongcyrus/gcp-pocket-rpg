@@ -50,8 +50,18 @@ jobs:
           node --check web-game/admin.js
           node --check web-game/sound-engine.js
           node --check web-game/local-ai.js
+          node --check web-game/local-ai-worker.js
+          node --check web-game/buddy-catalog.js
+          node --check web-game/campus-path.js
+          node --check web-game/scenes.js
+          node --check web-game/room-furniture.js
+          node --check web-game/gcp-world-data.js
+          node --check web-game/minigames.js
+          node --check web-game/minigames-gcp-infra.js
+          node --check web-game/minigames-gcp-aiops.js
+          node --check web-game/minigames-gcp-puzzles.js
           node --check tests/e2e_admin_check.mjs
-          node --test tests/utils.test.mjs tests/sound-engine.test.mjs
+          node --test tests/*.test.mjs
 
       - uses: hashicorp/setup-terraform@v3
         with:

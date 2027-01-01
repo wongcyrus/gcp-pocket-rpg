@@ -15,7 +15,9 @@ import {
   getBuddyBackSprite,
   getBuddyIntroLine,
   getBallSpriteForDifficulty,
+  getScoutProgress,
 } from "./buddy-catalog.js";
+import { findCampusPath, findCardTrail, QUIZ_PROP_NAMES, TILE_DIRECTIONS } from "./campus-path.js";
 import {
   SCENE_COLS,
   SCENE_ROWS,
@@ -37,6 +39,7 @@ import {
   CAMPUS_LORE_EGGS,
   getPickupGcpConcept,
   getQuizForProp,
+  createKioskQuizRound,
   getLandmarkGcpCard,
   getLoreEggsForScene,
   getFloorLoreHint,
@@ -334,6 +337,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     mapEntities: [],
     combat: { trials: 0, maxTrials: 4, buddyHp: 100 },
     selectedBuddyId: Number(localStorage.getItem("gcp_rpg_buddy_id") || 25),
+    fieldBuddy: null,
+    buddyFrom: null,
+    buddyTrail: null,
+    scout: getScoutProgress(0),
+    cheerUntil: 0,
     chattingNpc: null,
     npcHistory: [],
     soundMode: (() => {
@@ -706,6 +714,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function collectItemPickup(item) {
     if (!item || !item.id || state.collectedItems[item.id]) return false;
+    const wasScouting = Boolean(state.buddyTrail);
+    const previousLevel = state.scout.level;
+    state.buddyTrail = null;
     state.collectedItems[item.id] = true;
     try {
       localStorage.setItem("gcp_rpg_collected_items", JSON.stringify(state.collectedItems));
@@ -729,7 +740,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     }
     updateHud();
-    playSfx("spin");
+    playSfx("unlock");
     const concept = getPickupGcpConcept(item, state.currentScene);
     const conceptIcon = concept && concept.svc ? `./assets/gcp-icons/${concept.svc}.svg` : "./assets/gcp-icons/gcp-cloud.svg";
     const rewardSummary =
@@ -741,16 +752,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const body = concept
       ? `📦 ${concept.conceptTitle} (${rewardSummary}) — ${concept.concept}`
       : `Picked up ${item.label || rewardSummary} (${rewardSummary})${item.note ? ` — ${item.note}` : ""}`;
-    showDialogue("GCP CONCEPT UNLOCKED!", body, conceptIcon);
+    const leveledUp = state.fieldBuddy && state.scout.level > previousLevel;
+    if (state.fieldBuddy && wasScouting && !leveledUp) cheerForBuddy();
+    const title = leveledUp
+      ? `Scout Lv.${state.scout.level}! Trails now show ${state.scout.range} steps`
+      : wasScouting && state.fieldBuddy ? `${state.fieldBuddy.name} found a card!` : "GCP CONCEPT UNLOCKED!";
+    showDialogue(title, body, conceptIcon);
     return true;
   }
-
-  const QUIZ_PROP_NAMES = new Set([
-    "gcp_console_kiosk",
-    "info_kiosk",
-    "gcp_sre_monitor",
-    "gcp_arch_board",
-  ]);
 
   function getAdjacentQuizProp(sc = getScene()) {
     const p = state.player;
@@ -767,10 +776,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function openGcpQuizModal(prop) {
     const sc = getScene();
     if (!sc || !prop) return;
-    const quiz = getQuizForProp(sc.id, prop.col, prop.row);
-    if (!quiz) return;
+    const source = getQuizForProp(sc.id, prop.col, prop.row);
+    if (!source) return;
+    const quiz = createKioskQuizRound(source, shuffleInPlace);
     state.activeQuiz = quiz;
     const alreadySolved = Boolean(state.solvedQuizzes[quiz.id]);
+    const letter = (idx) => String.fromCharCode(65 + idx);
     const iconEl = document.getElementById("gcp-quiz-icon");
     const domEl = document.getElementById("gcp-quiz-domain");
     const titleEl = document.getElementById("gcp-quiz-title");
@@ -784,31 +795,34 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (domEl) domEl.textContent = `${quiz.domain || "GCP Architecture"} · Kiosk Quiz`;
     if (titleEl) titleEl.textContent = quiz.title || "GCP Scenario Micro-Quiz";
     if (qEl) qEl.textContent = quiz.question || "";
-    if (rewardBadge) rewardBadge.textContent = `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} Deploy Token`;
+    if (rewardBadge) rewardBadge.textContent = alreadySolved
+      ? "Reward claimed"
+      : `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} Deploy Token`;
     if (solvedPill) solvedPill.classList.toggle("hidden", !alreadySolved);
     if (expEl) {
-      expEl.textContent = alreadySolved ? `✓ Solved! ${quiz.explanation}` : "";
+      expEl.textContent = alreadySolved ? `✓ Solved! ${letter(quiz.correctIdx)} is correct. ${quiz.explanation}` : "";
       expEl.classList.toggle("hidden", !alreadySolved);
     }
     if (optsEl) {
-      optsEl.innerHTML = (quiz.options || [])
+      optsEl.innerHTML = quiz.options
         .map(
           (opt, idx) =>
-            `<button type="button" class="gcp-quiz-option${alreadySolved && idx === quiz.correctIdx ? " is-correct" : ""}" data-quiz-idx="${idx}">${String.fromCharCode(65 + idx)}. ${escapeHtml(opt)}</button>`
+            `<button type="button" class="gcp-quiz-option" data-quiz-idx="${idx}">${letter(idx)}. ${escapeHtml(opt)}</button>`
         )
         .join("");
-      optsEl.querySelectorAll("[data-quiz-idx]").forEach((btn) => {
+      const buttons = optsEl.querySelectorAll("[data-quiz-idx]");
+      const showSolution = () => {
+        buttons[quiz.correctIdx].classList.add("is-correct");
+        buttons.forEach((btn) => {
+          btn.disabled = true;
+        });
+      };
+      if (alreadySolved) showSolution();
+      else buttons.forEach((btn, chosen) => {
         btn.addEventListener("click", () => {
-          const chosen = Number(btn.dataset.quizIdx);
-          const isCorrect = chosen === quiz.correctIdx;
-          optsEl.querySelectorAll("[data-quiz-idx]").forEach((b) => {
-            const bi = Number(b.dataset.quizIdx);
-            b.classList.remove("is-correct", "is-wrong");
-            if (bi === quiz.correctIdx) b.classList.add("is-correct");
-            else if (bi === chosen && !isCorrect) b.classList.add("is-wrong");
-          });
-          if (isCorrect) {
-            playSfx("spin");
+          if (chosen === quiz.correctIdx) {
+            showSolution();
+            playSfx("score");
             const firstTime = !state.solvedQuizzes[quiz.id];
             if (firstTime) {
               state.solvedQuizzes[quiz.id] = true;
@@ -831,13 +845,18 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
                 ? `🎉 Correct! +${quiz.xpReward || 15} Bonus XP & +${quiz.ballReward || 1} Deploy Token! ${quiz.explanation}`
                 : `✓ Correct! ${quiz.explanation}`;
               expEl.classList.remove("hidden");
+              expEl.tabIndex = -1;
+              expEl.focus();
             }
           } else {
-            playSfx("click");
+            btn.classList.add("is-wrong");
+            btn.disabled = true;
+            playSfx("error");
             if (expEl) {
-              expEl.textContent = `Not quite — try again or review: ${quiz.explanation}`;
+              expEl.textContent = `${letter(chosen)} ruled out. Hint: ${quiz.hint} Try again!`;
               expEl.classList.remove("hidden");
             }
+            optsEl.querySelector("button:not(:disabled)")?.focus();
           }
         });
       });
@@ -1372,7 +1391,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     soundEngine.playSfx(type, opts);
   }
 
-  // HKDI & HKIIT Cloud Arcade (5 Playable GCP & Campus Mini-Games)
+  // HKDI & HKIIT Cloud Arcade
   const miniGames = createMiniGamesManager({
     onOpenModal: (id) => openModal(id),
     onCloseModal: (id) => closeModal(id),
@@ -1626,6 +1645,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return sc.spawn ? { col: sc.spawn.col, row: sc.spawn.row } : { col: startC, row: startR };
   }
 
+  function placePlayer({ col, row }) {
+    Object.assign(state.player, {
+      col, row, targetCol: col, targetRow: row,
+      x: col * TILE_SIZE, y: row * TILE_SIZE, moving: false,
+    });
+    state.buddyFrom = null;
+    state.buddyTrail = null;
+    state.cheerUntil = 0;
+  }
+
   function switchScene(sceneId, targetCol = null, targetRow = null) {
     const sc = SCENES[sceneId];
     if (!sc) return;
@@ -1640,16 +1669,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     state.currentZone = sc.name;
     const rawCol = targetCol !== null ? targetCol : sc.spawn.col;
     const rawRow = targetRow !== null ? targetRow : sc.spawn.row;
-    const safePos = resolveWalkableTile(sc, rawCol, rawRow);
-    const c = safePos.col;
-    const r = safePos.row;
-    state.player.col = c;
-    state.player.row = r;
-    state.player.targetCol = c;
-    state.player.targetRow = r;
-    state.player.x = c * TILE_SIZE;
-    state.player.y = r * TILE_SIZE;
-    state.player.moving = false;
+    placePlayer(resolveWalkableTile(sc, rawCol, rawRow));
     closeNpcChat();
     state.sceneSpawns = [];
     spawnMapEntities();
@@ -2057,12 +2077,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         if (shaftToExit) {
           const exitPos = getShaftLandingPos(state.currentScene, shaftToExit);
           if (exitPos && isWalkable(exitPos.col, exitPos.row)) {
-            state.player.col = exitPos.col;
-            state.player.row = exitPos.row;
-            state.player.targetCol = exitPos.col;
-            state.player.targetRow = exitPos.row;
-            state.player.x = exitPos.col * TILE_SIZE;
-            state.player.y = exitPos.row * TILE_SIZE;
+            placePlayer(exitPos);
+            updateBuddyHud();
             dismissedLiftGate = null;
           }
         }
@@ -2256,12 +2272,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           const landing = chosenShaft ? getShaftLandingPos(sid, chosenShaft) : null;
           if (sid === state.currentScene) {
             if (landing && isWalkable(landing.col, landing.row)) {
-              state.player.col = landing.col;
-              state.player.row = landing.row;
-              state.player.targetCol = landing.col;
-              state.player.targetRow = landing.row;
-              state.player.x = landing.col * TILE_SIZE;
-              state.player.y = landing.row * TILE_SIZE;
+              placePlayer(landing);
+              updateBuddyHud();
             }
           } else if (landing) {
             switchScene(sid, landing.col, landing.row);
@@ -2472,6 +2484,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function updateQuestCard() {
+    updateBuddyHud();
     const questCard = document.getElementById("quest-card");
     const badge = document.getElementById("quest-step-badge");
     const text = document.getElementById("quest-text");
@@ -3031,6 +3044,107 @@ terraform init && terraform apply -auto-approve`;
     return getBuddyById(25);
   }
 
+  function updateBuddyHud() {
+    const visible = state.account && !isExamModeActive() && !isActiveMissionPending();
+    const panel = document.getElementById("buddy-scout");
+    panel.classList.toggle("hidden", !visible);
+    if (!visible) {
+      state.fieldBuddy = null;
+      state.buddyTrail = null;
+      return;
+    }
+    const buddy = getActiveBuddy();
+    const scout = getScoutProgress(state.bonusXp);
+    const leveledUp = state.fieldBuddy && scout.level > state.scout.level;
+    state.fieldBuddy = buddy;
+    state.scout = scout;
+    panel.style.setProperty("--buddy-color", buddy.color);
+    const portrait = document.getElementById("scout-portrait");
+    const src = `./assets/monsters/${buddy.id}.png`;
+    if (portrait.getAttribute("src") !== src) portrait.src = src;
+    document.getElementById("scout-name").textContent = `${buddy.name} · Scout ${scout.level}`;
+    document.getElementById("scout-rank").textContent = scout.next
+      ? `${scout.xp} Bonus XP · ${scout.next - scout.xp} to go`
+      : `${scout.xp} Bonus XP · MAX`;
+    document.getElementById("scout-fill").style.width = `${scout.fraction * 100}%`;
+    const picker = document.getElementById("btn-field-buddy");
+    picker.title = `Switch partner · Scout Lv.${scout.level} reveals ${scout.range} steps. Bonus XP is shared by all partners and doesn't affect grades.`;
+    picker.setAttribute("aria-label", `Switch partner: ${buddy.name}, Scout level ${scout.level}`);
+    if (leveledUp) cheerForBuddy();
+    updateTrailAction();
+  }
+
+  function cheerForBuddy() {
+    state.cheerUntil = state.tick + 65;
+    spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 14,
+      [state.fieldBuddy.color, "#fef08a", "#ffffff"]);
+  }
+
+  function updateTrailAction() {
+    const total = getScene().itemPickups.length;
+    const remaining = getActiveItemPickups().length;
+    const steps = state.buddyTrail?.length;
+    const button = document.getElementById("btn-scout");
+    button.disabled = !remaining;
+    button.setAttribute("aria-pressed", String(Boolean(steps)));
+    button.textContent = steps ? "Stop [F]" : remaining ? "Find card [F]" : total ? "All found!" : "No cards";
+    document.getElementById("scout-cards").textContent = steps
+      ? `${state.buddyTrail[0].dir} · ${steps} step${steps === 1 ? "" : "s"}`
+      : total ? `Cards ${total - remaining}/${total}` : "Try another floor";
+  }
+
+  function scoutForCard() {
+    const sc = getScene();
+    state.buddyTrail = findCardTrail(
+      sc, state.player, getActiveItemPickups(sc),
+      [...getActiveNpcs(), ...state.mapEntities],
+      (col, row) => isWalkableInScene(sc, col, row)
+    );
+    if (!state.buddyTrail?.length) {
+      state.buddyTrail = null;
+      showDialogue(state.fieldBuddy.name, "No clear trail right now. Try scouting again after moving a few steps.");
+    }
+    updateTrailAction();
+  }
+
+  function toggleBuddyTrail() {
+    if (!state.fieldBuddy || isAnyModalOpen() || !getActiveItemPickups().length) return;
+    if (state.buddyTrail) {
+      playSfx("click");
+      state.buddyTrail = null;
+      if (state.clickInteract?.type === "trail") clearClickMove();
+      if (elDialogueSpeaker.textContent === state.fieldBuddy.name) hideDialogueBox();
+      updateTrailAction();
+      return;
+    }
+    if (state.chattingNpc) closeNpcChat();
+    clearClickMove();
+    scoutForCard();
+    playSfx(state.buddyTrail ? "scout" : "bump");
+    if (state.buddyTrail) {
+      const hint = state.scout.next ? " Earn Bonus XP to extend my trail." : "";
+      showDialogue(state.fieldBuddy.name, `Follow the gold arrows to a hidden card! I can see ${state.scout.range} steps ahead.${hint}`,
+        `./assets/monsters/${state.fieldBuddy.id}.png`);
+    }
+  }
+
+  function advanceBuddyTrail() {
+    const next = state.buddyTrail[0];
+    if (next.col !== state.player.col || next.row !== state.player.row) {
+      scoutForCard();
+      return;
+    }
+    state.buddyTrail.shift();
+    if (!state.buddyTrail.length) state.buddyTrail = null;
+    updateTrailAction();
+  }
+
+  function avoidTrailBlocker(col, row) {
+    if (!state.buddyTrail?.some((step) => step.col === col && step.row === row)) return;
+    if (state.clickInteract?.type === "trail") clearClickMove();
+    scoutForCard();
+  }
+
   function applySelectedBuddyUi() {
     const buddy = getActiveBuddy();
     const spriteEl = document.getElementById("battle-buddy-sprite");
@@ -3085,6 +3199,7 @@ terraform init && terraform apply -auto-approve`;
           // Ignore storage errors
         }
         applySelectedBuddyUi();
+        updateBuddyHud();
         playSfx("talk");
         const wasForEncounter = Boolean(state.buddyPickerForEncounter);
         state.buddyPickerForEncounter = false;
@@ -3657,7 +3772,7 @@ terraform init && terraform apply -auto-approve`;
       } else if (st === "caught") {
         doneUpTo = 4;
       } else if (st === "failed" || st === "escaped") {
-        if (phase === "check" || st === "escaped") {
+        if (phase === "check" || phase === "no_checks" || st === "escaped") {
           doneUpTo = 2;
           errorStep = 3;
         } else {
@@ -4500,6 +4615,7 @@ terraform init && terraform apply -auto-approve`;
     if (phase === "setup") return "Setup Failed";
     if (phase === "ready") return "Readiness Failed";
     if (phase === "timeout_or_error") return "Workflow Timeout / Error";
+    if (phase === "no_checks") return "Lab Ungraded";
     if (phase === "check") return "Check Failed";
     return "Mission Failed";
   }
@@ -4555,7 +4671,9 @@ terraform init && terraform apply -auto-approve`;
     btnStart.textContent = "Retry: 1. Prepare GCP Lab";
     setBattleStatus(
       "error",
-      `❌ Lab ${failedPhase} failed — check GCP permissions/APIs or View Report, then retry.`
+      failedPhase === "no_checks"
+        ? "Lab ungraded. The server could not verify your work. Your marks are unchanged. Contact your instructor."
+        : `❌ Lab ${failedPhase} failed — check GCP permissions/APIs or View Report, then retry.`
     );
     const logDetail = sess.last_test_log || sess.failure_detail || sess.summary || `Lab ${failedPhase} returned passed=false.`;
     showBattleDiagnostic({
@@ -4570,7 +4688,8 @@ terraform init && terraform apply -auto-approve`;
       const hintEl = document.getElementById("battle-report-hint");
       if (isSafeHttpUrl(rUrl)) {
         if (hintEl) {
-          hintEl.innerHTML = `Lab ${escapeHtml(failedPhase)} failed. <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener noreferrer">View Full Pytest Report</a>`;
+          const label = failedPhase === "no_checks" ? "Lab ungraded" : `Lab ${escapeHtml(failedPhase)} failed`;
+          hintEl.innerHTML = `${label}. <a class="report-link" href="${escapeHtml(rUrl)}" target="_blank" rel="noopener noreferrer">View Full Pytest Report</a>`;
         }
         showBattleDiagnostic({
           phaseLabel: formatFailedPhase(failedPhase),
@@ -5560,13 +5679,6 @@ terraform init && terraform apply -auto-approve`;
     const stops = getActiveCloudStops();
     const activePickups = getActiveItemPickups(sc);
     const landmarks = sc.gcpLandmarks || [];
-    const dirs = [
-      { dir: "up", dc: 0, dr: -1 },
-      { dir: "down", dc: 0, dr: 1 },
-      { dir: "left", dc: -1, dr: 0 },
-      { dir: "right", dc: 1, dr: 0 },
-    ];
-
     for (const ent of state.mapEntities) {
       if (ent.moving) {
         const tx = ent.targetCol * TILE_SIZE;
@@ -5604,7 +5716,7 @@ terraform init && terraform apply -auto-approve`;
       if (ent.moveTimer > 0) continue;
       ent.moveTimer = 55 + Math.floor(Math.random() * 95);
 
-      const choice = dirs[Math.floor(Math.random() * dirs.length)];
+      const choice = TILE_DIRECTIONS[Math.floor(Math.random() * TILE_DIRECTIONS.length)];
       const nc = ent.col + choice.dc;
       const nr = ent.row + choice.dr;
       ent.dir = choice.dir;
@@ -5620,16 +5732,10 @@ terraform init && terraform apply -auto-approve`;
       ent.targetCol = nc;
       ent.targetRow = nr;
       ent.moving = true;
+      avoidTrailBlocker(nc, nr);
       ent.stepFrame = (ent.stepFrame + 1) % 4;
     }
   }
-
-  const NPC_ROAM_DIRS = [
-    { dir: "up", dc: 0, dr: -1 },
-    { dir: "down", dc: 0, dr: 1 },
-    { dir: "left", dc: -1, dr: 0 },
-    { dir: "right", dc: 1, dr: 0 },
-  ];
 
   function updateNpcs() {
     const now = Date.now();
@@ -5673,7 +5779,7 @@ terraform init && terraform apply -auto-approve`;
       }
 
       if (now < npc.nextMoveAt) continue;
-      const choice = NPC_ROAM_DIRS[Math.floor(Math.random() * NPC_ROAM_DIRS.length)];
+      const choice = TILE_DIRECTIONS[Math.floor(Math.random() * TILE_DIRECTIONS.length)];
       const nc = npc.col + choice.dc;
       const nr = npc.row + choice.dr;
       npc.dir = choice.dir;
@@ -5702,6 +5808,7 @@ terraform init && terraform apply -auto-approve`;
       npc.targetCol = nc;
       npc.targetRow = nr;
       npc.moving = true;
+      avoidTrailBlocker(nc, nr);
       npc.stepFrame = (npc.stepFrame + 1) % 4;
     }
   }
@@ -5800,60 +5907,8 @@ terraform init && terraform apply -auto-approve`;
   function findPath(startCol, startRow, goalCol, goalRow) {
     if (startCol === goalCol && startRow === goalRow) return [];
     if (!isWalkable(goalCol, goalRow)) return null;
-
-    const sc = getScene();
-    const scCols = getSceneCols(sc);
-    const scRows = getSceneRows(sc);
-    const dirs = [
-      { name: "up", dc: 0, dr: -1 },
-      { name: "down", dc: 0, dr: 1 },
-      { name: "left", dc: -1, dr: 0 },
-      { name: "right", dc: 1, dr: 0 },
-    ];
-    const total = scCols * scRows;
-    const visited = new Uint8Array(total);
-    const parentIdx = new Int32Array(total).fill(-1);
-    const parentDir = new Array(total);
-    const depth = new Int16Array(total);
-
-    const startIdx = startRow * scCols + startCol;
-    const goalIdx = goalRow * scCols + goalCol;
-    visited[startIdx] = 1;
-    const queue = [startIdx];
-    let head = 0;
-
-    while (head < queue.length) {
-      const curIdx = queue[head++];
-      if (depth[curIdx] >= 320) continue;
-      const curCol = curIdx % scCols;
-      const curRow = Math.floor(curIdx / scCols);
-
-      for (const d of dirs) {
-        const nc = curCol + d.dc;
-        const nr = curRow + d.dr;
-        if (nc < 0 || nc >= scCols || nr < 0 || nr >= scRows) continue;
-        const nIdx = nr * scCols + nc;
-        if (visited[nIdx] || !isWalkable(nc, nr)) continue;
-
-        visited[nIdx] = 1;
-        parentIdx[nIdx] = curIdx;
-        parentDir[nIdx] = d.name;
-        depth[nIdx] = depth[curIdx] + 1;
-
-        if (nIdx === goalIdx) {
-          const path = [];
-          let trace = goalIdx;
-          while (trace !== startIdx) {
-            path.push(parentDir[trace]);
-            trace = parentIdx[trace];
-          }
-          path.reverse();
-          return path;
-        }
-        queue.push(nIdx);
-      }
-    }
-    return null;
+    const path = findCampusPath(getScene(), { col: startCol, row: startRow }, [{ col: goalCol, row: goalRow }], isWalkable);
+    return path ? path.map((step) => step.dir) : null;
   }
 
   function findPathToAdjacent(targetCol, targetRow) {
@@ -6140,6 +6195,7 @@ terraform init && terraform apply -auto-approve`;
         }
       }
       if (Math.abs(dx) <= speed && Math.abs(dy) <= speed) {
+        state.buddyFrom = { col: state.player.col, row: state.player.row };
         state.player.x = tx;
         state.player.y = ty;
         state.player.col = state.player.targetCol;
@@ -6147,7 +6203,7 @@ terraform init && terraform apply -auto-approve`;
         state.player.moving = false;
         closeNpcChatIfTooFar();
         stepSfxCounter++;
-        if (stepSfxCounter % 2 === 0) playSfx("step");
+        if (stepSfxCounter % 2 === 0) playSfx("step", { running });
         updateNearbyRadar();
 
         const gate = getNearGate();
@@ -6213,6 +6269,7 @@ terraform init && terraform apply -auto-approve`;
           if (steppedPickup) {
             collectItemPickup(steppedPickup);
           }
+          if (state.buddyTrail) advanceBuddyTrail();
           const activeTarget = state.clickInteract;
           const steppedEnt = state.mapEntities.find(
             (ent) => ent.col === state.player.col && ent.row === state.player.row
@@ -8346,6 +8403,9 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
+    if (state.fieldBuddy) drawFieldBuddy();
+    if (state.buddyTrail) drawBuddyTrail();
+
     // 6. Player (4x4 character sprite sheet + optional Konami Cloud Architect Crown & aura!)
     if (state.konamiCrown) {
       const pcx = state.player.x + TILE_SIZE / 2;
@@ -8410,6 +8470,71 @@ terraform init && terraform apply -auto-approve`;
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  function drawBuddyTrail() {
+    const trail = state.buddyTrail;
+    let prev = state.player;
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = "round";
+    for (let i = 0; i < Math.min(trail.length, state.scout.range); i++) {
+      const step = trail[i];
+      const dx = step.col - prev.col;
+      const dy = step.row - prev.row;
+      ctx.save();
+      ctx.translate((step.col + 0.5) * TILE_SIZE, (step.row + 0.5) * TILE_SIZE);
+      ctx.rotate(Math.atan2(dy, dx));
+      ctx.beginPath();
+      if (i === trail.length - 1) {
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      } else {
+        ctx.moveTo(-4, -6);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-4, 6);
+      }
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#422006";
+      ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#fde047";
+      ctx.stroke();
+      ctx.restore();
+      prev = step;
+    }
+    ctx.restore();
+  }
+
+  function drawFieldBuddy() {
+    const buddy = state.fieldBuddy;
+    const img = getImg(`./assets/monsters/${buddy.id}.png`);
+    if (!img) return;
+    // Retrace the last tile, including around corners, without adding a collision body.
+    const p = state.player;
+    const from = state.buddyFrom;
+    const x = p.col * TILE_SIZE;
+    const y = p.row * TILE_SIZE;
+    const lag = 1 - (Math.abs(p.x - x) + Math.abs(p.y - y)) / TILE_SIZE;
+    const cx = Math.round(x + TILE_SIZE / 2 + (from ? (from.col - p.col) * TILE_SIZE : 34) * lag);
+    const cy = Math.round(y + TILE_SIZE / 2 + (from ? (from.row - p.row) * TILE_SIZE : 0) * lag);
+    const cheering = state.tick < state.cheerUntil;
+    const bob = prefersReducedMotion() ? 0 : cheering ? -Math.abs(Math.sin(state.tick * 0.2)) * 9
+      : Math.sin(state.tick * (p.moving ? 0.4 : 0.08)) * 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(15,23,42,0.65)";
+    ctx.strokeStyle = buddy.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 16, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.drawImage(img, cx - 19, Math.round(cy - 20 + bob), 38, 38);
+    ctx.fillStyle = "#fb7185";
+    ctx.strokeStyle = "#43151f";
+    ctx.font = `bold ${cheering ? 19 : 12}px Inter, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.strokeText("♥", cx, cy - 20 + bob);
+    ctx.fillText("♥", cx, cy - 20 + bob);
     ctx.restore();
   }
 
@@ -8792,6 +8917,19 @@ terraform init && terraform apply -auto-approve`;
       const { col, row } = tile;
       const p = state.player;
 
+      // Follow the highlighted route, not a shortcut through a gate or a nearby encounter.
+      if (state.buddyTrail) {
+        const index = state.buddyTrail.findIndex((step) => step.col === col && step.row === row);
+        if (index >= 0 && index < state.scout.range) {
+          const first = state.buddyTrail[0];
+          if (p.moving && (p.targetCol !== first.col || p.targetRow !== first.row)) return;
+          state.clickPath = state.buddyTrail.slice(p.moving ? 1 : 0, index + 1).map((step) => step.dir);
+          state.clickTarget = { col, row };
+          state.clickInteract = { type: "trail" };
+          return;
+        }
+      }
+
       // 1. Wild CloudMon / Boss within 1 tile of clicked tile
       let clickedMon = null;
       let bestDist = Infinity;
@@ -9127,6 +9265,13 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
+      if (e.code === "KeyF" && state.fieldBuddy) {
+        e.preventDefault();
+        if (!e.repeat) toggleBuddyTrail();
+        return;
+      }
+      if (activeEl?.closest("#buddy-scout") && (e.code === "Space" || e.code === "Enter")) return;
+
       if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE" || e.key === " ") {
         e.preventDefault();
         handleInteract();
@@ -9154,6 +9299,11 @@ terraform init && terraform apply -auto-approve`;
       }
     }, { capture: true });
 
+    document.getElementById("btn-field-buddy").addEventListener("click", () => openBuddyPicker());
+    document.getElementById("btn-scout").addEventListener("click", () => {
+      toggleBuddyTrail();
+      focusGameCanvas();
+    });
     const btnRunToggle = document.getElementById("btn-run-toggle");
     if (btnRunToggle) {
       btnRunToggle.addEventListener("click", () => {
@@ -9366,7 +9516,7 @@ terraform init && terraform apply -auto-approve`;
           stopBgm();
           ensureAudioReady().then(() => playSfx("click"));
         } else {
-          stopBgm();
+          soundEngine.stopAll();
         }
       });
     }
@@ -9552,13 +9702,13 @@ terraform init && terraform apply -auto-approve`;
     },
     {
       art: "🐾🔵",
-      heading: "Prof. Cloud Entrusts You with CloudPup!",
-      text: "Battle corrupted CloudMon using CloudPup's 4 moves to weaken them below 25% HP, and spin blue CloudStops along the routes for extra DeployTokens!",
+      heading: "Pick a Partner and Hit the Trail!",
+      text: "Choose a partner from the top-left card. Press F and follow the gold arrows to a hidden GCP flashcard. Bonus XP from exploring, quizzes and the Arcade lets your partner scout farther!",
     },
     {
       art: "🏅🚀",
       heading: "Solve Real GCP Missions & Earn 6 Badges!",
-      text: "Once weakened, prepare the GCP habitat, fix or build the real resource in Google Cloud Console, and Activate Deploy Token to purify each CloudMon and claim all 6 Region Gym Badges!",
+      text: "Meet a wild CloudMon, pick your partner and prepare the lab. Build or fix the resource in Google Cloud Console, then use your partner’s move to check your work. Pass to catch a new partner!",
     },
   ];
 
@@ -9738,12 +9888,7 @@ terraform init && terraform apply -auto-approve`;
   async function init() {
     const bootScene = getScene();
     const bootPos = resolveWalkableTile(bootScene, bootScene?.spawn?.col, bootScene?.spawn?.row);
-    state.player.col = bootPos.col;
-    state.player.row = bootPos.row;
-    state.player.targetCol = bootPos.col;
-    state.player.targetRow = bootPos.row;
-    state.player.x = bootPos.col * TILE_SIZE;
-    state.player.y = bootPos.row * TILE_SIZE;
+    placePlayer(bootPos);
     buildOverworldMap();
     bindEvents();
     updateHud();
