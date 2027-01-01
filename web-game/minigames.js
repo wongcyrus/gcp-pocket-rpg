@@ -840,7 +840,7 @@ export function createMiniGamesManager({
     const toggleLane = (idx) => {
       if (ended || idx < 0 || idx >= LANES) return;
       shields[idx] = !shields[idx];
-      playSfx("click");
+      playSfx("shield", { blocking: shields[idx] });
       syncButtons();
     };
 
@@ -1200,7 +1200,7 @@ export function createMiniGamesManager({
         nodes[idx].push(pod);
         score += 20 * pod.cpu;
         feedback = `Scheduled ${pod.name} (${pod.cpu} vCPU) on Node ${idx + 1} (${total}/${NODE_CAP} vCPU).`;
-        playSfx("click");
+        playSfx("pod", { load: total });
         render();
       }
     };
@@ -1566,7 +1566,7 @@ export function createMiniGamesManager({
         scored: false,
         rot: 0,
       };
-      playSfx("click");
+      playSfx("toss");
     };
 
     const onKeyDown = (e) => {
@@ -1622,7 +1622,7 @@ export function createMiniGamesManager({
             netSwing = 1.0;
             ball.vx *= 0.15;
             ball.vy = 130;
-            playSfx(ball.outcome === "swish" ? "spin" : "score", { streak });
+            playSfx("basket", { bank: ball.outcome === "bank" });
             callout = {
               text: `${ball.outcome === "swish" ? "🔥 SWISH!" : "🏀 BANK IN!"} +${pts}${mult > 1 ? ` (ON FIRE x${mult}!)` : ""}`,
               color: ball.outcome === "swish" ? "#facc15" : "#4ade80",
@@ -1632,7 +1632,7 @@ export function createMiniGamesManager({
             streak = 0;
             ball.vx = -ball.vx * 0.45;
             ball.vy = -180;
-            playSfx("error");
+            playSfx("rim");
             callout = { text: "CLANK! Watch the green sweet-spot!", color: "#f87171", ttl: 1.0 };
           }
           elScore.textContent = String(score);

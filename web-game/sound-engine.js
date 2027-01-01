@@ -748,7 +748,7 @@ export function createSoundEngine({
         case "pod": {
           noise(0.04, { freq: 1600, vol: 0.17 });
           voice(185, 0.08, { endFreq: 74, vol: 0.16, attack: 0.002 });
-          voice(300 + opts.load * 80, 0.12, { delay: 0.03, vol: 0.13 });
+          voice(300 + (opts.load || 1) * 80, 0.12, { delay: 0.03, vol: 0.13 });
           break;
         }
 

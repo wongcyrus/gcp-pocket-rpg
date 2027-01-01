@@ -197,3 +197,43 @@ test("rapid arcade wins rise in pitch without scheduling a full result fanfare",
   assert.ok(first.pitch < second.pitch && second.pitch < longRun.pitch);
   assert.ok(longRun.end < 0.3 && longRun.end < finish.end);
 });
+
+test("campus, roof, Arcade and battle themes switch without stacking or cutting off effects", async (t) => {
+  const env = installFakeAudioEnv();
+  let context = "overworld";
+  const engine = createSoundEngine({ getBgmContext: () => context });
+  t.after(() => engine.stopAll());
+  await engine.ensureReady();
+  engine.playSfx("lift");
+  await Promise.resolve();
+  const bell = env.starts();
+  const themes = new Set();
+  let previous = [];
+  for (context of ["overworld", "sky", "arcade", "battle", "sky"]) {
+    const before = env.starts().length;
+    engine.startBgm();
+    const notes = env.starts().slice(before);
+    assert.ok(notes.length);
+    assert.ok(previous.every(({ source }) => source.stopTime === 0));
+    assert.ok(bell.every(({ source }) => source.stopTime > 0));
+    themes.add(notes.map(({ source }) => `${source.type}:${source.frequency.value}`).join(","));
+    engine.startBgm();
+    assert.equal(env.starts().length, before + notes.length, "same context must not restart the track");
+    previous = notes;
+  }
+  assert.equal(themes.size, 4);
+});
+
+test("firewall toggles signal opposite directions and fuller GKE nodes sound higher", async () => {
+  const env = installFakeAudioEnv();
+  const engine = createSoundEngine({ getMode: () => "sfx" });
+  await engine.ensureReady();
+  const play = async (type, options) => {
+    engine.playSfx(type, options);
+    await Promise.resolve();
+    assert.equal(engine.isBgmRunning(), false);
+    return env.starts().at(-1).source.frequency.value;
+  };
+  assert.ok(await play("shield", { blocking: true }) > await play("shield", { blocking: false }));
+  assert.ok(await play("pod", { load: 1 }) < await play("pod", { load: 5 }));
+});

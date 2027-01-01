@@ -428,7 +428,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       // ignore storage quota errors
     }
     updateRunToggleUi();
-    playSfx("click");
+    playSfx("pace", { running: isPlayerRunning() });
     if (announce) {
       showDialogue(
         "RUNNING SHOES",
@@ -459,7 +459,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function triggerEspressoTurbo(reason = "Pacific Coffee Espresso Overdrive!") {
     state.espressoUntil = Date.now() + 15000;
     updateTurboPillUi();
-    playSfx("spin");
+    playSfx("espresso");
     spawnGcpConfetti(state.player.x + TILE_SIZE / 2, state.player.y + TILE_SIZE / 2, 16, ["#f59e0b", "#fde047", "#ffffff", "#fb923c"]);
     showDialogue("☕ ESPRESSO OVERDRIVE!", `${reason} 15s Turbo Speed boost active (16px/frame — zero latency!).`, "./assets/gcp-icons/cdn.svg");
   }
@@ -533,11 +533,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const now = Date.now();
     if (now - (state.funFxCooldowns[kind] || 0) < 5000) return false;
     state.funFxCooldowns[kind] = now;
-    playSfx("spin");
     const firstTime = awardFunEggOnce(kind, 10);
     const xpTag = firstTime ? " (+10 Bonus XP!)" : "";
 
     if (kind === "basketball" && rm) {
+      playSfx("basket");
       const startX = (rm.col + rm.wCols / 2) * TILE_SIZE;
       const startY = (rm.row + rm.hRows / 2 + 0.5) * TILE_SIZE;
       const endX = (rm.col + rm.wCols - 1.5) * TILE_SIZE;
@@ -547,6 +547,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return true;
     }
     if (kind === "tennis" && rm) {
+      playSfx("tennis");
       const cx = (rm.col + rm.wCols / 2) * TILE_SIZE;
       const topY = (rm.row + 4) * TILE_SIZE;
       const botY = (rm.row + rm.hRows - 4) * TILE_SIZE;
@@ -555,6 +556,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return true;
     }
     if (kind === "bbq" && rm) {
+      playSfx("sizzle");
       const grillPts = [];
       for (let rr = rm.row; rr < rm.row + rm.hRows; rr++) {
         for (let cc = rm.col; cc < rm.col + rm.wCols; cc++) {
@@ -567,6 +569,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return true;
     }
     if (kind === "lw332" && rm) {
+      playSfx("packet", { hits: 4 });
       const cx = (rm.col + rm.wCols / 2) * TILE_SIZE;
       const cy = (rm.row + rm.hRows / 2) * TILE_SIZE;
       state.sceneFunAnims.push({ type: "lw332", sceneId: sc.id, cx, cy, maxR: Math.max(rm.wCols, rm.hRows) * TILE_SIZE * 0.58, age: 0, maxAge: 60 });
@@ -740,7 +743,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     }
     updateHud();
-    playSfx("unlock");
+    playSfx(item.kind === "cloud_balls" ? "token" : item.kind === "coffee" ? "espresso" : "unlock");
     const concept = getPickupGcpConcept(item, state.currentScene);
     const conceptIcon = concept && concept.svc ? `./assets/gcp-icons/${concept.svc}.svg` : "./assets/gcp-icons/gcp-cloud.svg";
     const rewardSummary =
@@ -1366,8 +1369,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   let stepSfxCounter = 0;
 
   function getDesiredBgmMode() {
-    const battleModal = document.getElementById("modal-battle");
-    return battleModal && !battleModal.classList.contains("hidden") ? "battle" : "overworld";
+    if (!document.getElementById("modal-battle").classList.contains("hidden")) return "battle";
+    if (!document.getElementById("modal-arcade").classList.contains("hidden")) return "arcade";
+    const floor = state.currentScene;
+    return ["forest", "ridge", "sanctuary"].includes(floor) || floor.startsWith("f10_") ? "sky" : "overworld";
   }
 
   const soundEngine = createSoundEngine({
@@ -1379,8 +1384,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return soundEngine.ensureReady();
   }
 
-  function startBgm(mode = "overworld") {
-    soundEngine.startBgm(mode);
+  function syncBgm() {
+    if (state.soundMode === "all" && soundEngine.isUnlocked()) soundEngine.startBgm();
   }
 
   function stopBgm() {
@@ -1677,6 +1682,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     buildMinimapTerrainCache();
     updateHud();
     updateNearbyRadar();
+    syncBgm();
     playSfx("gate");
     showZoneEntryBanner(sc.id);
     showDialogue("GATE TRANSIT", `Arrived at ${sc.name}!`);
@@ -2034,6 +2040,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       lastFocusedByModal[id] = document.activeElement;
     }
     modal.classList.remove("hidden");
+    if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     const firstFocusable = modal.querySelector(
       "button:not([disabled]):not(.hidden), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])"
     );
@@ -2057,13 +2064,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (battleModal && !battleModal.classList.contains("hidden")) {
         battleModal.classList.add("hidden");
         stopSessionStatusPolling();
-        if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
+        syncBgm();
       }
     }
-    if (id === "modal-battle") {
-      stopSessionStatusPolling();
-      if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("overworld");
-    }
+    if (id === "modal-battle") stopSessionStatusPolling();
+    if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     if (id === "modal-tour3d") {
       const frame = document.getElementById("tour3d-iframe");
       if (frame) frame.src = "about:blank";
@@ -2290,6 +2295,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function openLiftModal(shaft = null) {
     activeLiftShaft = shaft || null;
     renderCampusLiftModal(activeLiftShaft);
+    playSfx("lift");
     openModal("modal-lift");
   }
 
@@ -3200,7 +3206,7 @@ terraform init && terraform apply -auto-approve`;
         }
         applySelectedBuddyUi();
         updateBuddyHud();
-        playSfx("talk");
+        playSfx("buddy", { vfx: b.vfx });
         const wasForEncounter = Boolean(state.buddyPickerForEncounter);
         state.buddyPickerForEncounter = false;
         closeModal("modal-buddy");
@@ -3460,7 +3466,6 @@ terraform init && terraform apply -auto-approve`;
     clearClickMove();
     state.dustPuffs.length = 0;
     playSfx("encounter");
-    if (state.soundMode === "all" && soundEngine.isUnlocked()) startBgm("battle");
     const reusingActive =
       resumeSession ||
       (isActiveMissionPending() &&
@@ -4396,6 +4401,7 @@ terraform init && terraform apply -auto-approve`;
         }),
       });
       state.activeSession = res.session;
+      if (res.session.status === "setting_up") playSfx("setup");
       handleSessionUpdate(res.session);
       startSessionStatusPolling(res.session.session_id);
       await loadMissionBrief(state.activeMon.task_id);
@@ -4564,6 +4570,7 @@ terraform init && terraform apply -auto-approve`;
       playAttackVfx(buddy);
       setBattleStatus("info", `⚡ ${buddy.name} used ${buddy.moveName}! Verifying your GCP resources... (Session ${sess.session_id})`);
     } else if (st === "cleaning_up" || st === "cleaned_up") {
+      if (!fromResume && prevStatus !== "cleaning_up" && prevStatus !== "cleaned_up") playSfx("cleanup");
       btnThrow.disabled = true;
       stopBattleVfx();
       setBattleStatus("info", `🧹 Lab resources cleaned up — finalizing your mission result...`);
@@ -4729,6 +4736,7 @@ terraform init && terraform apply -auto-approve`;
         setCooldownSeconds(res.cooldown_seconds);
       }
       if (res && res.status === "cleaning_up") {
+        playSfx("cleanup");
         state.activeSession = { ...sess, status: "cleaning_up" };
         updateGcpPipelineUi(state.activeSession);
         updateQuestCard();
@@ -6203,7 +6211,11 @@ terraform init && terraform apply -auto-approve`;
         state.player.moving = false;
         closeNpcChatIfTooFar();
         stepSfxCounter++;
-        if (stepSfxCounter % 2 === 0) playSfx("step", { running });
+        if (stepSfxCounter % 2 === 0) {
+          const tile = scGridChar(state.player.row, state.player.col);
+          const surface = tile === "t" ? "grass" : tile === "K" ? "bridge" : "stone";
+          playSfx("step", { running, surface });
+        }
         updateNearbyRadar();
 
         const gate = getNearGate();
@@ -6212,7 +6224,6 @@ terraform init && terraform apply -auto-approve`;
             if (dismissedLiftGate !== gate) {
               clearMovementKeys();
               clearClickMove();
-              playSfx("click");
               openLiftModal(gate.shaft || null);
             }
           } else {
@@ -9134,7 +9145,7 @@ terraform init && terraform apply -auto-approve`;
           soundEngine.isWindowFocused() &&
           !soundEngine.isBgmRunning()
         ) {
-          startBgm(getDesiredBgmMode());
+          syncBgm();
         }
       });
     };
@@ -9147,9 +9158,7 @@ terraform init && terraform apply -auto-approve`;
         soundEngine.suspendForFocusLoss();
       } else {
         soundEngine.resumeOnFocus();
-        if (state.soundMode === "all" && soundEngine.isUnlocked()) {
-          startBgm(getDesiredBgmMode());
-        }
+        syncBgm();
       }
     };
     const focusGameCanvas = () => {
@@ -9277,6 +9286,7 @@ terraform init && terraform apply -auto-approve`;
         handleInteract();
       } else if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {
         renderDexGrid();
+        playSfx("dex");
         openModal("modal-dex");
       }
     }, { capture: true });
@@ -9409,6 +9419,7 @@ terraform init && terraform apply -auto-approve`;
 
     document.getElementById("btn-open-dex").addEventListener("click", () => {
       refreshDexAndMarks();
+      playSfx("dex");
       openModal("modal-dex");
     });
 
@@ -9510,7 +9521,7 @@ terraform init && terraform apply -auto-approve`;
         if (state.soundMode === "all") {
           ensureAudioReady().then(() => {
             playSfx("spin");
-            startBgm(getDesiredBgmMode());
+            syncBgm();
           });
         } else if (state.soundMode === "sfx") {
           stopBgm();
@@ -9564,6 +9575,7 @@ terraform init && terraform apply -auto-approve`;
     // Battle Modal Controls
     document.querySelectorAll(".brief-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
+        if (state.activeTab !== tab.dataset.tab) playSfx("flip");
         state.activeTab = tab.dataset.tab;
         renderBriefTab();
       });
@@ -9902,6 +9914,7 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("btn-story-next").addEventListener("click", () => {
       if (state.storySlide < STORY_SLIDES.length - 1) {
         state.storySlide += 1;
+        playSfx("flip");
         renderStorySlide();
       } else {
         localStorage.setItem("gcp_rpg_story_seen", "true");
