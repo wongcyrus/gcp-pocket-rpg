@@ -4116,7 +4116,7 @@ html, body {
   transform: translateY(-1px);
 }
 
-/* ===== HKDI & HKIIT Cloud Arcade (5 Playable Mini-Games) ===== */
+/* ===== HKDI & HKIIT Cloud Arcade (17 Playable Mini-Games) ===== */
 .btn-hud-arcade {
   background: linear-gradient(135deg, #0284c7, #6366f1);
   color: #f8fafc;
@@ -4129,7 +4129,7 @@ html, body {
 }
 
 .arcade-modal-card {
-  width: min(860px, 95vw);
+  width: min(920px, 95vw);
   max-height: 92vh;
   display: flex;
   flex-direction: column;

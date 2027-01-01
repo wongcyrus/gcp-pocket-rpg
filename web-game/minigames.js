@@ -1,5 +1,8 @@
-// HKIIT Cloud Guardians — 11 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
-// Standalone ES module: Hub Modal with Category Filters + 11 interactive games + localStorage high scores
+// HKIIT Cloud Guardians — 17 Playable GCP & HKDI/IVE (Lee Wai Lee) Campus Mini-Games
+// Standalone ES module: Hub Modal with Category Filters + 17 interactive games + localStorage high scores
+
+import { INFRA_MINIGAMES_CATALOG, INFRA_MINIGAME_RUNNERS } from "./minigames-gcp-infra.js";
+import { AIOPS_MINIGAMES_CATALOG, AIOPS_MINIGAME_RUNNERS } from "./minigames-gcp-aiops.js";
 
 const STORAGE_KEY = "gcp_rpg_minigames_v1";
 
@@ -132,6 +135,8 @@ export const MINIGAMES_CATALOG = Object.freeze([
     description: "Inspect 5 real terraform plan diffs to catch 0.0.0.0/0 SSH, public buckets & accidental Cloud SQL destroys!",
     thresholds: { S: 950, A: 700, B: 420 },
   },
+  ...INFRA_MINIGAMES_CATALOG,
+  ...AIOPS_MINIGAMES_CATALOG,
   {
     id: "rooftop_hoops",
     category: "campus",
@@ -725,6 +730,21 @@ export function createMiniGamesManager({
     else if (gameMeta.id === "tf_plan_audit") startTfPlanAudit(els.playView, gameMeta);
     else if (gameMeta.id === "swim_sprint") startSwimSprint(els.playView, gameMeta);
     else if (gameMeta.id === "canteen_rush") startCanteenRush(els.playView, gameMeta);
+    else if (typeof INFRA_MINIGAME_RUNNERS[gameMeta.id] === "function") {
+      activeCleanup = INFRA_MINIGAME_RUNNERS[gameMeta.id](els.playView, gameMeta, {
+        recordFinish,
+        playSfx,
+        escapeHtml,
+        prefersReducedMotion,
+      });
+    } else if (typeof AIOPS_MINIGAME_RUNNERS[gameMeta.id] === "function") {
+      activeCleanup = AIOPS_MINIGAME_RUNNERS[gameMeta.id](els.playView, gameMeta, {
+        recordFinish,
+        playSfx,
+        escapeHtml,
+        prefersReducedMotion,
+      });
+    }
   }
 
   function closeArcade() {

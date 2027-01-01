@@ -12,7 +12,7 @@
 
 [![HKIIT Cloud Guardians Full Showcase (HKDI & IVE Lee Wai Lee Campus + Gemma 4 + ADK)](https://img.youtube.com/vi/lgXpJ5IzlJo/maxresdefault.jpg)](https://youtu.be/lgXpJ5IzlJo)
 
-- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 11 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
+- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 17 Cloud Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
 - **Live Battle & Cloud Workflows Grading (`00:44`–`03:00`):** [Watch Chapter 1 (`youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real Pub/Sub & Secret Manager encounters, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), live GCP Console fix, Trial 2 pass + Deploy Token certification animation, full `Log & Flow` execution timeline, and auto-cleanup.
 
 A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36-floor, 256-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**, where every wild encounter is a real, live Google Cloud engineering challenge graded by **Cloud Workflows**, **Cloud Run**, **Terraform**, and **pytest**, paired with an **off-thread on-device Gemma 4 E2B Classic Web Worker AI** (`0% XP` penalty, `$0` API cost).
@@ -30,7 +30,7 @@ A playable retro 2.5D top-down Google Cloud lab RPG set across a real-scale **36
   - **Physical Collision & Furnished Interiors**: **2,475 solid collision tiles** (`198` wall-hugging campus props + `1,551` indoor room furniture pieces in `web-game/room-furniture.js`), 100% BFS-reachable across all 36 floors.
 - **Living Google Cloud Architecture World (`web-game/gcp-world-data.js`)**:
   - **Floor GCP Domains & Zonal Mapping**: Every floor maps to a live Google Cloud domain, with HKDI **Towers A/B/C/D modeled as GCP Zones `a/b/c/d`** and animated sky-bridge data conduits connecting HKDI & IVE (Lee Wai Lee).
-  - **Interactive Study Objects**: **101 collectible GCP Concept Flashcards** tracked in CloudDex's **`📘 GCP Concepts`** tab, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **51 holographic SVG service landmarks**, **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`), **64 custom transparent 16-bit campus pixel-art sprites** (`web-game/assets/campus-sprites/`), and **8 seamless architectural tiles**.
+  - **Interactive Study Objects & 17 Cloud Arcade Mini-Games (`34` Walk-Up Stations)**: **101 collectible GCP Concept Flashcards** tracked in CloudDex's **`📘 GCP Concepts`** tab, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **17 playable Cloud Arcade mini-games across 34 campus stations** (**14 GCP Drills** — VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, and Cloud Trace, Logging & SLO Commander — plus **3 Campus Breaks**), **51 holographic SVG service landmarks**, **36 crisp Google Cloud Product SVG icons** (`web-game/assets/gcp-icons/*.svg`), **64 custom transparent 16-bit campus pixel-art sprites** (`web-game/assets/campus-sprites/`), and **8 seamless architectural tiles**.
 - **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**:
   - 386 original Cloud Guardian sprites organized into **6 Power Tiers** (`Tier 0` GCP 101 starters → `Tier 5` Legendaries), dynamically distributed into matching GCP floor habitats & campus rooms with a **Room-Aware `NEARBY RADAR`** and CloudDex habitat badges.
   - **Zero hardcoded task IDs in the game engine**: Static task-to-CloudMon pins (`pokemon_id` backward-compatible JSON schema key, `power_tier`, `starter_rank`, `realm`) live inside each task pack's `tests/<game>/game_manifest.json` (synced via [scripts/sync_game_manifest.py](./scripts/sync_game_manifest.py)) with automatic fallback to `metadata.json` and deterministic BST hashing—see [docs/TASK_PACK_MANIFEST.md](./docs/TASK_PACK_MANIFEST.md).
@@ -216,7 +216,7 @@ python scripts/export_grades.py \
 ```
 
 ### 4. Run Tests & Verification
-GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **22 `node --test` unit tests** covering campus topology, solid prop/furniture BFS, 3D vertical lift alignment, Easter egg apolitical guards, and worker-backed Gemma 4 AI):
+GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main` (currently **83 `pytest` tests at `89.50%` coverage** + **26 `node --test` unit tests** covering campus topology, solid prop/furniture BFS, 3D vertical lift alignment, 17 Cloud Arcade mini-games across 34 stations, Easter egg apolitical guards, and worker-backed Gemma 4 AI):
 
 ```bash
 # Backend suite with coverage gate (includes mocked FirestoreStore, workflow YAML contract & shared pack_zip tests)
@@ -230,7 +230,7 @@ python scripts/sync_game_manifest.py --pack-dir "../gcp-game-rule-sample/tests/g
 terraform -chdir=terraform fmt -check -recursive
 terraform -chdir=terraform validate
 
-# Frontend JS syntax checks & 22 pure Node unit tests (zero npm dependencies)
+# Frontend JS syntax checks & 26 pure Node unit tests (zero npm dependencies)
 node --check web-game/utils.js
 node --check web-game/app.js
 node --check web-game/admin.js
@@ -240,6 +240,9 @@ node --check web-game/local-ai-worker.js
 node --check web-game/scenes.js
 node --check web-game/room-furniture.js
 node --check web-game/gcp-world-data.js
+node --check web-game/minigames.js
+node --check web-game/minigames-gcp-infra.js
+node --check web-game/minigames-gcp-aiops.js
 node --test tests/utils.test.mjs tests/sound-engine.test.mjs tests/scenes.test.mjs tests/local-ai.test.mjs
 
 # Live Playwright E2E (against deployed Firebase Hosting URL)

@@ -12,18 +12,18 @@ tags: googlecloud, gcp, gamedev, gde
 > 🎬 **[Watch the Full 6-Minute Showcase on YouTube → `https://youtu.be/lgXpJ5IzlJo`](https://youtu.be/lgXpJ5IzlJo)** *(English · 粵語 Cantonese · 國語 Mandarin audio tracks & subtitles — switch via the YouTube ⚙️ gear menu → **Audio track**!)*
 
 > **Series Overview**:
-> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 1 (this post)**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 17 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
 > - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
-> - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
+> - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
 
 ## TL;DR
 
 - **36-Floor, 256-Room Real-Scale Campus:** Explore a 2.5D pixel-art recreation of **HKDI & IVE (Lee Wai Lee) / HKIIT** (`6` unified `112×78` floors + `30` independent `76×54` towers/wings, `59` 4-way directional lifts, `5` animated GCP sky bridges, and real **3D Marzipano virtual lab tours** inside `LW332` Cloud Innovation Centre, `B004` Multimedia Entertainment Studio, and `C822` Interactive Media Studio).
 - **Living Google Cloud Architecture World:** Every floor maps to a GCP Architecture Domain (`Towers A/B/C/D = GCP Zones a/b/c/d`), packed with **101 collectible GCP Concept Flashcards**, **24 interactive GCP Scenario Micro-Quiz Kiosks**, **36 holographic SVG landmarks**, **Dynamic Floor-Habitat & Room-Spread CloudMon Spawning**, and **96 campus NPCs**.
 - **Real GCP labs, real consequences (`187+` live-verified tasks):** Connect a throwaway sandbox project in 3 zero-key Cloud Shell steps, sprint across campus with **Running Shoes (`Shift` / `R`)**, battle with any starter or caught CloudMon, and pass live `pytest` verification within 4 trials.
-- **11 Playable Cloud Arcade Mini-Games (`22` Walk-Up Stations):** Practice fast cloud reflexes with **8 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
+- **17 Playable Cloud Arcade Mini-Games (`34` Walk-Up Stations):** Practice fast cloud reflexes with **14 GCP Drills** (VPC Firewall, GKE Stacker, IAM Inspector, BigQuery Optimizer, LB Router, KMS Vault, Pub/Sub Wiring, Terraform Plan Audit, Cloud Run Autoscaler, Cloud Storage Tier & FinOps Sorter, Cloud SQL HA & Read Replica Commander, Cloud Workflows & Eventarc Orchestrator, Vertex AI & Gemini Architecture Tuner, and Cloud Trace, Logging & SLO Commander) and **3 Campus Breaks** (Rooftop Hoops, Swim Sprint, Canteen Rush) directly from arcade cabinets across 7 floors or the HUD Arcade Hub.
 - **Zero-penalty, off-thread AI:** On-device **Gemma 4 E2B** runs in a dedicated WebGPU Web Worker (`0% XP` penalty, `$0` cloud LLM cost, 47–60 FPS UI) powering both the **AI Tutor** and always-different `TOP_P` greetings across all 96 NPCs.
 - **Classroom-ready economics:** Roughly `~$15 / month` (`~$0.15 / student`) for 100 active students, with opt-in **Exam Mode** for graded sessions.
 
@@ -109,9 +109,31 @@ What makes the campus feel alive as you explore:
 | :--- | :--- |
 | ![CloudDex GCP Concepts & Lore Eggs](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_10_clouddex_flashcards.png) | ![GCP Scenario Micro-Quiz Kiosk](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_11_micro_quiz_kiosk.png) |
 
-| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`11` Mini-Games Across `22` Stations) | Active GCP Drill: `IAM Least-Privilege Inspector` (`IAM Security`) |
+| HKDI & IVE (Lee Wai Lee) Cloud Arcade (`17` Mini-Games Across `34` Stations) | Active GCP Drill: `IAM Least-Privilege Inspector` (`IAM Security`) |
 | :--- | :--- |
 | ![Cloud Arcade Hub](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_12_cloud_arcade_hub.png) | ![IAM Least-Privilege Inspector Mini-Game](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_13_arcade_vpc_firewall.png) |
+
+### 17 Cloud Arcade Mini-Games (`14` GCP Drills + `3` Campus Breaks)
+
+Walk up to arcade cabinets across campus—or open the **🕹️ Arcade Hub** from the HUD—to sharpen real-world Google Cloud troubleshooting instincts in 60–90 seconds:
+
+- **8 Core Infrastructure, Data & Security Drills:**
+    - **🛡️ VPC Firewall Defender** (priority evaluation order, ingress/egress CIDR rules, default-deny posture)
+    - **☸️ GKE Pod Bin-Packing Stacker** (CPU/Memory requests vs. limits, node pool sizing, DaemonSet overhead)
+    - **🔑 IAM Least-Privilege Inspector** (replacing primitive `roles/owner` & `roles/editor` with predefined roles & conditions)
+    - **📊 BigQuery Partition & Cluster Optimizer** (partitioning by date/timestamp, clustering keys, avoiding full-table scans)
+    - **🌐 Global Load Balancer Traffic Router** (Cloud Armor WAF rules, Cloud CDN caching, URL Map path routing)
+    - **🔐 Cloud KMS & Secret Manager Vault** (CMEK rotation schedules, envelope encryption, IAM secret accessor bindings)
+    - **📡 Pub/Sub Dead-Letter & Ordering Wiring** (ACK deadlines, dead-letter topics, ordering keys, push/pull subscriptions)
+    - **🧱 Terraform Plan & Policy Audit** (`terraform plan` diff inspection, `force_destroy`, `disable_on_destroy = false`)
+- **6 New Serverless, Storage, Database, Orchestration, GenAI & SRE Drills:**
+    - **🚀 Cloud Run Autoscaler & Cold-Start Tuner** (`--min-instances`, `--concurrency=1 vs 80`, `--cpu-boost`, `--no-cpu-throttling`)
+    - **🗄️ Cloud Storage Tier & FinOps Sorter** (`Standard`, `Nearline 30d`, `Coldline 90d`, `Archive 365d` & early-deletion rules)
+    - **🛡️ Cloud SQL HA & Read Replica Commander** (Regional HA synchronous standby failover, Read Replicas, Auth Proxy + IAM DB Auth, PITR)
+    - **🔄 Cloud Workflows & Eventarc Orchestrator** (`$0` idle wait, retry backoff, Saga `try/except` compensation, Eventarc & Cloud Tasks)
+    - **🧠 Vertex AI & Gemini Architecture Tuner** (`gemini-embedding-001` RAG, Context Caching, `response_schema`, ADK `include_contents="none"`, Model Armor)
+    - **📈 Cloud Trace, Logging & SLO Commander** (Cloud Trace waterfalls, Log Router exclusion filters, Global Uptime Checks, SLO error-budget burn-rate alerts)
+- **3 Campus Breaks:** **🏀 Rooftop Hoops (`1/F C112` & `9/F`)**, **🏊 Pool Swim Sprint (`1/F D114`)**, and **🍱 Canteen Rush**!
 
 ***
 

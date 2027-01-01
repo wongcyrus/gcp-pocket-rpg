@@ -12,17 +12,17 @@ tags: googlecloud, gcp, terraform, gde
 {% youtube lgXpJ5IzlJo %}
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 17 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
 > - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
-> - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
+> - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
 
 ## TL;DR
 
 - **Durable grading at `$0` idle wait:** **Cloud Workflows** (`grader-state-machine`) suspends executions during student Console debugging with zero running Cloud Run containers, self-heals `404` callbacks, and wraps cleanup in `try / except`.
 - **Off-thread Gemma 4 E2B WebGPU (`web-game/local-ai-worker.js`):** A **Classic Web Worker** runs LiteRT-LM WebGPU + OPFS caching completely off the UI thread (`4.19s` warm boot, `47–60 FPS`, `p95 19ms` frame time on Intel Gen-12LP) while fixing three subtle Chromium/WASM pitfalls.
-- **Data-driven 36-floor engine & automated verification:** `scenes.js`, `room-furniture.js` (`2,475` solid collision tiles), `gcp-world-data.js`, `minigames.js` (**11 playable Cloud Arcade mini-games** across 22 walk-up stations), a 13-floor Official Source-vs-Game Overlay Diff pipeline, **83 `pytest` tests** + **26 Node tests**, and **`187+` live-verified GCP tasks** in the private curriculum pack.
+- **Data-driven 36-floor engine & automated verification:** `scenes.js`, `room-furniture.js` (`2,475` solid collision tiles), `gcp-world-data.js`, `minigames.js` (**17 playable Cloud Arcade mini-games** across 34 walk-up stations), a 13-floor Official Source-vs-Game Overlay Diff pipeline, **83 `pytest` tests** + **26 Node tests**, and **`187+` live-verified GCP tasks** in the private curriculum pack.
 - **Safe for public GitHub repos & classroom FinOps:** Isolated random-suffixed Terraform projects, referrer/API-restricted Firebase keys, deny-all `firestore.rules`, fail-closed `K_SERVICE` auth guards, `~$0.06 / mo` idle, **`~$15.15 / mo` active** for 100 students (`2,000` labs/mo), and **`$0.00` AI Tutor spend**.
 
 ![TL;DR Infographic showing 5-step grading pipeline, 6 security controls, 100-student cost table, and reliability checks](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part2_security_finops.jpg)
@@ -196,7 +196,7 @@ For graded university courses, completion alone isn't always enough—instructor
 ## 8. Automated Verification & CI
 
 - **83 `pytest` tests (`89.50%` coverage across `src/`)** — covering `src/common/pack_zip.py` (`100%`), `src/platform_api/store.py` (`94%`), `src/platform_api/grades.py` (`93%`), `src/grader_worker/app.py` (`92%`), `src/platform_api/routes/admin.py` (`91%`), and `src/platform_api/app.py` (`86%`). Test suites: `test_platform_api.py`, `test_admin_api.py`, `test_export_grades.py`, `test_firestore_store.py`, `test_grader_worker.py`, `test_grader_workflow_yaml.py`, `test_pack_zip.py`, `test_deploy_firebase_hosting.py`, `test_reset_trainer.py`, and `test_sync_game_manifest.py`.
-- **26 Zero-Dependency Automated Node Tests (`node --test tests/*.test.mjs`)** across `tests/utils.test.mjs`, `tests/sound-engine.test.mjs`, `tests/local-ai.test.mjs`, and `tests/scenes.test.mjs` (including area-scaled room furnishing and all 11 Cloud Arcade mini-game stations):
+- **26 Zero-Dependency Automated Node Tests (`node --test tests/*.test.mjs`)** across `tests/utils.test.mjs`, `tests/sound-engine.test.mjs`, `tests/local-ai.test.mjs`, and `tests/scenes.test.mjs` (including area-scaled room furnishing and all 17 Cloud Arcade mini-games across 34 stations):
     - **Full-campus BFS reachability** across all `36` floors, `256` walled rooms, `96` NPCs, `101` flashcards, `24` kiosks, and `8` lore eggs **with all `2,475` solid furniture & prop tiles blocking**.
     - **3D vertical elevator shaft alignment** (within `<= ±3`–`±4` tiles across unified floors), **zero floating lifts**, **zero street lifts**, and **position-aware two-building lift isolation** (zero HKDI ↔ IVE teleports).
     - **Worker-backed Gemma 4 lifecycle** (`init`, `progress`, off-thread `generate`, `TOP_P` greeting diversity, timeout cancellation, `dispose`).

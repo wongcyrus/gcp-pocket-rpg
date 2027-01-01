@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { SCENES, SCENE_ORDER, SCENE_COLS, SCENE_ROWS, UNIFIED_COLS, UNIFIED_ROWS, CROSS_BUILDING_LINKS, CANONICAL_SHAFTS, getActiveBuildingContext, canLiftReachScene, canShaftReachScene, getShaftLandingPos } from "../web-game/scenes.js";
 import { computeSceneRoomFurniture, getSceneSolidTileKeys, NON_SOLID_FURNITURE } from "../web-game/room-furniture.js";
-import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, CAMPUS_LORE_EGGS, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta, getLoreEggsForScene, getFloorLoreHint } from "../web-game/gcp-world-data.js";
+import { FLOOR_GCP_DOMAINS, ALL_GCP_CONCEPT_CATALOG, GCP_KIOSK_QUIZZES, CAMPUS_LORE_EGGS, ARCADE_STATIONS, getArcadeStationsForScene, getAllArcadeStations, getPickupGcpConcept, getQuizForProp, getLandmarkGcpCard, getNpcGcpMeta, getLoreEggsForScene, getFloorLoreHint } from "../web-game/gcp-world-data.js";
+import { MINIGAMES_CATALOG } from "../web-game/minigames.js";
 
 const BLOCKED = new Set(["#", "=", "T", "W", "f", "s", "N", "P"]);
 
@@ -1556,7 +1557,8 @@ test("area-scaled indoor room furnishing density across all 36 scenes: zero bare
   assert.ok(lrcTotalSolid >= 35, `7/F combined L-shaped LRC Library must have >= 35 solid bookshelves/study tables/lounges, got ${lrcTotalSolid}`);
 });
 
-test("playable campus mini-game arcade stations (sc.minigameStations[]) across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 11 games covered", () => {
+test("playable campus mini-game arcade stations (sc.minigameStations[]) & MINIGAMES_CATALOG across all 36 scenes: valid schema, zero door/prop/NPC/furniture blocks, BFS-reachable, and all 17 games (14 GCP + 3 Campus) covered", () => {
+  const webRoot = path.resolve(process.cwd(), "web-game");
   const VALID_MINIGAME_IDS = new Set([
     "vpc_firewall",
     "gke_stacker",
@@ -1567,9 +1569,40 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) across a
     "kms_vault",
     "pubsub_wiring",
     "tf_plan_audit",
+    "cloudrun_scaler",
+    "gcs_lifecycle",
+    "cloudsql_ha",
+    "workflows_orchestrator",
+    "vertex_rag_tuner",
+    "observability_sre",
     "swim_sprint",
     "canteen_rush",
   ]);
+  assert.equal(MINIGAMES_CATALOG.length, 17, `expected 17 mini-games in MINIGAMES_CATALOG, got ${MINIGAMES_CATALOG.length}`);
+  const gcpGames = MINIGAMES_CATALOG.filter((g) => g.category === "gcp");
+  const campusGames = MINIGAMES_CATALOG.filter((g) => g.category === "campus");
+  assert.equal(gcpGames.length, 14, `expected 14 GCP drills in MINIGAMES_CATALOG, got ${gcpGames.length}`);
+  assert.equal(campusGames.length, 3, `expected 3 Campus breaks in MINIGAMES_CATALOG, got ${campusGames.length}`);
+
+  for (const game of MINIGAMES_CATALOG) {
+    assert.ok(VALID_MINIGAME_IDS.has(game.id), `unexpected minigame id '${game.id}' in MINIGAMES_CATALOG`);
+    assert.ok(game.title && game.zhTitle && game.icon && game.badge && game.description, `minigame '${game.id}' missing title/zhTitle/icon/badge/description`);
+    assert.ok(game.gcpIcon && typeof game.gcpIcon === "string", `minigame '${game.id}' missing gcpIcon`);
+    const iconDiskPath = path.join(webRoot, game.gcpIcon.replace(/^\.\//, ""));
+    assert.ok(fs.existsSync(iconDiskPath), `minigame '${game.id}' gcpIcon '${game.gcpIcon}' missing on disk at ${iconDiskPath}`);
+    assert.ok(SCENES[game.defaultScene], `minigame '${game.id}' references unknown defaultScene '${game.defaultScene}'`);
+    assert.ok(
+      game.thresholds &&
+        typeof game.thresholds.S === "number" &&
+        typeof game.thresholds.A === "number" &&
+        typeof game.thresholds.B === "number" &&
+        game.thresholds.S > game.thresholds.A &&
+        game.thresholds.A > game.thresholds.B &&
+        game.thresholds.B > 0,
+      `minigame '${game.id}' has invalid thresholds: ${JSON.stringify(game.thresholds)}`
+    );
+  }
+
   const seenStationIds = new Set();
   const representedGames = new Set();
   let totalStations = 0;
@@ -1647,7 +1680,9 @@ test("playable campus mini-game arcade stations (sc.minigameStations[]) across a
     }
   }
 
-  assert.equal(totalStations, 22, `expected 22 campus mini-game arcade stations across 7 floors, got ${totalStations}`);
+  assert.equal(totalStations, 34, `expected 34 campus mini-game arcade stations across 7 floors, got ${totalStations}`);
+  assert.equal(getAllArcadeStations().length, 34, "getAllArcadeStations() must return all 34 stations");
+  assert.equal(Object.keys(ARCADE_STATIONS).length, 7, "ARCADE_STATIONS must cover 7 campus floors");
   for (const mgId of VALID_MINIGAME_IDS) {
     assert.ok(representedGames.has(mgId), `minigameId '${mgId}' must be represented by at least one campus station`);
   }

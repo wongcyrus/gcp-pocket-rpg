@@ -1072,3 +1072,71 @@ export function getFloorLoreHint(sceneId) {
   }
   return FLOOR_LORE_HINTS.cloudstarter;
 }
+
+// ===========================================================================
+// 7. Walk-Up Cloud Arcade Stations (`ARCADE_STATIONS`) — 17 Mini-Games (34 Stations)
+// ===========================================================================
+export const ARCADE_STATIONS = Object.freeze({
+  cloudstarter: Object.freeze([
+    Object.freeze({ id: "mg_gf_vpc", minigameId: "vpc_firewall", col: 53, row: 20, label: "⚡ VPC Firewall Rush", roomCode: "B001", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_gf_lb", minigameId: "lb_router", col: 36, row: 4, label: "🌐 Cloud Load Balancer Router", roomCode: "A004", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_gf_canteen", minigameId: "canteen_rush", col: 99, row: 47, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "LW007", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_gf_sre", minigameId: "observability_sre", col: 52, row: 21, label: "📈 Cloud Trace & SLO Commander", roomCode: "B001", sprite: "arcade_cabinet" }),
+  ]),
+  harbor: Object.freeze([
+    Object.freeze({ id: "mg_lw3_vpc", minigameId: "vpc_firewall", col: 44, row: 23, label: "⚡ LW332 VPC Firewall Rush", roomCode: "LW332", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_lw3_lb", minigameId: "lb_router", col: 47, row: 23, label: "🌐 Cloud Load Balancer Router", roomCode: "LW332", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_lw3_tf", minigameId: "tf_plan_audit", col: 50, row: 23, label: "🏗️ Terraform Plan Spot-the-Bug", roomCode: "LW332", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_lw3_run", minigameId: "cloudrun_scaler", col: 44, row: 25, label: "🚀 Cloud Run Autoscaler Tuner", roomCode: "LW332", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_lw3_wf", minigameId: "workflows_orchestrator", col: 47, row: 25, label: "🔄 Cloud Workflows Orchestrator", roomCode: "LW332", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_lw3_rag", minigameId: "vertex_rag_tuner", col: 50, row: 25, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW332", sprite: "arcade_cabinet" }),
+  ]),
+  route1: Object.freeze([
+    Object.freeze({ id: "mg_1f_gke", minigameId: "gke_stacker", col: 46, row: 43, label: "🐳 GKE Pod Stacker", roomCode: "1/F Podium", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_1f_hoops", minigameId: "rooftop_hoops", col: 52, row: 23, label: "🏀 Gym Free-Throw Shootout", roomCode: "B115–116", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_1f_pubsub", minigameId: "pubsub_wiring", col: 60, row: 44, label: "📨 Pub/Sub DLQ Pipeline", roomCode: "1/F East", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_1f_swim", minigameId: "swim_sprint", col: 11, row: 62, label: "🏊 D114 Pool Lap Sprint", roomCode: "D114", sprite: "arcade_cabinet" }),
+  ]),
+  floor_2f: Object.freeze([
+    Object.freeze({ id: "mg_2f_pubsub", minigameId: "pubsub_wiring", col: 49, row: 30, label: "📨 Pub/Sub DLQ Pipeline", roomCode: "2/F Deck", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_2f_gcs", minigameId: "gcs_lifecycle", col: 51, row: 30, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "2/F Deck", sprite: "arcade_cabinet" }),
+  ]),
+  forest: Object.freeze([
+    Object.freeze({ id: "mg_7f_iam", minigameId: "iam_inspector", col: 39, row: 51, label: "🔒 IAM Least-Privilege Inspector", roomCode: "D724", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_7f_bq", minigameId: "bq_optimizer", col: 15, row: 65, label: "📊 BigQuery SQL Optimizer", roomCode: "D723", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_7f_kms", minigameId: "kms_vault", col: 6, row: 8, label: "🔑 Secret & KMS Vault Guardian", roomCode: "D724w", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_7f_run", minigameId: "cloudrun_scaler", col: 18, row: 65, label: "🚀 Cloud Run Autoscaler Tuner", roomCode: "D723", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_7f_sql", minigameId: "cloudsql_ha", col: 41, row: 52, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "D724", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_7f_sre", minigameId: "observability_sre", col: 6, row: 10, label: "📈 Cloud Trace & SLO Commander", roomCode: "D724w", sprite: "arcade_cabinet" }),
+  ]),
+  ridge: Object.freeze([
+    Object.freeze({ id: "mg_8f_gke", minigameId: "gke_stacker", col: 107, row: 50, label: "🐳 HKIIT GKE Pod Stacker", roomCode: "LW896", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_bq", minigameId: "bq_optimizer", col: 104, row: 34, label: "📊 BigQuery SQL Optimizer", roomCode: "LW895", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_kms", minigameId: "kms_vault", col: 107, row: 35, label: "🔑 Secret & KMS Vault Guardian", roomCode: "LW895", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_tf", minigameId: "tf_plan_audit", col: 94, row: 49, label: "🏗️ Terraform Plan Spot-the-Bug", roomCode: "LW897", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_canteen", minigameId: "canteen_rush", col: 62, row: 40, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "8/F Lounge", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_gcs", minigameId: "gcs_lifecycle", col: 102, row: 34, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "LW895", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_sql", minigameId: "cloudsql_ha", col: 105, row: 50, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "LW896", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_8f_rag", minigameId: "vertex_rag_tuner", col: 92, row: 49, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW897", sprite: "arcade_cabinet" }),
+  ]),
+  sanctuary: Object.freeze([
+    Object.freeze({ id: "mg_9f_hoops", minigameId: "rooftop_hoops", col: 86, row: 34, label: "🏀 9/F Rooftop Hoops", roomCode: "LW998", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_9f_iam", minigameId: "iam_inspector", col: 58, row: 10, label: "🔒 IAM Policy Challenge", roomCode: "B940", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_9f_swim", minigameId: "swim_sprint", col: 96, row: 34, label: "🏊 D114 Pool Lap Sprint", roomCode: "LW998", sprite: "arcade_cabinet" }),
+    Object.freeze({ id: "mg_9f_wf", minigameId: "workflows_orchestrator", col: 60, row: 10, label: "🔄 Cloud Workflows Orchestrator", roomCode: "B940", sprite: "arcade_cabinet" }),
+  ]),
+});
+
+export function getArcadeStationsForScene(sceneId) {
+  return ARCADE_STATIONS[sceneId] || [];
+}
+
+export function getAllArcadeStations() {
+  const list = [];
+  for (const [sceneId, stations] of Object.entries(ARCADE_STATIONS)) {
+    for (const st of stations) {
+      list.push({ ...st, sceneId });
+    }
+  }
+  return list;
+}

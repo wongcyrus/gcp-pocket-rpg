@@ -2958,29 +2958,39 @@ const CAMPUS_SKYBRIDGE_META = Object.freeze({
 
 // ===========================================================================
 // Playable Campus Mini-Game Walk-Up Arcade Stations (`sc.minigameStations[]`)
-//   11 playable GCP & campus mini-games across 7 iconic floors (22 stations total):
-//     - vpc_firewall  : G/F B001 Cloud Arcade Hub & LW3 (harbor) LW332 Cloud Innovation Centre
-//     - gke_stacker   : 1/F Serverless Podium & 8/F LW896 HKIIT HQ
-//     - iam_inspector : 7/F D724 LRC Library Main Hall & 9/F B940 Language Centre
-//     - bq_optimizer  : 7/F D723 LRC Reading Wing & 8/F LW895 HKIIT Data Lab
-//     - rooftop_hoops : 1/F B115-116 Fitness Gym & 9/F LW998 Rooftop Court
-//     - lb_router     : G/F A004 Auditorium & LW3 (harbor) LW332 Cloud Innovation Centre
-//     - kms_vault     : 7/F D724w LRC West Reading Gallery & 8/F LW895 HKIIT Security Lab
-//     - pubsub_wiring : 1/F East Podium & 2/F Twin Core Central Deck
-//     - tf_plan_audit : LW3 (harbor) LW332 Cloud Innovation Centre & 8/F LW897 HKIIT HQ
-//     - swim_sprint   : 1/F D114 Swimming Pool & 9/F LW998 Rooftop Sports Deck
-//     - canteen_rush  : G/F LW007 Food+ Canteen & 8/F HKDI East Student Lounge
+//   17 playable GCP & campus mini-games across 7 iconic floors (34 stations total):
+//     - vpc_firewall           : G/F B001 Cloud Arcade Hub & LW3 (harbor) LW332 Cloud Innovation Centre
+//     - gke_stacker            : 1/F Serverless Podium & 8/F LW896 HKIIT HQ
+//     - iam_inspector          : 7/F D724 LRC Library Main Hall & 9/F B940 Language Centre
+//     - bq_optimizer           : 7/F D723 LRC Reading Wing & 8/F LW895 HKIIT Data Lab
+//     - rooftop_hoops          : 1/F B115-116 Fitness Gym & 9/F LW998 Rooftop Court
+//     - lb_router              : G/F A004 Auditorium & LW3 (harbor) LW332 Cloud Innovation Centre
+//     - kms_vault              : 7/F D724w LRC West Reading Gallery & 8/F LW895 HKIIT Security Lab
+//     - pubsub_wiring          : 1/F East Podium & 2/F Twin Core Central Deck
+//     - tf_plan_audit          : LW3 (harbor) LW332 Cloud Innovation Centre & 8/F LW897 HKIIT HQ
+//     - swim_sprint            : 1/F D114 Swimming Pool & 9/F LW998 Rooftop Sports Deck
+//     - canteen_rush           : G/F LW007 Food+ Canteen & 8/F HKDI East Student Lounge
+//     - cloudrun_scaler        : LW3 (harbor) LW332 Cloud Innovation Centre & 7/F D723 LRC Reading Wing
+//     - gcs_lifecycle          : 2/F Twin Core Central Deck & 8/F LW895 HKIIT Data Lab
+//     - cloudsql_ha            : 7/F D724 LRC Library Main Hall & 8/F LW896 HKIIT HQ
+//     - workflows_orchestrator : LW3 (harbor) LW332 Cloud Innovation Centre & 9/F B940 Language Centre
+//     - vertex_rag_tuner       : LW3 (harbor) LW332 Cloud Innovation Centre & 8/F LW897 HKIIT HQ
+//     - observability_sre      : G/F B001 Cloud Arcade Hub & 7/F D724w LRC West Reading Gallery
 // ===========================================================================
 const CAMPUS_MINIGAME_STATIONS = Object.freeze({
   cloudstarter: [
     { id: "mg_gf_vpc", minigameId: "vpc_firewall", col: 53, row: 20, label: "⚡ VPC Firewall Rush", roomCode: "B001", sprite: "arcade_cabinet" },
     { id: "mg_gf_lb", minigameId: "lb_router", col: 36, row: 4, label: "🌐 Cloud Load Balancer Router", roomCode: "A004", sprite: "arcade_cabinet" },
     { id: "mg_gf_canteen", minigameId: "canteen_rush", col: 99, row: 47, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "LW007", sprite: "arcade_cabinet" },
+    { id: "mg_gf_sre", minigameId: "observability_sre", col: 52, row: 21, label: "📈 Cloud Trace & SLO Commander", roomCode: "B001", sprite: "arcade_cabinet" },
   ],
   harbor: [
     { id: "mg_lw3_vpc", minigameId: "vpc_firewall", col: 44, row: 23, label: "⚡ LW332 VPC Firewall Rush", roomCode: "LW332", sprite: "arcade_cabinet" },
     { id: "mg_lw3_lb", minigameId: "lb_router", col: 47, row: 23, label: "🌐 Cloud Load Balancer Router", roomCode: "LW332", sprite: "arcade_cabinet" },
     { id: "mg_lw3_tf", minigameId: "tf_plan_audit", col: 50, row: 23, label: "🏗️ Terraform Plan Spot-the-Bug", roomCode: "LW332", sprite: "arcade_cabinet" },
+    { id: "mg_lw3_run", minigameId: "cloudrun_scaler", col: 44, row: 25, label: "🚀 Cloud Run Autoscaler Tuner", roomCode: "LW332", sprite: "arcade_cabinet" },
+    { id: "mg_lw3_wf", minigameId: "workflows_orchestrator", col: 47, row: 25, label: "🔄 Cloud Workflows Orchestrator", roomCode: "LW332", sprite: "arcade_cabinet" },
+    { id: "mg_lw3_rag", minigameId: "vertex_rag_tuner", col: 50, row: 25, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW332", sprite: "arcade_cabinet" },
   ],
   route1: [
     { id: "mg_1f_gke", minigameId: "gke_stacker", col: 46, row: 43, label: "🐳 GKE Pod Stacker", roomCode: "1/F Podium", sprite: "arcade_cabinet" },
@@ -2990,11 +3000,15 @@ const CAMPUS_MINIGAME_STATIONS = Object.freeze({
   ],
   floor_2f: [
     { id: "mg_2f_pubsub", minigameId: "pubsub_wiring", col: 49, row: 30, label: "📨 Pub/Sub DLQ Pipeline", roomCode: "2/F Deck", sprite: "arcade_cabinet" },
+    { id: "mg_2f_gcs", minigameId: "gcs_lifecycle", col: 51, row: 30, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "2/F Deck", sprite: "arcade_cabinet" },
   ],
   forest: [
     { id: "mg_7f_iam", minigameId: "iam_inspector", col: 39, row: 51, label: "🔒 IAM Least-Privilege Inspector", roomCode: "D724", sprite: "arcade_cabinet" },
     { id: "mg_7f_bq", minigameId: "bq_optimizer", col: 15, row: 65, label: "📊 BigQuery SQL Optimizer", roomCode: "D723", sprite: "arcade_cabinet" },
     { id: "mg_7f_kms", minigameId: "kms_vault", col: 6, row: 8, label: "🔑 Secret & KMS Vault Guardian", roomCode: "D724w", sprite: "arcade_cabinet" },
+    { id: "mg_7f_run", minigameId: "cloudrun_scaler", col: 18, row: 65, label: "🚀 Cloud Run Autoscaler Tuner", roomCode: "D723", sprite: "arcade_cabinet" },
+    { id: "mg_7f_sql", minigameId: "cloudsql_ha", col: 41, row: 52, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "D724", sprite: "arcade_cabinet" },
+    { id: "mg_7f_sre", minigameId: "observability_sre", col: 6, row: 10, label: "📈 Cloud Trace & SLO Commander", roomCode: "D724w", sprite: "arcade_cabinet" },
   ],
   ridge: [
     { id: "mg_8f_gke", minigameId: "gke_stacker", col: 107, row: 50, label: "🐳 HKIIT GKE Pod Stacker", roomCode: "LW896", sprite: "arcade_cabinet" },
@@ -3002,11 +3016,15 @@ const CAMPUS_MINIGAME_STATIONS = Object.freeze({
     { id: "mg_8f_kms", minigameId: "kms_vault", col: 107, row: 35, label: "🔑 Secret & KMS Vault Guardian", roomCode: "LW895", sprite: "arcade_cabinet" },
     { id: "mg_8f_tf", minigameId: "tf_plan_audit", col: 94, row: 49, label: "🏗️ Terraform Plan Spot-the-Bug", roomCode: "LW897", sprite: "arcade_cabinet" },
     { id: "mg_8f_canteen", minigameId: "canteen_rush", col: 62, row: 40, label: "🍜 LW007 Food+ Canteen Rush", roomCode: "8/F Lounge", sprite: "arcade_cabinet" },
+    { id: "mg_8f_gcs", minigameId: "gcs_lifecycle", col: 102, row: 34, label: "🗄️ Cloud Storage Tier & FinOps Sorter", roomCode: "LW895", sprite: "arcade_cabinet" },
+    { id: "mg_8f_sql", minigameId: "cloudsql_ha", col: 105, row: 50, label: "🛡️ Cloud SQL HA & Replica Commander", roomCode: "LW896", sprite: "arcade_cabinet" },
+    { id: "mg_8f_rag", minigameId: "vertex_rag_tuner", col: 92, row: 49, label: "🧠 Vertex AI & Gemini RAG Tuner", roomCode: "LW897", sprite: "arcade_cabinet" },
   ],
   sanctuary: [
     { id: "mg_9f_hoops", minigameId: "rooftop_hoops", col: 86, row: 34, label: "🏀 9/F Rooftop Hoops", roomCode: "LW998", sprite: "arcade_cabinet" },
     { id: "mg_9f_iam", minigameId: "iam_inspector", col: 58, row: 10, label: "🔒 IAM Policy Challenge", roomCode: "B940", sprite: "arcade_cabinet" },
     { id: "mg_9f_swim", minigameId: "swim_sprint", col: 96, row: 34, label: "🏊 D114 Pool Lap Sprint", roomCode: "LW998", sprite: "arcade_cabinet" },
+    { id: "mg_9f_wf", minigameId: "workflows_orchestrator", col: 60, row: 10, label: "🔄 Cloud Workflows Orchestrator", roomCode: "B940", sprite: "arcade_cabinet" },
   ],
 });
 
