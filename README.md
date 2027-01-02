@@ -10,6 +10,8 @@
 
 ### Demos & Videos
 
+> 📺 **Full Video Playlist (All 15 Official Videos):** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (`https://www.youtube.com/playlist?list=PLNSMDTV0RoT4`)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
+
 [![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/RKWXOcW8fuY/maxresdefault.jpg)](https://youtu.be/RKWXOcW8fuY)
 
 - **Official Master Promotion Video (`2:36`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
