@@ -7,7 +7,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/m
 tags: googlecloud, gcp, gamedev, gde
 ---
 
-> 🎬 **Watch the Official v2 Promotion Video — *[HKIIT Cloud Guardians v2 | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/RKWXOcW8fuY)***
+> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/RKWXOcW8fuY)***
 
 {% youtube RKWXOcW8fuY %}
 

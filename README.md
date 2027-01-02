@@ -10,9 +10,9 @@
 
 ### Demos & Videos
 
-[![HKIIT Cloud Guardians v2 | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/RKWXOcW8fuY/maxresdefault.jpg)](https://youtu.be/RKWXOcW8fuY)
+[![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/RKWXOcW8fuY/maxresdefault.jpg)](https://youtu.be/RKWXOcW8fuY)
 
-- **Official v2 Master Promotion Video (`2:36`):** [HKIIT Cloud Guardians v2 | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
+- **Official Master Promotion Video (`2:36`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
 - **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 16 Graded GCP Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo) · [Chapter 1: Live Battle & Cloud Workflows Grading (`00:44`–`03:00`)](https://youtu.be/lgXpJ5IzlJo?t=44)
 - **Comic Explainer (Part 6 — Anti-Cheat & Voice Oral Defense):** [4-Layer Anti-Cheat & Vertex AI `gemini-decision-2` | Voice-Only GCP Oral Defense (`$0.000044/Call`) (`https://youtu.be/G6Sr8CUEHwk`)](https://youtu.be/G6Sr8CUEHwk)
 - **Comic Explainer (Part 7 — ADK Oral Question Bank Generator):** [6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + `$3.84` for 35 GCP Services (`https://youtu.be/279wiTcHBrU`)](https://youtu.be/279wiTcHBrU)
