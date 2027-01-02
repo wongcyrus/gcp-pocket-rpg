@@ -72,6 +72,8 @@ Long-running Terraform provisions (`30–120s`) and multi-minute student Console
 ![Durable Cloud Workflows Grader State Machine](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/workflows_state_machine_gcp.jpg)
 <figcaption>Cloud Workflows state machine suspending at $0 idle cost while students debug in the GCP Console.</figcaption>
 
+> **Why this design? (Cloud Workflows vs. Plain HTTP Grading Loops):** Orchestrating `setup → student debug → 4× retry → cleanup` inside plain HTTP requests or Cloud Run background threads is fragile: HTTP requests time out, idle containers get evicted mid-lab, and failed retries strand student resources. **Cloud Workflows** suspends at `$0` idle cost while a student works in the Console, provides durable per-step retries and execution forensics, and guarantees `phase_cleanup` executes even after timeouts or skips.
+
 Key production-hardening choices in `src/grader_worker/app.py` and `src/workflows/grader_workflow.yaml`:
 
 - **OIDC-Verified Callbacks**: Every workflow step calls `grader-worker` (`ingress = INGRESS_TRAFFIC_ALL` with Cloud Run IAM invoker) and `platform-api` using OIDC tokens.
@@ -93,6 +95,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 
 1. **Isolated Random-Suffixed Projects (`terraform/main.tf`)**:
     - `google_project.host` (`<host_project_prefix>-<random_hex>`) is created fresh with `deletion_policy = "DELETE"`, zero hardcoded personal project IDs or billing IDs. An optional `google_project.sandbox` is disabled by default (`create_sandbox_project = false`) since students connect their own isolated sandbox projects.
+    - **Why 2 Separate GCP Projects (Public GitHub Demo vs. Private GCS Production Bank)?** Publishing the platform engine and sample tasks on GitHub lets educators audit, fork, and self-host freely, while running real graded cohorts in a separate GCP project backed by a private GCS task-pack bucket guarantees zero leakage of production `answer.tf` solutions, oral rubrics, or student telemetry into public source control.
 2. **Referrer + API-Restricted Browser Key (`google_apikeys_key`)**:
     - Terraform provisions a restricted key locked to `https://<site-id>.web.app/*` and `https://<site-id>.firebaseapp.com/*` referrers, and restricted exclusively to `identitytoolkit.googleapis.com` and `securetoken.googleapis.com`.
 3. **Disabled Public Self-Signup (`allow_self_signup = false` default)**:
@@ -148,6 +151,8 @@ Because our on-device WebGPU UX engine and 100% server-side voice grading archit
 
 *Official **Voice-Only Trilingual Oral Architecture Defense** (`quiz_completions`) and **101 Speak-Once GCP Concepts** (`concept_completions`) never trust on-device grading — they run **100% server-side** via Vertex AI Decisions API **`gemini-decision-2`** (`0` output tokens, `~$0.000044/call`) with **`gemini-3.1-flash-lite`** Preview failover, SHA-256 voice audio hash anti-sharing (`409 Conflict`), and a `$0.05/day` per-student spend circuit breaker.*
 
+> **Why this design? (On-Device Gemma 4 Strictly for 5 UX Features, Never for Grading):** The browser is an untrusted execution boundary—if local WebGPU models awarded official marks, any student with DevTools could spoof prompts or verdicts. Running **Gemma 4 E2B** locally *strictly* for the 5 ungraded UX features delivers unlimited interactive coaching and NPC dialogue at **`$0` cloud AI spend** with zero quota-drain risk, while keeping all graded marks **100% server-side** preserves exam integrity.
+
 ***
 
 ## 5. Data-Driven 36-Floor Campus Engine, `5,138` Solid Collision Tiles & Blueprint Pipeline
@@ -194,6 +199,8 @@ The table below models **100 students × 20 labs/month** on the former `us-centr
 | **Host Platform Total** | **100 Students · `~$0.15 / student / mo`** | **`$0.06`** | **`$15.15`** | **`$21.31`** |
 
 *\*Combined Cloud Run Always Free tier (`180k` vCPU-s, `360k` GiB-s, `2M` requests) reduces gross `$19.58` compute to `$14.31` net.*
+
+> **Why this design? (Scale-to-Zero Cloud Run `min=0` for Classroom FinOps):** Academic workloads are intensely bursty—100 students hammering the grader during a 2-hour lab or exam, followed by zero traffic overnight and between semesters. Keeping always-on VMs or `min_instance_count >= 1` services wastes budget 90% of the month. Running `platform-api`, `grader-worker`, `campus-room`, and `oral-grader` at **`min = 0`** trades a brief cold start on the first request for near-`$0` idle cost while still bursting cleanly to 35+ concurrent exam instances on demand.
 
 Three practical classroom FinOps takeaways from running this stack (full formulas in [`docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/RUNNING_COST_100_STUDENTS.md)):
 
