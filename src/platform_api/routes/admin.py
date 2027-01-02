@@ -8,9 +8,12 @@ from pydantic import BaseModel, Field
 
 from src.grader_worker.app import validate_safe_id
 from src.platform_api.grades import (
+    build_gemini_spend_rows,
     build_grade_rows,
     build_oral_mark_rows,
     build_trial_rows,
+    format_gemini_spend_csv,
+    format_gemini_spend_xlsx,
     format_gradebook_xlsx,
     format_oral_marks_csv,
     format_oral_marks_xlsx,
@@ -18,6 +21,7 @@ from src.platform_api.grades import (
     format_trials_csv,
     format_trials_xlsx,
 )
+from src.platform_api.oral_bank import get_active_oral_gemini_model
 from src.platform_api.routes.multiplayer import campus_mode
 
 logger = logging.getLogger(__name__)
@@ -93,12 +97,19 @@ def build_admin_router(
         failed_trials = sum(1 for t in check_trials if not t.get("passed"))
         oral_completions = snap.get("quiz_completions") or []
         oral_passed_total = sum(1 for qc in oral_completions if qc.get("passed"))
+        gemini_usage = snap.get("gemini_usage") or []
+        total_gemini_calls = len(gemini_usage)
+        total_gemini_tokens = sum(int(g.get("total_tokens") or 0) for g in gemini_usage)
+        total_gemini_cost_usd = round(
+            sum(float(g.get("estimated_cost_usd") or 0.0) for g in gemini_usage), 8
+        )
         all_uids = (
             set(snap["users_by_uid"].keys())
             | {str(a.get("user_id") or "") for a in snap["accounts"] if a.get("user_id")}
             | {str(m.get("user_id") or "") for m in snap["marks"] if m.get("user_id")}
             | {str(t.get("user_id") or "") for t in (snap.get("trial_logs") or []) if t.get("user_id")}
             | {str(qc.get("user_id") or "") for qc in oral_completions if qc.get("user_id")}
+            | {str(gu.get("user_id") or "") for gu in gemini_usage if gu.get("user_id")}
         )
         return {
             "admin": {"uid": admin["uid"], "email": admin.get("email") or ""},
@@ -108,6 +119,10 @@ def build_admin_router(
                 "active_locks": len(snap["active_locks"]),
                 "total_caught_marks": caught_marks,
                 "total_oral_passed": oral_passed_total,
+                "total_gemini_calls": total_gemini_calls,
+                "total_gemini_tokens": total_gemini_tokens,
+                "total_gemini_cost_usd": total_gemini_cost_usd,
+                "active_gemini_model": get_active_oral_gemini_model(),
                 "total_trials": passed_trials + failed_trials,
                 "passed_trials": passed_trials,
                 "failed_trials": failed_trials,
@@ -143,6 +158,7 @@ def build_admin_router(
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
             quiz_completions=snap.get("quiz_completions") or [],
+            gemini_usage=snap.get("gemini_usage") or [],
             catalog=snap["catalog"],
             game_filter=game.strip(),
             email_filter=email.strip(),
@@ -180,6 +196,7 @@ def build_admin_router(
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
                     quiz_completions=snap.get("quiz_completions") or [],
+                    gemini_usage=snap.get("gemini_usage") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
                     email_filter=email.strip(),
@@ -200,6 +217,7 @@ def build_admin_router(
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
                     quiz_completions=snap.get("quiz_completions") or [],
+                    gemini_usage=snap.get("gemini_usage") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
                     email_filter=email.strip(),
@@ -231,11 +249,18 @@ def build_admin_router(
                 quiz_completions=snap.get("quiz_completions") or [],
                 search_filter=email.strip(),
             )
+            gemini_spend_rows = build_gemini_spend_rows(
+                users_by_uid=snap["users_by_uid"],
+                accounts=snap["accounts"],
+                gemini_usage=snap.get("gemini_usage") or [],
+                search_filter=email.strip(),
+            )
             xlsx_bytes = format_gradebook_xlsx(
                 summary_rows=summary_rows,
                 detailed_rows=detailed_rows,
                 trial_rows=trial_rows,
                 oral_rows=oral_rows,
+                gemini_spend_rows=gemini_spend_rows,
             )
             fname = f"gcp_rpg_gradebook_{'overall' if overall else (game.strip() or 'all')}.xlsx"
             return Response(
@@ -396,6 +421,7 @@ def build_admin_router(
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
             quiz_completions=snap.get("quiz_completions") or [],
+            gemini_usage=snap.get("gemini_usage") or [],
             catalog=snap["catalog"],
             overall=True,
             include_empty=True,
@@ -429,6 +455,9 @@ def build_admin_router(
                     "hints_used": row["hints_used"],
                     "oral_passed_count": row.get("oral_passed_count", 0),
                     "oral_avg_score": row.get("oral_avg_score", ""),
+                    "gemini_calls": row.get("gemini_calls", 0),
+                    "gemini_tokens": row.get("gemini_tokens", 0),
+                    "gemini_cost_usd": row.get("gemini_cost_usd", 0.0),
                     "anomaly_count": row["anomaly_count"],
                     "last_completed_at": row["last_completed_at"],
                 }
@@ -474,6 +503,51 @@ def build_admin_router(
             "count": len(rows),
             "oral_bank_epoch": current_epoch,
             "passed_count": sum(1 for r in rows if r.get("passed")),
+            "rows": rows,
+        }
+
+    @router.get("/api/admin/gemini-spend")
+    def admin_gemini_spend(
+        search: str = "",
+        refresh: bool = False,
+        format: str = "json",
+        _admin: dict[str, Any] = Depends(resolve_admin_user),
+    ) -> Any:
+        snap = get_admin_raw_snapshot(force=refresh)
+        rows = build_gemini_spend_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            gemini_usage=snap.get("gemini_usage") or [],
+            search_filter=search,
+        )
+        fmt_low = format.strip().lower()
+        if fmt_low == "csv":
+            csv_body = format_gemini_spend_csv(rows)
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_gemini_spend.csv"'},
+            )
+        if fmt_low == "xlsx":
+            xlsx_bytes = format_gemini_spend_xlsx(rows)
+            return Response(
+                content=xlsx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_gemini_spend.xlsx"'},
+            )
+        total_calls = sum(int(r.get("gemini_calls") or 0) for r in rows)
+        total_tokens = sum(int(r.get("total_tokens") or 0) for r in rows)
+        total_cost_usd = round(sum(float(r.get("estimated_cost_usd") or 0.0) for r in rows), 8)
+        sources = sorted({str(r.get("pricing_source") or "") for r in rows if r.get("pricing_source")})
+        fetched_dates = [str(r.get("pricing_fetched_at") or "") for r in rows if r.get("pricing_fetched_at")]
+        return {
+            "count": len(rows),
+            "total_calls": total_calls,
+            "total_tokens": total_tokens,
+            "total_cost_usd": total_cost_usd,
+            "active_model": get_active_oral_gemini_model(),
+            "pricing_source": ";".join(sources) if sources else "cloud-billing-api",
+            "pricing_fetched_at": max(fetched_dates) if fetched_dates else "",
             "rows": rows,
         }
 

@@ -26,6 +26,8 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     oralRows: [],
     oralPage: 1,
     oralPageSize: 50,
+    geminiSpendRows: [],
+    geminiSpendMeta: { total_calls: 0, total_tokens: 0, total_cost_usd: 0, active_model: "gemini-3.1-flash-lite" },
     trialsRows: [],
     trialsPage: 1,
     trialsPageSize: 50,
@@ -241,6 +243,12 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("kpi-caught").textContent = String(c.total_caught_marks || 0);
     const oralKpi = document.getElementById("kpi-oral-passed");
     if (oralKpi) oralKpi.textContent = String(c.total_oral_passed || 0);
+    const spendKpi = document.getElementById("kpi-gemini-spend");
+    if (spendKpi) spendKpi.textContent = `$${Number(c.total_gemini_cost_usd || 0).toFixed(4)}`;
+    const spendMeta = document.getElementById("kpi-gemini-meta");
+    if (spendMeta) {
+      spendMeta.textContent = `${Number(c.total_gemini_calls || 0)} calls · ${Number(c.total_gemini_tokens || 0).toLocaleString()} tok`;
+    }
     document.getElementById("kpi-trials").textContent = `${c.passed_trials || 0} / ${c.failed_trials || 0}`;
     document.getElementById("kpi-games").textContent = `${c.enabled_games || 0} / ${c.total_games || 0}`;
 
@@ -477,7 +485,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const rows = getFilteredGradeRows();
     const cols = state.gradesDetailed
       ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "task_completion_rank", "task_total_passers", "mark", "full_marks", "task_time_bonus", "task_final_score", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
-      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "oral_passed_count", "oral_avg_score", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
+      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "oral_passed_count", "oral_avg_score", "gemini_calls", "gemini_tokens", "gemini_cost_usd", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
     const lines = [cols.join(",")];
     for (const r of rows) {
       lines.push(cols.map((c) => csvSafe(r[c])).join(","));
@@ -511,7 +519,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     showToast("success", `Exported ${rows.length} rows to JSON.`);
   }
 
-  // --- Tab 1A: Oral Defense Marks ---
+  // --- Tab 1A: Oral Defense Marks & Gemini Spend ---
   async function loadOralMarks(refresh = false) {
     const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
     const epochVal = (document.getElementById("filter-oral-epoch")?.value || "").trim();
@@ -520,10 +528,61 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
       refresh: String(refresh),
     });
     if (epochVal) qs.set("epoch", epochVal);
-    const data = await apiFetch(`/api/admin/oral-marks?${qs.toString()}`);
+    const [data, spendData] = await Promise.all([
+      apiFetch(`/api/admin/oral-marks?${qs.toString()}`),
+      apiFetch(`/api/admin/gemini-spend?refresh=${refresh ? "true" : "false"}`).catch(() => null),
+    ]);
     state.oralRows = Array.isArray(data.rows) ? data.rows : [];
     state.oralPage = 1;
+    if (spendData) {
+      state.geminiSpendRows = Array.isArray(spendData.rows) ? spendData.rows : [];
+      state.geminiSpendMeta = {
+        total_calls: Number(spendData.total_calls || 0),
+        total_tokens: Number(spendData.total_tokens || 0),
+        total_cost_usd: Number(spendData.total_cost_usd || 0),
+        active_model: String(spendData.active_model || "gemini-3.1-flash-lite"),
+        pricing_source: String(spendData.pricing_source || "cloud-billing-api"),
+        pricing_fetched_at: String(spendData.pricing_fetched_at || ""),
+      };
+    }
+    renderGeminiSpendTable();
     renderOralMarksTable();
+  }
+
+  function renderGeminiSpendTable() {
+    const summaryEl = document.getElementById("gemini-spend-summary");
+    const tbody = document.getElementById("gemini-spend-tbody");
+    const m = state.geminiSpendMeta || {};
+    if (summaryEl) {
+      const srcLabel = m.pricing_source || "cloud-billing-api";
+      summaryEl.textContent = `Model: ${m.active_model || "gemini-3.1-flash-lite"} · Pricing: ${srcLabel} · ${Number(m.total_calls || 0)} calls · ${Number(m.total_tokens || 0).toLocaleString()} tokens · $${Number(m.total_cost_usd || 0).toFixed(4)} USD`;
+    }
+    if (!tbody) return;
+    const q = (document.getElementById("filter-oral-search")?.value || "").trim().toLowerCase();
+    const rows = (state.geminiSpendRows || []).filter((r) => {
+      if (!q) return true;
+      return (
+        String(r.trainer_email || "").toLowerCase().includes(q) ||
+        String(r.user_id || "").toLowerCase().includes(q) ||
+        String(r.gcp_project_id || "").toLowerCase().includes(q) ||
+        String(r.models_used || "").toLowerCase().includes(q)
+      );
+    });
+    tbody.innerHTML = rows.length
+      ? rows
+          .map(
+            (r) => `<tr>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
+              <td class="mono">${escapeHtml(r.gemini_calls)}</td>
+              <td class="mono muted-text">${Number(r.input_tokens || 0).toLocaleString()} in / ${Number(r.output_tokens || 0).toLocaleString()} out</td>
+              <td class="mono"><strong>${Number(r.total_tokens || 0).toLocaleString()}</strong></td>
+              <td class="mono"><span class="pill pill-amber">$${Number(r.estimated_cost_usd || 0).toFixed(6)}</span></td>
+              <td class="mono muted-text">${escapeHtml(r.models_used || "-")}</td>
+              <td class="mono muted-text">${escapeHtml(String(r.last_call_at || "").slice(0, 19).replace("T", " "))}</td>
+            </tr>`
+          )
+          .join("")
+      : '<tr><td colspan="7" class="muted-text">No Vertex AI Gemini calls recorded yet (Stage 1 server-rubric fast-passes cost $0.00).</td></tr>';
   }
 
   function getFilteredOralRows() {
@@ -568,6 +627,10 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
                   : r.grader_mode === "gemma4-local"
                     ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
                     : `<span class="pill pill-muted">${escapeHtml(r.grader_mode || "server-rubric")}</span>`;
+            const costBadge =
+              Number(r.gemini_cost_usd || 0) > 0 || Number(r.gemini_tokens || 0) > 0
+                ? `<div style="margin-top:3px;"><span class="pill pill-amber" title="${escapeHtml(r.gemini_model || "gemini")}">💸 $${Number(r.gemini_cost_usd || 0).toFixed(5)} &middot; ${Number(r.gemini_tokens || 0)} tok</span></div>`
+                : "";
             const roundBadge = `<span class="pill pill-muted">R${escapeHtml(r.oral_bank_epoch || 1)}</span>`;
             const promptHtml = r.question_prompt
               ? `<div class="muted-text" style="font-size:11px;margin-bottom:3px;"><strong>Q:</strong> ${escapeHtml(r.question_prompt)}</div>`
@@ -577,7 +640,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
               <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
               <td><div><strong>${escapeHtml(r.title)}</strong></div><div class="mono muted-text">${escapeHtml(r.slot_id || r.quiz_id)} &rarr; ${escapeHtml(r.quiz_id)} (v${escapeHtml(r.question_version || 1)}) &middot; ${escapeHtml(r.svc)}</div></td>
               <td>${r.passed ? '<span class="pill pill-green">Passed</span>' : '<span class="pill pill-red">Retry</span>'} <strong class="mono">${escapeHtml(r.best_score)}/100</strong></td>
-              <td><div class="mono">${escapeHtml(r.language)}</div>${graderBadge}</td>
+              <td><div class="mono">${escapeHtml(r.language)}</div>${graderBadge}${costBadge}</td>
               <td>${promptHtml}<div>“${escapeHtml(r.transcript)}”</div><div class="muted-text" style="font-size:11.5px;margin-top:3px;">${escapeHtml(r.feedback)}</div></td>
             </tr>`;
           })
@@ -629,6 +692,33 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const csvText = await res.text();
     triggerDownload("gcp_rpg_oral_marks.csv", csvText, "text/csv;charset=utf-8");
     showToast("success", "Downloaded Oral Defense Marks CSV.");
+  }
+
+  async function exportGeminiSpendXlsx() {
+    const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const qs = new URLSearchParams({ search, format: "xlsx" });
+    try {
+      const blob = await apiFetchBlob(`/api/admin/gemini-spend?${qs.toString()}`);
+      triggerDownload("gcp_rpg_gemini_spend.xlsx", blob, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      showToast("success", "Downloaded Per-Student Gemini Spend Excel workbook (.xlsx).");
+    } catch (err) {
+      showToast("error", err.message);
+    }
+  }
+
+  async function exportGeminiSpendCsv() {
+    const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const qs = new URLSearchParams({ search, format: "csv" });
+    const res = await fetch(`${API_BASE}/api/admin/gemini-spend?${qs.toString()}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      showToast("error", `Gemini Spend CSV export failed (${res.status})`);
+      return;
+    }
+    const csvText = await res.text();
+    triggerDownload("gcp_rpg_gemini_spend.csv", csvText, "text/csv;charset=utf-8");
+    showToast("success", "Downloaded Per-Student Gemini Spend CSV.");
   }
 
   // --- Tab 1B: All Trials (Every Pass & Fail Attempt) ---
@@ -1236,11 +1326,14 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("filter-oral-epoch")?.addEventListener("change", () => loadOralMarks(false));
     document.getElementById("filter-oral-search")?.addEventListener("input", () => {
       state.oralPage = 1;
+      renderGeminiSpendTable();
       renderOralMarksTable();
     });
     document.getElementById("filter-oral-passed")?.addEventListener("change", () => loadOralMarks(false));
     document.getElementById("btn-export-oral-xlsx")?.addEventListener("click", exportOralXlsx);
     document.getElementById("btn-export-oral-csv")?.addEventListener("click", exportOralCsv);
+    document.getElementById("btn-export-gemini-spend-xlsx")?.addEventListener("click", exportGeminiSpendXlsx);
+    document.getElementById("btn-export-gemini-spend-csv")?.addEventListener("click", exportGeminiSpendCsv);
 
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
     if (roomConfigured) {

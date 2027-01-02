@@ -39,6 +39,9 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
     "hints_used",
     "oral_passed_count",
     "oral_avg_score",
+    "gemini_calls",
+    "gemini_tokens",
+    "gemini_cost_usd",
     "avg_solve_sec",
     "anomaly_count",
     "anomaly_flags",
@@ -63,9 +66,29 @@ ORAL_MARK_COLUMNS: tuple[str, ...] = (
     "last_score",
     "language",
     "grader_mode",
+    "gemini_model",
+    "gemini_tokens",
+    "gemini_cost_usd",
     "question_prompt",
     "transcript",
     "feedback",
+)
+
+GEMINI_SPEND_COLUMNS: tuple[str, ...] = (
+    "trainer_email",
+    "user_id",
+    "gcp_project_id",
+    "gemini_calls",
+    "input_tokens",
+    "output_tokens",
+    "thoughts_tokens",
+    "cache_read_tokens",
+    "total_tokens",
+    "estimated_cost_usd",
+    "pricing_source",
+    "pricing_fetched_at",
+    "last_call_at",
+    "models_used",
 )
 
 DETAILED_COLUMNS: tuple[str, ...] = (
@@ -260,6 +283,7 @@ def _aggregate_row(
     max_xp: int,
     trial_logs_list: list[dict[str, Any]] | None = None,
     oral_completions_list: list[dict[str, Any]] | None = None,
+    gemini_usage_list: list[dict[str, Any]] | None = None,
     task_ranks: dict[tuple[str, str, str], tuple[int, int]] | None = None,
     time_bonus_weight: float = 0.25,
 ) -> dict[str, Any]:
@@ -358,6 +382,11 @@ def _aggregate_row(
     oral_scores = [int(o.get("best_score") or o.get("last_score") or 0) for o in oral_list]
     oral_avg_score: Any = round(sum(oral_scores) / len(oral_scores), 1) if oral_scores else ""
 
+    gem_list = list(gemini_usage_list or [])
+    gemini_calls = len(gem_list)
+    gemini_tokens = sum(int(g.get("total_tokens") or 0) for g in gem_list)
+    gemini_cost_usd = round(sum(float(g.get("estimated_cost_usd") or 0.0) for g in gem_list), 8)
+
     return {
         "game_rank": "",
         "trainer_email": email,
@@ -385,6 +414,9 @@ def _aggregate_row(
         "hints_used": hints_count,
         "oral_passed_count": oral_passed_count,
         "oral_avg_score": oral_avg_score,
+        "gemini_calls": gemini_calls,
+        "gemini_tokens": gemini_tokens,
+        "gemini_cost_usd": gemini_cost_usd,
         "avg_solve_sec": avg_solve_sec,
         "anomaly_count": len(anomalies),
         "anomaly_flags": ";".join(anomalies),
@@ -402,6 +434,7 @@ def build_grade_rows(
     project_history: list[dict[str, Any]],
     trial_logs: list[dict[str, Any]] | None = None,
     quiz_completions: list[dict[str, Any]] | None = None,
+    gemini_usage: list[dict[str, Any]] | None = None,
     catalog: dict[str, dict[str, dict[str, Any]]] | None = None,
     game_filter: str = "",
     email_filter: str = "",
@@ -451,6 +484,12 @@ def build_grade_rows(
         if uid:
             oral_by_uid.setdefault(uid, []).append(qc)
 
+    gemini_by_uid: dict[str, list[dict[str, Any]]] = {}
+    for gu in gemini_usage or []:
+        uid = str(gu.get("user_id") or "").strip()
+        if uid:
+            gemini_by_uid.setdefault(uid, []).append(gu)
+
     all_uids: set[str] = set(acct_by_uid.keys()) | set(hist_by_uid.keys())
     if include_empty:
         all_uids |= set(users_by_uid.keys())
@@ -463,6 +502,8 @@ def build_grade_rows(
     for uid, _g in trials_by_uid_game:
         all_uids.add(uid)
     for uid in oral_by_uid:
+        all_uids.add(uid)
+    for uid in gemini_by_uid:
         all_uids.add(uid)
 
     email_sub = email_filter.strip().lower()
@@ -604,6 +645,7 @@ def build_grade_rows(
                 max_xp=max_xp,
                 trial_logs_list=user_trials,
                 oral_completions_list=oral_by_uid.get(uid, []),
+                gemini_usage_list=gemini_by_uid.get(uid, []),
                 task_ranks=task_ranks,
                 time_bonus_weight=safe_weight,
             )
@@ -614,6 +656,7 @@ def build_grade_rows(
                 or row["total_trials"] > 0
                 or row["hints_used"] > 0
                 or row["oral_passed_count"] > 0
+                or row["gemini_calls"] > 0
                 or current_proj
             ):
                 summary_rows.append(row)
@@ -654,6 +697,7 @@ def build_grade_rows(
                         max_xp=max_xp,
                         trial_logs_list=g_trials,
                         oral_completions_list=oral_by_uid.get(uid, []),
+                        gemini_usage_list=gemini_by_uid.get(uid, []),
                         task_ranks=task_ranks,
                         time_bonus_weight=safe_weight,
                     )
@@ -1189,6 +1233,9 @@ def build_oral_mark_rows(
                 "last_score": int(qc.get("last_score") or qc.get("best_score") or 0),
                 "language": lang,
                 "grader_mode": grader_mode,
+                "gemini_model": str(qc.get("gemini_model") or ""),
+                "gemini_tokens": int(qc.get("gemini_tokens") or 0),
+                "gemini_cost_usd": round(float(qc.get("gemini_cost_usd") or 0.0), 8),
                 "question_prompt": q_prompt,
                 "transcript": transcript,
                 "feedback": feedback,
@@ -1196,6 +1243,114 @@ def build_oral_mark_rows(
         )
     rows.sort(key=lambda r: (str(r.get("completed_at") or ""), r.get("trainer_email") or ""), reverse=True)
     return rows
+
+
+def build_gemini_spend_rows(
+    *,
+    users_by_uid: dict[str, dict[str, Any]],
+    accounts: list[dict[str, Any]],
+    gemini_usage: list[dict[str, Any]],
+    search_filter: str = "",
+) -> list[dict[str, Any]]:
+    """Aggregate immutable Vertex AI Gemini token/cost ledger per student, sorted by highest USD spend."""
+    acct_by_uid = {
+        str(a.get("user_id") or a.get("_doc_id") or "").strip(): a
+        for a in accounts
+        if str(a.get("user_id") or a.get("_doc_id") or "").strip()
+    }
+    by_uid: dict[str, dict[str, Any]] = {}
+    for rec in gemini_usage or []:
+        uid = str(rec.get("user_id") or "").strip()
+        if not uid:
+            continue
+        prof = users_by_uid.get(uid) or {}
+        acct = acct_by_uid.get(uid) or {}
+        email = (
+            str(rec.get("email") or prof.get("email") or acct.get("email") or "").strip().lower()
+            or "(unknown)"
+        )
+        proj = str(acct.get("project_id") or "")
+        slot = by_uid.get(uid)
+        if slot is None:
+            slot = {
+                "trainer_email": email,
+                "user_id": uid,
+                "gcp_project_id": proj,
+                "gemini_calls": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "thoughts_tokens": 0,
+                "cache_read_tokens": 0,
+                "total_tokens": 0,
+                "estimated_cost_usd": 0.0,
+                "pricing_source": "",
+                "pricing_fetched_at": "",
+                "last_call_at": "",
+                "_models": set(),
+                "_sources": set(),
+            }
+            by_uid[uid] = slot
+        slot["gemini_calls"] += 1
+        slot["input_tokens"] += int(rec.get("input_tokens") or 0)
+        slot["output_tokens"] += int(rec.get("output_tokens") or 0)
+        slot["thoughts_tokens"] += int(rec.get("thoughts_tokens") or 0)
+        slot["cache_read_tokens"] += int(rec.get("cache_read_tokens") or 0)
+        slot["total_tokens"] += int(rec.get("total_tokens") or 0)
+        if rec.get("estimated_cost_usd") is not None:
+            slot["estimated_cost_usd"] += float(rec.get("estimated_cost_usd") or 0.0)
+        ts = str(rec.get("recorded_at") or "").strip()
+        if ts and ts > slot["last_call_at"]:
+            slot["last_call_at"] = ts
+        p_src = str(rec.get("pricing_source") or "").strip()
+        if p_src:
+            slot["_sources"].add(p_src)
+        p_at = str(rec.get("pricing_fetched_at") or "").strip()
+        if p_at and p_at > slot["pricing_fetched_at"]:
+            slot["pricing_fetched_at"] = p_at
+        model = str(rec.get("model") or "").strip()
+        if model:
+            slot["_models"].add(model)
+
+    s_filter = search_filter.strip().lower()
+    rows: list[dict[str, Any]] = []
+    for slot in by_uid.values():
+        models_str = ";".join(sorted(slot.pop("_models")))
+        sources_str = ";".join(sorted(slot.pop("_sources")))
+        slot["models_used"] = models_str
+        slot["pricing_source"] = sources_str
+        slot["estimated_cost_usd"] = round(float(slot["estimated_cost_usd"]), 8)
+        if s_filter:
+            haystack = " ".join(
+                (slot["trainer_email"], slot["user_id"], slot["gcp_project_id"], models_str)
+            ).lower()
+            if s_filter not in haystack:
+                continue
+        rows.append(slot)
+
+    rows.sort(
+        key=lambda r: (
+            -float(r["estimated_cost_usd"]),
+            -int(r["total_tokens"]),
+            -int(r["gemini_calls"]),
+            str(r["trainer_email"]),
+        )
+    )
+    return rows
+
+
+def format_gemini_spend_csv(rows: list[dict[str, Any]]) -> str:
+    """Serialize per-student Gemini spend rows to spreadsheet-safe UTF-8 CSV."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(GEMINI_SPEND_COLUMNS), extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: csv_safe_cell(row.get(k, "")) for k in GEMINI_SPEND_COLUMNS})
+    return buf.getvalue()
+
+
+def format_gemini_spend_xlsx(rows: list[dict[str, Any]]) -> bytes:
+    """Create a single-sheet Excel workbook of per-student Gemini spend."""
+    return build_xlsx_workbook([("Gemini Spend", GEMINI_SPEND_COLUMNS, rows)])
 
 
 def format_oral_marks_csv(rows: list[dict[str, Any]]) -> str:
@@ -1214,14 +1369,17 @@ def format_gradebook_xlsx(
     detailed_rows: list[dict[str, Any]],
     trial_rows: list[dict[str, Any]],
     oral_rows: list[dict[str, Any]] | None = None,
+    gemini_spend_rows: list[dict[str, Any]] | None = None,
 ) -> bytes:
-    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, and All Trials."""
+    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, Oral Defense Marks, Gemini Spend, and All Trials."""
     sheets: list[tuple[str, Sequence[str], list[dict[str, Any]]]] = [
         ("Final Grades", SUMMARY_COLUMNS, summary_rows),
         ("Per-Task Marks", DETAILED_COLUMNS, detailed_rows),
     ]
     if oral_rows:
         sheets.append(("Oral Defense Marks", ORAL_MARK_COLUMNS, list(oral_rows)))
+    if gemini_spend_rows:
+        sheets.append(("Gemini Spend", GEMINI_SPEND_COLUMNS, list(gemini_spend_rows)))
     sheets.append(("All Trials & Forensics", TRIAL_COLUMNS, trial_rows))
     return build_xlsx_workbook(sheets)
 

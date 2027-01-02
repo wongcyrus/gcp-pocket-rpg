@@ -8,7 +8,7 @@ Architecture:
    - Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic trilingual NFKC keyword + contradiction rubric
      (`_grade_deterministic_rubric`). If `score == 100` and no unnegated contradiction, returns
      immediately with `grader_mode == "server-rubric"` (skipping Gemini completely).
-   - Stage 2 (~$0.00018, Scale-to-Zero Cloud Function `gemini-2.5-flash`): Only when Stage 1
+   - Stage 2 (~$0.00038, Scale-to-Zero Cloud Function `gemini-3.1-flash-lite` on Vertex AI `global`): Only when Stage 1
      scores `< 100` (e.g., paraphrased Cantonese/English explanation), invokes Vertex AI / GenAI
      Gemini verified via `validate_ai_concept_assessment` with verbatim NFKC substring evidence;
      if Gemini is unavailable or fails validation, falls back to Stage 1 (`server-rubric`).
@@ -1422,20 +1422,395 @@ def validate_ai_concept_assessment(
     }
 
 
+DEFAULT_ORAL_GEMINI_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_ORAL_GEMINI_LOCATION = "global"
+VERTEX_AI_BILLING_SKUS_URL = "https://cloudbilling.googleapis.com/v1/services/C7E2-9256-1C43/skus"
+GEMINI_PRICE_CACHE_TTL_SEC = 86400  # 24 hours
+
+_EXCLUDED_SKU_KEYWORDS: tuple[str, ...] = (
+    "batch",
+    "flex",
+    "deferred",
+    "off-peak",
+    "priority",
+    "cyber",
+    "codemender",
+    "tuned",
+    "image",
+    "video",
+    "audio",
+    "storage",
+)
+
+# In-memory 24-hour cache: (model_id_lower, location_lower) -> rate dict with expires_at
+_GEMINI_PRICE_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def get_active_oral_gemini_model() -> str:
+    """Return the configured active Vertex AI Gemini model ID (default: gemini-3.1-flash-lite)."""
+    return os.getenv("ORAL_GEMINI_MODEL", DEFAULT_ORAL_GEMINI_MODEL).strip() or DEFAULT_ORAL_GEMINI_MODEL
+
+
+def get_active_oral_gemini_location() -> str:
+    """Return the configured Vertex AI Gemini location (default: global)."""
+    return os.getenv("ORAL_GEMINI_LOCATION", DEFAULT_ORAL_GEMINI_LOCATION).strip() or DEFAULT_ORAL_GEMINI_LOCATION
+
+
+def clear_gemini_price_cache() -> None:
+    """Clear the in-memory 24-hour Cloud Billing Catalog pricing cache (for tests/refresh)."""
+    _GEMINI_PRICE_CACHE.clear()
+
+
+def _parse_sku_usd_per_1m(sku: dict[str, Any]) -> float | None:
+    """Extract USD per 1,000,000 tokens from a Cloud Billing REST API SKU JSON object."""
+    for info in sku.get("pricingInfo") or []:
+        expr = info.get("pricingExpression") or {}
+        for rate in expr.get("tieredRates") or []:
+            unit_price = rate.get("unitPrice") or {}
+            units = float(unit_price.get("units") or 0)
+            nanos = float(unit_price.get("nanos") or 0)
+            price = (units + nanos * 1e-9) * 1_000_000.0
+            if price > 0:
+                return round(price, 6)
+    return None
+
+
+def _sku_matches_location(description_lower: str, location: str) -> bool:
+    loc = (location or DEFAULT_ORAL_GEMINI_LOCATION).strip().lower()
+    if loc == "global":
+        return "global" in description_lower and "regional" not in description_lower
+    return "regional" in description_lower and "global" not in description_lower
+
+
+def parse_live_gemini_skus(
+    skus: list[dict[str, Any]],
+    model_id: str,
+    location: str = DEFAULT_ORAL_GEMINI_LOCATION,
+) -> dict[str, Any] | None:
+    """Parse Cloud Billing Catalog SKUs for exact text input/output/cache-read USD per 1M tokens."""
+    model_needle = " ".join(str(model_id or "").lower().replace("-", " ").replace("_", " ").split())
+    if not model_needle:
+        return None
+    buckets: dict[str, float] = {}
+    for sku in skus:
+        desc = str(sku.get("description") or "")
+        desc_lower = desc.lower()
+        if any(kw in desc_lower for kw in _EXCLUDED_SKU_KEYWORDS):
+            continue
+        if not _sku_matches_location(desc_lower, location):
+            continue
+        if model_needle not in desc_lower:
+            continue
+        usd_per_1m = _parse_sku_usd_per_1m(sku)
+        if usd_per_1m is None:
+            continue
+        if "text input caching" in desc_lower or ("caching" in desc_lower and "input" in desc_lower):
+            buckets.setdefault("cache_read_per_1m", usd_per_1m)
+        elif "text input - predictions" in desc_lower or (
+            "input" in desc_lower and "predictions" in desc_lower and "caching" not in desc_lower
+        ):
+            buckets.setdefault("input_per_1m", usd_per_1m)
+        elif "text output - predictions" in desc_lower or (
+            "output" in desc_lower and "predictions" in desc_lower
+        ):
+            buckets.setdefault("output_per_1m", usd_per_1m)
+
+    if "input_per_1m" not in buckets or "output_per_1m" not in buckets:
+        return None
+    return {
+        "input_per_1m": buckets["input_per_1m"],
+        "output_per_1m": buckets["output_per_1m"],
+        "cache_read_per_1m": buckets.get(
+            "cache_read_per_1m", round(buckets["input_per_1m"] * 0.1, 6)
+        ),
+    }
+
+
+def fetch_live_gemini_rates(
+    model_id: str,
+    location: str = DEFAULT_ORAL_GEMINI_LOCATION,
+    *,
+    http_get: Callable[..., Any] | None = None,
+) -> dict[str, Any] | None:
+    """Query Google Cloud Billing Catalog REST API (`services/C7E2-9256-1C43/skus`) for live Vertex AI rates."""
+    try:
+        import google.auth
+        from google.auth.transport.requests import Request as GoogleAuthRequest
+        import httpx
+
+        creds, _proj = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        creds.refresh(GoogleAuthRequest())
+        token = getattr(creds, "token", "") or ""
+        if not token:
+            return None
+        headers = {"Authorization": f"Bearer {token}"}
+        skus: list[dict[str, Any]] = []
+        next_token: str | None = None
+
+        if http_get is not None:
+            while True:
+                params: dict[str, Any] = {"pageSize": 500}
+                if next_token:
+                    params["pageToken"] = next_token
+                resp = http_get(VERTEX_AI_BILLING_SKUS_URL, headers=headers, params=params)
+                data = resp.json() if hasattr(resp, "json") else resp
+                skus.extend(data.get("skus") or [])
+                next_token = data.get("nextPageToken")
+                if not next_token:
+                    break
+        else:
+            with httpx.Client(timeout=15.0) as client:
+                while True:
+                    params = {"pageSize": 500}
+                    if next_token:
+                        params["pageToken"] = next_token
+                    resp = client.get(VERTEX_AI_BILLING_SKUS_URL, headers=headers, params=params)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    skus.extend(data.get("skus") or [])
+                    next_token = data.get("nextPageToken")
+                    if not next_token:
+                        break
+
+        parsed = parse_live_gemini_skus(skus, model_id, location)
+        if parsed is None:
+            return None
+        now_iso = datetime.now(timezone.utc).isoformat()
+        return {
+            **parsed,
+            "model": model_id,
+            "location": location,
+            "pricing_source": "cloud-billing-api",
+            "pricing_fetched_at": now_iso,
+        }
+    except Exception as exc:
+        logger.debug("Live Cloud Billing Catalog API pricing lookup unavailable: %s", exc)
+        return None
+
+
+def _env_override_gemini_rates(model_id: str, location: str) -> dict[str, Any] | None:
+    raw_in = os.getenv("ORAL_GEMINI_INPUT_RATE_PER_1M", "").strip()
+    raw_out = os.getenv("ORAL_GEMINI_OUTPUT_RATE_PER_1M", "").strip()
+    if not raw_in or not raw_out:
+        return None
+    try:
+        in_rate = float(raw_in)
+        out_rate = float(raw_out)
+        raw_cache = os.getenv("ORAL_GEMINI_CACHE_READ_RATE_PER_1M", "").strip()
+        cache_rate = float(raw_cache) if raw_cache else round(in_rate * 0.1, 6)
+    except ValueError:
+        return None
+    return {
+        "input_per_1m": in_rate,
+        "output_per_1m": out_rate,
+        "cache_read_per_1m": cache_rate,
+        "model": model_id,
+        "location": location,
+        "pricing_source": "env-override",
+        "pricing_fetched_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def resolve_gemini_model_rates(
+    model_id: str,
+    location: str = DEFAULT_ORAL_GEMINI_LOCATION,
+    *,
+    backing_store: Any | None = None,
+    force_refresh: bool = False,
+) -> dict[str, Any] | None:
+    """Resolve Vertex AI Gemini USD/1M rates without hardcoding:
+    1. Optional env overrides (`ORAL_GEMINI_INPUT_RATE_PER_1M`, `ORAL_GEMINI_OUTPUT_RATE_PER_1M`).
+    2. 24-hour in-memory cache (`_GEMINI_PRICE_CACHE`).
+    3. Optional 24-hour Firestore cache (`platform_config/gemini_pricing_cache`).
+    4. Live Google Cloud Billing Catalog REST API (`services/C7E2-9256-1C43/skus`).
+    5. Returns None (`pricing_source='unavailable'`) when offline/unreachable.
+    """
+    clean_model = str(model_id or DEFAULT_ORAL_GEMINI_MODEL).strip()
+    clean_loc = str(location or DEFAULT_ORAL_GEMINI_LOCATION).strip()
+    cache_key = (clean_model.lower(), clean_loc.lower())
+
+    env_rates = _env_override_gemini_rates(clean_model, clean_loc)
+    if env_rates is not None:
+        return env_rates
+
+    now_ts = time.time()
+    if not force_refresh:
+        mem_hit = _GEMINI_PRICE_CACHE.get(cache_key)
+        if mem_hit and float(mem_hit.get("_expires_at") or 0.0) > now_ts:
+            return {k: v for k, v in mem_hit.items() if not k.startswith("_")}
+
+        if backing_store is not None and hasattr(backing_store, "get_gemini_pricing_cache"):
+            try:
+                doc = backing_store.get_gemini_pricing_cache() or {}
+                entry = (doc.get("models") or {}).get(f"{cache_key[0]}@{cache_key[1]}")
+                if isinstance(entry, dict) and float(entry.get("expires_at") or 0.0) > now_ts:
+                    if "input_per_1m" in entry and "output_per_1m" in entry:
+                        cached_res = {
+                            "input_per_1m": float(entry["input_per_1m"]),
+                            "output_per_1m": float(entry["output_per_1m"]),
+                            "cache_read_per_1m": float(
+                                entry.get("cache_read_per_1m", float(entry["input_per_1m"]) * 0.1)
+                            ),
+                            "model": clean_model,
+                            "location": clean_loc,
+                            "pricing_source": str(entry.get("pricing_source") or "cloud-billing-api"),
+                            "pricing_fetched_at": str(entry.get("pricing_fetched_at") or ""),
+                        }
+                        _GEMINI_PRICE_CACHE[cache_key] = {
+                            **cached_res,
+                            "_expires_at": float(entry["expires_at"]),
+                        }
+                        return cached_res
+            except Exception as exc:
+                logger.debug("Firestore gemini_pricing_cache read skipped: %s", exc)
+
+    live = fetch_live_gemini_rates(clean_model, clean_loc)
+    if live is None:
+        return None
+
+    expires_at = now_ts + GEMINI_PRICE_CACHE_TTL_SEC
+    _GEMINI_PRICE_CACHE[cache_key] = {**live, "_expires_at": expires_at}
+    if backing_store is not None and hasattr(backing_store, "save_gemini_pricing_cache"):
+        try:
+            backing_store.save_gemini_pricing_cache(
+                f"{cache_key[0]}@{cache_key[1]}",
+                {
+                    "input_per_1m": live["input_per_1m"],
+                    "output_per_1m": live["output_per_1m"],
+                    "cache_read_per_1m": live["cache_read_per_1m"],
+                    "pricing_source": live["pricing_source"],
+                    "pricing_fetched_at": live["pricing_fetched_at"],
+                    "expires_at": expires_at,
+                },
+            )
+        except Exception as exc:
+            logger.debug("Firestore gemini_pricing_cache write skipped: %s", exc)
+    return live
+
+
+def estimate_gemini_cost_usd(
+    model_id: str,
+    input_tokens: int,
+    output_tokens: int,
+    cache_read_tokens: int = 0,
+    *,
+    location: str = DEFAULT_ORAL_GEMINI_LOCATION,
+    rates: dict[str, Any] | None = None,
+    backing_store: Any | None = None,
+) -> float | None:
+    """Compute exact per-call USD cost from live/resolved rates (returns None if pricing is unavailable)."""
+    resolved = rates or resolve_gemini_model_rates(
+        model_id, location, backing_store=backing_store
+    )
+    if not isinstance(resolved, dict):
+        return None
+    if "input_per_1m" not in resolved or "output_per_1m" not in resolved:
+        return None
+
+    in_tok = max(0, int(input_tokens or 0))
+    out_tok = max(0, int(output_tokens or 0))
+    cache_tok = max(0, int(cache_read_tokens or 0))
+    in_rate = float(resolved["input_per_1m"])
+    out_rate = float(resolved["output_per_1m"])
+    cache_rate = float(resolved.get("cache_read_per_1m", in_rate * 0.1))
+    cost = ((in_tok * in_rate) + (out_tok * out_rate) + (cache_tok * cache_rate)) / 1_000_000.0
+    return round(cost, 8)
+
+
+def _safe_token_int(value: Any) -> int:
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, (int, float)):
+        return max(0, int(value))
+    if isinstance(value, str) and value.strip().isdigit():
+        return max(0, int(value.strip()))
+    return 0
+
+
+def _extract_gemini_usage(
+    resp: Any,
+    model_id: str,
+    location: str,
+    *,
+    backing_store: Any | None = None,
+    rates: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Extract real token counts from `resp.usage_metadata` and compute USD cost from live Billing Catalog rates."""
+    meta = getattr(resp, "usage_metadata", None)
+    if meta is None and isinstance(resp, dict):
+        meta = resp.get("usage_metadata")
+    if meta is None:
+        return None
+
+    def _get(field: str) -> int:
+        if isinstance(meta, dict):
+            return _safe_token_int(meta.get(field))
+        return _safe_token_int(getattr(meta, field, 0))
+
+    prompt_tokens = _get("prompt_token_count")
+    candidates_tokens = _get("candidates_token_count")
+    thoughts_tokens = _get("thoughts_token_count")
+    cached_tokens = _get("cached_content_token_count")
+    total_raw = _get("total_token_count")
+
+    if not any((prompt_tokens, candidates_tokens, thoughts_tokens, cached_tokens, total_raw)):
+        return None
+
+    uncached_input = max(0, prompt_tokens - cached_tokens)
+    output_tokens = candidates_tokens + thoughts_tokens
+    total_tokens = total_raw or (prompt_tokens + output_tokens)
+
+    resolved = rates if rates is not None else resolve_gemini_model_rates(
+        model_id, location, backing_store=backing_store
+    )
+    if resolved is not None:
+        cost_usd = estimate_gemini_cost_usd(
+            model_id,
+            uncached_input,
+            output_tokens,
+            cache_read_tokens=cached_tokens,
+            location=location,
+            rates=resolved,
+        )
+        pricing_source = str(resolved.get("pricing_source") or "cloud-billing-api")
+        pricing_fetched_at = str(resolved.get("pricing_fetched_at") or "")
+    else:
+        cost_usd = None
+        pricing_source = "unavailable"
+        pricing_fetched_at = ""
+
+    return {
+        "model": model_id,
+        "location": location,
+        "input_tokens": uncached_input,
+        "output_tokens": output_tokens,
+        "thoughts_tokens": thoughts_tokens,
+        "cache_read_tokens": cached_tokens,
+        "total_tokens": total_tokens,
+        "estimated_cost_usd": cost_usd,
+        "pricing_source": pricing_source,
+        "pricing_fetched_at": pricing_fetched_at,
+    }
+
+
 def call_vertex_gemini_oral_grader(
     quiz: dict[str, Any],
     transcript: str,
     language: str = "en-US",
+    *,
+    backing_store: Any | None = None,
 ) -> dict[str, Any] | None:
-    """Invoke Vertex AI / Google GenAI Gemini (`gemini-2.5-flash`) at temperature=0 when configured."""
-    model_id = os.getenv("ORAL_GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    """Invoke Vertex AI / Google GenAI Gemini (`gemini-3.1-flash-lite`) at temperature=0 when configured."""
+    model_id = get_active_oral_gemini_model()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     project_id = (
         os.getenv("GCP_HOST_PROJECT_ID")
         or os.getenv("GOOGLE_CLOUD_PROJECT")
         or ""
     ).strip()
-    location = os.getenv("ORAL_GEMINI_LOCATION", "us-central1").strip() or "us-central1"
+    location = get_active_oral_gemini_location()
 
     if not api_key and not project_id:
         return None
@@ -1478,11 +1853,15 @@ def call_vertex_gemini_oral_grader(
                 response_mime_type="application/json",
             ),
         )
+        usage = _extract_gemini_usage(resp, model_id, location, backing_store=backing_store)
         raw_text = str(getattr(resp, "text", "") or "").strip()
         if not raw_text:
-            return None
+            return {"_validation_failed": True, "gemini_usage": usage} if usage else None
         parsed = json.loads(raw_text)
-        return validate_ai_concept_assessment(quiz, transcript, parsed)
+        validated = validate_ai_concept_assessment(quiz, transcript, parsed)
+        if validated is None:
+            return {"_validation_failed": True, "gemini_usage": usage} if usage else None
+        return {**validated, "gemini_usage": usage}
     except Exception as exc:
         logger.debug("Vertex/GenAI Gemini oral grader skipped/fell back to rubric: %s", exc)
         return None
@@ -1607,6 +1986,7 @@ def _grade_deterministic_rubric(
             "score": score,
             "passed": passed,
             "grader_mode": "server-rubric",
+            "gemini_usage": None,
             "concepts": concept_results,
             "feedback": feedback,
             "reference_answer": quiz["reference_answer"] if passed else None,
@@ -1621,10 +2001,11 @@ def grade_oral_explanation(
     language: str = "en-US",
     *,
     gemini_grader: Callable[[dict[str, Any], str, str], dict[str, Any] | None] | None = None,
+    backing_store: Any | None = None,
 ) -> dict[str, Any]:
     """2-Stage Server-Side Grader:
     - Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic NFKC rubric; returns immediately if 100/100 with no contradiction.
-    - Stage 2 (~$0.00018): Scale-to-zero Gemini 2.5 Flash only when Stage 1 scores < 100, falling back to Stage 1.
+    - Stage 2: Scale-to-zero Vertex AI `gemini-3.1-flash-lite` (live Cloud Billing Catalog pricing, 24h cache) only when Stage 1 scores < 100, falling back to Stage 1.
     """
     raw = str(transcript or "").strip()
     if not is_meaningful_transcript(raw):
@@ -1638,14 +2019,29 @@ def grade_oral_explanation(
     if stage1_result["score"] == 100 and contradicted_term is None:
         return stage1_result
 
-    # Stage 2 (~$0.00018): Invoke Gemini only when Stage 1 < 100 and no unnegated contradiction
+    # Stage 2: Invoke Gemini only when Stage 1 < 100 and no unnegated contradiction
+    gemini_usage: dict[str, Any] | None = None
     if contradicted_term is None:
-        grader_fn = gemini_grader or call_vertex_gemini_oral_grader
-        gemini_res = grader_fn(quiz, raw, language)
-        if gemini_res is not None:
-            validated_gemini = validate_ai_concept_assessment(quiz, raw, gemini_res)
-            if validated_gemini is not None:
-                return {**validated_gemini, "grader_mode": "gemini-cloud-function"}
+        if gemini_grader is not None:
+            gemini_res = gemini_grader(quiz, raw, language)
+        else:
+            try:
+                gemini_res = call_vertex_gemini_oral_grader(
+                    quiz, raw, language, backing_store=backing_store
+                )
+            except TypeError:
+                gemini_res = call_vertex_gemini_oral_grader(quiz, raw, language)
+        if isinstance(gemini_res, dict):
+            if isinstance(gemini_res.get("gemini_usage"), dict):
+                gemini_usage = dict(gemini_res["gemini_usage"])
+            if not gemini_res.get("_validation_failed"):
+                validated_gemini = validate_ai_concept_assessment(quiz, raw, gemini_res)
+                if validated_gemini is not None:
+                    return {
+                        **validated_gemini,
+                        "grader_mode": "gemini-cloud-function",
+                        "gemini_usage": gemini_usage,
+                    }
 
-    # Fallback to Stage 1 deterministic rubric result
-    return stage1_result
+    # Fallback to Stage 1 deterministic rubric result (preserving any actual Gemini spend incurred)
+    return {**stage1_result, "gemini_usage": gemini_usage}

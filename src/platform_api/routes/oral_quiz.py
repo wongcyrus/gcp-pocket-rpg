@@ -175,6 +175,7 @@ def build_oral_quiz_router(
                 quiz,
                 req.transcript,
                 language=req.language,
+                backing_store=backing_store,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -196,6 +197,24 @@ def build_oral_quiz_router(
         prompts = quiz.get("prompts") if isinstance(quiz.get("prompts"), dict) else {}
         question_prompt_snap = str(prompts.get(req.language) or quiz.get("question") or "").strip()[:1000]
         question_ver = int(quiz.get("version") or 1)
+        gemini_usage = graded.get("gemini_usage") if isinstance(graded.get("gemini_usage"), dict) else None
+
+        if gemini_usage is not None and hasattr(backing_store, "record_gemini_usage"):
+            backing_store.record_gemini_usage(
+                user_id,
+                {
+                    "email": email,
+                    "quiz_id": quiz["id"],
+                    "slot_id": slot_id,
+                    "oral_bank_epoch": epoch,
+                    "language": req.language,
+                    "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                    **gemini_usage,
+                    "recorded_at": now_iso,
+                },
+            )
+            if invalidate_grades_cache is not None:
+                invalidate_grades_cache()
 
         if hasattr(backing_store, "save_quiz_completion") and (graded["passed"] or existing is None):
             rec_payload = {
@@ -216,6 +235,9 @@ def build_oral_quiz_router(
                 "language": req.language,
                 "input_mode": "voice",
                 "grader_mode": str(graded.get("grader_mode") or "server-rubric"),
+                "gemini_model": str(gemini_usage.get("model") or "") if gemini_usage else str((existing or {}).get("gemini_model") or ""),
+                "gemini_tokens": int(gemini_usage.get("total_tokens") or 0) if gemini_usage else int((existing or {}).get("gemini_tokens") or 0),
+                "gemini_cost_usd": float(gemini_usage.get("estimated_cost_usd") or 0.0) if gemini_usage else float((existing or {}).get("gemini_cost_usd") or 0.0),
                 "feedback": str(graded.get("feedback") or ""),
                 "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
                 "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),

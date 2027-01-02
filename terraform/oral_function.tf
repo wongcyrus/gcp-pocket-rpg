@@ -69,8 +69,8 @@ resource "google_cloudfunctions2_function" "oral_grader" {
     environment_variables = {
       GCP_HOST_PROJECT_ID  = local.host_project_id
       STORE_MODE           = "firestore"
-      ORAL_GEMINI_MODEL    = "gemini-2.5-flash"
-      ORAL_GEMINI_LOCATION = "us-central1"
+      ORAL_GEMINI_MODEL    = "gemini-3.1-flash-lite"
+      ORAL_GEMINI_LOCATION = "global"
     }
   }
 

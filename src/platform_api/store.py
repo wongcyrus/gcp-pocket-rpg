@@ -56,6 +56,8 @@ class MemoryStore:
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
     trial_logs: list[dict[str, Any]] = field(default_factory=list)
     quiz_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    gemini_usage: list[dict[str, Any]] = field(default_factory=list)
+    gemini_pricing_cache: dict[str, Any] = field(default_factory=dict)
 
     def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
@@ -488,6 +490,35 @@ class MemoryStore:
         rows = [dict(r) for r in self.trial_logs if r.get("user_id") == user_id]
         rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
         return rows
+
+    def record_gemini_usage(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        """Append an immutable per-call Vertex AI Gemini token & USD cost record."""
+        record = {
+            **data,
+            "usage_id": str(data.get("usage_id") or f"gem-{len(self.gemini_usage) + 1}"),
+            "user_id": user_id,
+            "recorded_at": str(data.get("recorded_at") or _utc_now()),
+        }
+        self.gemini_usage.append(record)
+        return dict(record)
+
+    def list_gemini_usage(self, user_id: str | None = None) -> list[dict[str, Any]]:
+        rows = [
+            dict(r)
+            for r in self.gemini_usage
+            if user_id is None or r.get("user_id") == user_id
+        ]
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+        return rows
+
+    def get_gemini_pricing_cache(self) -> dict[str, Any]:
+        return dict(self.gemini_pricing_cache)
+
+    def save_gemini_pricing_cache(self, cache_key: str, entry: dict[str, Any]) -> dict[str, Any]:
+        models = dict(self.gemini_pricing_cache.get("models") or {})
+        models[cache_key] = dict(entry)
+        self.gemini_pricing_cache = {"models": models, "updated_at": _utc_now()}
+        return dict(self.gemini_pricing_cache)
 
 
 class FirestoreStore:
@@ -1058,6 +1089,39 @@ class FirestoreStore:
         rows = [d.to_dict() or {} for d in docs]
         rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
         return rows
+
+    def record_gemini_usage(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        """Append an immutable per-call Vertex AI Gemini token & USD cost record to Firestore."""
+        import uuid as _uuid
+
+        now_iso = str(data.get("recorded_at") or _utc_now())
+        ts_slug = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        doc_id = str(data.get("usage_id") or f"{ts_slug}_{user_id[:24]}_{_uuid.uuid4().hex[:8]}")
+        record = {
+            **data,
+            "usage_id": doc_id,
+            "user_id": user_id,
+            "recorded_at": now_iso,
+        }
+        self.db.collection("gemini_usage").document(doc_id).set(record)
+        return record
+
+    def list_gemini_usage(self, user_id: str | None = None) -> list[dict[str, Any]]:
+        coll = self.db.collection("gemini_usage")
+        docs = coll.where("user_id", "==", user_id).stream() if user_id is not None else coll.stream()
+        rows = [d.to_dict() or {} for d in docs]
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""), reverse=True)
+        return rows
+
+    def get_gemini_pricing_cache(self) -> dict[str, Any]:
+        snap = self.db.collection("platform_config").document("gemini_pricing_cache").get()
+        return snap.to_dict() if snap.exists else {}
+
+    def save_gemini_pricing_cache(self, cache_key: str, entry: dict[str, Any]) -> dict[str, Any]:
+        ref = self.db.collection("platform_config").document("gemini_pricing_cache")
+        payload = {"models": {cache_key: dict(entry)}, "updated_at": _utc_now()}
+        ref.set(payload, merge=True)
+        return payload
 
 
 def create_store() -> MemoryStore | FirestoreStore:

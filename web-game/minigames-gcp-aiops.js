@@ -464,7 +464,7 @@ const VERTEX_RAG_ROUNDS = [
     scenario: "Students ask the HKIIT AI Tutor about 2026 campus lab rules, but the ungrounded LLM invents non-existent gcloud flags and room codes.",
     code: `# Current ungrounded call:
 response = client.models.generate_content(
-    model="gemini-2.5-flash",
+    model="gemini-3.1-flash-lite",
     contents=student_question,
     # ⚠️ Hallucination Risk: 78% on private campus syllabus docs!
 )`,
@@ -546,7 +546,7 @@ contents = [STATIC_60KB_LAB_HANDBOOK, student_query]
         correct: false,
       },
     ],
-    patchedCode: `cache = client.caches.create(model="gemini-2.5-flash", config=CreateCachedContentConfig(contents=[HANDBOOK], ttl="3600s"))`,
+    patchedCode: `cache = client.caches.create(model="gemini-3.1-flash-lite", config=CreateCachedContentConfig(contents=[HANDBOOK], ttl="3600s"))`,
     explain: "Vertex AI Context Caching caches large shared system prompts, documents, or codebases once so thousands of subsequent queries pay a fraction of input token cost and run with lower latency.",
   },
   {
@@ -555,7 +555,7 @@ contents = [STATIC_60KB_LAB_HANDBOOK, student_query]
     code: `# Google ADK Multi-Agent Pipeline:
 auditor_agent = LlmAgent(
     name="security_auditor",
-    model="gemini-2.5-flash",
+    model="gemini-3.1-flash-lite",
     # ??? Keep context lean & pass only structured state from prior step
 )`,
     beforeMetrics: { hallucination: 64, cost: 84, schema: 58 },

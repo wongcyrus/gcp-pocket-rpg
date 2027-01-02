@@ -1,6 +1,9 @@
 """Unit & API tests for 100% Server-Side 2-Stage Oral Defense Grading, Zero Rubric Leakage, Rate Limiter, and Teacher Mark Report."""
 from __future__ import annotations
 
+import io
+import zipfile
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -8,12 +11,21 @@ from src.oral_function.main import handle_oral_function_request
 from src.platform_api.app import create_app
 from src.platform_api.oral_bank import (
     ADK_ORAL_QUIZ_BANK,
+    DEFAULT_ORAL_GEMINI_LOCATION,
+    DEFAULT_ORAL_GEMINI_MODEL,
     ORAL_QUIZ_BANK,
     ORAL_RATE_LIMIT_PER_MIN,
+    _extract_gemini_usage,
+    clear_gemini_price_cache,
+    estimate_gemini_cost_usd,
+    get_active_oral_gemini_location,
+    get_active_oral_gemini_model,
     get_oral_quiz_by_id,
     get_oral_quiz_for_service,
     grade_oral_explanation,
+    parse_live_gemini_skus,
     public_oral_quiz_view,
+    resolve_gemini_model_rates,
 )
 from src.platform_api.store import MemoryStore
 
@@ -426,5 +438,270 @@ def test_oral_bank_epoch_renewal_archives_prior_round_and_rotates_kiosks(
     r_marks_e2 = client.get("/api/admin/oral-marks?epoch=2", headers={"X-Dev-User": "admin-local"})
     assert r_marks_e2.status_code == 200
     assert all(r["oral_bank_epoch"] == 2 for r in r_marks_e2.json()["rows"])
+
+
+def test_non_25_gemini_model_default_and_usage_metadata_cost_calculation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_gemini_price_cache()
+    monkeypatch.delenv("ORAL_GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_LOCATION", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_INPUT_RATE_PER_1M", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_OUTPUT_RATE_PER_1M", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_CACHE_READ_RATE_PER_1M", raising=False)
+
+    assert "2.5" not in DEFAULT_ORAL_GEMINI_MODEL
+    assert DEFAULT_ORAL_GEMINI_MODEL == "gemini-3.1-flash-lite"
+    assert DEFAULT_ORAL_GEMINI_LOCATION == "global"
+    assert get_active_oral_gemini_model() == "gemini-3.1-flash-lite"
+    assert get_active_oral_gemini_location() == "global"
+
+    # 1. Live Cloud Billing Catalog SKU parser (excludes batch/flex/priority/tuned/image SKUs)
+    fake_skus = [
+        {
+            "description": "Gemini 3.1 Flash Lite Global Text Input - Batch Predictions",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 125}}]}}],
+        },
+        {
+            "description": "Gemini 3.1 Flash Lite Global Text Input - Predictions",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 250}}]}}],
+        },
+        {
+            "description": "Gemini 3.1 Flash Lite Global Text Output - Predictions",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 1500}}]}}],
+        },
+        {
+            "description": "Gemini 3.1 Flash Lite Global Text Input Caching",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 12}}]}}],
+        },
+    ]
+    parsed_rates = parse_live_gemini_skus(fake_skus, "gemini-3.1-flash-lite", "global")
+    assert parsed_rates == {
+        "input_per_1m": 0.25,
+        "output_per_1m": 1.5,
+        "cache_read_per_1m": 0.012,
+    }
+
+    # 2. 24-hour cache (in-memory + store) prevents re-fetching live Billing Catalog API on every call
+    fetch_calls = 0
+
+    def fake_live_fetch(model_id: str, location: str = "global"):
+        nonlocal fetch_calls
+        fetch_calls += 1
+        return {
+            **parsed_rates,
+            "model": model_id,
+            "location": location,
+            "pricing_source": "cloud-billing-api",
+            "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
+        }
+
+    monkeypatch.setattr("src.platform_api.oral_bank.fetch_live_gemini_rates", fake_live_fetch)
+    store = MemoryStore()
+    r1 = resolve_gemini_model_rates("gemini-3.1-flash-lite", "global", backing_store=store)
+    r2 = resolve_gemini_model_rates("gemini-3.1-flash-lite", "global", backing_store=store)
+    assert fetch_calls == 1
+    assert r1 is not None and r2 is not None
+    assert r1["pricing_source"] == "cloud-billing-api"
+
+    # Cold start (empty in-memory cache) hydrates from store cache without calling Billing API
+    clear_gemini_price_cache()
+    r3 = resolve_gemini_model_rates("gemini-3.1-flash-lite", "global", backing_store=store)
+    assert fetch_calls == 1
+    assert r3 is not None and r3["input_per_1m"] == 0.25
+
+    # Exact pricing math: 600 input * $0.25/1M + 150 output * $1.50/1M = 0.000375
+    cost = estimate_gemini_cost_usd("gemini-3.1-flash-lite", 600, 150, cache_read_tokens=0, rates=r1)
+    assert cost == pytest.approx(0.000375, abs=1e-8)
+
+    # With cached tokens: 400 uncached * 0.25 + 200 cached * 0.012 + 100 output * 1.50
+    cost_cached = estimate_gemini_cost_usd(
+        "gemini-3.1-flash-lite", 400, 100, cache_read_tokens=200, rates=r1
+    )
+    assert cost_cached == pytest.approx((400 * 0.25 + 200 * 0.012 + 100 * 1.50) / 1_000_000.0, abs=1e-8)
+
+    class _FakeUsage:
+        prompt_token_count = 600
+        candidates_token_count = 120
+        thoughts_token_count = 30
+        cached_content_token_count = 100
+        total_token_count = 750
+
+    class _FakeResp:
+        usage_metadata = _FakeUsage()
+
+    usage = _extract_gemini_usage(_FakeResp(), "gemini-3.1-flash-lite", "global", rates=r1)
+    assert usage is not None
+    assert usage["model"] == "gemini-3.1-flash-lite"
+    assert usage["location"] == "global"
+    assert usage["input_tokens"] == 500  # 600 prompt - 100 cached
+    assert usage["output_tokens"] == 150  # 120 candidates + 30 thoughts
+    assert usage["thoughts_tokens"] == 30
+    assert usage["cache_read_tokens"] == 100
+    assert usage["total_tokens"] == 750
+    assert usage["pricing_source"] == "cloud-billing-api"
+    assert usage["pricing_fetched_at"] == "2027-01-02T00:00:00+00:00"
+    expected_usd = (500 * 0.25 + 150 * 1.50 + 100 * 0.012) / 1_000_000.0
+    assert usage["estimated_cost_usd"] == pytest.approx(expected_usd, abs=1e-8)
+
+    # 3. Offline/unavailable pricing returns pricing_source='unavailable' & estimated_cost_usd=None (no hardcoded prices!)
+    clear_gemini_price_cache()
+    monkeypatch.setattr("src.platform_api.oral_bank.fetch_live_gemini_rates", lambda *_a, **_kw: None)
+    offline_usage = _extract_gemini_usage(_FakeResp(), "gemini-3.1-flash-lite", "global")
+    assert offline_usage is not None
+    assert offline_usage["pricing_source"] == "unavailable"
+    assert offline_usage["estimated_cost_usd"] is None
+    assert offline_usage["total_tokens"] == 750
+
+    # 4. Env override works cleanly for offline/local testing
+    monkeypatch.setenv("ORAL_GEMINI_INPUT_RATE_PER_1M", "0.25")
+    monkeypatch.setenv("ORAL_GEMINI_OUTPUT_RATE_PER_1M", "1.50")
+    env_usage = _extract_gemini_usage(_FakeResp(), "gemini-3.1-flash-lite", "global")
+    assert env_usage is not None
+    assert env_usage["pricing_source"] == "env-override"
+    assert env_usage["estimated_cost_usd"] is not None and env_usage["estimated_cost_usd"] > 0
+
+
+def test_gemini_usage_persistence_and_admin_spend_endpoints(
+    client_and_store: tuple[TestClient, MemoryStore],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store = client_and_store
+
+    # Patch Stage 2 Vertex Gemini grader to return deterministic usage_metadata cost
+    test_rates = {"input_per_1m": 0.25, "output_per_1m": 1.50, "cache_read_per_1m": 0.012}
+
+    def fake_vertex_grader(quiz, transcript, language="en-US", **_kwargs):
+        return {
+            "quiz_id": quiz["id"],
+            "score": 100,
+            "passed": True,
+            "concepts": [
+                {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor"},
+                {
+                    "id": "edge_lb_enforcement",
+                    "verdict": "met",
+                    "evidence": "stop bad web requests before they ever reach our app servers",
+                },
+            ],
+            "feedback": "Good explanation of Cloud Armor blocking attacks upstream.",
+            "gemini_usage": {
+                "model": "gemini-3.1-flash-lite",
+                "location": "global",
+                "input_tokens": 500,
+                "output_tokens": 150,
+                "thoughts_tokens": 0,
+                "cache_read_tokens": 0,
+                "total_tokens": 650,
+                "estimated_cost_usd": estimate_gemini_cost_usd(
+                    "gemini-3.1-flash-lite", 500, 150, rates=test_rates
+                ),
+                "pricing_source": "cloud-billing-api",
+                "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
+            },
+        }
+
+    monkeypatch.setattr(
+        "src.platform_api.oral_bank.call_vertex_gemini_oral_grader",
+        fake_vertex_grader,
+    )
+
+    # 1. Paraphrased voice answer triggers Stage 2 Gemini grader & persists usage ledger
+    r_sub = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "spend-student@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": "Use Cloud Armor to stop bad web requests before they ever reach our app servers.",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_sub.status_code == 200
+    body = r_sub.json()
+    assert body["grader_mode"] == "gemini-cloud-function"
+    assert body["gemini_usage"]["model"] == "gemini-3.1-flash-lite"
+    assert body["gemini_usage"]["total_tokens"] == 650
+
+    # 2. Record a second higher-spend student directly via store.record_gemini_usage
+    store.record_gemini_usage(
+        "heavy-student@hkiit.edu.hk",
+        {
+            "email": "heavy-student@hkiit.edu.hk",
+            "quiz_id": "quiz-gf-2",
+            "slot_id": "quiz-gf-2",
+            "model": "gemini-3.1-flash-lite",
+            "location": "global",
+            "input_tokens": 2000,
+            "output_tokens": 600,
+            "thoughts_tokens": 0,
+            "cache_read_tokens": 0,
+            "total_tokens": 2600,
+            "estimated_cost_usd": estimate_gemini_cost_usd(
+                "gemini-3.1-flash-lite", 2000, 600, rates=test_rates
+            ),
+            "pricing_source": "cloud-billing-api",
+            "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
+        },
+    )
+
+    # 3. GET /api/admin/overview includes classroom Gemini totals
+    r_ov = client.get("/api/admin/overview?refresh=true", headers={"X-Dev-User": "admin-local"})
+    assert r_ov.status_code == 200
+    counts = r_ov.json()["counts"]
+    assert counts["total_gemini_calls"] == 2
+    assert counts["total_gemini_tokens"] == 3250
+    assert counts["total_gemini_cost_usd"] > 0
+    assert counts["active_gemini_model"] == "gemini-3.1-flash-lite"
+
+    # 4. GET /api/admin/gemini-spend JSON sorted by highest USD spend
+    r_spend = client.get("/api/admin/gemini-spend?refresh=true", headers={"X-Dev-User": "admin-local"})
+    assert r_spend.status_code == 200
+    spend_body = r_spend.json()
+    assert spend_body["total_calls"] == 2
+    assert spend_body["total_tokens"] == 3250
+    assert spend_body["active_model"] == "gemini-3.1-flash-lite"
+    assert len(spend_body["rows"]) == 2
+    assert spend_body["rows"][0]["user_id"] == "heavy-student@hkiit.edu.hk"
+    assert spend_body["rows"][1]["user_id"] == "spend-student@hkiit.edu.hk"
+
+    # 5. GET /api/admin/gemini-spend CSV & XLSX exports
+    r_spend_csv = client.get(
+        "/api/admin/gemini-spend?format=csv", headers={"X-Dev-User": "admin-local"}
+    )
+    assert r_spend_csv.status_code == 200
+    assert "estimated_cost_usd" in r_spend_csv.text
+    assert "spend-student@hkiit.edu.hk" in r_spend_csv.text
+
+    r_spend_xlsx = client.get(
+        "/api/admin/gemini-spend?format=xlsx", headers={"X-Dev-User": "admin-local"}
+    )
+    assert r_spend_xlsx.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r_spend_xlsx.content)) as zf:
+        wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
+        assert "Gemini Spend" in wb_xml
+
+    # 6. Per-student spend aggregated in /api/admin/grades + "Gemini Spend" sheet in gradebook .xlsx
+    r_grades = client.get(
+        "/api/admin/grades?overall=true&refresh=true", headers={"X-Dev-User": "admin-local"}
+    )
+    assert r_grades.status_code == 200
+    s_row = next(r for r in r_grades.json()["rows"] if r["user_id"] == "spend-student@hkiit.edu.hk")
+    assert s_row["gemini_calls"] == 1
+    assert s_row["gemini_tokens"] == 650
+    assert s_row["gemini_cost_usd"] == pytest.approx(
+        estimate_gemini_cost_usd("gemini-3.1-flash-lite", 500, 150, rates=test_rates), abs=1e-8
+    )
+
+    r_gb_xlsx = client.get(
+        "/api/admin/grades?overall=true&format=xlsx&refresh=true",
+        headers={"X-Dev-User": "admin-local"},
+    )
+    assert r_gb_xlsx.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r_gb_xlsx.content)) as zf:
+        wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
+        assert "Gemini Spend" in wb_xml
+        assert "Oral Defense Marks" in wb_xml
+
 
 

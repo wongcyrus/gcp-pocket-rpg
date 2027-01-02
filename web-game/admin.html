@@ -88,6 +88,11 @@
           <strong id="kpi-oral-passed" class="kpi-val">0</strong>
         </div>
         <div class="kpi-card">
+          <span class="kpi-label">💸 Gemini Spend</span>
+          <strong id="kpi-gemini-spend" class="kpi-val">$0.0000</strong>
+          <div id="kpi-gemini-meta" class="muted-text" style="font-size:11px;margin-top:2px;">0 calls &middot; 0 tok</div>
+        </div>
+        <div class="kpi-card">
           <span class="kpi-label">Trials (Pass / Fail)</span>
           <strong id="kpi-trials" class="kpi-val">0 / 0</strong>
         </div>
@@ -173,6 +178,32 @@
           <div class="toolbar-group">
             <button id="btn-export-oral-xlsx" class="btn btn-primary" type="button">📊 Export Oral Marks Excel (.xlsx)</button>
             <button id="btn-export-oral-csv" class="btn btn-secondary" type="button">⬇ Oral Marks CSV</button>
+            <button id="btn-export-gemini-spend-xlsx" class="btn btn-secondary" type="button">💸 Export Gemini Spend (.xlsx)</button>
+            <button id="btn-export-gemini-spend-csv" class="btn btn-secondary" type="button">⬇ Gemini Spend CSV</button>
+          </div>
+        </div>
+        <div class="subcard" style="margin-bottom:14px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:13.5px;">💸 Per-Student Vertex AI Gemini Spending Summary</strong>
+            <span id="gemini-spend-summary" class="mono muted-text" style="font-size:12px;">Model: gemini-3.1-flash-lite &middot; 0 calls &middot; 0 tokens &middot; $0.0000</span>
+          </div>
+          <div class="table-wrap" style="max-height:220px;overflow-y:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Trainer</th>
+                  <th>Calls</th>
+                  <th>Input / Output Tokens</th>
+                  <th>Total Tokens</th>
+                  <th>Est. Spend (USD)</th>
+                  <th>Models</th>
+                  <th>Last Call (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="gemini-spend-tbody">
+                <tr><td colspan="7" class="muted-text">No Vertex AI Gemini calls recorded yet (Stage 1 server-rubric fast-passes cost $0.00).</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
         <div class="table-meta" id="oral-meta">Loading oral defense marks...</div>
