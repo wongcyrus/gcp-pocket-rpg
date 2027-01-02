@@ -219,7 +219,7 @@ Because **`gemini-decision-2`** is currently in **Preview (Pre-GA, Dec 2026)** w
 
 ### Live 8-Case E2E Benchmark Suite (`tests/e2e_oral_decision2.py`)
 
-We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`gcp-pocket-hk-63721756`, `location="global"`) on `quiz-gf-4` (*Least-Privilege Bucket Access*: `object_viewer_role` `55 pts` + `single_bucket_scope` `45 pts`), alongside offline CI unit-test coverage in `tests/test_oral_quiz_api.py`:
+We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`location="global"`) on `quiz-gf-4` (*Least-Privilege Bucket Access*: `object_viewer_role` `55 pts` + `single_bucket_scope` `45 pts`), alongside offline CI unit-test coverage in `tests/test_oral_quiz_api.py`:
 
 | # | Scenario | Lang | Model | Score | Passed | Per-Concept Verdicts & Calibrated Confidence | Latency | Tokens (In / Out) | Cost (USD) |
 | :-: | :--- | :---: | :--- | :---: | :---: | :--- | ---: | :---: | ---: |
@@ -234,13 +234,67 @@ We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`gc
 
 > **Key Takeaway:** All **8/8 live E2E cases pass** — `gemini-decision-2` cleanly distinguishes polarity (Cases 5 vs 6), resists prompt injection (Case 7, `0/100` at `>0.98` confidence), and grades trilingual/code-switched Cantonese (`zh-HK`), Mandarin (`zh-TW`), and English at **`~$0.000044/call`** (**~4.6× cheaper** than `gemini-3.1-flash-lite` in Case 8) with **`0` output tokens**.
 
-### Scale-to-Zero Cloud Function Gen 2 (`min_instance_count = 0`), 5-Tier Rate Limiting & 4-Layer Anti-Cheat Hardening
+***
 
-To keep 100% server-side grading both affordable (`$0.00` idle) and tamper-resistant across a 100–200 student cohort:
+## 5. 4-Layer Anti-Cheat Architecture & Threat Model
 
-1. **5-Tier Rate Limiter + `$0.05/day` Per-Student Gemini Spend Circuit Breaker (`check_and_consume_oral_rate_limit`):** Before calling Vertex AI, `platform-api` enforces `5s` cooldown between attempts, `<= 10` attempts/min/user, `<= 120` attempts/hr/user, `<= 300` attempts/day/user, `<= 300` attempts/min globally, **and** sums each student's last 24h `gemini_usage` USD spend—returning `429 Too Many Requests` if a student hits `ORAL_MAX_DAILY_COST_USD = $0.05/day`.
-2. **SHA-256 Voice Audio Hash Anti-Sharing (`voice_hashes`) & Server-Only 101 Concept Catalog (`concept_bank.py`):** Browser `MediaRecorder` (`audio/webm`) captures the live voice clip alongside `SpeechRecognition` and attaches it for `gemini-decision-2` multimodal evaluation. `platform-api` hashes the raw audio (`SHA-256`) and raises **`409 Conflict`** if two students submit the same recording or a student reuses a recording on another item; meanwhile `POST /api/concepts/speak` always looks up authoritative trilingual concept texts server-side from `concept_bank.py`, ignoring any client-spoofed `concept_text`. *(Graded GCP Arcade runs are likewise hardened via signed single-use `run_token` + minimum play duration.)*
-3. **Scale-to-Zero Cloud Function Gen 2 (`src/oral_function/main.py` & `terraform/oral_function.tf`):** `platform-api` invokes `google_cloudfunctions2_function.oral_grader` over OIDC (`roles/run.invoker`). The function calls the **Vertex AI Decisions API (`gemini-decision-2`, `location="global"`, `$0.10/1M` input, `$0.00` output tokens, single prefill pass, `~$0.000044/call`)**—mapping each rubric concept to a typed `"choice"` question (`met` / `missing` / `contradicted`) with calibrated confidence scores—with automatic failover to `gemini-3.1-flash-lite` (`temperature=0.0`, `response_mime_type="application/json"`), logging exact tokens and live 24h-cached Cloud Billing Catalog API USD cost per student to Firestore `gemini_usage`. Provisioned in Terraform with **`min_instance_count = 0`** and `max_instance_count = 2`, it scales to **`$0.00` when idle** and never keeps an always-on instance warm:
+Because **HKIIT Cloud Guardians** awards real Firestore-backed marks across **4 assessment paths** (Live GCP Labs, 101 Speak-Once Concepts, Voice-Only Oral Defense, and 16 Graded GCP Mini-Games), a determined student could try four different browser-side bypasses: sharing a classmate's voice recording, spoofing `concept_text` in `POST /api/concepts/speak`, scripting instant `POST /api/arcade/complete` submissions, or flooding Vertex AI oral grading to burn classroom quota.
+
+We closed all four vectors server-side in `platform-api`:
+
+```mermaid
+flowchart TD
+    Client["Browser Client (SpeechRecognition + MediaRecorder + Arcade HUD)"] --> OralEp["POST /api/oral-quiz/submit & /api/concepts/speak"]
+    Client --> ArcStart["POST /api/arcade/start"]
+    Client --> ArcDone["POST /api/arcade/complete"]
+
+    OralEp --> L4["Layer 4: 5-Tier Rate Limit + $0.05/day Spend Cap (gemini_usage)"]
+    L4 -- "Over cap or rate limit" --> R429["429 Too Many Requests"]
+    L4 --> L2["Layer 2: Server-Only 101 Concept Catalog (concept_bank.py)"]
+    L2 --> L1["Layer 1: Audio SHA-256 Anti-Sharing (voice_hashes)"]
+    L1 -- "Cross-student or cross-item reuse" --> R409A["409 Conflict + shared_audio_hash Audit"]
+    L1 -- "Unique audio/webm" --> Grader["Vertex AI gemini-decision-2 (audio + transcript)"]
+
+    ArcStart --> Token["Layer 3: Issue HMAC-SHA256 run_token + Single-Use Nonce (arcade_runs)"]
+    Token --> ArcDone
+    ArcDone --> CheckSig["Verify HMAC Signature, User/Game Scope, Nonce & Min Duration (10s-15s)"]
+    CheckSig -- "Replay or superseded session" --> R409B["409 Conflict (arcade_used_nonces)"]
+    CheckSig -- "Too fast (< 10s-15s)" --> R400["400 Bad Request"]
+    CheckSig -- "Valid timed run" --> R200["200 OK -> Save arcade_completions"]
+```
+
+| Layer | Threat / Bypass Vector | Server-Side Defense (`src/platform_api/`) | Firestore Collections & HTTP Enforcement |
+| :---: | :--- | :--- | :--- |
+| **Layer 1** | **Voice Recording Sharing & Cross-Item Replay** (sharing one audio clip across accounts or reusing one clip across multiple questions) | `web-game/oral-quiz.js` captures real `MediaRecorder` (`audio/webm`) alongside `SpeechRecognition` (`2 KB–2 MB`, `audio/webm\|ogg\|wav\|mp4\|mpeg`). Server computes `SHA-256` in `oral_bank.py` / `concept_speech.py` / `routes/oral_quiz.py`, forwards raw `audio_b64` + `audio_mime` directly to **`gemini-decision-2`**, and stores `audio_sha256` on completion records. | **`voice_hashes`** → **`409 Conflict`** + **`shared_audio_hash`** forensic audit log on cross-student duplicate or same-student cross-item reuse. |
+| **Layer 2** | **Client-Spoofed `concept_text`** (sending `concept_text = transcript = "hello world"` to `/api/concepts/speak`) | `src/platform_api/concept_bank.py` loads all **101 authoritative trilingual concepts** (`en-US`, `zh-HK`, `zh-CN`, `zh-TW`) from `concept_bank_data.json`. `POST /api/concepts/speak` overrides client `svc`, `title`, and localized `concept_text` from the server catalog whenever `concept_id` is in the bank. | Server-only `concept_bank_data.json` → client-supplied `concept_text` is ignored; only authentic spoken matches pass into **`concept_completions`**. |
+| **Layer 3** | **Scripted / Instant Arcade Submissions** (`curl`ing `POST /api/arcade/complete` with `rank: "S"` in 0 seconds) | `src/platform_api/routes/arcade.py` requires `POST /api/arcade/start` to mint an **HMAC-SHA256 signed `run_token`** with a single-use `nonce` (1 active run per user). `POST /api/arcade/complete` verifies signature, `user_id`/`game_id` scope, single-use nonce, and minimum realistic play duration (`15s` real-time arcade / `10s` puzzles). | **`arcade_runs`**, **`arcade_used_nonces`** → **`409 Conflict`** on replay or parallel-session supersession; **`400 Bad Request`** under `10s–15s` minimum duration. |
+| **Layer 4** | **Classroom Vertex AI Quota Drain** (automated loops spamming oral grading endpoints) | `check_and_consume_oral_rate_limit()` enforces a **5-tier classroom rate limit** (`5s` cooldown, `10/min`, `120/hr`, `300/day` per user, `300/min` global) **plus** a rolling 24h **Per-Student Daily Gemini Spend Circuit Breaker** (`ORAL_MAX_DAILY_COST_USD = 0.05`). | **`gemini_usage`**, **`rate_limits`** → **`429 Too Many Requests`** once rolling 24h student spend reaches `>= $0.05/day`. |
+
+### Unit & Live E2E Verification (`277` Unit Tests · `8/8` Oral E2E · `17/17` Anti-Cheat E2E)
+
+Every anti-cheat layer and grading failover path is verified both offline in CI and live against Vertex AI (`location="global"`) and the deployed Cloud Run `platform-api` (`asia-east2`):
+
+- **Offline Unit Tests (`277 passed, 0 failed`):**
+    - **`pytest -q` (`172 passed`):** Includes dedicated anti-cheat coverage in `tests/test_oral_quiz_api.py` (voice SHA-256 `409` anti-sharing/reuse, multimodal audio block attachment, `$0.05/day` `429` spend cap), `tests/test_concept_speech_api.py` (server-only 101 concept catalog override, audio hash + multimodal block), and `tests/test_arcade_marks_api.py` (signed `run_token`, minimum duration `400`, single-use nonce replay `409`).
+    - **`node --test tests/*.test.mjs` (`105 passed`):** Covers frontend game engine, i18n, mini-games, 36-floor scenes, and campus-room suites.
+- **Live Vertex AI Oral Grading E2E (`python tests/e2e_oral_decision2.py` — `8/8 PASS`):** Verified live Cloud Billing Catalog rates (`gemini-decision-2` = `$0.10/1M in, $0.00/1M out`; `gemini-3.1-flash-lite` = `$0.25/1M in, $1.50/1M out`), Cases 1–7 on `gemini-decision-2` in `1589–1787 ms` (`441–462 in / 0 out` tokens, `$0.0000441–$0.0000462/call`), and Case 8 failover to `gemini-3.1-flash-lite` in `2945 ms` (`534/48` tokens, `$0.0002055`).
+- **Live 4-Layer Anti-Cheat E2E (`python tests/e2e_anticheat.py` — `17/17 PASS`):**
+
+| Layer | Live E2E Verification Case (`tests/e2e_anticheat.py`) | HTTP | Latency | Cost (USD) | Result |
+| :---: | :--- | :---: | ---: | ---: | :---: |
+| **Layer 1** | Live `gemini-decision-2` w/ 32 KB synthesized WAV (`audio/wav`) + `audio_sha256` saved (`481/0` tok, `score=100`) | `200` | `2728.1 ms` | `$0.0000481` | **PASS** |
+| **Layer 1** | Student B submits identical WAV audio → `409 Conflict` + `shared_audio_hash` audit log | `409` | `3.4 ms` | `$0.0000000` | **PASS** |
+| **Layer 1** | Student A reuses identical WAV audio on `quiz-gf-2` → `409 Conflict` | `409` | `3.1 ms` | `$0.0000000` | **PASS** |
+| **Layer 2** | Spoofed `concept_text` overridden by 101 server catalog → live `gemini-decision-2` rejects (`passed=False`, `score=1`) | `200` | `1685.6 ms` | `$0.0000147` | **PASS** |
+| **Layer 2** | Legitimate spoken concept passes Stage 1 against server catalog (`score=100`) | `200` | `5.5 ms` | `$0.0000000` | **PASS** |
+| **Layer 3** | Arcade `run_token`: missing (`400`), forged (`400`), `<10s` speed-hack (`400`), valid timed run (`200`, `mark_awarded=1`), replayed nonce (`409`) | `400`/`200`/`409` | `3.8–5.6 ms` | `$0.0000000` | **PASS (5/5)** |
+| **Layer 4** | Rolling 24h Gemini spend `>= $0.05` → `429 Too Many Requests` (`Retry-After: 3600`) on `/api/oral-quiz/submit` & `/api/concepts/speak` | `429` | `5.7–6.0 ms` | `$0.0000000` | **PASS (2/2)** |
+
+- **Live Cloud Run `platform-api` Smoke Checks (`asia-east2`):** `GET /health` → **`200`** (`{"status":"ok"}`), while unauthenticated `POST /api/arcade/start`, `POST /api/arcade/complete`, `POST /api/concepts/speak`, and `POST /api/oral-quiz/submit` all fail closed with **`401 Unauthorized`** (`{"detail":"Missing Bearer token"}`).
+
+### Scale-to-Zero Cloud Function Gen 2 (`min_instance_count = 0`)
+
+To keep 100% server-side grading both affordable (`$0.00` idle) and isolated across a 100–200 student cohort, `platform-api` invokes `google_cloudfunctions2_function.oral_grader` (`src/oral_function/main.py` & `terraform/oral_function.tf`) over OIDC (`roles/run.invoker`). The function calls the **Vertex AI Decisions API (`gemini-decision-2`, `location="global"`, `$0.10/1M` input, `$0.00` output tokens, single prefill pass, `~$0.000044/call`)**—mapping each rubric concept to a typed `"choice"` question (`met` / `missing` / `contradicted`) with calibrated confidence scores—with automatic failover to `gemini-3.1-flash-lite` (`temperature=0.0`, `response_mime_type="application/json"`), logging exact tokens and live 24h-cached Cloud Billing Catalog API USD cost per student to Firestore `gemini_usage`. Provisioned in Terraform with **`min_instance_count = 0`** and `max_instance_count = 2`, it scales to **`$0.00` when idle** and never keeps an always-on instance warm:
 
 ```hcl
 # terraform/main.tf — Scale-to-Zero Cloud Function Gen 2 (NEVER always-on!)

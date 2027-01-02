@@ -76,7 +76,7 @@ Students earn real Firestore-backed marks across **4 verified score paths** on a
   - **Fail-Closed Auth**: `AUTH_MODE=firebase` by default with a Cloud Run `K_SERVICE` hard guard rejecting insecure local mode; `google_apikeys_key` restricted strictly to the Hosting site referrers and `identitytoolkit`/`securetoken` APIs; `disabled_user_signup = true` by default (`allow_self_signup = false` opt-in).
   - **Deny-All `firestore.rules`**: `allow read, write: if false;` — Firestore is accessed strictly server-side via Cloud Run IAM (`roles/datastore.user`).
   - **Frontend Security**: Tokens stored in `sessionStorage` (cleared on tab close/sign-out), zero client-side Firestore SDK, fail-closed `fetchAuthConfig()`.
-  - **Unmasked Zero-`???` CloudDex & 4-Layer Anti-Cheat Hardening**: All CloudMon are visible and playable in any order with zero `???` masking or tier locks, while the server enforces Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), disabled student self-reset (`allow_student_reset = false`), **SHA-256 voice audio hash anti-sharing (`409 Conflict`)**, a **server-only 101 concept catalog (`concept_bank.py`)**, **signed single-use Arcade `run_token` + minimum play duration** (`POST /api/arcade/start` → `complete`), and a **`$0.05/day` per-student Gemini spend circuit breaker (`429`)** with solve-time telemetry.
+  - **Unmasked Zero-`???` CloudDex & 4-Layer Anti-Cheat Hardening**: All CloudMon are visible and playable in any order with zero `???` masking or tier locks, while the server enforces Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), disabled student self-reset (`allow_student_reset = false`), **SHA-256 voice audio hash anti-sharing (`voice_hashes` → `409 Conflict` + `shared_audio_hash` audit)** on `POST /api/oral-quiz/submit` and `POST /api/concepts/speak`, a **server-only 101 concept catalog (`src/platform_api/concept_bank.py` + `concept_bank_data.json`)**, **signed single-use Arcade `run_token` + minimum play duration (`10s–15s`)** across `POST /api/arcade/start` → `POST /api/arcade/complete` (`arcade_runs`, `arcade_used_nonces`), and a **`$0.05/day` per-student Gemini spend circuit breaker (`gemini_usage` → `429`)** with solve-time telemetry.
 
 ### 4. Zero-Key Cloud Shell Onboarding & Opt-In Exam Mode
 - **Designed for Isolated Sandbox Projects:** Built specifically for throwaway lab projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required) or **event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**)—never production accounts.
@@ -239,7 +239,7 @@ python scripts/export_grades.py \
 ```
 
 ### 4. Run Tests & Verification
-GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate**, JS checks, and Terraform validation on every push/PR to `main`. The Node suite covers campus navigation, Buddy Trails, kiosk quizzes, Cloud Arcade, audio, and on-device AI.
+GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs the **85% coverage gate** (`172` Python `pytest` + `105` Node unit tests = **`277` passing unit tests**), JS checks, and Terraform validation on every push/PR to `main`. The Node suite covers campus navigation, Buddy Trails, kiosk quizzes, Cloud Arcade, audio, and on-device AI, while live Vertex AI E2E suites verify **`8/8`** oral grading cases (`tests/e2e_oral_decision2.py`) and **`17/17`** 4-layer anti-cheat checks (`tests/e2e_anticheat.py`).
 
 ```bash
 # Backend suite with coverage gate (includes mocked FirestoreStore, workflow YAML contract & shared pack_zip tests)
@@ -274,6 +274,10 @@ node --test tests/*.test.mjs
 npm ci
 npx playwright install chromium
 npm run test:room-browser
+
+# Live Vertex AI gemini-decision-2 oral grading & 4-layer anti-cheat E2E (requires ADC / GCP project)
+python tests/e2e_oral_decision2.py
+python tests/e2e_anticheat.py
 
 # Live Playwright E2E (against deployed Firebase Hosting URL)
 GAME_URL="https://<site-id>.web.app" E2E_CREDENTIALS_CSV="./tester_credentials.csv" node tests/e2e_ui_check.mjs
