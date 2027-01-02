@@ -12,9 +12,9 @@
 
 > 📺 **Full Video Playlist (All 14 Official Videos):** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (`https://www.youtube.com/playlist?list=PLNSMDTV0RoT4`)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
-[![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/Fa7r0hW3a1Y/maxresdefault.jpg)](https://youtu.be/Fa7r0hW3a1Y)
+[![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/o6ftj8GZlwA/maxresdefault.jpg)](https://youtu.be/o6ftj8GZlwA)
 
-- **Official Master Promotion Video (`4:00`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
+- **Official Master Promotion Video (`4:00`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/o6ftj8GZlwA`)](https://youtu.be/o6ftj8GZlwA) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
 - **Core Live GCP Lab Demo (`0:54` — Fail → Cloud Shell Fix → Catch CloudMon):** [Live GCP Lab Grading: Fail, Fix in Cloud Shell & Catch a CloudMon (`https://youtu.be/eVsfr72g2ts`)](https://youtu.be/eVsfr72g2ts) — End-to-end live Cloud Workflows grading on a real GCP project: encounter Quarkfin (`Pub/Sub`), prepare randomized lab, do nothing (`Trial 1` real `pytest` 404 fail + `-25 HP` counter-attack), fix in Google Cloud Shell (`gcloud pubsub topics/subscriptions create`), re-verify (`Trial 2` passes in `4.8s`, auto-cleanup, CloudMon caught + `+20 XP`).
 - **Comic Explainer (Part 6 — Anti-Cheat & Voice Oral Defense):** [4-Layer Anti-Cheat & Vertex AI `gemini-decision-2` | Voice-Only GCP Oral Defense (`$0.000044/Call`) (`https://youtu.be/G6Sr8CUEHwk`)](https://youtu.be/G6Sr8CUEHwk)
 - **Comic Explainer (Part 7 — ADK Oral Question Bank Generator):** [6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + `$3.84` for 35 GCP Services (`https://youtu.be/279wiTcHBrU`)](https://youtu.be/279wiTcHBrU)
