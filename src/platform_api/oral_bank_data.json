@@ -1,0 +1,229 @@
+{
+  "generator": "GcpOralQuestionWorkflowAgent (Google ADK 4-Agent Cyclic Pipeline)",
+  "version": 1,
+  "questions": [
+    {
+      "id": "adk-oral-run-concurrency-cpu",
+      "serviceId": "run",
+      "svc": "run",
+      "scene_id": "ridge",
+      "domain": "Observability, SRE & HKIIT Cloud Core",
+      "version": 1,
+      "status": "approved",
+      "title": "Cloud Run CPU-Bound Concurrency & Cold-Start Tuning",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "hint": "Consider how many CPU-intensive requests should share a single container instance and how to keep warm instances ready.",
+      "prompts": {
+        "en-US": "Your Cloud Run service runs a CPU-intensive image inference model and suffers severe latency spikes when 80 concurrent requests share one container. How should you configure concurrency and minimum instances?",
+        "zh-HK": "你嘅 Cloud Run service 行緊一個好食 CPU 嘅影像推理模型，當 80 個 request 同時入同一個 container 就會好慢。你點樣設定 concurrency 同埋 min-instances 嚟解決呢個問題？",
+        "zh-TW": "您的 Cloud Run 服務執行高 CPU 負載的影像推論模型，當 80 個請求同時進入同一個容器時會出現嚴重延遲。您應該如何設定並行數與最小執行個體數？"
+      },
+      "concepts": [
+        {
+          "id": "lower_concurrency",
+          "label": "Lower container concurrency (--concurrency=1 to 4) to prevent CPU contention",
+          "prompt": "How should you adjust per-instance request concurrency for a CPU-bound workload?",
+          "description": "Lower container concurrency (e.g. --concurrency=1 or matching vCPU cores) so CPU-bound inference requests do not contend inside a single container.",
+          "weight": 55,
+          "keywords": [
+            "concurrency",
+            "concurrency=1",
+            "lower concurrency",
+            "one request",
+            "cpu contention",
+            "並行",
+            "一個 request",
+            "調低"
+          ]
+        },
+        {
+          "id": "min_instances_warm",
+          "label": "Configure --min-instances (>= 1) to keep warm instances and avoid cold starts",
+          "prompt": "Which scaling setting keeps pre-warmed containers ready for traffic bursts?",
+          "description": "Set minimum instances (--min-instances >= 1) so Cloud Run keeps warm containers initialized and avoids cold-start latency.",
+          "weight": 45,
+          "keywords": [
+            "min-instances",
+            "minimum instances",
+            "min instances",
+            "warm",
+            "cold start",
+            "cold-start",
+            "最小實例",
+            "預熱",
+            "冷啟動"
+          ]
+        }
+      ],
+      "misconceptions": [
+        "raising concurrency to 1000",
+        "setting max-instances to 1",
+        "disabling autoscaling"
+      ],
+      "acceptableAnswers": [
+        "Lower concurrency to 1 so each CPU-heavy request gets dedicated vCPUs, and set min-instances to at least 1 to prevent cold starts."
+      ],
+      "referenceAnswer": "Lower Cloud Run concurrency to 1 (or a low value matching vCPU cores) to prevent CPU contention across concurrent requests, and configure --min-instances >= 1 to keep warm containers ready and eliminate cold-start spikes.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/run/docs/configuring/concurrency",
+        "https://cloud.google.com/run/docs/configuring/min-instances"
+      ],
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-iam-workload-identity",
+      "serviceId": "iam",
+      "svc": "iam",
+      "scene_id": "forest",
+      "domain": "Data, Analytics & Security",
+      "version": 1,
+      "status": "approved",
+      "title": "Keyless GKE & CI/CD Auth with Workload Identity Federation",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "hint": "Think about how to authenticate pods or external CI/CD pipelines to Google Cloud APIs without downloading long-lived JSON service account keys.",
+      "prompts": {
+        "en-US": "Your security team banned downloadable Service Account JSON keys across GKE pods and GitHub Actions pipelines. How should workloads authenticate to Google Cloud APIs using short-lived credentials?",
+        "zh-HK": "你哋嘅 security team 禁止喺 GKE pod 同埋 GitHub Actions 下載 Service Account JSON key。你應該點樣用 Workload Identity 令工作負載安全攞到短期憑證？",
+        "zh-TW": "您的資安團隊禁止在 GKE Pod 與 GitHub Actions 中下載服務帳戶 JSON 金鑰。您應該如何設定無金鑰驗證以取得短期憑證？"
+      },
+      "concepts": [
+        {
+          "id": "workload_identity_federation",
+          "label": "Use Workload Identity / Workload Identity Federation to exchange OIDC tokens",
+          "prompt": "Which Google Cloud IAM feature replaces static JSON key files for GKE and external CI/CD?",
+          "description": "Configure Workload Identity (for GKE Kubernetes service accounts) or Workload Identity Federation (for external OIDC providers like GitHub Actions).",
+          "weight": 60,
+          "keywords": [
+            "workload identity",
+            "federation",
+            "oidc",
+            "identity pool",
+            "keyless",
+            "無金鑰",
+            "身份聯盟",
+            "聯邦身份"
+          ]
+        },
+        {
+          "id": "short_lived_token_impersonation",
+          "label": "Exchange identity tokens via STS for short-lived IAM credentials with least-privilege roles",
+          "prompt": "How do workloads obtain temporary permissions without storing static secrets?",
+          "description": "Exchange the platform OIDC token via Security Token Service (STS) for short-lived access tokens scoped to a least-privilege IAM service account.",
+          "weight": 40,
+          "keywords": [
+            "short-lived",
+            "temporary",
+            "access token",
+            "sts",
+            "least privilege",
+            "impersonat",
+            "短期",
+            "臨時憑證",
+            "最小權限"
+          ]
+        }
+      ],
+      "misconceptions": [
+        "storing json keys in git",
+        "hardcoding service account keys in environment variables",
+        "granting roles/owner to default compute service account"
+      ],
+      "acceptableAnswers": [
+        "Use Workload Identity Federation (and GKE Workload Identity) to exchange OIDC tokens for short-lived IAM access tokens without creating JSON keys."
+      ],
+      "referenceAnswer": "Enable GKE Workload Identity and Workload Identity Federation so Kubernetes pods and external OIDC pipelines exchange verifiable identity tokens via STS for short-lived, least-privilege Google Cloud access tokens with zero JSON key files.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/iam/docs/workload-identity-federation",
+        "https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity"
+      ],
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cloudsql-pitr-ha",
+      "serviceId": "sql",
+      "svc": "sql",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "version": 1,
+      "status": "approved",
+      "title": "Cloud SQL Regional High Availability & Point-in-Time Recovery (PITR)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "hint": "Distinguish between surviving a zone outage automatically versus recovering data from an accidental DROP TABLE 10 minutes ago.",
+      "prompts": {
+        "en-US": "Your production Cloud SQL database must survive a full zone outage automatically and also recover from an accidental table drop 10 minutes ago. How do Regional HA and point-in-time recovery (PITR) work together?",
+        "zh-HK": "你嘅 production Cloud SQL 資料庫要喺成個 zone 故障嗰陣自動 failover，同時要可以還原 10 分鐘前唔小心刪除咗嘅 table。Regional HA 同埋時間點還原 (PITR) 點樣配合使用？",
+        "zh-TW": "您的正式環境 Cloud SQL 資料庫必須在單一可用區故障時自動容錯移轉，並能還原 10 分鐘前誤刪的資料表。區域高可用性 (Regional HA) 與時間點還原 (PITR) 如何搭配運作？"
+      },
+      "concepts": [
+        {
+          "id": "regional_ha_standby",
+          "label": "Regional HA uses synchronous replication to a standby instance in another zone for automatic failover",
+          "prompt": "How does Cloud SQL Regional HA protect against a zone failure?",
+          "description": "Configure Regional High Availability (REGIONAL availability type) with synchronous replication to a standby instance in a secondary zone for automatic failover.",
+          "weight": 50,
+          "keywords": [
+            "regional",
+            "standby",
+            "synchronous",
+            "failover",
+            "another zone",
+            "multi-zone",
+            "同步複製",
+            "備用實例",
+            "自動切換",
+            "跨區"
+          ]
+        },
+        {
+          "id": "pitr_binary_logs",
+          "label": "Point-in-time recovery (PITR) uses automated backups + transaction/WAL logs to clone to a timestamp before the drop",
+          "prompt": "Why doesn't synchronous HA alone protect against an accidental DROP TABLE, and how does PITR solve it?",
+          "description": "Because synchronous replication immediately replicates DROP TABLE to the standby, enable automated backups with point-in-time recovery (PITR / binary or WAL logs) to restore to a specific timestamp before the mistake.",
+          "weight": 50,
+          "keywords": [
+            "point-in-time",
+            "pitr",
+            "binary log",
+            "wal",
+            "transaction log",
+            "timestamp",
+            "automated backup",
+            "時間點還原",
+            "時間點恢復",
+            "備份",
+            "日誌"
+          ]
+        }
+      ],
+      "misconceptions": [
+        "read replica automatically fails over as primary without downtime",
+        "regional standby blocks drop table commands",
+        "point-to-point recovery"
+      ],
+      "acceptableAnswers": [
+        "Enable Regional HA for synchronous cross-zone failover during zone outages, and enable automated backups with PITR transaction logs to restore the database to the timestamp right before the table was dropped."
+      ],
+      "referenceAnswer": "Regional HA synchronously replicates writes to a hot standby in a second zone for automatic zone-outage failover, while Point-in-Time Recovery (PITR) replays binary/WAL logs on top of automated backups so you can clone the instance to the exact second before an accidental DROP TABLE.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/sql/docs/postgres/high-availability",
+        "https://cloud.google.com/sql/docs/postgres/backup-recovery/pitr"
+      ],
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    }
+  ]
+}

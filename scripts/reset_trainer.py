@@ -193,21 +193,23 @@ def reset_trainer(
     }
 
     if not keep_account:
-        acct_doc_name = f"projects/{project_id}/databases/(default)/documents/accounts/{resolved_uid}"
-        status, _ = _http_json(
-            f"{base}/accounts/{urllib.parse.quote(resolved_uid, safe='')}",
-            token=auth_token,
-            project_id=project_id,
-            method="GET",
-        )
-        if status == 200:
-            if not dry_run:
-                _delete_firestore_doc(
-                    doc_name=acct_doc_name, project_id=project_id, token=auth_token
-                )
-            summary["deleted"]["accounts"] = 1
-        elif status != 404:
-            raise RuntimeError(f"Firestore GET accounts/{resolved_uid} failed ({status})")
+        for col_name in ("accounts", "trainer_profiles"):
+            doc_name = f"projects/{project_id}/databases/(default)/documents/{col_name}/{resolved_uid}"
+            status, _ = _http_json(
+                f"{base}/{col_name}/{urllib.parse.quote(resolved_uid, safe='')}",
+                token=auth_token,
+                project_id=project_id,
+                method="GET",
+            )
+            if status == 200:
+                if not dry_run:
+                    _delete_firestore_doc(
+                        doc_name=doc_name, project_id=project_id, token=auth_token
+                    )
+                if col_name == "accounts":
+                    summary["deleted"]["accounts"] = 1
+            elif status != 404:
+                raise RuntimeError(f"Firestore GET {col_name}/{resolved_uid} failed ({status})")
 
     for col in _PROGRESS_COLLECTIONS:
         doc_names = _list_collection_doc_names(

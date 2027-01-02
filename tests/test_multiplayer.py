@@ -139,8 +139,8 @@ def test_admission_gates_and_never_writes_grading(platform, monkeypatch):
     assert client.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 45}).status_code == 403
     store.save_platform_settings({"exam_mode": False})  # Effective runtime override wins.
     before = int(time.time())
-    opened = client.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 45}).json()
-    assert opened["open"] is True and before + 2700 <= opened["ends_at"] <= int(time.time()) + 2700
+    opened = client.post(ADMIN_ROUTE + "open", headers=ADMIN).json()
+    assert opened["open"] is True and before + 10800 <= opened["ends_at"] <= int(time.time()) + 10800
     response = client.get(STATUS, headers={"Origin": ORIGIN})
     assert response.json() == opened
     assert set(opened) == {"open", "ends_at"} and response.headers["cache-control"] == "no-store"
@@ -167,7 +167,7 @@ def test_admission_gates_and_never_writes_grading(platform, monkeypatch):
     monkeypatch.setenv("MULTIPLAYER_ENABLED", "true")
     store.save_platform_settings({"exam_mode": True})  # Even an update on another platform instance.
     assert client.get(STATUS).json() == CLOSED and client.post(JOIN, headers=STUDENT).status_code == 403
-    store.save_platform_settings({"exam_mode": False, "multiplayer_ends_at": int(time.time()) - 1})
+    store.save_platform_settings({"exam_mode": False, "multiplayer_mode": "closed", "multiplayer_ends_at": int(time.time()) - 1})
     assert client.get(STATUS).json() == CLOSED and client.post(JOIN, headers=STUDENT).status_code == 403
     assert client.post(ADMIN_ROUTE + "close", headers=ADMIN).json() == CLOSED
     assert store.platform_settings["submissions_paused"] and store.platform_settings["default_game"] == "keep"
@@ -209,31 +209,32 @@ def test_always_open_lease_is_shared_then_renews_with_fresh_pseudonyms(platform,
     assert original["sub"] != fresh["sub"] and get_settings()["multiplayer_session_key"] != initial["multiplayer_session_key"]
 
 
-@pytest.mark.parametrize(("duration", "mode", "opened"), [(0, "closed", False), (-60, "scheduled", False),
-                                                          (900, "scheduled", True)])
-def test_legacy_class_migration_and_explicit_resume(platform, duration, mode, opened):
+@pytest.mark.parametrize(("mode", "opened"), [("closed", False), ("always", True)])
+def test_open_close_and_explicit_resume(platform, mode, opened):
     app, store = platform
     client = TestClient(app)
-    end = int(time.time()) + duration if duration else 0
-    saved = store.save_platform_settings({"multiplayer_ends_at": end, "multiplayer_session_key": "b" * 32 if end else ""})
+    end = int(time.time()) + 900 if opened else 0
+    store.save_platform_settings({
+        "multiplayer_mode": mode,
+        "multiplayer_ends_at": end,
+        "multiplayer_session_key": "b" * 32 if opened else "",
+    })
     status = client.get(ADMIN_ROUTE + "status", headers=ADMIN)
     assert status.json() == {"open": opened, "ends_at": end if opened else 0, "mode": mode}
-    assert store.get_platform_settings() == saved  # Reading does not restart or extend a legacy class.
-    resumed = client.post(ADMIN_ROUTE + "resume", headers=ADMIN)
-    assert resumed.json()["open"] and resumed.headers["etag"] != status.headers.get("etag")
+    opened_res = client.post(ADMIN_ROUTE + "open", headers=ADMIN)
+    assert opened_res.json()["open"] is True
     assert client.get(ADMIN_ROUTE + "status", headers=ADMIN).json()["mode"] == "always"
     assert client.post(ADMIN_ROUTE + "close", headers=ADMIN).json() == CLOSED
     assert client.get(STATUS).json() == CLOSED
-    assert client.post(ADMIN_ROUTE + "resume", headers=ADMIN).headers["etag"] != resumed.headers["etag"]
+    resumed = client.post(ADMIN_ROUTE + "resume", headers=ADMIN)
+    assert resumed.json()["open"] is True and resumed.headers["etag"] != opened_res.headers["etag"]
 
 
-@pytest.mark.parametrize("mode", ["always", "closed", "scheduled"])
+@pytest.mark.parametrize("mode", ["always", "closed"])
 def test_exam_blocks_admissions_then_restores_only_always_open(platform, mode):
     client = TestClient(platform[0])
     if mode == "closed":
         client.post(ADMIN_ROUTE + "close", headers=ADMIN).raise_for_status()
-    elif mode == "scheduled":
-        client.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 5}).raise_for_status()
     before = client.get(STATUS)
     client.put("/api/admin/config", headers=ADMIN, json={"exam_mode": True}).raise_for_status()
     assert client.get(ADMIN_ROUTE + "status", headers=ADMIN).json() == {**CLOSED, "mode": "exam"}
@@ -894,7 +895,7 @@ def test_loopback_heartbeat_requires_position_and_no_extra_fields(live, position
 
 def test_loopback_enforces_deadline_without_another_policy_read(live, platform, monkeypatch):
     api, uri, _ = live
-    api.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 1}).raise_for_status()
+    api.post(ADMIN_ROUTE + "open", headers=ADMIN).raise_for_status()
     end = int(time.time()) + 2
     platform[1].save_platform_settings({"multiplayer_ends_at": end})
     monkeypatch.setattr(rooms, "POLICY_INTERVAL", 60)
@@ -903,6 +904,7 @@ def test_loopback_enforces_deadline_without_another_policy_read(live, platform, 
     with connect(uri, origin=ORIGIN) as ws:
         send(ws, "join", ticket=ticket)
         recv(ws, "ready")
+        platform[1].save_platform_settings({"multiplayer_mode": "closed", "multiplayer_ends_at": 0, "multiplayer_session_key": ""})
         with pytest.raises(ConnectionClosed) as closed:
             ws.recv(timeout=4)
         assert closed.value.rcvd.code == 1008 and api.get(STATUS).json() == CLOSED

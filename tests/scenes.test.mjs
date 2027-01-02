@@ -1223,7 +1223,7 @@ test("Living GCP Architecture data (gcp-world-data.js): all 36 floor domains, 10
   }
   assert.equal(pickupCount, 101, `expected 101 total itemPickups, got ${pickupCount}`);
 
-  // 3. All 24 GCP_KIOSK_QUIZZES have valid schema, 4 options, valid correctIdx, explanation, and SVG icon
+  // 3. All 24 GCP_KIOSK_QUIZZES have valid locator stub schema, SVG icon, and ZERO client-side answer keys
   assert.equal(GCP_KIOSK_QUIZZES.length, 24, `expected 24 GCP_KIOSK_QUIZZES, got ${GCP_KIOSK_QUIZZES.length}`);
   const seenQuizIds = new Set();
   for (const q of GCP_KIOSK_QUIZZES) {
@@ -1231,10 +1231,10 @@ test("Living GCP Architecture data (gcp-world-data.js): all 36 floor domains, 10
     seenQuizIds.add(q.id);
     assert.ok(SCENES[q.sceneId], `quiz '${q.id}' references unknown sceneId '${q.sceneId}'`);
     assertSvg(q.svc, `quiz ${q.id}`);
-    assert.ok(q.title && q.question && q.explanation, `quiz '${q.id}' missing title/question/explanation`);
-    assert.ok(Array.isArray(q.options) && q.options.length === 4, `quiz '${q.id}' must have exactly 4 options`);
-    for (const opt of q.options) assert.ok(typeof opt === "string" && opt.length > 0, `quiz '${q.id}' empty option`);
-    assert.ok(Number.isInteger(q.correctIdx) && q.correctIdx >= 0 && q.correctIdx <= 3, `quiz '${q.id}' invalid correctIdx`);
+    assert.ok(q.title, `quiz '${q.id}' missing title`);
+    assert.equal(q.options, undefined, `quiz '${q.id}' must not expose options in client JS`);
+    assert.equal(q.correctIdx, undefined, `quiz '${q.id}' must not expose correctIdx in client JS`);
+    assert.equal(q.explanation, undefined, `quiz '${q.id}' must not expose explanation in client JS`);
     assert.ok(q.xpReward > 0 && q.ballReward > 0, `quiz '${q.id}' must grant positive XP & CloudBall rewards`);
   }
 

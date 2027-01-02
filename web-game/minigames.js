@@ -472,6 +472,8 @@ export function createMiniGamesManager({
   playSfx = () => {},
   prefersReducedMotion = () => false,
   getStationsCatalog = () => [],
+  getIgnoreInterruptions = () => false,
+  setIgnoreInterruptions = () => {},
 }) {
   let stats = loadStats();
   let activeCleanup = null;
@@ -641,11 +643,13 @@ export function createMiniGamesManager({
     const clearedCount = MINIGAMES_CATALOG.filter((g) => stats[g.id]?.cleared).length;
     const totalBest = MINIGAMES_CATALOG.reduce((sum, g) => sum + (stats[g.id]?.bestScore || 0), 0);
     if (els.summary) {
+      const ignoreChecked = Boolean(getIgnoreInterruptions?.());
       els.summary.innerHTML = `
         <div class="mg-hub-stats-row">
           <span class="badge badge-xp">🏆 Cleared: ${clearedCount} / ${MINIGAMES_CATALOG.length}</span>
           <span class="badge badge-realm">⭐ Arcade Score: ${totalBest}</span>
-          <span class="mg-hub-tip">Walk up to glowing 🕹️ Arcade Cabinets across campus or play directly here!</span>
+          <label class="hunt-quiet-toggle"><input type="checkbox" class="hunt-quiet" ${ignoreChecked ? "checked" : ""} /> Ignore interruptions</label>
+          <span class="mg-hub-tip">Pick a mini-game below to auto-run to its glowing 🕹️ Arcade Cabinet on campus!</span>
         </div>
         <div class="mg-filter-bar" role="tablist" aria-label="Mini-Game Categories">
           <button class="mg-filter-btn ${hubCategory === "all" ? "active" : ""}" data-mg-cat="all" type="button" role="tab" aria-selected="${hubCategory === "all"}">All (${MINIGAMES_CATALOG.length})</button>
@@ -653,6 +657,12 @@ export function createMiniGamesManager({
           <button class="mg-filter-btn ${hubCategory === "campus" ? "active" : ""}" data-mg-cat="campus" type="button" role="tab" aria-selected="${hubCategory === "campus"}">🏫 Campus Breaks (${campusCount})</button>
         </div>
       `;
+      const quietCb = els.summary.querySelector(".hunt-quiet");
+      if (quietCb) {
+        quietCb.addEventListener("change", () => {
+          setIgnoreInterruptions?.(quietCb.checked);
+        });
+      }
       els.summary.querySelectorAll("[data-mg-cat]").forEach((btn) => {
         btn.addEventListener("click", () => {
           playSfx("click");
@@ -672,8 +682,8 @@ export function createMiniGamesManager({
         : `<span class="mg-rank-pill rank-new">NEW</span>`;
       const stationMatch = stations.find((s) => s.minigameId === g.id);
       const goLabel = stationMatch
-        ? `📍 ${stationMatch.roomCode || stationMatch.sceneShort || g.defaultRoom}`
-        : `📍 ${g.defaultRoom}`;
+        ? `${stationMatch.roomCode || g.defaultRoom}${stationMatch.sceneShort ? ` (${stationMatch.sceneShort})` : ""}`
+        : g.defaultRoom;
       return `
         <div class="mg-hub-card">
           <div class="mg-hub-card-head">
@@ -693,18 +703,11 @@ export function createMiniGamesManager({
             <span class="mg-tag-loc">📍 ${escapeHtml(g.roomHint)}</span>
           </div>
           <div class="mg-hub-actions">
-            <button class="btn btn-sm btn-primary" data-mg-play="${escapeHtml(g.id)}" type="button">▶ Play Now</button>
-            <button class="btn btn-sm btn-secondary" data-mg-goto="${escapeHtml(g.id)}" type="button">${escapeHtml(goLabel)}</button>
+            <button class="btn btn-sm btn-primary" data-mg-goto="${escapeHtml(g.id)}" type="button">🏃 Run to ${escapeHtml(goLabel)}</button>
           </div>
         </div>
       `;
     }).join("");
-
-    els.grid.querySelectorAll("[data-mg-play]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        openMiniGame(btn.dataset.mgPlay);
-      });
-    });
 
     els.grid.querySelectorAll("[data-mg-goto]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -716,6 +719,7 @@ export function createMiniGamesManager({
         if (typeof onGoToRoom === "function") {
           onGoToRoom(
             match || {
+              minigameId: mgId,
               sceneId: g?.defaultScene || "cloudstarter",
               roomCode: g?.defaultRoom || "",
               label: g?.title || "Arcade Station",

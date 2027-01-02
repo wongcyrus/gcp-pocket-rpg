@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getArcadeGoal, MINIGAMES_CATALOG } from "../web-game/minigames.js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { getArcadeGoal, MINIGAMES_CATALOG, createMiniGamesManager } from "../web-game/minigames.js";
 import { createCacheRun, createPairBoard, fillCacheSlot } from "../web-game/minigames-gcp-puzzles.js";
+import { ALL_GCP_CONCEPT_CATALOG, getConceptCampusTarget } from "../web-game/gcp-world-data.js";
+import { SCENES } from "../web-game/scenes.js";
+import { findHuntRoute } from "../web-game/campus-path.js";
+import { getSceneSolidTileKeys } from "../web-game/room-furniture.js";
 
 test("Cloud Pairs keeps misses visible for recall and locks matched cards on either starting side", () => {
   const board = createPairBoard((cards) => [...cards].reverse());
@@ -76,4 +83,166 @@ test("top rank distinguishes first runs, improvements from zero, ties and near m
   assert.equal(result(score - 1), "Top rank! You beat your best by 1 point.");
   assert.equal(result(score), "Top rank! You matched your personal best.");
   assert.equal(result(score + 5), `Top rank! 5 points to match your best of ${score + 5}.`);
+});
+
+test("openArcadeHub removes Play Now, promotes Run to Cabinet primary button, and syncs Ignore interruptions", () => {
+  let quietState = true;
+  let lastGoTo = null;
+  let quietHandler = null;
+  const gotoHandlers = new Map();
+  const mockQuietCheckbox = {
+    checked: true,
+    addEventListener(ev, fn) {
+      if (ev === "change") quietHandler = fn;
+    },
+  };
+
+  const elements = {
+    "modal-arcade": {},
+    "arcade-modal-title": { textContent: "" },
+    "arcade-modal-subtitle": { textContent: "" },
+    "btn-arcade-back": { classList: { add() {}, remove() {} } },
+    "arcade-hub-view": { classList: { add() {}, remove() {} } },
+    "arcade-play-view": { classList: { add() {}, remove() {} }, innerHTML: "" },
+    "arcade-hub-summary": {
+      innerHTML: "",
+      querySelector(sel) {
+        if (sel === ".hunt-quiet") return mockQuietCheckbox;
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+    },
+    "arcade-hub-grid": {
+      innerHTML: "",
+      querySelectorAll(sel) {
+        if (sel === "[data-mg-goto]") {
+          return MINIGAMES_CATALOG.map((g) => ({
+            dataset: { mgGoto: g.id },
+            addEventListener(ev, fn) {
+              if (ev === "click") gotoHandlers.set(g.id, fn);
+            },
+          }));
+        }
+        return [];
+      },
+    },
+  };
+
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    getElementById: (id) => elements[id] || null,
+  };
+  try {
+    const mgr = createMiniGamesManager({
+      onOpenModal() {},
+      onCloseModal() {},
+      onGoToRoom: (st) => {
+        lastGoTo = st;
+      },
+      getIgnoreInterruptions: () => quietState,
+      setIgnoreInterruptions: (val) => {
+        quietState = Boolean(val);
+      },
+      getStationsCatalog: () => [
+        {
+          id: "mg_gf_vpc",
+          minigameId: "vpc_firewall",
+          col: 53,
+          row: 20,
+          roomCode: "B001",
+          sceneId: "cloudstarter",
+          sceneShort: "G/F",
+          label: "⚡ VPC Firewall Rush",
+        },
+      ],
+    });
+
+    mgr.openArcadeHub();
+    const summaryHtml = elements["arcade-hub-summary"].innerHTML;
+    const gridHtml = elements["arcade-hub-grid"].innerHTML;
+
+    assert.match(summaryHtml, /class="hunt-quiet-toggle"/);
+    assert.match(summaryHtml, /class="hunt-quiet"\s+checked/);
+    assert.match(summaryHtml, /Ignore interruptions/);
+    assert.match(
+      summaryHtml,
+      /Pick a mini-game below to auto-run to its glowing 🕹️ Arcade Cabinet on campus!/
+    );
+
+    assert.doesNotMatch(gridHtml, /data-mg-play/);
+    assert.doesNotMatch(gridHtml, /▶ Play Now/);
+    assert.match(gridHtml, /class="btn btn-sm btn-primary"\s+data-mg-goto="vpc_firewall"/);
+    assert.match(gridHtml, /🏃 Run to B001 \(G\/F\)/);
+
+    assert.equal(typeof quietHandler, "function");
+    mockQuietCheckbox.checked = false;
+    quietHandler();
+    assert.equal(quietState, false);
+
+    gotoHandlers.get("vpc_firewall")();
+    assert.equal(lastGoTo?.minigameId, "vpc_firewall");
+    assert.equal(lastGoTo?.roomCode, "B001");
+    assert.equal(lastGoTo?.col, 53);
+    assert.equal(lastGoTo?.row, 20);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test("GCP Concepts and Arcade Cabinets resolve campus targets and support findHuntRoute with Ignore interruptions", () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const indexHtml = fs.readFileSync(path.join(__dirname, "../web-game/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.join(__dirname, "../web-game/app.js"), "utf8");
+
+  assert.match(indexHtml, /id="btn-concepts-hunt"/);
+  assert.match(indexHtml, /Run to selected concept/);
+  assert.match(appJs, /function startAutoArcade\(/);
+  assert.match(appJs, /function startAutoConcept\(/);
+  assert.match(appJs, /data-concept-run=/);
+
+  const isWalkableInScene = (sc, col, row) => {
+    if (col < 0 || col >= sc.cols || row < 0 || row >= sc.rows) return false;
+    const ch = sc.grid[row][col];
+    if (["#", "=", "T", "W", "f", "s", "N", "P"].includes(ch)) return false;
+    const solid = getSceneSolidTileKeys(sc, 48);
+    return !(solid && solid.has(`${col},${row}`));
+  };
+
+  for (const c of ALL_GCP_CONCEPT_CATALOG) {
+    const target = getConceptCampusTarget(c, SCENES);
+    assert.ok(target && target.pickup, `Missing campus pickup for concept ${c.id}`);
+    assert.ok(target.goLabel.length > 0, `Missing goLabel for concept ${c.id}`);
+    const sc = SCENES[target.sceneId];
+    const route = findHuntRoute(sc, sc.spawn, [target], [], (col, row) => isWalkableInScene(sc, col, row));
+    assert.ok(route, `Expected walkable findHuntRoute to concept ${c.id} on ${target.sceneId}`);
+  }
+
+  // Verify Ignore interruptions bypasses an NPC blocking the only step on a route
+  const sc = SCENES.cloudstarter;
+  const firstConceptTarget = getConceptCampusTarget(ALL_GCP_CONCEPT_CATALOG[0], SCENES);
+  const clearRoute = findHuntRoute(sc, sc.spawn, [firstConceptTarget], [], (col, row) =>
+    isWalkableInScene(sc, col, row)
+  );
+  assert.ok(clearRoute && clearRoute.steps.length > 0);
+  // Block all 4 adjacent tiles around the target with NPCs when ignoreInterruptions is false
+  const surroundingNpcs = [
+    { col: firstConceptTarget.col + 1, row: firstConceptTarget.row },
+    { col: firstConceptTarget.col - 1, row: firstConceptTarget.row },
+    { col: firstConceptTarget.col, row: firstConceptTarget.row + 1 },
+    { col: firstConceptTarget.col, row: firstConceptTarget.row - 1 },
+  ];
+  const blockedRoute = findHuntRoute(
+    sc,
+    sc.spawn,
+    [firstConceptTarget],
+    surroundingNpcs,
+    (col, row) => isWalkableInScene(sc, col, row)
+  );
+  assert.equal(blockedRoute, null);
+  const ignoredRoute = findHuntRoute(sc, sc.spawn, [firstConceptTarget], [], (col, row) =>
+    isWalkableInScene(sc, col, row)
+  );
+  assert.ok(ignoredRoute && ignoredRoute.steps.length > 0);
 });

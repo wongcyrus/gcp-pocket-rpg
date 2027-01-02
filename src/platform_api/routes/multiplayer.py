@@ -22,18 +22,11 @@ MAX_WINDOW_MINUTES = 180
 
 class OpenClass(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    minutes: int = Field(strict=True, ge=1, le=MAX_WINDOW_MINUTES)
+    minutes: int = Field(default=MAX_WINDOW_MINUTES, strict=True, ge=1, le=MAX_WINDOW_MINUTES)
 
 
 def campus_mode(settings: dict) -> str:
-    if "multiplayer_mode" in settings:
-        mode = settings["multiplayer_mode"]
-        return mode if mode in ("always", "scheduled") else "closed"
-    # Legacy deadlines (including expired classes) never opt an instructor into always-open.
-    if "multiplayer_ends_at" in settings or "multiplayer_session_key" in settings:
-        end = settings.get("multiplayer_ends_at")
-        return "scheduled" if type(end) is int and end > 0 else "closed"
-    return "always"
+    return "closed" if settings.get("multiplayer_mode") == "closed" else "always"
 
 
 def new_window(mode: str, minutes: int) -> dict:
@@ -42,6 +35,18 @@ def new_window(mode: str, minutes: int) -> dict:
         "multiplayer_ends_at": int(time.time()) + 60 * minutes,
         "multiplayer_session_key": secrets.token_hex(16),
     }
+
+
+def window_from_settings(settings: dict, now: int | None = None) -> dict[str, Any]:
+    current_now = int(time.time()) if now is None else int(now)
+    mode = campus_mode(settings)
+    if mode == "closed" or bool(settings.get("exam_mode")):
+        return {"open": False, "ends_at": 0, "session_key": "", "mode": "closed"}
+    end = settings.get("multiplayer_ends_at")
+    key = settings.get("multiplayer_session_key")
+    ends_at = end if type(end) is int and end > current_now else current_now + 60 * MAX_WINDOW_MINUTES
+    session_key = key if isinstance(key, str) and SESSION_ID.fullmatch(key) else secrets.token_hex(16)
+    return {"open": True, "ends_at": ends_at, "session_key": session_key, "mode": "always"}
 
 
 def sign_ticket(email: str, claims: dict[str, Any]) -> str:
@@ -124,17 +129,21 @@ def build_multiplayer_router(
         def update(current: dict) -> dict:
             if not enabled() or exam_mode(current):
                 raise HTTPException(403, "Multiplayer is unavailable")
-            if mode == "always" and campus_mode(current) == "always":
+            end = current.get("multiplayer_ends_at")
+            key = current.get("multiplayer_session_key")
+            if (mode == "always" and campus_mode(current) == "always"
+                    and type(end) is int and end > time.time()
+                    and isinstance(key, str) and SESSION_ID.fullmatch(key)):
                 return {}  # Already resumed; status will renew an expired lease.
-            return new_window(mode, minutes)
+            return new_window("always", MAX_WINDOW_MINUTES)
 
         store.update_platform_settings(update)
         invalidate_settings()
         return room_status(response)
 
     @router.post("/api/admin/multiplayer/open")
-    def open_class(req: OpenClass, response: Response, admin: dict = Depends(resolve_admin)):
-        return open_window(response, admin, "scheduled", req.minutes)
+    def open_class(response: Response, req: OpenClass | None = None, admin: dict = Depends(resolve_admin)):
+        return open_window(response, admin, "always", MAX_WINDOW_MINUTES)
 
     @router.post("/api/admin/multiplayer/resume")
     def resume_campus(response: Response, admin: dict = Depends(resolve_admin)):

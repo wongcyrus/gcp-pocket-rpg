@@ -9,8 +9,11 @@ from pydantic import BaseModel, Field
 from src.grader_worker.app import validate_safe_id
 from src.platform_api.grades import (
     build_grade_rows,
+    build_oral_mark_rows,
     build_trial_rows,
     format_gradebook_xlsx,
+    format_oral_marks_csv,
+    format_oral_marks_xlsx,
     format_rows_csv,
     format_trials_csv,
     format_trials_xlsx,
@@ -87,11 +90,14 @@ def build_admin_router(
         ]
         passed_trials = sum(1 for t in check_trials if t.get("passed"))
         failed_trials = sum(1 for t in check_trials if not t.get("passed"))
+        oral_completions = snap.get("quiz_completions") or []
+        oral_passed_total = sum(1 for qc in oral_completions if qc.get("passed"))
         all_uids = (
             set(snap["users_by_uid"].keys())
             | {str(a.get("user_id") or "") for a in snap["accounts"] if a.get("user_id")}
             | {str(m.get("user_id") or "") for m in snap["marks"] if m.get("user_id")}
             | {str(t.get("user_id") or "") for t in (snap.get("trial_logs") or []) if t.get("user_id")}
+            | {str(qc.get("user_id") or "") for qc in oral_completions if qc.get("user_id")}
         )
         return {
             "admin": {"uid": admin["uid"], "email": admin.get("email") or ""},
@@ -100,6 +106,7 @@ def build_admin_router(
                 "connected_projects": sum(1 for a in snap["accounts"] if a.get("project_id")),
                 "active_locks": len(snap["active_locks"]),
                 "total_caught_marks": caught_marks,
+                "total_oral_passed": oral_passed_total,
                 "total_trials": passed_trials + failed_trials,
                 "passed_trials": passed_trials,
                 "failed_trials": failed_trials,
@@ -134,6 +141,7 @@ def build_admin_router(
             hints_used=snap["hints_used"],
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
+            quiz_completions=snap.get("quiz_completions") or [],
             catalog=snap["catalog"],
             game_filter=game.strip(),
             email_filter=email.strip(),
@@ -170,6 +178,7 @@ def build_admin_router(
                     hints_used=snap["hints_used"],
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
+                    quiz_completions=snap.get("quiz_completions") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
                     email_filter=email.strip(),
@@ -189,6 +198,7 @@ def build_admin_router(
                     hints_used=snap["hints_used"],
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
+                    quiz_completions=snap.get("quiz_completions") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
                     email_filter=email.strip(),
@@ -214,10 +224,17 @@ def build_admin_router(
                 search_filter=email.strip(),
                 flagged_only=anomalies_only,
             )
+            oral_rows = build_oral_mark_rows(
+                users_by_uid=snap["users_by_uid"],
+                accounts=snap["accounts"],
+                quiz_completions=snap.get("quiz_completions") or [],
+                search_filter=email.strip(),
+            )
             xlsx_bytes = format_gradebook_xlsx(
                 summary_rows=summary_rows,
                 detailed_rows=detailed_rows,
                 trial_rows=trial_rows,
+                oral_rows=oral_rows,
             )
             fname = f"gcp_rpg_gradebook_{'overall' if overall else (game.strip() or 'all')}.xlsx"
             return Response(
@@ -370,6 +387,7 @@ def build_admin_router(
             hints_used=snap["hints_used"],
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
+            quiz_completions=snap.get("quiz_completions") or [],
             catalog=snap["catalog"],
             overall=True,
             include_empty=True,
@@ -401,11 +419,50 @@ def build_admin_router(
                     "caught_count": row["caught_count"],
                     "xp_earned": row["xp_earned"],
                     "hints_used": row["hints_used"],
+                    "oral_passed_count": row.get("oral_passed_count", 0),
+                    "oral_avg_score": row.get("oral_avg_score", ""),
                     "anomaly_count": row["anomaly_count"],
                     "last_completed_at": row["last_completed_at"],
                 }
             )
         return {"count": len(students), "students": students}
+
+    @router.get("/api/admin/oral-marks")
+    def admin_list_oral_marks(
+        search: str = "",
+        passed_only: bool = False,
+        refresh: bool = False,
+        format: str = "json",
+        _admin: dict[str, Any] = Depends(resolve_admin_user),
+    ) -> Any:
+        snap = get_admin_raw_snapshot(force=refresh)
+        rows = build_oral_mark_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            quiz_completions=snap.get("quiz_completions") or [],
+            search_filter=search,
+            passed_only=passed_only,
+        )
+        fmt_low = format.strip().lower()
+        if fmt_low == "csv":
+            csv_body = format_oral_marks_csv(rows)
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_oral_marks.csv"'},
+            )
+        if fmt_low == "xlsx":
+            xlsx_bytes = format_oral_marks_xlsx(rows)
+            return Response(
+                content=xlsx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_oral_marks.xlsx"'},
+            )
+        return {
+            "count": len(rows),
+            "passed_count": sum(1 for r in rows if r.get("passed")),
+            "rows": rows,
+        }
 
     @router.get("/api/admin/students/{target_uid}/sessions")
     def admin_student_sessions(

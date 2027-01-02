@@ -101,6 +101,7 @@
         </button>
         <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Shared campus">
           <span id="campus-room-status" role="status">Waiting for campus</span>
+          <button id="btn-campus-mode" class="btn btn-hud btn-secondary hidden" type="button" title="Switch between Solo Mode and Shared Campus">Solo mode</button>
           <button id="btn-campus-chat" class="btn btn-hud btn-secondary hidden" type="button" aria-haspopup="dialog" aria-controls="campus-chat-dialog" aria-expanded="false" aria-live="polite">Private chat</button>
         </div>
         <a id="btn-admin-console" class="btn btn-hud btn-secondary hidden" href="./admin.html" target="_blank" rel="noopener noreferrer" title="Instructor Admin Console">
@@ -119,21 +120,6 @@
         <span class="trainer-preview" aria-hidden="true"><img id="trainer-card-sprite" alt="" /></span>
         <div><strong id="trainer-card-name"></strong><small id="trainer-card-look"></small></div>
       </div>
-      <fieldset id="trainer-nickname">
-        <legend><label for="trainer-name">Trainer name</label></legend>
-        <form id="trainer-name-form">
-          <div class="trainer-prompt">
-            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" required autocomplete="off" placeholder="Pick a style-matched name below or click Regenerate" aria-describedby="trainer-name-help" />
-            <datalist id="trainer-name-suggestions"></datalist>
-            <button id="btn-regen-names" type="button" class="btn btn-secondary" title="Generate fresh style-matched names">🎲 Regenerate</button>
-            <button id="btn-save-name" type="submit" class="btn btn-secondary">Save name</button>
-          </div>
-        </form>
-        <div id="trainer-name-chips" class="trainer-name-chips" role="group" aria-label="Style-matched name picks"></div>
-        <small id="trainer-name-help">Pick a style-matched trainer name below (or click 🎲 Regenerate for new picks), then click Save name.</small>
-        <small id="trainer-name-status" role="status"></small>
-        <small id="campus-name-status" role="status"></small>
-      </fieldset>
       <div id="trainer-creation">
         <fieldset>
           <legend>Trainer stylist</legend>
@@ -171,6 +157,21 @@
         </fieldset>
         <p id="trainer-reply" role="status"></p>
       </div>
+      <fieldset id="trainer-nickname">
+        <legend><label for="trainer-name">Trainer name</label></legend>
+        <form id="trainer-name-form">
+          <div class="trainer-prompt">
+            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" readonly required autocomplete="off" placeholder="Pick a style-matched name below or click Regenerate" aria-describedby="trainer-name-help" />
+            <datalist id="trainer-name-suggestions"></datalist>
+            <button id="btn-regen-names" type="button" class="btn btn-secondary" title="Generate fresh style-matched names">🎲 Regenerate</button>
+            <button id="btn-save-name" type="submit" class="btn btn-secondary hidden">Save name</button>
+          </div>
+        </form>
+        <div id="trainer-name-chips" class="trainer-name-chips" role="group" aria-label="Style-matched name picks"></div>
+        <small id="trainer-name-help">Pick a style-matched trainer name below (or click 🎲 Regenerate). Nothing is saved until you lock in your trainer.</small>
+        <small id="trainer-name-status" role="status"></small>
+        <small id="campus-name-status" role="status"></small>
+      </fieldset>
       <p id="trainer-save-status" role="status"></p>
       <div class="trainer-actions">
         <button id="btn-trainer-cancel" type="button" class="btn btn-secondary">Cancel</button>
@@ -656,6 +657,10 @@
         </div>
 
         <div id="dex-concepts-panel" class="dex-concepts-panel hidden">
+          <div class="hunt-controls">
+            <label class="hunt-concept-toggle"><input id="btn-concepts-hunt" type="checkbox" checked /> Run to selected concept</label>
+            <label class="hunt-quiet-toggle" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+          </div>
           <div id="dex-lore-strip" class="dex-lore-strip"></div>
           <div id="dex-concepts-filters" class="dex-concepts-filters" aria-label="Filter GCP Concepts by Service"></div>
           <div id="dex-concepts-grid" class="dex-concepts-grid"></div>
@@ -878,26 +883,65 @@
     </div>
   </div>
 
-  <!-- MODAL: GCP Scenario Micro-Quiz Kiosk -->
+  <!-- MODAL: GCP Scenario Oral Architecture Defense Kiosk (Voice-Only) -->
   <div id="modal-gcp-quiz" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gcp-quiz-title">
     <div class="modal-card gcp-quiz-card">
       <div class="modal-header">
         <div class="gcp-quiz-head-left">
           <img id="gcp-quiz-icon" class="gcp-quiz-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
           <div>
-            <div class="gcp-quiz-kicker" id="gcp-quiz-domain">GCP ARCHITECTURE KIOSK</div>
-            <h2 id="gcp-quiz-title">GCP Scenario Quiz</h2>
+            <div class="gcp-quiz-kicker" id="gcp-quiz-domain">GCP ARCHITECTURE ORAL DEFENSE KIOSK</div>
+            <h2 id="gcp-quiz-title">GCP Oral Architecture Defense</h2>
           </div>
         </div>
         <button class="btn-close" data-close="modal-gcp-quiz" type="button" aria-label="Close Quiz">&times;</button>
       </div>
       <div class="modal-body gcp-quiz-body">
         <div class="gcp-quiz-reward-row">
-          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+15 Bonus XP · +1 Deploy Token</span>
+          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+25 Bonus XP · +2 Deploy Tokens</span>
           <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden">✓ Solved</span>
+          <span id="gcp-quiz-grader-pill" class="badge oral-grader-pill">✨ Hybrid Gemma 4 / Gemini</span>
         </div>
         <p id="gcp-quiz-question" class="gcp-quiz-question"></p>
-        <div id="gcp-quiz-options" class="gcp-quiz-options"></div>
+        <div id="gcp-quiz-hint" class="oral-quiz-hint"></div>
+        <div class="oral-concepts-head">Rubric Dimensions to Address Out Loud (Pass &ge; 60 / 100):</div>
+        <ul id="gcp-quiz-concepts" class="oral-concepts-list"></ul>
+
+        <div class="oral-voice-panel">
+          <div class="oral-voice-toolbar">
+            <div id="gcp-quiz-lang-bar" class="oral-lang-bar" role="group" aria-label="Voice Recognition Language">
+              <button type="button" class="btn btn-sm oral-lang-pill active" data-oral-lang="zh-HK" aria-pressed="true">🎤 粵語 (Cantonese)</button>
+              <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="en-US" aria-pressed="false">🎤 English</button>
+              <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="zh-TW" aria-pressed="false">🎤 普通話 (Mandarin)</button>
+            </div>
+            <button id="btn-gcp-quiz-mic" class="btn btn-primary oral-mic-btn" type="button">
+              🎤 Click to Speak Explanation Aloud
+            </button>
+          </div>
+          <div id="gcp-quiz-voice-status" class="oral-voice-status" role="status" aria-live="polite">
+            🔒 Voice-Only Mode (No typing or copy-paste). Choose 粵語 / English / 普通話 and click 🎤 to speak!
+          </div>
+          <label for="gcp-quiz-transcript" class="oral-transcript-label">
+            🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)
+          </label>
+          <textarea
+            id="gcp-quiz-transcript"
+            class="oral-transcript-box"
+            rows="3"
+            readonly
+            aria-readonly="true"
+            placeholder="Click '🎤 Click to Speak Explanation Aloud' above and explain the GCP architecture in your own words (Typing &amp; Copy-Paste are disabled)..."
+          ></textarea>
+          <div class="oral-action-row">
+            <button id="btn-gcp-quiz-submit" class="btn btn-accent" type="button" disabled>
+              ✨ Submit Spoken Explanation
+            </button>
+            <button id="btn-gcp-quiz-clear" class="btn btn-secondary" type="button" disabled>
+              Clear Speech
+            </button>
+          </div>
+        </div>
+
         <div id="gcp-quiz-explanation" class="gcp-quiz-explanation hidden" aria-live="polite"></div>
       </div>
     </div>

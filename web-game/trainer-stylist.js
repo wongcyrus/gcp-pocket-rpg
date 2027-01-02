@@ -286,7 +286,24 @@ export function describeEdit(before, after) {
   return items.length ? `Preview: ${items.join(" · ")}.` : "Your preview already has that look.";
 }
 
+export const GCP_PREFIXES = [
+  "Vertex", "Spanner", "BigQuery", "Alloy", "Apigee", "Anthos", "Gemma", "Kube", "Cloud",
+  "Eventarc", "PubSub", "Dataflow", "Looker", "Armor", "Trace", "Subnet", "Zonal",
+  "Region", "Bucket", "Pipeline", "Registry", "Serverless", "Terraform", "Autopilot",
+  "Firestore", "Chronicle", "Run",
+];
+
+export const GCP_NOUNS = [
+  "Architect", "Guardian", "Runner", "Deployer", "Scaler", "Router", "Balancer",
+  "Cluster", "Node", "Pod", "Gateway", "Broker", "Vault", "Sentinel", "Tracer",
+  "Workflow", "Replica", "Shard", "Trigger", "Vector", "Agent", "Builder",
+  "Engineer", "Pioneer", "Navigator", "Ranger", "Scout", "Pilot", "Warden",
+  "Keeper", "Circuit", "Beacon", "Spark", "Pulse", "Matrix", "Nexus", "Packet",
+  "Relay", "Cipher", "Guide",
+];
+
 export const STYLE_PREFIXES = [
+  ...GCP_PREFIXES,
   "Jade", "Azure", "Silver", "Coral", "Amber", "Lunar", "Solar", "Violet",
   "Cobalt", "Cyan", "Teal", "Mint", "Emerald", "Verdant", "Plum", "Rose",
   "Velvet", "Crimson", "Golden", "Topaz", "Indigo", "Nova", "Scarlet", "Olive",
@@ -296,91 +313,198 @@ export const STYLE_PREFIXES = [
 ];
 
 export const STYLE_NOUNS = [
+  ...GCP_NOUNS,
+  "Canvas", "Glider", "Vertex", "Vortex", "Widget", "Creator",
   "Otter", "Fox", "Heron", "Swift", "Panda", "Finch", "Robin", "Koala",
-  "Circuit", "Vector", "Beacon", "Spark", "Canvas", "Router", "Scout", "Pulse",
-  "Glider", "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
+  "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
   "Ferret", "Gecko", "Hawk", "Ibis", "Jaguar", "Kestrel", "Lemur", "Marten",
   "Narwhal", "Ocelot", "Pelican", "Quail", "Raven", "Starling", "Toucan", "Viper",
-  "Walrus", "Yak", "Zebra", "Cipher", "Matrix", "Nexus", "Packet", "Relay",
-  "Vertex", "Vortex", "Widget",
+  "Walrus", "Yak", "Zebra", "Wren",
 ];
 
 const prefixByLower = new Map(STYLE_PREFIXES.map(p => [p.toLowerCase(), p]));
 const nounByLower = new Map(STYLE_NOUNS.map(n => [n.toLowerCase(), n]));
+const gcpPrefixByLower = new Map(GCP_PREFIXES.map(p => [p.toLowerCase(), p]));
+const gcpNounByLower = new Map(GCP_NOUNS.map(n => [n.toLowerCase(), n]));
 
 export function isCuratedTrainerName(value) {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 20 || !/^[A-Za-z]+(?:[ -][A-Za-z]+)$/.test(trimmed)) return false;
   const parts = trimmed.split(/[ -]+/);
-  return parts.length === 2 && prefixByLower.get(parts[0].toLowerCase()) === parts[0] &&
-    nounByLower.get(parts[1].toLowerCase()) === parts[1];
+  return parts.length === 2 && prefixByLower.has(parts[0].toLowerCase()) &&
+    nounByLower.has(parts[1].toLowerCase()) && /^[A-Z]/.test(parts[0]) && /^[A-Z]/.test(parts[1]);
 }
 
 const BASE_PREFIX_POOLS = {
-  cyan: ["Cyan", "Azure", "Sky", "Cobalt", "Aqua", "Teal", "Breeze", "Harbor"],
-  amber: ["Amber", "Solar", "Golden", "Topaz", "Peach", "Summit", "Quartz", "Breeze"],
-  rose: ["Rose", "Plum", "Velvet", "Coral", "Crimson", "Magenta", "Studio", "Prism"],
-  emerald: ["Emerald", "Jade", "Mint", "Verdant", "Olive", "Teal", "Harbor", "Summit"],
-  indigo: ["Indigo", "Lunar", "Violet", "Nova", "Cosmic", "Orbit", "Cobalt", "Slate"],
-  coral: ["Coral", "Scarlet", "Crimson", "Arcade", "Neon", "Pixel", "Solar", "Zephyr"],
+  cyan: ["Cloud", "Kube", "Vertex", "Gemma", "Terraform", "Autopilot", "Run", "Serverless"],
+  amber: ["Spanner", "BigQuery", "Alloy", "Dataflow", "Looker", "Pipeline", "Registry", "Bucket"],
+  rose: ["Vertex", "Gemma", "Eventarc", "Serverless", "Looker", "Apigee", "Cloud", "Firestore"],
+  emerald: ["Zonal", "Region", "Bucket", "Autopilot", "Firestore", "Pipeline", "Terraform", "Kube"],
+  indigo: ["Subnet", "Armor", "Apigee", "Trace", "PubSub", "Anthos", "Chronicle", "Registry"],
+  coral: ["Eventarc", "Serverless", "Vertex", "Gemma", "Run", "PubSub", "Dataflow", "Cloud"],
+};
+
+const HAIR_PREFIX_POOLS = {
+  "0": ["Kube", "Run", "Cloud", "Autopilot"],
+  "1": ["Vertex", "Cloud", "Serverless", "Apigee"],
+  "2": ["Gemma", "Looker", "Firestore", "Vertex"],
+  "3": ["Armor", "Trace", "Chronicle", "Subnet"],
+  "4": ["Eventarc", "PubSub", "Serverless", "Gemma"],
+  "5": ["Run", "Autopilot", "Pipeline", "Kube"],
+  "6": ["Armor", "Anthos", "Spanner", "Chronicle"],
+  "7": ["Terraform", "Cloud", "Registry", "Kube"],
+  "8": ["Dataflow", "Pipeline", "PubSub", "BigQuery"],
+  "9": ["Spanner", "Alloy", "BigQuery", "Firestore"],
+  "10": ["Vertex", "Gemma", "Looker", "Eventarc"],
+  "11": ["Zonal", "Region", "Bucket", "Terraform"],
+};
+
+const PATTERN_PREFIX_POOLS = {
+  "0": ["Cloud", "Run", "Serverless"],
+  "1": ["Pipeline", "Dataflow", "PubSub"],
+  "2": ["Terraform", "Registry", "Bucket"],
+  "3": ["Vertex", "Gemma", "Looker"],
+  "4": ["Pipeline", "Eventarc", "Run"],
+  "5": ["Terraform", "Anthos", "Apigee"],
+  "6": ["Cloud", "Autopilot", "Zonal"],
+  "7": ["Eventarc", "PubSub", "Trace"],
+  "8": ["Kube", "Subnet", "Armor"],
 };
 
 const GEAR_NOUN_POOLS = {
-  "0": ["Spark", "Fox", "Otter", "Heron", "Swift", "Panda", "Falcon", "Comet"],
-  "1": ["Circuit", "Pulse", "Relay", "Packet", "Router", "Falcon", "Fox", "Vertex"],
-  "2": ["Vector", "Cipher", "Matrix", "Vertex", "Heron", "Raven", "Lynx", "Crane"],
-  "3": ["Beacon", "Vortex", "Comet", "Glider", "Hawk", "Kestrel", "Swift", "Eagle"],
-  "4": ["Scout", "Finch", "Robin", "Otter", "Crane", "Starling", "Badger", "Marten"],
-  "5": ["Beacon", "Scout", "Nexus", "Router", "Otter", "Panda", "Falcon", "Dolphin"],
-  "6": ["Canvas", "Spark", "Koala", "Finch", "Heron", "Toucan", "Dolphin", "Starling"],
-  "7": ["Circuit", "Packet", "Nexus", "Router", "Beacon", "Otter", "Fox", "Falcon"],
-  "8": ["Pulse", "Spark", "Comet", "Vortex", "Lynx", "Fox", "Koala", "Starling"],
-  "9": ["Canvas", "Vector", "Scout", "Glider", "Heron", "Finch", "Robin", "Ocelot"],
-  "10": ["Vertex", "Beacon", "Falcon", "Eagle", "Hawk", "Comet", "Starling", "Phoenix" in nounByLower ? "Phoenix" : "Kestrel"],
+  "0": ["Architect", "Pioneer", "Builder", "Scout", "Pilot", "Guardian", "Runner", "Spark"],
+  "1": ["Router", "Sentinel", "Gateway", "Broker", "Packet", "Tracer", "Circuit", "Pulse"],
+  "2": ["Architect", "Engineer", "Vector", "Cipher", "Matrix", "Nexus", "Sentinel", "Scout"],
+  "3": ["Tracer", "Sentinel", "Beacon", "Nexus", "Relay", "Pilot", "Ranger", "Warden"],
+  "4": ["Scout", "Navigator", "Ranger", "Guide", "Pioneer", "Keeper", "Warden", "Deployer"],
+  "5": ["Deployer", "Ranger", "Scout", "Navigator", "Keeper", "Node", "Cluster", "Router"],
+  "6": ["Builder", "Architect", "Workflow", "Spark", "Agent", "Pulse", "Trigger", "Beacon"],
+  "7": ["Architect", "Pilot", "Scaler", "Builder", "Agent", "Engineer", "Circuit", "Router"],
+  "8": ["Agent", "Trigger", "Pulse", "Builder", "Spark", "Relay", "Runner", "Balancer"],
+  "9": ["Builder", "Engineer", "Architect", "Workflow", "Vector", "Scout", "Navigator", "Relay"],
+  "10": ["Guardian", "Architect", "Shard", "Vault", "Replica", "Pioneer", "Warden", "Cluster"],
 };
 
-function colorPrefixForHex(hex) {
-  const c = Object.keys(colors).find(k => colors[k] === hex);
-  const map = {
-    navy: "Cobalt", teal: "Teal", mint: "Mint", plum: "Plum", black: "Charcoal", white: "Quartz",
-    gray: "Slate", grey: "Slate", blue: "Azure", green: "Emerald", red: "Crimson", pink: "Rose",
-    purple: "Violet", orange: "Amber", yellow: "Golden", brown: "Topaz", cyan: "Cyan", gold: "Golden",
-    amber: "Amber", indigo: "Indigo", coral: "Coral", silver: "Silver", violet: "Violet", lavender: "Violet",
-    cobalt: "Cobalt", crimson: "Crimson", scarlet: "Scarlet", charcoal: "Charcoal", slate: "Slate",
-    olive: "Olive", sky: "Sky", aqua: "Aqua", turquoise: "Turquoise", maroon: "Maroon",
-    magenta: "Magenta", peach: "Peach", beige: "Quartz", cream: "Quartz", tan: "Topaz", khaki: "Olive",
-  };
-  return map[c] || null;
+const TONE_NOUN_POOLS = {
+  "0": ["Architect", "Pioneer", "Agent"],
+  "1": ["Navigator", "Builder", "Pilot"],
+  "2": ["Engineer", "Guardian", "Scaler"],
+  "3": ["Sentinel", "Tracer", "Router"],
+  "4": ["Ranger", "Deployer", "Scout"],
+  "5": ["Warden", "Keeper", "Vault"],
+};
+
+const COLOR_PREFIX_MAP = {
+  navy: "Cloud", teal: "Kube", mint: "Autopilot", plum: "Vertex", black: "Chronicle", white: "Cloud",
+  gray: "Subnet", grey: "Subnet", blue: "Cloud", green: "Zonal", red: "Armor", pink: "Gemma",
+  purple: "Anthos", orange: "Spanner", yellow: "BigQuery", brown: "Terraform", cyan: "Kube", gold: "Spanner",
+  amber: "BigQuery", indigo: "Apigee", coral: "Eventarc", silver: "Alloy", violet: "Vertex", lavender: "Gemma",
+  cobalt: "Run", crimson: "Armor", scarlet: "Eventarc", charcoal: "Trace", slate: "Subnet",
+  olive: "Region", sky: "Serverless", aqua: "Dataflow", turquoise: "PubSub", maroon: "Chronicle",
+  magenta: "Gemma", peach: "Looker", beige: "Bucket", cream: "Firestore", tan: "Terraform", khaki: "Zonal",
+};
+
+function parseRgb(hex6) {
+  const n = parseInt(hex6, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function generateStyleNames(id, exclude = [], count = 5) {
+const PALETTE_RGB = Object.entries(colors).map(([name, hex]) => ({
+  name,
+  hex,
+  rgb: parseRgb(hex),
+  prefix: COLOR_PREFIX_MAP[name] || "Cloud",
+}));
+
+export function colorPrefixForHex(hex) {
+  const clean = String(hex || "").replace(/^#/, "").trim().toLowerCase();
+  const normalized = /^[0-9a-f]{3}$/.test(clean) ? clean.replace(/./g, c => c + c) : clean;
+  if (!/^[0-9a-f]{6}$/.test(normalized)) return null;
+  const exact = Object.keys(colors).find(k => colors[k] === normalized);
+  if (exact && COLOR_PREFIX_MAP[exact]) return COLOR_PREFIX_MAP[exact];
+  const [r, g, b] = parseRgb(normalized);
+  let bestPrefix = "Cloud";
+  let bestDist = Infinity;
+  for (const entry of PALETTE_RGB) {
+    const dr = r - entry.rgb[0];
+    const dg = g - entry.rgb[1];
+    const db = b - entry.rgb[2];
+    const dist = dr * dr + dg * dg + db * db;
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestPrefix = entry.prefix;
+    }
+  }
+  return bestPrefix;
+}
+
+const CHAT_THEME_HINTS = [
+  { words: /\b(?:hkiit|ive|lwl|vtc|cloud|sre|devops|platform|gcp|kube|gke|terraform|run)\b/i, prefixes: ["Cloud", "Kube", "Terraform", "Vertex", "Gemma", "Autopilot", "Run", "Serverless"], nouns: ["Architect", "Pilot", "Scaler", "Pioneer", "Builder", "Agent", "Deployer", "Engineer"] },
+  { words: /\b(?:design|hkdi|artist|fashion|studio|beret|creative|painter|illustrator)\b/i, prefixes: ["Vertex", "Gemma", "Eventarc", "Looker", "Firestore", "Apigee", "Cloud", "Serverless"], nouns: ["Architect", "Builder", "Workflow", "Spark", "Pulse", "Trigger", "Agent", "Vector"] },
+  { words: /\b(?:cyber\w*|neon|coder|hacker|grid|circuit|tech|robot\w*|matrix|ai|data|ml|network|security|it)\b/i, prefixes: ["Subnet", "Armor", "Apigee", "Trace", "PubSub", "BigQuery", "Dataflow", "Spanner"], nouns: ["Router", "Sentinel", "Gateway", "Beacon", "Broker", "Ranger", "Shard", "Runner"] },
+  { words: /\b(?:arcade|gamer|retro|esports|streamer|champion)\b/i, prefixes: ["Eventarc", "Serverless", "Run", "PubSub", "Dataflow", "Vertex", "Gemma", "Kube"], nouns: ["Trigger", "Pulse", "Scaler", "Runner", "Relay", "Spark", "Pilot", "Guardian"] },
+  { words: /\b(?:space|astronaut|galaxy|cosmic|lunar|star\w*|moon|night|orbit)\b/i, prefixes: ["Vertex", "Anthos", "Chronicle", "Spanner", "BigQuery", "Alloy", "Trace", "Apigee"], nouns: ["Pioneer", "Navigator", "Cluster", "Node", "Beacon", "Relay", "Sentinel", "Vector"] },
+  { words: /\b(?:ocean|sea|sailor|water|marine|harbor|surf\w*)\b/i, prefixes: ["Dataflow", "Pipeline", "PubSub", "Region", "Zonal", "Bucket", "Kube", "Cloud"], nouns: ["Runner", "Router", "Broker", "Balancer", "Relay", "Navigator", "Packet", "Scout"] },
+  { words: /\b(?:forest|nature|garden\w*|plant|botan\w*|woodland|explorer|scout|hiker)\b/i, prefixes: ["Zonal", "Region", "Bucket", "Firestore", "Autopilot", "Terraform", "Pipeline", "Cloud"], nouns: ["Ranger", "Scout", "Keeper", "Node", "Guide", "Warden", "Pioneer", "Navigator"] },
+];
+
+export function generateStyleNames(id, exclude = [], countOrHistory = 5, maybeHistory = []) {
+  const history = Array.isArray(countOrHistory) ? countOrHistory : (Array.isArray(maybeHistory) ? maybeHistory : []);
+  const count = typeof countOrHistory === "number" ? countOrHistory : 5;
   const d = trainerDesign(id) || trainerDesign("cyan");
   const excludeLower = new Set(
     (Array.isArray(exclude) ? exclude : []).map(n => String(n || "").trim().toLowerCase()).filter(Boolean)
   );
+  const chatText = history
+    .map(h => typeof h === "string" ? h : `${h?.request || ""} ${h?.reply || ""}`)
+    .join(" ")
+    .trim();
+  const chatLower = chatText.toLowerCase();
+
   const prefixes = [];
-  const addPrefix = (p) => { if (p && prefixByLower.has(p.toLowerCase()) && !prefixes.includes(p)) prefixes.push(p); };
+  const addPrefix = (p) => { if (p && gcpPrefixByLower.has(p.toLowerCase()) && !prefixes.includes(p)) prefixes.push(gcpPrefixByLower.get(p.toLowerCase())); };
+  const nouns = [];
+  const addNoun = (n) => { if (n && gcpNounByLower.has(n.toLowerCase()) && !nouns.includes(n)) nouns.push(gcpNounByLower.get(n.toLowerCase())); };
+
+  if (chatLower) {
+    for (const p of GCP_PREFIXES) {
+      if (new RegExp(`\\b${p.toLowerCase()}\\b`).test(chatLower)) addPrefix(p);
+    }
+    for (const n of GCP_NOUNS) {
+      if (new RegExp(`\\b${n.toLowerCase()}\\b`).test(chatLower)) addNoun(n);
+    }
+    const colorMatches = chatLower.match(colorWords) || [];
+    for (const c of colorMatches) {
+      const hex = hexColor(c.toLowerCase());
+      if (hex) addPrefix(colorPrefixForHex(hex));
+    }
+    for (const hint of CHAT_THEME_HINTS) {
+      if (hint.words.test(chatLower)) {
+        for (const p of hint.prefixes) addPrefix(p);
+        for (const n of hint.nouns) addNoun(n);
+      }
+    }
+  }
+
   addPrefix(colorPrefixForHex(d.jacket));
   addPrefix(colorPrefixForHex(d.head));
+  for (const p of HAIR_PREFIX_POOLS[d.hair] || HAIR_PREFIX_POOLS["0"]) addPrefix(p);
+  for (const p of PATTERN_PREFIX_POOLS[d.pattern] || PATTERN_PREFIX_POOLS["0"]) addPrefix(p);
   for (const p of BASE_PREFIX_POOLS[d.base] || BASE_PREFIX_POOLS.cyan) addPrefix(p);
-  if (d.pattern === "1" || d.pattern === "4") addPrefix("Prism");
-  if (d.pattern === "2" || d.pattern === "5") addPrefix("Pixel");
-  if (d.pattern === "3") addPrefix("Studio");
-  for (const p of STYLE_PREFIXES) addPrefix(p);
+  for (const p of GCP_PREFIXES) addPrefix(p);
 
-  const nouns = [];
-  const addNoun = (n) => { if (n && nounByLower.has(n.toLowerCase()) && !nouns.includes(n)) nouns.push(n); };
   for (const n of GEAR_NOUN_POOLS[d.gear] || GEAR_NOUN_POOLS["0"]) addNoun(n);
-  for (const n of STYLE_NOUNS) addNoun(n);
+  for (const n of TONE_NOUN_POOLS[d.tone] || TONE_NOUN_POOLS["0"]) addNoun(n);
+  for (const n of GCP_NOUNS) addNoun(n);
 
-  const styleKey = `${d.base}.${d.jacket}.${d.head}.${d.pattern}.${d.hair}.${d.gear}#${excludeLower.size}`;
+  const styleKey = `${d.base}.${d.jacket}.${d.head}.${d.tone}.${d.pattern}.${d.hair}.${d.gear}#${chatLower}#${excludeLower.size}`;
   let seed = 2166136261;
   for (const ch of styleKey) seed = Math.imul(seed ^ ch.codePointAt(0), 16777619) >>> 0;
 
   const picked = [];
-  const topPrefixes = prefixes.slice(0, 12);
-  const topNouns = nouns.slice(0, 14);
+  const topPrefixes = prefixes.slice(0, 10);
+  const topNouns = nouns.slice(0, 12);
   const totalTop = topPrefixes.length * topNouns.length;
   for (let i = 0; i < totalTop && picked.length < count; i++) {
     const idx = (seed + i * 17) % totalTop;
@@ -388,7 +512,7 @@ export function generateStyleNames(id, exclude = [], count = 5) {
     const n = topNouns[Math.floor(idx / topPrefixes.length) % topNouns.length];
     const candidate = `${p} ${n}`;
     const lower = candidate.toLowerCase();
-    if (!excludeLower.has(lower) && !picked.includes(candidate)) {
+    if (candidate.length <= 20 && !excludeLower.has(lower) && !picked.includes(candidate)) {
       picked.push(candidate);
       excludeLower.add(lower);
     }
@@ -400,7 +524,7 @@ export function generateStyleNames(id, exclude = [], count = 5) {
     const n = nouns[Math.floor(idx / prefixes.length) % nouns.length];
     const candidate = `${p} ${n}`;
     const lower = candidate.toLowerCase();
-    if (!excludeLower.has(lower) && !picked.includes(candidate)) {
+    if (candidate.length <= 20 && !excludeLower.has(lower) && !picked.includes(candidate)) {
       picked.push(candidate);
       excludeLower.add(lower);
     }
@@ -408,7 +532,9 @@ export function generateStyleNames(id, exclude = [], count = 5) {
   return picked;
 }
 
-export function extractStyleNames(raw, id = "cyan", exclude = [], count = 5) {
+export function extractStyleNames(raw, id = "cyan", exclude = [], countOrHistory = 5, maybeHistory = []) {
+  const history = Array.isArray(countOrHistory) ? countOrHistory : (Array.isArray(maybeHistory) ? maybeHistory : []);
+  const count = typeof countOrHistory === "number" ? countOrHistory : 5;
   const excludeLower = new Set(
     (Array.isArray(exclude) ? exclude : []).map(n => String(n || "").trim().toLowerCase()).filter(Boolean)
   );
@@ -418,19 +544,19 @@ export function extractStyleNames(raw, id = "cyan", exclude = [], count = 5) {
   const pairRegex = /\b([A-Za-z]+)[ -]([A-Za-z]+)\b/g;
   let m;
   while ((m = pairRegex.exec(text)) !== null && found.length < count) {
-    const p = prefixByLower.get(m[1].toLowerCase());
-    const n = nounByLower.get(m[2].toLowerCase());
+    const p = gcpPrefixByLower.get(m[1].toLowerCase());
+    const n = gcpNounByLower.get(m[2].toLowerCase());
     if (p && n) {
       const candidate = `${p} ${n}`;
       const lower = candidate.toLowerCase();
-      if (!excludeLower.has(lower) && !found.includes(candidate)) {
+      if (candidate.length <= 20 && !excludeLower.has(lower) && !found.includes(candidate)) {
         found.push(candidate);
         excludeLower.add(lower);
       }
     }
   }
   if (found.length < count) {
-    for (const extra of generateStyleNames(id, [...excludeLower], count - found.length)) {
+    for (const extra of generateStyleNames(id, [...excludeLower], count - found.length, history)) {
       if (!found.includes(extra)) found.push(extra);
     }
   }

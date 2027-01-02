@@ -11,8 +11,10 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
   const save = el("btn-trainer-save"), cancel = el("btn-trainer-cancel"), status = el("trainer-save-status");
   const nameInput = el("trainer-name"), nameNote = el("trainer-name-status");
   const regenBtn = el("btn-regen-names"), nameChips = el("trainer-name-chips");
+  const saveNameBtn = el("btn-save-name"), nameHelp = el("trainer-name-help");
+  if (nameInput) nameInput.readOnly = true;
   let naming = false, nameEdited = false, nameSession = 0;
-  let pending = null;
+  let pending = null, aiNameTimer = null;
   let saved, review = null, saving = false, afterSave = null;
   let draft = getTrainer(), reviewReady = false;
   const seenNames = new Set(), takenNames = new Set();
@@ -39,41 +41,59 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
       btn.className = `trainer-name-chip${isSelected ? " active" : ""}`;
       btn.setAttribute("aria-pressed", String(isSelected));
       btn.textContent = candidate;
-      btn.disabled = !canRename() || saving || naming;
+      btn.disabled = !canEditName();
       btn.addEventListener("click", () => {
+        if (!canEditName()) return;
         nameEdited = true;
         nameInput.value = candidate;
         nameNote.textContent = "";
-        el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
-        renderNameChips(currentChipNames);
+        if (saveNameBtn) saveNameBtn.disabled = !isLegacyNameOnly() || !nameInput.value.trim() || nameInput.value.trim() === getName();
+        render();
       });
       return btn;
     });
     nameChips.replaceChildren(...buttons);
   }
 
-  async function refreshStyleNames({ pickFirst = false, useAi = false } = {}) {
+  function isLegacyNameOnly() {
+    return Boolean(saved);
+  }
+
+  function canEditName() {
+    return canRename() && !saving && !naming && !review && saved !== undefined;
+  }
+
+  async function refreshStyleNames({ pickFirst = false, useAi = false, userAction = false } = {}) {
+    if (userAction) {
+      for (const n of currentChipNames) seenNames.add(n.toLowerCase());
+      const cur = nameInput.value.trim().toLowerCase();
+      if (cur) seenNames.add(cur);
+    }
     const excluded = [...seenNames, ...takenNames];
     const currentVal = nameInput.value.trim();
-    if (currentVal) excluded.push(currentVal.toLowerCase());
-    const localBatch = generateStyleNames(draft, excluded, 5);
+    if (currentVal && userAction) excluded.push(currentVal.toLowerCase());
+    const localBatch = generateStyleNames(draft, excluded, 5, history);
     renderNameChips(localBatch);
     if (pickFirst && localBatch.length) {
-      nameEdited = true;
+      if (userAction) nameEdited = true;
       nameInput.value = localBatch[0];
       nameNote.textContent = "";
-      el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+      if (saveNameBtn) saveNameBtn.disabled = !isLegacyNameOnly() || !nameInput.value.trim() || nameInput.value.trim() === getName();
       renderNameChips(localBatch);
     }
     if (useAi && typeof suggestNames === "function") {
+      const targetDraft = draft;
       try {
-        const res = await suggestNames(draft, excluded);
+        const res = await suggestNames(targetDraft, excluded, history);
+        if (draft !== targetDraft) return;
         const aiNames = Array.isArray(res?.names) && res.names.length ? res.names : localBatch;
-        for (const n of aiNames) seenNames.add(n.toLowerCase());
+        if (userAction) {
+          for (const n of aiNames) seenNames.add(n.toLowerCase());
+        }
         if (pickFirst && aiNames.length) {
-          nameEdited = true;
+          if (userAction) nameEdited = true;
           nameInput.value = aiNames[0];
-          el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+          if (saveNameBtn) saveNameBtn.disabled = !isLegacyNameOnly() || !nameInput.value.trim() || nameInput.value.trim() === getName();
         }
         renderNameChips(aiNames);
         return;
@@ -81,10 +101,12 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
         // Fall back to localBatch
       }
     }
-    for (const n of localBatch) seenNames.add(n.toLowerCase());
+    if (userAction) {
+      for (const n of localBatch) seenNames.add(n.toLowerCase());
+    }
   }
 
-  function setDraft(id) {
+  function setDraft(id, { skipNameRefresh = false } = {}) {
     const d = trainerDesign(id);
     if (!d) return;
     const prevDraft = draft;
@@ -94,8 +116,15 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     jacket.value = "#" + d.jacket; head.value = "#" + d.head;
     tone.value = d.tone; pattern.value = d.pattern; hair.value = d.hair; gear.value = d.gear;
     void showTrainerImage(el("trainer-live-sprite"), id);
-    if (id !== prevDraft || !currentChipNames.length) {
-      void refreshStyleNames({ pickFirst: false, useAi: false });
+    if (!skipNameRefresh && (id !== prevDraft || !currentChipNames.length)) {
+      const shouldPickFirst = !nameEdited || !nameInput.value.trim();
+      void refreshStyleNames({ pickFirst: shouldPickFirst, useAi: false });
+      if (id !== prevDraft && typeof suggestNames === "function") {
+        clearTimeout(aiNameTimer);
+        aiNameTimer = setTimeout(() => {
+          void refreshStyleNames({ pickFirst: !nameEdited || !nameInput.value.trim(), useAi: true });
+        }, 250);
+      }
     }
   }
   function changeBase(id) {
@@ -123,6 +152,7 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     render();
   }
   function clearChat() {
+    clearTimeout(aiNameTimer);
     pending = null;
     history.length = 0;
     log.replaceChildren();
@@ -131,31 +161,42 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     updateAsk();
   }
   function render() {
-    const look = describeTrainer(saved || review);
+    const look = describeTrainer(review || saved);
     const unavailable = saved === undefined;
-    trigger.title = saved ? "View your trainer" : "Create your trainer";
+    const hideEditor = unavailable || !!review;
+    trigger.title = saved ? "Customize your trainer" : "Create your trainer";
     trigger.setAttribute("aria-label", trigger.title);
-    el("trainer-title").textContent = saved ? "Your trainer" : review ? "Lock in this trainer?" : "Create your trainer";
+    el("trainer-title").textContent = review ? "Save this trainer?" : saved ? "Customize your trainer" : "Create your trainer";
     el("trainer-intro").textContent = unavailable ? "Your look hasn't loaded. Reopen Trainer to try again." :
-      saved ? "This is your permanent look on the map and in the campus room." :
-      review ? "Once saved, this look cannot be changed, even on another device." :
-      "Design your look before you lock it in. You can change your name anytime.";
-    el("trainer-creation").classList.toggle("hidden", unavailable || !!look);
-    el("trainer-nickname").disabled = !canRename() || saving || naming;
-    if (regenBtn) regenBtn.disabled = !canRename() || saving || naming;
-    el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+      review ? "Review your Google Cloud trainer look and GCP-styled name before saving." :
+      "Chat with Gemma or adjust by hand, then pick a GCP-styled trainer name below.";
+    el("trainer-creation").classList.toggle("hidden", hideEditor);
+    el("trainer-nickname").classList.toggle("hidden", hideEditor);
+    el("trainer-nickname").disabled = !canEditName();
+    if (regenBtn) regenBtn.disabled = !canEditName();
+    if (saveNameBtn) {
+      saveNameBtn.classList.toggle("hidden", !saved || !!review);
+      saveNameBtn.disabled = !saved || !!review || !nameInput.value.trim() || nameInput.value.trim() === getName();
+    }
+    if (nameHelp) {
+      nameHelp.textContent = saved
+        ? "Pick a GCP-styled trainer name below (or click 🎲 Regenerate), then click Save name or Save trainer."
+        : "Pick a GCP-styled trainer name below (or click 🎲 Regenerate). Nothing is saved until you confirm on the next step.";
+    }
     renderNameChips(currentChipNames);
     el("trainer-card").classList.toggle("hidden", !look);
     if (look) {
-      el("trainer-card-name").textContent = look.name;
-      el("trainer-card-look").textContent = look.look;
-      if (saved) void showTrainerImage(el("trainer-card-sprite"), look.id);
+      const chosenName = (review ? nameInput.value.trim() : getName()) || "";
+      el("trainer-card-name").textContent = review && chosenName ? `${chosenName} (${look.name})` : look.name;
+      el("trainer-card-look").textContent = chosenName && !review ? `${chosenName} · ${look.look}` : look.look;
+      if (saved && !review) void showTrainerImage(el("trainer-card-sprite"), look.id);
     }
-    save.classList.toggle("hidden", unavailable || !!saved);
-    save.textContent = review ? "Lock in trainer" : "Review trainer";
-    cancel.textContent = saved || unavailable ? "Close" : review ? "Keep editing" : "Cancel";
+    save.classList.toggle("hidden", unavailable);
+    save.textContent = review ? "Save trainer" : "Review trainer";
+    cancel.textContent = unavailable ? "Close" : review ? "Keep editing" : saved ? "Close" : "Cancel";
     cancel.disabled = saving || naming;
-    save.disabled = !!pending || saving || naming || (!!review && !reviewReady);
+    const unchangedSaved = Boolean(saved && !review && draft === saved && (!nameInput.value.trim() || nameInput.value.trim() === getName()));
+    save.disabled = !!pending || saving || naming || unchangedSaved || (!!review && !reviewReady);
     void showTrainerImage(el("hud-trainer-sprite"), getTrainer());
   }
   function setProfile(id) {
@@ -186,8 +227,8 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     el("trainer-name-suggestions").replaceChildren(...nameSuggestions().map(name => new Option(name, name)));
     clearChat();
     starter.value = "";
-    setDraft(getTrainer());
-    void refreshStyleNames({ pickFirst: false, useAi: false });
+    setDraft(getTrainer(), { skipNameRefresh: true });
+    void refreshStyleNames({ pickFirst: !getName(), useAi: false });
     if (typeof fetchTakenNames === "function") {
       void Promise.resolve(fetchTakenNames()).then((list) => {
         if (!Array.isArray(list)) return;
@@ -199,14 +240,14 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
             if (currentChipNames.some(c => c.toLowerCase() === lower)) hadCollision = true;
           }
         }
-        if (hadCollision && dialog.open) void refreshStyleNames({ pickFirst: false, useAi: false });
+        if (hadCollision && dialog.open) void refreshStyleNames({ pickFirst: !getName() && !nameEdited, useAi: false });
       }).catch(() => {});
     }
     direction.selectedIndex = 0;
     faceDirection();
     render();
     dialog.showModal();
-    (canRename() ? nameInput : cancel).focus();
+    (canEditName() ? (regenBtn || nameInput) : cancel).focus();
     if (saved === undefined) reloadProfile();
   }
   trigger.addEventListener("click", () => open());
@@ -236,7 +277,7 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
   el("trainer-stylist").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = message.value.trim();
-    if (!text || pending || saved !== null || review || !dialog.open) return;
+    if (!text || pending || saved === undefined || review || !dialog.open) return;
     const before = draft, turn = document.createElement("div");
     pending = turn;
     log.append(turn);
@@ -251,13 +292,15 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     try {
       result = await suggest(text, before, history.slice());
     } catch { /* Keep this turn usable if the model becomes unavailable. */ }
-    if (pending !== turn || !dialog.open || saved !== null || review) return;
+    if (pending !== turn || !dialog.open || saved === undefined || review) return;
     if (!trainerDesign(result?.id)) result = localStylistDraft(text, before, history);
-    setDraft(result.id);
+    setDraft(result.id, { skipNameRefresh: true });
     const response = [result.reply, describeEdit(before, draft)].filter(Boolean).join(" ");
     chatLine(turn, result.source === "gemma4" ? "Gemma" : "Built-in stylist", response);
     history.push({ request: text, before, id: draft, reply: response });
     if (history.length > 12) history.shift();
+    clearTimeout(aiNameTimer);
+    void refreshStyleNames({ pickFirst: !nameEdited, useAi: true });
     pending = null;
     reply.textContent = "";
     updateAsk();
@@ -270,56 +313,64 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     render();
     base.focus();
   });
-  nameInput.addEventListener("input", () => {
-    nameEdited = true;
-    nameNote.textContent = "";
-    el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
-    renderNameChips(currentChipNames);
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" && event.key !== "Escape" && event.key !== "Enter") {
+      event.preventDefault();
+    }
   });
   if (regenBtn) {
     regenBtn.addEventListener("click", () => {
-      if (naming || saving || !canRename()) return;
-      void refreshStyleNames({ pickFirst: true, useAi: true });
+      if (!canEditName()) return;
+      clearTimeout(aiNameTimer);
+      void refreshStyleNames({ pickFirst: true, useAi: true, userAction: true });
     });
   }
   async function persistName() {
+    if (!nameInput.value.trim() && currentChipNames.length) {
+      nameInput.value = currentChipNames[0];
+    }
     const value = nameInput.value.trim();
-    if (value === getName()) return true;
-    if (!value) { nameNote.textContent = "Enter a nickname to change your saved name."; nameInput.focus(); return false; }
-    if (naming || !canRename()) return false;
+    if (value === getName()) return "saved";
+    if (!value) { nameNote.textContent = "Pick a style-matched trainer name below."; return "empty"; }
+    if (naming || !canRename()) return "skipped";
     const session = nameSession;
     naming = true;
     nameNote.textContent = "Saving name…";
     render();
     try {
       await rename(value);
-      if (session !== nameSession) return false;
+      if (session !== nameSession) return "skipped";
       nameEdited = false;
-      nameInput.value = getName();
+      nameInput.value = getName() || value;
       nameNote.textContent = "Name saved to your trainer profile.";
-      return true;
+      return "saved";
     } catch (error) {
       if (session === nameSession) {
         const msg = error?.message || "Could not save the name. Please try again.";
         nameNote.textContent = msg;
         if (/already taken/i.test(msg)) {
           takenNames.add(value.toLowerCase());
-          void refreshStyleNames({ pickFirst: true, useAi: true });
+          void refreshStyleNames({ pickFirst: true, useAi: true, userAction: true });
+          return "conflict";
         }
       }
-      return false;
+      return "transient_error";
     } finally {
       if (session === nameSession) { naming = false; render(); }
     }
   }
   el("trainer-name-form").addEventListener("submit", async event => {
     event.preventDefault();
+    if (!isLegacyNameOnly()) return;
     await persistName();
-    if (dialog.open) nameInput.focus();
+    if (dialog.open) cancel.focus();
   });
   save.addEventListener("click", async () => {
-    if (saved !== null || saving || naming || pending) return;
+    if (saved === undefined || saving || naming || pending) return;
     if (!review) {
+      if (!nameInput.value.trim() && currentChipNames.length) {
+        nameInput.value = currentChipNames[0];
+      }
       invalidate();
       review = draft;
       reviewReady = false;
@@ -335,20 +386,23 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
       return;
     }
     const wanted = review;
-    if (nameInput.value.trim() !== getName() && !await persistName()) return;
+    if (nameInput.value.trim() !== getName()) {
+      const nameOutcome = await persistName();
+      if (nameOutcome === "conflict" || nameOutcome === "empty") {
+        review = null;
+        render();
+        return;
+      }
+    }
     saving = true;
     status.textContent = "Saving your trainer…";
     render();
     try {
       const canonical = await choose(wanted);
       setProfile(canonical);
-      if (canonical !== wanted) {
-        status.textContent = "This account already locked in the trainer shown here.";
-      } else {
-        const done = afterSave;
-        dialog.close();
-        done?.();
-      }
+      const done = afterSave;
+      dialog.close();
+      done?.();
     } catch {
       if (dialog.open) status.textContent = "Could not confirm the save. Try again to check your account.";
     } finally {

@@ -12,16 +12,18 @@ tags: googlecloud, gcp, terraform, gde
 {% youtube lgXpJ5IzlJo %}
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, all 5 off-thread Gemma 4 E2B WebGPU use cases (Battle AI Tutor, Live Battle Narrator, 203 Floor-Aware NPCs, Multi-Turn Trainer Stylist with `apply_trainer_look` tool calling & GCP-Styled Name Generator), campus Easter eggs, and classroom Exam Mode.
-> - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — the Hong Kong campus room, Firebase admission, durable grading, all 5 on-device Gemma 4 E2B Web Worker RPC flows + deterministic fallbacks, and verification.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, all 6 off-thread Gemma 4 E2B WebGPU use cases, campus Easter eggs, and classroom Exam Mode.
+> - **Part 2 (this post)**: *Inside HKIIT Cloud Guardians* — the Hong Kong campus room (`Open`/`Close` toggle + Solo Mode), Firebase admission, durable Cloud Workflows grading, 4-sheet `.xlsx` gradebooks, and 36-floor collision verification.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
+> - **Part 6**: *6 On-Device Gemma 4 E2B WebGPU Use Cases, Native Tool Calling & Hybrid Voice-Only Oral Defense* — Classic Web Worker OPFS architecture, multi-turn `preface.tools` (`apply_trainer_look`), `1,080` GCP-themed trainer names, and Voice-Only Trilingual Oral Architecture Defense with Scale-to-Zero Cloud Function Gen 2 (`min=0`) fallback and Teacher Oral Marks Report.
+> - **Part 7**: *Gen-Question on Google ADK — 4-Agent Cyclic Oral Question Bank Generator with MCP & SkillToolset* — how `GcpOralQuestionWorkflowAgent` mines, grounds in official `cloud.google.com` docs via Developer Knowledge MCP + 21 ADK skills, localizes into spoken HK Cantonese (`zh-HK`), and calibrates 100-point oral rubrics.
 
 ## TL;DR
 
-- **Two different lifetimes:** A Cloud Run WebSocket shares nearby avatars while classmates are connected. Cloud Workflows can wait for a student to finish a practical without keeping a grading worker running. Closing the socket only affects the first path.
-- **Off-thread Gemma 4 E2B WebGPU (`web-game/local-ai-worker.js` — 5 Use Cases):** A **Classic Web Worker** runs LiteRT-LM WebGPU + OPFS caching completely off the UI thread (`4.19s` warm boot, `47–60 FPS`, `p95 19ms` frame time on Intel Gen-12LP)—powering the **Battle AI Tutor (`0% XP` penalty)**, **Multi-Turn Trainer Stylist (`preface.tools`: `apply_trainer_look`)**, **GCP-Styled Name Generator (`suggestTrainerNames` + 3-layer dedup)**, **203 Floor-Aware Campus NPCs (`SamplerType.TOP_P`)**, and **Live Battle Narrator**, each backed by a deterministic zero-latency manual/offline fallback.
+- **Two different lifetimes:** A Cloud Run WebSocket shares nearby avatars while classmates are connected (with a simple instructor **`Open` / `Close`** toggle in `/admin.html` and a student **Solo Mode** switch). Cloud Workflows can wait for a student to finish a practical without keeping a grading worker running. Closing the socket only affects the first path.
+- **Off-thread Gemma 4 E2B WebGPU (`web-game/local-ai-worker.js` — 6 Use Cases):** A **Classic Web Worker** runs LiteRT-LM WebGPU + OPFS caching completely off the UI thread (`4.19s` warm boot, `47–60 FPS`, `p95 19ms` frame time on Intel Gen-12LP)—powering the **Battle AI Tutor (`0% XP` penalty)**, **Multi-Turn Trainer Stylist (`preface.tools`: `apply_trainer_look`)**, **GCP-Styled Name Generator (`suggestTrainerNames` + 3-layer dedup)**, **Voice-Only Trilingual Oral Defense Grader (`gradeOralExplanation`)**, **203 Floor-Aware Campus NPCs (`SamplerType.TOP_P`)**, and **Live Battle Narrator**, each backed by a deterministic zero-latency or scale-to-zero fallback (full deep dive in **[Part 6](./BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md)**).
 - **Data-driven campus:** The browser handles collision, pathfinding and arcade play locally. Remote avatars are drawn on top; a position message cannot move the local player or complete a task.
 - **Separate cost drivers:** Grader compute follows lab runs; room compute follows time with open sockets. Neither player movement nor chat is written to Firestore. The historical US cost table below excludes the room.
 
@@ -125,72 +127,21 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 
 ## 4. Off-Thread On-Device Gemma 4 E2B via Classic Web Worker (`web-game/local-ai-worker.js`)
 
-Running a `2.0 GB` quantized LLM (`gemma-4-E2B-it-web.litertlm`) inside an active 60 FPS canvas RPG initially caused noticeable frame drops during WASM initialization, OPFS reads, and WebGPU shader compilation on the main thread. Moving the entire LiteRT-LM lifecycle into a dedicated Web Worker (`web-game/local-ai-worker.js`) eliminated main-thread freezes—delivering a **`4.19s` warm OPFS boot** and **`47–60 FPS` (`p95 19ms` frame time)** during live streaming inference on integrated **Chromium WebGPU (`intel gen-12lp`)**.
+Running a `2.0 GB` quantized LLM (`gemma-4-E2B-it-web.litertlm`) inside an active 60 FPS canvas RPG initially caused noticeable frame drops during WASM initialization, OPFS reads, and WebGPU shader compilation on the main thread. Moving the entire LiteRT-LM lifecycle into a dedicated **Classic Web Worker (`web-game/local-ai-worker.js`)** eliminated main-thread freezes—delivering a **`4.19s` warm OPFS boot** and **`47–60 FPS` (`p95 19ms` frame time)** during live streaming inference on integrated **Chromium WebGPU (`intel gen-12lp`)**.
 
-![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — All 5 Use Cases](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=2)
-<figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, persistent multi-turn preface.tools calling, and all 5 WebGPU capabilities from the 60 FPS main thread.</figcaption>
+![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — All 6 Use Cases](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=3)
+<figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, persistent multi-turn preface.tools calling, and all 6 WebGPU capabilities from the 60 FPS main thread.</figcaption>
 
-### All 5 On-Device Gemma 4 E2B Worker RPC Flows (+ Deterministic Fallbacks)
+### Summary of All 6 Worker RPC Flows (Full Deep Dive in [Part 6](./BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md))
 
-Every AI capability in `web-game/local-ai.js` communicates with `web-game/local-ai-worker.js` over a non-blocking `postMessage` queue (`genQueue`) and degrades gracefully to a zero-latency deterministic fallback if WebGPU is unavailable, blocked, or still downloading:
+Because our on-device WebGPU engine and hybrid voice grading architecture grew into six distinct classroom subsystems, we dedicated **[Part 6: 6 On-Device Gemma 4 E2B WebGPU Use Cases, Native Tool Calling & Hybrid Voice-Only Oral Defense](./BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md)** (and **[Part 7: 4-Agent Cyclic ADK Oral Question Bank Generator](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART4_ORAL_QUESTION_GENERATOR.md)**) to their implementation. At an architectural glance, `web-game/local-ai.js` and `web-game/local-ai-worker.js` isolate:
 
-1. **Zero-Penalty Battle AI Tutor (`coachBattleTask` → `generate`, `temp: 0.45`)**:
-   - Extracts actionable `E ...` / `FAILED` assertion lines from the latest `pytest` failure log and explains the underlying Google Cloud concept at **`0% XP` penalty**.
-   - **Defense-in-depth non-spoiler guard:** Unless the student has explicitly unlocked the `-50% XP` Detailed Guide on the server (`guideUnlocked === true`), `instructionMd` is never passed to the worker and the system prompt strictly forbids `gcloud` CLI commands, Terraform code, or step-by-step click spoilers.
-   - *Manual / Offline Fallback:* `buildOfflineGcpCoachReply()` in `web-game/gcp-catalog.js`.
-2. **Multi-Turn Conversational Trainer Stylist with Native Tool Calling (`suggestTrainer` → `stylist_turn` / `stylist_reset`, `temp: 0.45`)**:
-   - Instead of fragile single-turn JSON prompting, `local-ai-worker.js` maintains a persistent multi-turn **`stylistConv`** conversation initialized with LiteRT-LM's native **`preface.tools: [APPLY_TRAINER_LOOK_TOOL]`** (`apply_trainer_look` function schema in `web-game/trainer-stylist.js`).
-   - Across follow-up turns (*"HKIIT Student with a beret" → "swap to cat headphones and make the jacket coral"*), Gemma 4 emits structured `tool_calls` (`preset`, `base`, `jacket`, `head`, `hair`, `pattern`, `gear`, `tone`, `reply`), receives a `role: "tool"` confirmation turn inside `stylistConv`, and updates the 16-frame (`4 directions × 4 walk frames`) procedural pixel-art sprite (`web-game/trainer-art.js`) across **11 campus role presets**, **12 hairstyles/hats**, **11 accessories**, **9 patterns**, **6 skin tones**, and custom hex colors.
-   - The resulting appearance compiles into a bounded **31-byte recipe string** (`base.jacket.head.tone.pattern.hair.gear`, validated server-side by `TrainerAvatar` in `src/multiplayer/avatars.py`) that syncs live across the shared campus room (`PUT /api/trainer/appearance`) and can be customized anytime.
-   - *Manual / Offline Fallback:* **11 Role Starters** + **Adjust by hand** dropdowns/color pickers + deterministic `localStylistDraft()` (including instant multi-turn `"undo"`).
-3. **GCP-Styled Trainer Name Generator & 3-Layer Duplicate Guard (`suggestTrainerNames` → `generate`, `temp: 0.85`)**:
-   - Located directly underneath the style controls (`#trainer-nickname`, with a `readonly` chip-selected input so arbitrary unmoderated text cannot be free-typed), `suggestTrainerNames` combines the player's **recent stylist chat history** (`history.slice(-4)`) and **final trainer style** (`trainerFields(id)`) to generate **5 clickable Google Cloud-flavored nicknames** (`<= 20` chars, combining **27 `GCP_PREFIXES`** like `Vertex`, `Spanner`, `BigQuery`, `Kube`, `Cloud`, `Eventarc`, `PubSub`, `Dataflow`, `Armor`, `Trace`, `Terraform`, `Autopilot`, `Gemma` with **40 `GCP_NOUNS`** like `Architect`, `Pioneer`, `Pilot`, `Scaler`, `Sentinel`, `Router`, `Shard`, `Runner`, `Builder`, `Agent`).
-   - Clicking **🎲 Regenerate** (or changing any style trait/chat turn) streams fresh non-repeating picks while enforcing **3-layer duplicate username prevention**:
-     1. `GET /api/trainer/names` pre-fetches taken lowercase names from Firestore `trainer_profiles` to exclude them from chip generation,
-     2. `PUT /api/trainer/name` enforces case-insensitive uniqueness (`409 Conflict` if another student holds the name, automatically triggering a fresh chip regeneration), and
-     3. `campus-room` (`Room.is_name_taken`) prevents live WebSocket peer nickname collisions—while keeping core gameplay, lab grading, and room admission 100% independent if a nickname is unset.
-   - *Manual / Offline Fallback:* Deterministic style-, chat-, and nearest-RGB-matched `generateStyleNames()` across all `1,080` (`27 × 40`) pure GCP combinations.
-4. **203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc` → `generate`, `temp: 0.88 / 0.65`)**:
-   - Rotates through 8 greeting angles with randomized seeds (`SamplerType.TOP_P`) and grounds bilingual (English / Cantonese) conversations in the NPC's exact room, role, and `FLOOR_LORE_HINTS`.
-   - *Manual / Offline Fallback:* Curated per-NPC `npc.dialogue` lines in `web-game/scenes.js` and `web-game/gcp-world-data.js`.
-5. **Live Battle Narrator (`narrateBattleEvent` → `generate`, `temp: 0.60`)**:
-   - Generates 1-sentence (`<= 24` words) play-by-play callouts for wild encounters, failed check counter-attacks, and Deploy Token captures.
-   - *Manual / Offline Fallback:* `buildFallbackBattleCallout()` in `web-game/gcp-catalog.js`.
-
-### Three Chromium + LiteRT-LM Web Worker Pitfalls We Solved
-
-1. **Use a Classic Worker (`new Worker(...)`), NOT an ES Module Worker (`{ type: "module" }`):** Inside `@litert-lm/core`, `@litertjs/wasm-utils` loads its Emscripten helper using synchronous `importScripts()`, which throws inside ES Module Workers. Instantiating a **Classic Worker** lets `importScripts()` succeed while still allowing dynamic `await import(`${litertCdnBase}/+esm`)` to load the ESM bundle!
-2. **Override `self.Module.locateFile` for Emscripten `.wasm` Resolution:** Inside a Worker there is no `document.currentScript.src`, so Emscripten tries to fetch `litertlm_wasm_internal.wasm` relative to `self.location` (producing a 404 on Firebase Hosting). Defining `self.Module.locateFile` before calling `loadLiteRtLm(wasmBase)` cleanly redirects every `.wasm` request to the CDN `/wasm/` path.
-3. **Pass Exact LiteRT-LM `SamplerType.TOP_P` Proto Field Names (`k`, `p`, `temperature`, `seed`):** Passing JavaScript-idiomatic camelCase keys (`topK`, `topP`) silently leaves the protobuf fields unset (`0`), causing the WASM sampler to return `token_id = -1` and abort with `Aborted()`. Supplying exact proto field names plus a randomized `seed` per request powers always-fresh NPC greetings, GCP trainer names, and tutor replies with zero WASM crashes:
-
-```javascript
-// web-game/local-ai-worker.js (Classic Worker: supports importScripts + dynamic ESM import + preface.tools)
-const mod = await import(/* @vite-ignore */ `${litertCdnBase}/+esm`);
-const wasmBase = `${litertCdnBase}/wasm/`;
-self.Module = {
-  locateFile: (path) => (/^https?:\/\//i.test(path) ? path : `${wasmBase}${path}`),
-};
-await mod.loadLiteRtLm(wasmBase);
-
-// Exact LiteRT-LM protobuf fields (NOT camelCase topK/topP, which crashes WASM with token_id = -1!)
-const samplerParams = {
-  type: mod.SamplerType.TOP_P,
-  k: 40,
-  p: 0.92,
-  temperature: temp,
-  seed: Math.floor(Math.random() * 0x7fffffff),
-};
-
-// Persistent multi-turn Trainer Stylist session with native apply_trainer_look tool declaration
-stylistConv = await rawEngine.createConversation({
-  preface: {
-    messages: [{ role: "system", content: opts.systemPrompt }],
-    tools: [APPLY_TRAINER_LOOK_TOOL],
-    extra_context: { enable_thinking: false },
-  },
-  sessionConfig: { maxOutputTokens: 160, samplerParams },
-});
-```
+1. **Zero-Penalty Battle AI Tutor (`coachBattleTask`):** Decodes `pytest` `404`/`403` assertion failures at `0% XP` penalty with server-gated non-spoiler guardrails (offline fallback: `buildOfflineGcpCoachReply()`).
+2. **Multi-Turn Trainer Stylist with Native `preface.tools` (`suggestTrainer`):** Uses a persistent `stylistConv` session declared with `APPLY_TRAINER_LOOK_TOOL` (`apply_trainer_look`) to style 16-frame pixel-art sprites (`31-byte` multiplayer recipe) across **11 role presets**, **12 hairstyles/hats**, **11 accessories**, **9 patterns**, and **6 skin tones** (manual fallback: Role Starters + Adjust-by-hand + `localStylistDraft()`).
+3. **100% GCP-Themed Trainer Name Generator (`suggestTrainerNames`):** Combines recent stylist chat turns + final outfit traits across **`27 GCP_PREFIXES × 40 GCP_NOUNS` (`1,080` combinations)** with `🎲 Regenerate` and 3-layer duplicate prevention (`GET /api/trainer/names`, `PUT /api/trainer/name` `409 Conflict`, and live `campus-room` collision check).
+4. **Voice-Only Trilingual Oral Architecture Defense (`gradeOralExplanation`):** Grades spoken `粵語 zh-HK`, `en-US`, and `普通话 zh-TW` kiosk explanations (`SpeechRecognition` only; typing/pasting blocked; zero answer keys in client JS) via Two-Phase `NFKC` Verbatim Substring Verification (`src/platform_api/oral_bank.py`), backed by a rate-limited **Scale-to-Zero Cloud Function Gen 2 (`oral-grader`, `min_instance_count = 0`)** fallback.
+5. **203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc`):** Seeded `SamplerType.TOP_P` (`k: 40, p: 0.92, temp: 0.88`) + 8 rotating greeting angles grounded in `FLOOR_LORE_HINTS`.
+6. **Live Battle Narrator (`narrateBattleEvent`):** 1-sentence (`<= 24` words) play-by-play callouts for encounters, failed check counter-attacks, and Deploy Token certifications.
 
 ***
 
@@ -251,7 +202,7 @@ For graded university courses, completion alone isn't always enough—instructor
 - **Completion-Time Ranked Final Marks**: First student to complete each task earns `+weight × base_mark` (configurable `0%`–`50%` in `/admin.html`, default `+25%`), scaling linearly down to `0%` for the last passer; leaderboard ties break by earliest `last_completed_at`.
 - **Full Pytest Logs in GCS Only (Never Firestore DB)**: `grader-worker` writes both the paired `pytest-html` report (`.html`) and full untruncated stdout/stderr (`.log`) directly to GCS (`180-day` retention) using its existing `roles/storage.objectAdmin` role—keeping `platform-api` strictly read-only (`roles/storage.objectViewer`). Firestore `trial_logs` holds only compact metadata, telemetry counters, a 12-char normalized `error_signature`, a `<=240`-char preview, and GCS object pointers signed via V4 URLs on demand.
 - **Cross-Student Forensic Correlation (Zero Extra DB Writes)**: `web-game/app.js` attaches lightweight behavior counters (`brief_copy_count`, `brief_copy_chars`, `tab_switches`, `focus_away_sec`, `console_link_clicks`, `ai_tutor_asks`) directly to `POST /api/mission/submit`. At export time, Cloud Run computes 6 flags in RAM: `ultra_fast_solve`, `brief_copied_full`, `zero_console_quick_pass`, `burst_peer_pass`, `shared_error_signature`, and `same_device_fingerprint`.
-- **Zero-Dependency 3-Sheet Excel (`.xlsx`) Export**: `src/platform_api/grades.py` builds standards-compliant OOXML `.xlsx` workbooks (`Final Grades`, `Per-Task Marks`, and `All Trials & Forensics`) with frozen headers, auto-filters, native numeric cells, and spreadsheet formula-injection neutralization—accessible from `/admin.html`, `/api/admin/grades?format=xlsx`, or `scripts/export_grades.py --format xlsx`.
+- **Zero-Dependency 4-Sheet Excel (`.xlsx`) Export & Oral Defense Marks Report**: `src/platform_api/grades.py` builds standards-compliant OOXML `.xlsx` workbooks (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`, and `Oral Defense Marks`) with frozen headers, auto-filters, native numeric cells, and spreadsheet formula-injection neutralization—accessible from `/admin.html` (including the dedicated **🎤 Oral Defense Marks** tab and simple **`Open` / `Close`** campus room toggle), `/api/admin/grades?format=xlsx`, `/api/admin/oral-marks?format=xlsx`, or `scripts/export_grades.py --format xlsx`.
 
 ***
 

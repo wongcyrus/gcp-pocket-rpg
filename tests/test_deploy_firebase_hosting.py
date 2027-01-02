@@ -145,7 +145,7 @@ def test_deploy_site_rest_flow_and_headers(tmp_path: Path) -> None:
     assert cfg_headers[0]["headers"]["X-Content-Type-Options"] == "nosniff"
     assert cfg_headers[1]["glob"] == "/*.{html,js,css}"
     assert cfg_headers[1]["headers"]["Cache-Control"] == "no-cache"
-    assert cfg_headers[1]["headers"]["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+    assert cfg_headers[1]["headers"]["Permissions-Policy"] == "camera=(), microphone=(self), geolocation=()"
     csp = cfg_headers[1]["headers"]["Content-Security-Policy"]
     assert "https://platform-api-abc.a.run.app" in csp
     assert "frame-src 'self' https://hkiit.edu.hk" in csp

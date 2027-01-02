@@ -27,8 +27,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.common import DEFAULT_REGION, PROJECT_OWNER_LABEL
 from src.common.pack_zip import safe_extract_zip
 from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
-from src.multiplayer.moderation import SUGGESTED_NAMES, valid_text
+from src.multiplayer.moderation import SUGGESTED_NAMES, is_curated_name, valid_text
 from src.platform_api.routes.multiplayer import build_multiplayer_router
+from src.platform_api.routes.oral_quiz import build_oral_quiz_router
 from src.grader_worker.app import validate_project_id, validate_safe_id
 from src.platform_api.routes.admin import (
     AdminConfigUpdateRequest,
@@ -1481,7 +1482,7 @@ def create_app(
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault(
-            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+            "Permissions-Policy", "camera=(), microphone=(self), geolocation=()"
         )
         return response
 
@@ -1663,6 +1664,7 @@ def create_app(
             "project_history": backing_store.list_all_project_history() if hasattr(backing_store, "list_all_project_history") else [],
             "active_locks": backing_store.list_all_active_locks() if hasattr(backing_store, "list_all_active_locks") else [],
             "trial_logs": backing_store.list_all_trial_logs() if hasattr(backing_store, "list_all_trial_logs") else [],
+            "quiz_completions": backing_store.list_all_quiz_completions() if hasattr(backing_store, "list_all_quiz_completions") else [],
             "catalog": _build_pack_catalog_for_grades(),
         }
         _grades_snapshot_cache["data"] = snap
@@ -2870,6 +2872,13 @@ def create_app(
     def _invalidate_grades_cache() -> None:
         _grades_snapshot_cache["expires_at"] = 0.0
 
+    app.include_router(
+        build_oral_quiz_router(
+            backing_store=backing_store,
+            resolve_user_identity=_resolve_user_identity,
+            invalidate_grades_cache=_invalidate_grades_cache,
+        )
+    )
     app.include_router(build_multiplayer_router(
         store=backing_store,
         resolve_identity=_resolve_user_identity,

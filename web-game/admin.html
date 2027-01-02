@@ -84,6 +84,10 @@
           <strong id="kpi-caught" class="kpi-val">0</strong>
         </div>
         <div class="kpi-card">
+          <span class="kpi-label">Oral Defenses Passed</span>
+          <strong id="kpi-oral-passed" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
           <span class="kpi-label">Trials (Pass / Fail)</span>
           <strong id="kpi-trials" class="kpi-val">0 / 0</strong>
         </div>
@@ -100,6 +104,7 @@
       <!-- Tabs Navigation -->
       <nav class="tab-bar" role="tablist" aria-label="Admin Sections">
         <button class="tab-btn active" data-tab="grades" type="button" role="tab">📊 Gradebook &amp; Export</button>
+        <button class="tab-btn" data-tab="oral" type="button" role="tab">🎤 Oral Defense Marks</button>
         <button class="tab-btn" data-tab="trials" type="button" role="tab">📋 All Trials (Pass/Fail)</button>
         <button class="tab-btn" data-tab="config" type="button" role="tab">🎮 Games &amp; Settings</button>
         <button class="tab-btn" data-tab="students" type="button" role="tab">🧑‍🎓 Students &amp; Recovery</button>
@@ -147,6 +152,40 @@
           </table>
         </div>
         <div id="grades-pager" class="pager-bar"></div>
+      </section>
+
+      <!-- TAB 1A: Oral Defense Marks Report -->
+      <section id="tab-oral" class="panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <input id="filter-oral-search" type="search" placeholder="Search trainer, quiz ID, service, or spoken transcript..." />
+            <label class="checkbox-pill">
+              <input id="filter-oral-passed" type="checkbox" />
+              <span>Passed Only</span>
+            </label>
+          </div>
+          <div class="toolbar-group">
+            <button id="btn-export-oral-xlsx" class="btn btn-primary" type="button">📊 Export Oral Marks Excel (.xlsx)</button>
+            <button id="btn-export-oral-csv" class="btn btn-secondary" type="button">⬇ Oral Marks CSV</button>
+          </div>
+        </div>
+        <div class="table-meta" id="oral-meta">Loading oral defense marks...</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Trainer</th>
+                <th>Quiz / Service</th>
+                <th>Score</th>
+                <th>Lang &amp; Grader</th>
+                <th>Spoken Transcript &amp; Feedback</th>
+              </tr>
+            </thead>
+            <tbody id="oral-tbody"></tbody>
+          </table>
+        </div>
+        <div id="oral-pager" class="pager-bar"></div>
       </section>
 
       <!-- TAB 1B: All Trials (Every Pass & Fail Attempt) -->
@@ -248,13 +287,15 @@
             </div>
           </div>
           <section id="campus-room-admin" class="subcard hidden" aria-labelledby="campus-room-heading">
-            <h3 id="campus-room-heading">Campus room</h3>
-            <p class="subcard-note">Students explore together while campus is open. Keep it always open, pause it, or set a class window that closes after 45 minutes. Exam mode closes campus; marks are unaffected.</p>
+            <div class="subcard-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <h3 id="campus-room-heading">Campus room</h3>
+              <span id="admin-room-badge" class="pill badge-Pending">Checking…</span>
+            </div>
+            <p class="subcard-note">Open keeps the shared campus online (always) so students explore together; Close disables online multiplayer so students play in solo mode. Exam mode closes campus; marks are unaffected.</p>
             <p id="admin-room-status" role="status">Checking room…</p>
             <div class="toolbar-group">
-              <button id="btn-room-resume" class="btn btn-primary" type="button" disabled>Resume always-open campus</button>
-              <button id="btn-room-open" class="btn btn-secondary" type="button" disabled>Open for 45 minutes</button>
-              <button id="btn-room-close" class="btn btn-secondary" type="button" disabled>Pause campus</button>
+              <button id="btn-room-open" class="btn btn-primary" type="button" disabled>Open</button>
+              <button id="btn-room-close" class="btn btn-secondary" type="button" disabled>Close</button>
             </div>
           </section>
         </div>

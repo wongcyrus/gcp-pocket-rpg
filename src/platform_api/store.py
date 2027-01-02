@@ -55,6 +55,7 @@ class MemoryStore:
     _profile_lock: RLock = field(default_factory=RLock, init=False, repr=False, compare=False)
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
     trial_logs: list[dict[str, Any]] = field(default_factory=list)
+    quiz_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
@@ -293,7 +294,39 @@ class MemoryStore:
         ]
         for k in to_delete:
             del self.marks[k]
+        if game is None and task_id is None:
+            self.reset_trainer_profile(user_id)
+            quiz_keys = [k for k, v in self.quiz_completions.items() if v.get("user_id") == user_id]
+            for k in quiz_keys:
+                del self.quiz_completions[k]
         return len(to_delete)
+
+    def get_quiz_completion(self, user_id: str, quiz_id: str) -> dict[str, Any] | None:
+        rec = self.quiz_completions.get(f"{user_id}#{quiz_id}")
+        return dict(rec) if rec is not None else None
+
+    def save_quiz_completion(self, user_id: str, quiz_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        key = f"{user_id}#{quiz_id}"
+        payload = {**data, "user_id": user_id, "quiz_id": quiz_id, "updated_at": _utc_now()}
+        self.quiz_completions[key] = payload
+        return dict(payload)
+
+    def list_quiz_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        return {
+            str(v["quiz_id"]): dict(v)
+            for v in self.quiz_completions.values()
+            if v.get("user_id") == user_id and v.get("quiz_id")
+        }
+
+    def list_all_quiz_completions(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.quiz_completions.values()]
+
+    def reset_trainer_profile(self, user_id: str) -> None:
+        with self._profile_lock:
+            existing = self.trainer_profiles.get(user_id)
+            if existing:
+                for field in ("trainer_name", "trainer_name_lower", "trainer_avatar"):
+                    existing.pop(field, None)
 
     # --- Admin / Instructor store helpers ---
 
@@ -345,6 +378,16 @@ class MemoryStore:
                 return saved
             self.save_trainer_profile(user_id, {"trainer_avatar": avatar})
             return avatar
+
+    def choose_trainer_name(self, user_id: str, name: str) -> str:
+        clean = str(name or "").strip()
+        with self._profile_lock:
+            existing = self.trainer_profiles.get(user_id) or {}
+            saved_name = str(existing.get("trainer_name") or "").strip()
+            if saved_name:
+                return saved_name
+            self.save_trainer_profile(user_id, {"trainer_name": clean})
+            return clean
 
     def get_trainer_profile(self, user_id: str) -> dict[str, Any] | None:
         with self._profile_lock:
@@ -754,7 +797,50 @@ class FirestoreStore:
                 continue
             doc.reference.delete()
             count += 1
+        if game is None and task_id is None:
+            self.reset_trainer_profile(user_id)
+            for qdoc in self.db.collection("quiz_completions").where("user_id", "==", user_id).stream():
+                qdoc.reference.delete()
         return count
+
+    def get_quiz_completion(self, user_id: str, quiz_id: str) -> dict[str, Any] | None:
+        key = f"{user_id}__{quiz_id}"
+        snap = self.db.collection("quiz_completions").document(key).get()
+        return snap.to_dict() if snap.exists else None
+
+    def save_quiz_completion(self, user_id: str, quiz_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        key = f"{user_id}__{quiz_id}"
+        payload = {**data, "user_id": user_id, "quiz_id": quiz_id, "updated_at": _utc_now()}
+        self.db.collection("quiz_completions").document(key).set(payload, merge=True)
+        return payload
+
+    def list_quiz_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        docs = self.db.collection("quiz_completions").where("user_id", "==", user_id).stream()
+        out: dict[str, dict[str, Any]] = {}
+        for d in docs:
+            rec = d.to_dict() or {}
+            qid = str(rec.get("quiz_id") or "").strip()
+            if qid:
+                out[qid] = rec
+        return out
+
+    def list_all_quiz_completions(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("quiz_completions").stream()]
+
+    def reset_trainer_profile(self, user_id: str) -> None:
+        from google.cloud import firestore
+
+        ref = self.db.collection("trainer_profiles").document(user_id)
+        snap = ref.get()
+        if snap.exists:
+            ref.update(
+                {
+                    "trainer_name": firestore.DELETE_FIELD,
+                    "trainer_name_lower": firestore.DELETE_FIELD,
+                    "trainer_avatar": firestore.DELETE_FIELD,
+                    "updated_at": _utc_now(),
+                }
+            )
 
     # --- Admin / Instructor store helpers ---
 
@@ -820,6 +906,33 @@ class FirestoreStore:
                 return saved
             txn.set(ref, {"user_id": user_id, "trainer_avatar": avatar, "updated_at": _utc_now()}, merge=True)
             return avatar
+
+        return choose(self.db.transaction())
+
+    def choose_trainer_name(self, user_id: str, name: str) -> str:
+        from google.cloud import firestore
+
+        clean = str(name or "").strip()
+        ref = self.db.collection("trainer_profiles").document(user_id)
+
+        @firestore.transactional
+        def choose(txn: Any) -> str:
+            snap = ref.get(transaction=txn)
+            existing = (snap.to_dict() if snap.exists else None) or {}
+            saved_name = str(existing.get("trainer_name") or "").strip()
+            if saved_name:
+                return saved_name
+            txn.set(
+                ref,
+                {
+                    "user_id": user_id,
+                    "trainer_name": clean,
+                    "trainer_name_lower": clean.casefold(),
+                    "updated_at": _utc_now(),
+                },
+                merge=True,
+            )
+            return clean
 
         return choose(self.db.transaction())
 

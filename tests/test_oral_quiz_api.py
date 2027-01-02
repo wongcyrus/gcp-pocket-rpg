@@ -1,0 +1,242 @@
+"""Unit & API tests for the Server-Side Oral Defense Question Bank, Hybrid Grader, Rate Limiter, and Teacher Mark Report."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+import pytest
+
+from src.oral_function.main import handle_oral_function_request
+from src.platform_api.app import create_app
+from src.platform_api.oral_bank import (
+    ORAL_QUIZ_BANK,
+    ORAL_RATE_LIMIT_PER_MIN,
+    get_oral_quiz_by_id,
+    grade_oral_explanation,
+    public_oral_quiz_view,
+)
+from src.platform_api.store import MemoryStore
+
+
+@pytest.fixture()
+def client_and_store(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, MemoryStore]:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("ADMIN_UIDS", "admin-local")
+    store = MemoryStore()
+    app = create_app(store=store)
+    return TestClient(app), store
+
+
+def test_oral_bank_schema_and_zero_leak_public_view() -> None:
+    assert len(ORAL_QUIZ_BANK) == 24
+    seen_ids: set[str] = set()
+    for q in ORAL_QUIZ_BANK:
+        qid = q["id"]
+        assert qid not in seen_ids
+        seen_ids.add(qid)
+        weights = [int(c["weight"]) for c in q["concepts"]]
+        assert sum(weights) == 100, f"{qid} concept weights must sum to 100"
+        pub = public_oral_quiz_view(q)
+        assert "keywords" not in str(pub)
+        assert "reference_answer" not in pub
+        assert "contradictions" not in pub
+        assert "options" not in pub
+        assert "correctIdx" not in pub
+        assert len(pub["concept_prompts"]) == len(q["concepts"])
+
+
+def test_get_oral_quiz_never_leaks_answer_key_until_solved(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+    resp = client.get(
+        "/api/oral-quiz?scene_id=cloudstarter&col=10&row=10",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["solved"] is False
+    assert body["reference_answer"] is None
+    quiz = body["quiz"]
+    assert "keywords" not in quiz
+    assert "options" not in quiz
+    assert "correctIdx" not in quiz
+    for cp in quiz["concept_prompts"]:
+        assert "keywords" not in cp
+
+
+def test_submit_rejects_non_voice_or_noise_transcripts(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+    # 1. Non-voice input_mode is strictly rejected
+    r_typed = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": "Use Cloud Armor at the Global External Application Load Balancer edge.",
+            "language": "en-US",
+            "input_mode": "written",
+        },
+    )
+    assert r_typed.status_code == 400
+    assert "Voice explanation is required" in r_typed.json()["detail"]
+
+    # 2. Single-word / noise voice transcript is rejected
+    r_short = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": "armor",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_short.status_code == 400
+
+
+def test_hybrid_gemma4_local_and_cantonese_rubric_grading(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+
+    # 1. On-device Gemma 4 Local primary path (valid verbatim evidence quotes)
+    spoken_en = (
+        "We should attach a Cloud Armor security policy to the Global External Load Balancer "
+        "to block SQLi and DDoS traffic at the edge."
+    )
+    r_gemma = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": spoken_en,
+            "language": "en-US",
+            "input_mode": "voice",
+            "grader_mode": "gemma4-local",
+            "gemma_assessment": {
+                "concepts": [
+                    {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor security policy"},
+                    {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "Load Balancer to block SQLi and DDoS traffic at the edge"},
+                ],
+                "feedback": "Great explanation of Cloud Armor edge WAF protection!",
+            },
+        },
+    )
+    assert r_gemma.status_code == 200
+    data = r_gemma.json()
+    assert data["passed"] is True
+    assert data["score"] == 100
+    assert data["grader_mode"] == "gemma4-local"
+    assert data["first_clear"] is True
+    assert data["xp_awarded"] == 25
+    assert data["balls_awarded"] == 2
+    assert data["reference_answer"] is not None
+
+    # 2. Cantonese + English code-switching via Server Fallback
+    spoken_hk = "我哋應該授予防火牆最小權限，只係喺嗰個單一 bucket 畀 roles/storage.objectViewer 唯讀權限。"
+    r_hk = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student2@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-4",
+            "transcript": spoken_hk,
+            "language": "zh-HK",
+            "input_mode": "voice",
+            "grader_mode": "gemini-cloud-function",
+        },
+    )
+    assert r_hk.status_code == 200
+    hk_data = r_hk.json()
+    assert hk_data["passed"] is True
+    assert hk_data["score"] == 100
+    assert hk_data["grader_mode"] == "gemini-cloud-function"
+
+    # 3. Contradiction detection (proposing roles/owner on the project)
+    q4 = get_oral_quiz_by_id("quiz-gf-4")
+    assert q4 is not None
+    bad_res = grade_oral_explanation(
+        q4,
+        "We should grant roles/owner on the entire project so the intern can read files.",
+        language="en-US",
+    )
+    assert bad_res["passed"] is False
+    assert bad_res["reference_answer"] is None
+
+
+def test_server_gemini_fallback_strong_rate_limit(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+    # Immediate back-to-back server-graded request within 10s cooldown triggers 429 Too Many Requests
+    r1 = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "ratelimit-user@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-1f-1",
+            "transcript": "Use Cloud Run because it scales to zero when idle overnight.",
+            "language": "en-US",
+            "input_mode": "voice",
+            "grader_mode": "gemini-cloud-function",
+        },
+    )
+    assert r1.status_code == 200
+
+    r2 = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "ratelimit-user@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-1f-2",
+            "transcript": "Configure a Dead-Letter Topic with maximum delivery attempts.",
+            "language": "en-US",
+            "input_mode": "voice",
+            "grader_mode": "gemini-cloud-function",
+        },
+    )
+    assert r2.status_code == 429
+    assert int(r2.headers.get("Retry-After", "0")) >= 1
+    assert ORAL_RATE_LIMIT_PER_MIN == 5
+
+
+def test_cloud_function_handler_and_teacher_mark_report(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, store = client_and_store
+
+    # Direct invocation of the Cloud Function Gen 2 handler (`src/oral_function/main.py`)
+    status, payload, _headers = handle_oral_function_request(
+        method="POST",
+        path="/api/oral-quiz/submit",
+        query_params={},
+        body={
+            "quiz_id": "quiz-9f-1",
+            "transcript": "Use Cloud Spanner for globally consistent ACID SQL across regions with 99.999% availability.",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+        user_id="cf-student",
+        email="cf-student@hkiit.edu.hk",
+        store=store,
+    )
+    assert status == 200
+    assert payload["passed"] is True
+    assert payload["score"] == 100
+
+    # Teacher Admin Mark Report (JSON + CSV + Gradebook integration)
+    r_oral = client.get("/api/admin/oral-marks", headers={"X-Dev-User": "admin-local"})
+    assert r_oral.status_code == 200
+    oral_body = r_oral.json()
+    assert oral_body["count"] >= 1
+    assert any(row["quiz_id"] == "quiz-9f-1" and row["passed"] is True for row in oral_body["rows"])
+
+    r_csv = client.get("/api/admin/oral-marks?format=csv", headers={"X-Dev-User": "admin-local"})
+    assert r_csv.status_code == 200
+    assert "quiz-9f-1" in r_csv.text
+    assert "Cloud Spanner" in r_csv.text
+
+    r_grades = client.get("/api/admin/grades?overall=true", headers={"X-Dev-User": "admin-local"})
+    assert r_grades.status_code == 200
+    cf_row = next(r for r in r_grades.json()["rows"] if r["user_id"] == "cf-student")
+    assert cf_row["oral_passed_count"] == 1
+    assert cf_row["oral_avg_score"] == 100.0

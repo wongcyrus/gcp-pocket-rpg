@@ -1,0 +1,186 @@
+"""FastAPI router for Server-Side GCP Oral Defense Quizzes (Hybrid Gemma 4 First + Rate-Limited Gemini CF Fallback)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from src.platform_api.oral_bank import (
+    ORAL_QUIZ_BANK,
+    OralRateLimitExceededError,
+    check_and_consume_oral_rate_limit,
+    get_oral_quiz_by_id,
+    get_oral_quiz_for_prop,
+    get_oral_quiz_for_service,
+    grade_oral_explanation,
+    public_oral_quiz_view,
+)
+
+
+class OralQuizSubmitRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    quiz_id: str = Field(min_length=1, max_length=80)
+    transcript: str = Field(min_length=1, max_length=6000)
+    language: str = Field(default="en-US", max_length=32)
+    input_mode: str = Field(default="voice", max_length=24)
+    grader_mode: str = Field(default="auto", max_length=32)
+    gemma_assessment: dict[str, Any] | None = None
+
+
+def build_oral_quiz_router(
+    *,
+    backing_store: Any,
+    resolve_user_identity: Callable[..., dict[str, Any]],
+    invalidate_grades_cache: Callable[[], None] | None = None,
+) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/api/oral-quiz")
+    def get_oral_quiz(
+        quiz_id: str | None = Query(default=None, max_length=80),
+        scene_id: str = Query(default="cloudstarter", max_length=64),
+        col: int = Query(default=0),
+        row: int = Query(default=0),
+        service: str | None = Query(default=None, max_length=64),
+        identity: dict[str, Any] = Depends(resolve_user_identity),
+    ) -> dict[str, Any]:
+        user_id = str(identity.get("uid") or "")
+        quiz: dict[str, Any] | None = None
+        if quiz_id:
+            quiz = get_oral_quiz_by_id(quiz_id)
+            if quiz is None:
+                raise HTTPException(status_code=404, detail=f"Unknown quiz_id: {quiz_id}")
+        elif service:
+            quiz = get_oral_quiz_for_service(service, scene_id=scene_id)
+        else:
+            quiz = get_oral_quiz_for_prop(scene_id, col, row)
+
+        completion = (
+            backing_store.get_quiz_completion(user_id, quiz["id"])
+            if hasattr(backing_store, "get_quiz_completion")
+            else None
+        )
+        solved = bool(completion and completion.get("passed"))
+        best_score = int((completion or {}).get("best_score") or 0)
+        return {
+            "quiz": public_oral_quiz_view(quiz),
+            "solved": solved,
+            "best_score": best_score,
+            "reference_answer": quiz["reference_answer"] if solved else None,
+        }
+
+    @router.get("/api/oral-quiz/progress")
+    def get_oral_quiz_progress(
+        identity: dict[str, Any] = Depends(resolve_user_identity),
+    ) -> dict[str, Any]:
+        user_id = str(identity.get("uid") or "")
+        completions = (
+            backing_store.list_quiz_completions(user_id)
+            if hasattr(backing_store, "list_quiz_completions")
+            else {}
+        )
+        return {
+            "user_id": user_id,
+            "total_available": len(ORAL_QUIZ_BANK),
+            "solved_count": sum(1 for v in completions.values() if v.get("passed")),
+            "solved_quizzes": completions,
+        }
+
+    @router.post("/api/oral-quiz/submit")
+    def submit_oral_quiz(
+        req: OralQuizSubmitRequest,
+        response: Response,
+        identity: dict[str, Any] = Depends(resolve_user_identity),
+    ) -> dict[str, Any]:
+        # Strictly enforce VOICE-ONLY input (reject typed/pasted text submissions)
+        if str(req.input_mode or "").strip().lower() != "voice":
+            raise HTTPException(
+                status_code=400,
+                detail="Voice explanation is required (text typing/pasting is disabled).",
+            )
+
+        user_id = str(identity.get("uid") or "")
+        email = str(identity.get("email") or user_id)
+        quiz = get_oral_quiz_by_id(req.quiz_id)
+        if quiz is None:
+            raise HTTPException(status_code=404, detail=f"Unknown quiz_id: {req.quiz_id}")
+
+        # If Gemma 4 Local assessment is NOT provided, enforce strong server-side Gemini rate limit!
+        using_local_gemma = (
+            req.grader_mode == "gemma4-local" and isinstance(req.gemma_assessment, dict)
+        )
+        rate_limit_info: dict[str, Any] | None = None
+        if not using_local_gemma:
+            try:
+                rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
+            except OralRateLimitExceededError as rl_exc:
+                response.headers["Retry-After"] = str(rl_exc.retry_after_seconds)
+                raise HTTPException(
+                    status_code=429,
+                    detail=rl_exc.message,
+                    headers={"Retry-After": str(rl_exc.retry_after_seconds)},
+                ) from rl_exc
+
+        try:
+            graded = grade_oral_explanation(
+                quiz,
+                req.transcript,
+                language=req.language,
+                gemma_assessment=req.gemma_assessment if using_local_gemma else None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        existing = (
+            backing_store.get_quiz_completion(user_id, quiz["id"])
+            if hasattr(backing_store, "get_quiz_completion")
+            else None
+        )
+        already_passed = bool(existing and existing.get("passed"))
+        first_clear = bool(graded["passed"] and not already_passed)
+        xp_awarded = int(quiz.get("xp_reward", 25)) if first_clear else 0
+        balls_awarded = int(quiz.get("ball_reward", 2)) if first_clear else 0
+        prev_best = int((existing or {}).get("best_score") or 0)
+        best_score = max(prev_best, int(graded["score"]))
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        if hasattr(backing_store, "save_quiz_completion") and (graded["passed"] or existing is None):
+            backing_store.save_quiz_completion(
+                user_id,
+                quiz["id"],
+                {
+                    "quiz_id": quiz["id"],
+                    "title": quiz["title"],
+                    "domain": quiz["domain"],
+                    "svc": quiz["svc"],
+                    "scene_id": quiz["scene_id"],
+                    "email": email,
+                    "passed": bool(already_passed or graded["passed"]),
+                    "best_score": best_score,
+                    "last_score": int(graded["score"]),
+                    "transcript": str(req.transcript).strip()[:2000],
+                    "language": req.language,
+                    "input_mode": "voice",
+                    "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                    "feedback": str(graded.get("feedback") or ""),
+                    "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
+                    "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),
+                    "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
+                },
+            )
+            if invalidate_grades_cache is not None:
+                invalidate_grades_cache()
+
+        return {
+            **graded,
+            "first_clear": first_clear,
+            "solved": bool(already_passed or graded["passed"]),
+            "best_score": best_score,
+            "xp_awarded": xp_awarded,
+            "balls_awarded": balls_awarded,
+            "rate_limit": rate_limit_info,
+        }
+
+    return router

@@ -1,0 +1,263 @@
+---
+title: "Part 6: 6 On-Device Gemma 4 E2B WebGPU Use Cases, Native Tool Calling & Hybrid Voice-Only Oral Defense"
+published: false
+description: "How we isolated a 2.0 GB LiteRT-LM WebGPU model inside a Classic Web Worker for 6 in-game AI features—including multi-turn native tool calling for 16-frame pixel-art sprites and a Voice-Only Trilingual Oral Architecture Defense with Scale-to-Zero Cloud Function fallback."
+series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_part6_gemma4_voice_oral.jpg?v=1
+tags: googlecloud, gcp, webdev, gde
+---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
+
+{% youtube lgXpJ5IzlJo %}
+
+> 🎬 **[Watch the Full 6-Minute Showcase on YouTube → `https://youtu.be/lgXpJ5IzlJo`](https://youtu.be/lgXpJ5IzlJo)** *(English · 粵語 Cantonese · 國語 Mandarin audio tracks & subtitles)*
+
+> **Series Overview**:
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, 19 Cloud Arcade mini-games, 4-trial capture battles, all 6 off-thread Gemma 4 E2B WebGPU use cases, campus Easter eggs, and classroom Exam Mode.
+> - **Part 2**: *Inside HKIIT Cloud Guardians* — why classmates meet over WebSockets (`Open`/`Close` campus toggle + Solo Mode) while practical labs are graded through Cloud Workflows, plus Firebase admission, 4-sheet `.xlsx` gradebooks, and 36-floor collision verification.
+> - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how hands-on Terraform/pytest tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
+> - **Part 6 (this post)**: *6 On-Device Gemma 4 E2B WebGPU Use Cases, Native Tool Calling & Hybrid Voice-Only Oral Defense* — Classic Web Worker OPFS architecture, multi-turn `preface.tools` (`apply_trainer_look`), `1,080` GCP-themed trainer names, and Voice-Only Trilingual Oral Architecture Defense with Scale-to-Zero Cloud Function Gen 2 (`min=0`) fallback and Teacher Oral Marks Report.
+> - **Part 7**: *Gen-Question on Google ADK — 4-Agent Cyclic Oral Question Bank Generator with MCP & SkillToolset* — how `GcpOralQuestionWorkflowAgent` mines, grounds in official `cloud.google.com` docs via Developer Knowledge MCP + 21 ADK skills, localizes into spoken HK Cantonese (`zh-HK`), and calibrates 100-point oral rubrics.
+
+## TL;DR
+
+- **6 On-Device Gemma 4 E2B WebGPU Use Cases (`$0` Cloud AI Spend, `47–60 FPS` UI):** Running `gemma-4-E2B-it-web.litertlm` (`2.0 GB`) inside a dedicated **Classic Web Worker (`web-game/local-ai-worker.js`)** with Origin Private File System (OPFS) caching (`4.19s` warm boot) powers six distinct in-game AI surfaces without blocking the 60 FPS canvas render loop or costing a cent in cloud LLM tokens:
+    1. **Zero-Penalty Battle AI Tutor (`coachBattleTask`)** — decodes live `pytest` `404`/`403` errors at `0% XP` penalty while enforcing non-spoiler guardrails when the `-50% XP` Detailed Guide is locked.
+    2. **Multi-Turn Conversational Trainer Stylist (`suggestTrainer` + `APPLY_TRAINER_LOOK_TOOL`)** — maintains a persistent multi-turn `stylistConv` session using LiteRT-LM's native `preface.tools` (`apply_trainer_look`) to style 16-frame pixel-art sprites across **11 campus role presets**, **12 hairstyles/hats**, **11 accessories**, **9 patterns**, **6 skin tones**, and custom hex colors (`31-byte` multiplayer recipe).
+    3. **100% GCP-Themed Trainer Name Generator (`suggestTrainerNames`)** — combines recent stylist chat turns + final outfit traits (`temp: 0.85`) to suggest 5 clickable Google Cloud nicknames across **`27 GCP_PREFIXES × 40 GCP_NOUNS` (`1,080` combinations)** with `🎲 Regenerate` and **3-layer duplicate prevention**.
+    4. **Voice-Only Trilingual Oral Architecture Defense Grader (`gradeOralExplanation`)** — replaces clickable multiple-choice buttons at all 24 campus kiosks with **spoken explanations (`粵語 zh-HK`, `en-US`, `普通话 zh-TW`)**, blocking typing and copy-paste while verifying verbatim evidence substrings.
+    5. **203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc`)** — uses `SamplerType.TOP_P` (`k: 40, p: 0.92, temp: 0.88`, randomized `seed`) + 8 rotating greeting angles for fresh bilingual campus & GCP dialogue.
+    6. **Live Battle Narrator (`narrateBattleEvent`)** — streams 1-sentence (`<= 24` words) play-by-play encounter, counter-attack, and Deploy Token capture callouts.
+- **Hybrid Gemma 4 First + Scale-to-Zero Cloud Function Gen 2 (`min_instance_count = 0`):** Every AI surface has a deterministic offline fallback. For Voice-Only Oral Defense, browsers with WebGPU grade on-device first via Gemma 4 E2B (`$0` server cost) and send the candidate concept verdicts to `POST /api/oral-quiz/grade` for **Two-Phase `NFKC` Verbatim Substring Verification** (`src/platform_api/oral_bank.py`); browsers without local WebGPU automatically fall back to a rate-limited **Cloud Function Gen 2 (`src/oral_function/main.py`, `gemini-2.5-flash`, `min=0`, `max=2`)** that scales to zero when idle.
+- **Zero Answer Keys in Client JS & 4-Sheet Teacher Gradebook:** All 24 campus kiosk rubrics + ADK-generated oral questions live exclusively on the server (`src/platform_api/oral_bank.py` + `oral_bank_data.json`), and every student's spoken transcript, score, attempt count, and grader mode export directly into `/admin.html` (**🎤 Oral Defense Marks** tab) and the 4th sheet of the course `.xlsx` workbook.
+
+![Part 6 TL;DR Infographic — 6 On-Device Gemma 4 E2B Use Cases & Hybrid Voice-Only Oral Defense](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part6_gemma4_voice_oral.jpg?v=1)
+<figcaption>All 6 off-thread Gemma 4 E2B WebGPU capabilities in HKIIT Cloud Guardians, paired with deterministic fallbacks and hybrid server-verified oral grading.</figcaption>
+
+***
+
+## 1. Why Move a 2.0 GB WebGPU Model into a Classic Web Worker?
+
+In **Part 1** and **Part 2**, we introduced **HKIIT Cloud Guardians**—our 36-floor, 258-room 2.5D pixel-art twin of **HKDI & IVE (Lee Wai Lee) / HKIIT** where students solve live Google Cloud labs. When we first integrated **Gemma 4 E2B (`gemma-4-E2B-it-web.litertlm`, `2.0 GB`)** on the main browser thread, three bottlenecks immediately surfaced:
+
+1. **Main-Thread Render Stalls:** Compiling WebGPU compute shaders, streaming `2.0 GB` of weights from the Origin Private File System (OPFS), and stepping through WASM token generation caused visible frame hitches on the 60 FPS HTML5 Canvas overworld.
+2. **Three Subtle Chromium + LiteRT-LM Worker Traps:** Moving `@litert-lm/core` into a Web Worker is not as simple as `new Worker("...", { type: "module" })`.
+3. **Expanding from Passive Chat to Structured Actions & Graded Oral Defense:** We needed Gemma 4 to do more than chat—we wanted **multi-turn native tool calling** (`apply_trainer_look`) to edit a 16-frame pixel-art sprite sheet in real time, and **structured rubric evaluation** (`gradeOralExplanation`) to grade spoken Cantonese/English/Mandarin architectural defenses without ever exposing answer keys in client-side JavaScript.
+
+![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — All 6 Use Cases](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=3)
+<figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, persistent multi-turn preface.tools calling, and all 6 WebGPU capabilities from the 60 FPS main thread.</figcaption>
+
+### Solving the 3 Chromium + LiteRT-LM Web Worker Pitfalls
+
+Inside `web-game/local-ai-worker.js`, three engineering fixes made off-thread WebGPU rock-solid across desktop Chrome (`4.19s` warm OPFS boot, `47–60 FPS`, `p95 19ms` frame time on integrated Intel Gen-12LP):
+
+1. **Use a Classic Worker (`new Worker(...)`), NOT an ES Module Worker (`{ type: "module" }`):** Inside `@litert-lm/core`, `@litertjs/wasm-utils` loads its Emscripten helper using synchronous `importScripts()`, which throws `TypeError: importScripts is not available in module workers` inside ES Module Workers. Instantiating a **Classic Worker** lets `importScripts()` succeed while still allowing dynamic `await import(`${litertCdnBase}/+esm`)` to load the ESM bundle.
+2. **Override `self.Module.locateFile` for Emscripten `.wasm` Resolution:** Inside a Worker there is no `document.currentScript.src`, so Emscripten tries to fetch `litertlm_wasm_internal.wasm` relative to `self.location` (producing a `404` on Firebase Hosting). Defining `self.Module.locateFile` before calling `loadLiteRtLm(wasmBase)` cleanly redirects every `.wasm` request to the CDN `/wasm/` path.
+3. **Pass Exact LiteRT-LM Protobuf Field Names (`k`, `p`, `temperature`, `seed`) or `SamplerType.GREEDY`:** Passing JavaScript-idiomatic camelCase keys (`topK`, `topP`) silently leaves the C++ protobuf fields unset (`0`), causing the WASM sampler to return `token_id = -1` and abort with `Aborted()`. Supplying exact proto field names (`type: mod.SamplerType.TOP_P, k: 40, p: 0.92, temperature, seed`) for creative tasks—and switching to `type: mod.SamplerType.GREEDY` when `temperature <= 0.01` for deterministic rubric grading—eliminates WASM sampler crashes completely:
+
+```javascript
+// web-game/local-ai-worker.js
+const mod = await import(/* @vite-ignore */ `${litertCdnBase}/+esm`);
+const wasmBase = `${litertCdnBase}/wasm/`;
+self.Module = {
+  locateFile: (path) => (/^https?:\/\//i.test(path) ? path : `${wasmBase}${path}`),
+};
+await mod.loadLiteRtLm(wasmBase);
+
+// Deterministic GREEDY for oral grading (temp <= 0.01) vs. seeded TOP_P for creative turns
+const samplerParams =
+  temp <= 0.01 && mod.SamplerType?.GREEDY !== undefined
+    ? { type: mod.SamplerType.GREEDY }
+    : {
+        type: mod.SamplerType?.TOP_P ?? 2,
+        k: 40,
+        p: 0.92,
+        temperature: temp,
+        seed: Math.floor(Math.random() * 0x7fffffff),
+      };
+```
+
+***
+
+## 2. All 6 On-Device Gemma 4 E2B Use Cases (+ Zero-Latency Fallbacks)
+
+Every AI capability in `web-game/local-ai.js` talks to `web-game/local-ai-worker.js` through a serialized, non-blocking `postMessage` queue (`genQueue`) so concurrent requests never collide on the single WebGPU device context. Just as importantly, **every single capability pairs with a deterministic fallback** so gameplay never breaks while the `2.0 GB` model is downloading or if a machine lacks WebGPU:
+
+| # | In-Game Surface (`web-game/local-ai.js`) | Worker RPC & Sampler Config | Deterministic Fallback (When Offline / No WebGPU) |
+| :--- | :--- | :--- | :--- |
+| **1** | **Zero-Penalty Battle AI Tutor (`coachBattleTask`)** | `generate` · `TOP_P` (`temp: 0.45`, `maxTokens: 220`) · Non-spoiler system guard while Detailed Guide (`-50% XP`) is locked. | `buildOfflineGcpCoachReply()` deterministic concept & `pytest` assertion decoder (`web-game/gcp-catalog.js`). |
+| **2** | **Multi-Turn Trainer Stylist (`suggestTrainer`)** | `stylist_turn` / `stylist_reset` · Persistent `stylistConv` session with native `preface.tools: [APPLY_TRAINER_LOOK_TOOL]` (`temp: 0.45`). | **11 Campus Role Starters** + **Adjust by hand** dropdowns/color pickers + deterministic `localStylistDraft()` parser (with multi-turn `"undo"`). |
+| **3** | **100% GCP-Themed Name Picker (`suggestTrainerNames`)** | `generate` · `TOP_P` (`temp: 0.85`, `maxTokens: 96`) · Combines `history.slice(-4)` + final outfit traits (`27 × 40` GCP vocabulary). | Deterministic style-, chat-, and nearest-RGB-matched `generateStyleNames()` across all `1,080` GCP combinations. |
+| **4** | **Voice-Only Oral Defense Grader (`gradeOralExplanation`)** | `generate` · `GREEDY` (`temp: 0.0`, `maxTokens: 240`) · Extracts `{id, verdict, evidence}` JSON + server Two-Phase `NFKC` Verbatim Verifier. | Rate-limited **Scale-to-Zero Cloud Function Gen 2 (`oral-grader`, `gemini-2.5-flash`, `min=0`)** + server keyword rubric verifier. |
+| **5** | **203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc`)** | `generate` · `TOP_P` (`temp: 0.88 / 0.65`, random `seed`) · 8 rotating greeting angles grounded in `FLOOR_LORE_HINTS`. | Curated room- and role-specific `npc.dialogue` lines (`web-game/scenes.js` & `gcp-world-data.js`). |
+| **6** | **Live Battle Narrator (`narrateBattleEvent`)** | `generate` · `TOP_P` (`temp: 0.60`, `maxTokens: 48`) · 1-sentence (`<= 24` words) play-by-play encounter, fail, and catch callouts. | Partner- and service-aware `buildFallbackBattleCallout()`. |
+
+***
+
+## 3. Deep Dive: Multi-Turn Native Tool Calling (`preface.tools`) & 100% GCP-Styled Names
+
+When students open **Create your trainer** (`#trainer-dialog`, accessible anytime from the HUD alongside the **Shared Campus / Solo Mode** toggle), they design a custom **16-frame (`4 directions × 4 walk frames`) pixel-art sprite** (`web-game/trainer-art.js`) that syncs across the live multiplayer campus room as a compact **31-byte recipe string** (`base.jacket.head.tone.pattern.hair.gear`, validated server-side by `TrainerAvatar` in `src/multiplayer/avatars.py`).
+
+![On-Device Gemma 4 E2B Multi-Turn Trainer Stylist with native apply_trainer_look tool calling and GCP-styled name chips](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_14_trainer_stylist_gemma4.png)
+<figcaption>Inside the Trainer Workshop (#trainer-dialog): style-first multi-turn Gemma 4 chat invoking native apply_trainer_look tool calls (12 hairstyles/hats, 11 accessories, 9 patterns) followed by 5 clickable 100% GCP-styled name chips (🎲 Regenerate) underneath.</figcaption>
+
+### Why Native `preface.tools` Beats Raw JSON Prompting
+
+Prompting a small 2B-parameter model to emit raw JSON across multiple turns often degrades on turn 2 or 3 (markdown fences, trailing prose, or forgotten fields). Instead, `web-game/local-ai-worker.js` declares `APPLY_TRAINER_LOOK_TOOL` directly inside LiteRT-LM's native **`preface.tools`** when creating the persistent **`stylistConv`** conversation:
+
+```javascript
+// web-game/local-ai-worker.js — Native LiteRT-LM tool declaration & multi-turn tool loop
+const APPLY_TRAINER_LOOK_TOOL = {
+  type: "function",
+  function: {
+    name: "apply_trainer_look",
+    description: "Update the trainer's campus outfit, hairstyle/hat, pattern, accessory gear, skin tone, or hex colors.",
+    parameters: {
+      type: "object",
+      properties: {
+        preset: {
+          type: "string",
+          enum: ["classic", "sage", "sunset", "cobalt", "violet", "coral", "hkiit", "design", "it", "engineer", "arcade"],
+        },
+        base: { type: "string", description: "Shirt/accent color name or #RRGGBB hex." },
+        jacket: { type: "string", description: "Jacket/hoodie color name or #RRGGBB hex." },
+        head: { type: "string", description: "Hair/hat color name or #RRGGBB hex." },
+        hair: {
+          type: "string",
+          enum: ["cap", "swept", "bob", "spikes", "buns", "ponytail", "mohawk", "beanie", "longwave", "afro", "beret", "bucket"],
+        },
+        pattern: {
+          type: "string",
+          enum: ["solid", "stripe", "check", "dots", "diagonal", "pinstripe", "varsity", "chevron", "grid"],
+        },
+        gear: {
+          type: "string",
+          enum: ["none", "headset", "glasses", "visor", "scarf", "pack", "bow", "lanyard", "catphones", "satchel", "crown"],
+        },
+        tone: { type: "string", enum: ["light", "fair", "warm", "olive", "tan", "deep"] },
+        reply: { type: "string", description: "Short friendly 1-sentence stylist note." },
+      },
+    },
+  },
+};
+```
+
+When a student chats across multiple turns—for example, *"Start with HKIIT Student in a beret"* followed by *"Now switch to cat headphones and a varsity jacket"*—`local-ai-worker.js` sends the user message to `stylistConv`, inspects `respMsg?.tool_calls`, and immediately feeds a `{ role: "tool", content: [{ type: "tool_response", tool_response: { name: "apply_trainer_look", response: { status: "applied", applied: callArgs } } }] }` turn back into `stylistConv` so Gemma 4 remembers every cumulative outfit change!
+
+### Style-First → 100% GCP-Themed Name Chips Underneath (`27 × 40 = 1,080` Combinations)
+
+Because students want their nickname to match the look they just created, the **Trainer Name** section sits directly underneath the style workshop (`#trainer-nickname` is `readonly` and populated exclusively by clicking generated chips—preventing arbitrary unmoderated free-text entry while keeping core gameplay 100% unblocked even if left unset):
+
+- **100% Google Cloud Vocabulary (`web-game/trainer-stylist.js`):** Every generated nickname pairs one of **27 `GCP_PREFIXES`** (`Vertex`, `Spanner`, `BigQuery`, `Kube`, `Cloud`, `Eventarc`, `PubSub`, `Dataflow`, `Armor`, `Trace`, `Terraform`, `Autopilot`, `Gemma`, `Alloy`, `Run`, `Anthos`, `Chronicle`, `Looker`, `Apigee`, `Filestore`, `Memorystore`, `Workflows`, `Build`, `Artifact`, `Regional`, `Zonal`, `Serverless`) with one of **40 `GCP_NOUNS`** (`Architect`, `Pioneer`, `Pilot`, `Scaler`, `Sentinel`, `Router`, `Shard`, `Runner`, `Builder`, `Agent`, `Guardian`, `Cluster`, `Mesh`, `Trigger`, `Pipeline`, `Replica`, `Balancer`, `Gateway`, `Vault`, `Beacon`, etc.).
+- **Dual-Context Prompting (Chat History + Final Look):** `suggestTrainerNames(fields, seed, takenNames, history)` feeds both the last 4 stylist chat messages (`history.slice(-4)`) and the current `trainerFields(id)` into Gemma 4 (`temp: 0.85`), then validates every candidate through `normalizeGcpTrainerNickname()` so every chip is guaranteed to be a genuine `GCP_PREFIX + GCP_NOUN` pair (`<= 20` chars).
+- **3-Layer Duplicate Username Guard:**
+    1. `GET /api/trainer/names` pre-fetches taken lowercase names from Firestore `trainer_profiles` to filter them out before rendering the 5 chips,
+    2. `PUT /api/trainer/name` enforces case-insensitive uniqueness on the server (`409 Conflict` if another classmate claimed it first, automatically triggering a fresh chip regeneration), and
+    3. `campus-room` (`Room.is_name_taken`) prevents live WebSocket peer nickname collisions.
+
+***
+
+## 4. Deep Dive: Voice-Only Trilingual Oral Architecture Defense & Scale-to-Zero Cloud Function
+
+Traditional campus kiosks used multiple-choice buttons (`A / B / C / D`). In a real classroom, however, students can blindly click through 4 options in seconds without being able to explain *why* Cloud Run `--no-cpu-throttling` is required for background threads or *how* Cloud SQL Point-in-Time Recovery (PITR) interacts with regional High Availability.
+
+We replaced all 24 campus micro-quiz kiosks (`quiz-gf-1` through `quiz-9f-2`) with a **Voice-Only Trilingual Oral Architecture Defense** (`web-game/oral-quiz.js` + `src/platform_api/oral_bank.py` + `src/oral_function/main.py`):
+
+![Voice-Only Oral Architecture Defense — Hybrid Gemma 4 First & Scale-to-Zero Cloud Function Architecture](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part6_hybrid_oral_defense_gcp.jpg?v=1)
+<figcaption>End-to-end Voice-Only Oral Defense architecture: zero answer keys in client JS, SpeechRecognition-only input (zh-HK / en-US / zh-TW), Tier-1 on-device Gemma 4 E2B grading, Two-Phase NFKC Verbatim Substring Verification, and Tier-2 Scale-to-Zero Cloud Function Gen 2 (min=0) fallback.</figcaption>
+
+### Security Rule #1: Zero Question Banks or Answer Keys in Client JS
+
+If a student opens Chrome DevTools and inspects `web-game/gcp-world-data.js`, they will find **only** the physical kiosk coordinates (`{ id, sceneId, col, row }`)—zero prompts, zero concept rubrics, zero keywords, and zero reference answers:
+
+```javascript
+// web-game/gcp-world-data.js — ONLY coordinates live in client JS!
+export const FLOOR_MICRO_QUIZZES = [
+  { id: "quiz-gf-1", sceneId: "cloudstarter", col: 36, row: 38 },
+  { id: "quiz-gf-2", sceneId: "cloudstarter", col: 68, row: 38 },
+  // ... 24 campus kiosks across G/F through 9/F
+];
+```
+
+When a student walks up to a kiosk, `web-game/oral-quiz.js` calls `GET /api/oral-quiz?id=quiz-gf-1&lang=zh-HK`. The server (`get_public_oral_quiz()` in `src/platform_api/oral_bank.py`) returns only the localized prompt, domain badge, and high-level `dimension_hints` (e.g., `["Global Anycast IP & edge routing", "Static content caching at edge PoPs"]`). The `reference_answer` and detailed concept breakdown remain hidden on the server until the student achieves a verified pass (`score >= 60`).
+
+### Security Rule #2: Strictly Voice-Only Input (Typing & Pasting Blocked)
+
+Inside the oral defense modal (`web-game/oral-quiz.js`), students choose their spoken language—**粵語 (`zh-HK` Hong Kong Cantonese)**, **English (`en-US`)**, or **普通话 (`zh-TW` Mandarin)**—and click **🎤 Start Speaking**. Capture uses the browser's `SpeechRecognition` / `webkitSpeechRecognition` API while `#gcp-quiz-transcript` is enforced as `readonly` with event-level blocks on `keydown`, `paste`, `drop`, and non-speech `input` events. Students must articulate the architecture in their own voice (`>= 12` non-whitespace characters).
+
+### Two-Phase `NFKC` Verbatim Substring Verification (`validate_ai_concept_assessment`)
+
+How do we let **on-device Gemma 4 E2B** grade a student's spoken transcript at **`$0` cloud cost** without allowing a modified client or a hallucinating small model to award a fake `100 / 100`?
+
+We use a **Two-Phase Verification Protocol** (`src/platform_api/oral_bank.py`):
+
+1. **Phase 1 — Semantic Extraction + Verbatim Evidence Quote (Gemma 4 E2B or Cloud Function Gemini):**
+   - Instead of asking the LLM for an arbitrary integer score, we ask it to evaluate each rubric concept (`c1`, `c2`, `c3`, whose weights sum strictly to `100`) and return a structured JSON array:
+     `[{"id": "c1", "verdict": "met" | "missed", "evidence": "<exact verbatim substring from transcript>"}]`.
+2. **Phase 2 — Deterministic Server-Side `NFKC` Substring & Keyword Cross-Check (`validate_ai_concept_assessment`):**
+   - When the browser submits `{ quiz_id, transcript, language, local_assessment }` to `POST /api/oral-quiz/grade`, `platform-api` **never trusts `verdict == "met"` blindly**.
+   - For every concept marked `"met"`, `validate_ai_concept_assessment()` normalizes both the `evidence` quote and the spoken `transcript` with `unicodedata.normalize("NFKC", ...).casefold()` and verifies that:
+     1. `evidence` (`>= 2` chars) is an **exact verbatim substring** of `transcript` (eliminating LLM hallucinated evidence),
+     2. the `transcript` does not contain any unnegated `forbidden_voice_claim` misconception (e.g., claiming Cloud Run scales to zero when `min-instances > 0`), and
+     3. either `evidence` or `transcript` matches the server-side trilingual concept keyword/synonym rubric (`_concept_matched_in_transcript`), computing the final score strictly from the server's concept weights (`sum(c.weight for c in met)`).
+
+```python
+# src/platform_api/oral_bank.py — Two-Phase Verbatim Evidence + Keyword Cross-Check
+for item in items:
+    cid = str(item.get("id") or "").strip()
+    verdict = str(item.get("verdict") or "").strip().lower()
+    evidence = str(item.get("evidence") or "").strip()
+    concept = concepts_by_id[cid]
+    if verdict == "met":
+        norm_ev = _normalize_text(evidence)
+        # 1. Evidence MUST be a real verbatim substring of the student's spoken transcript
+        ev_in_transcript = bool(norm_ev and len(norm_ev) >= 2 and norm_ev in norm_tx)
+        # 2. Server-side trilingual keyword & forbidden-claim verification
+        kw_ok = _concept_matched_in_transcript(concept, norm_tx) or (
+            ev_in_transcript and _concept_matched_in_transcript(concept, norm_ev)
+        )
+        if ev_in_transcript and kw_ok:
+            accepted_met.add(cid)
+```
+
+### Scale-to-Zero Cloud Function Gen 2 Fallback (`min_instance_count = 0`) + 4-Tier Rate Limiting
+
+What if a student's laptop has WebGPU disabled or is still downloading the `2.0 GB` Gemma 4 model when they step up to an oral kiosk?
+
+1. **4-Tier Server Rate Limiter (`check_and_consume_oral_rate_limit`):** Before calling any cloud LLM, `platform-api` enforces strict per-user and global classroom rate limits (`10s` cooldown between attempts, `<= 5` attempts/minute/user, `<= 30` attempts/hour/user, and `<= 60` attempts/minute globally across the cohort), returning `429 Too Many Requests` with `Retry-After` if exceeded.
+2. **Scale-to-Zero Cloud Function Gen 2 (`src/oral_function/main.py` & `terraform/main.tf`):** `platform-api` invokes `google_cloudfunctions2_function.oral_grader` over OIDC (`roles/run.invoker`). The function runs `gemini-2.5-flash` on Vertex AI (`temperature=0.0`, `response_mime_type="application/json"`) and is provisioned in Terraform with **`min_instance_count = 0`** and `max_instance_count = 2`—scaling to **`$0.00` when idle** and never keeping an always-on instance warm:
+
+```hcl
+# terraform/main.tf — Scale-to-Zero Cloud Function Gen 2 (NEVER always-on!)
+resource "google_cloudfunctions2_function" "oral_grader" {
+  project  = google_project.host.project_id
+  name     = "oral-grader"
+  location = var.region
+
+  service_config {
+    min_instance_count    = 0 # Scale to zero when idle ($0 idle cost)
+    max_instance_count    = 2
+    available_memory      = "512M"
+    timeout_seconds       = 30
+    service_account_email = google_service_account.platform_api.email
+  }
+}
+```
+
+### Teacher Oral Defense Marks Report (`/admin.html` & 4-Sheet `.xlsx` Workbook)
+
+Every oral defense attempt is persisted in Firestore (`quiz_completions/{user_id}_{quiz_id}`) with `score`, `passed`, `best_score`, `attempts`, `language`, `grader_mode` (`gemma4-local`, `gemini-cloud-function`, or `server-rubric`), and the student's verbatim `transcript`. Instructors can:
+
+- Open **`/admin.html` → `🎤 Oral Defense Marks`** to filter every student's spoken transcript, language (`zh-HK` / `en-US` / `zh-TW`), best score, and grader mode across all 24 kiosks + ADK-generated oral questions, or
+- Export the standalone Oral Marks Report (`GET /api/admin/oral-marks?format=xlsx` / `csv`) or the full **4-sheet course Excel workbook** (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`, and `Oral Defense Marks`).
+
+***
+
+**Source code:** [github.com/wongcyrus/hkiit-cloud-guardians](https://github.com/wongcyrus/hkiit-cloud-guardians) (original engine/infrastructure under MIT; asset ownership & Google Cloud trademark non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/NOTICE.md)).
+
+*Next in [Part 7](https://github.com/wongcyrus/gcp-game-rule-builder/blob/main/docs/BLOG_DEVTO_GCP_PART4_ORAL_QUESTION_GENERATOR.md): How do we autonomously generate, ground in official `cloud.google.com` docs, localize into spoken Hong Kong Cantonese (`zh-HK`), and calibrate new oral defense questions at scale using a 4-Agent Cyclic Google ADK workflow?*
+
+#gde #GoogleDeveloperExperts

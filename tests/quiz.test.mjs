@@ -1,35 +1,80 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GCP_KIOSK_QUIZZES, createKioskQuizRound } from "../web-game/gcp-world-data.js";
+import { GCP_KIOSK_QUIZZES, getQuizForProp } from "../web-game/gcp-world-data.js";
+import {
+  ORAL_LANGUAGES,
+  blockManualTextEntry,
+  isMeaningfulVoiceTranscript,
+} from "../web-game/oral-quiz.js";
 
-test("a kiosk opening shuffles once and keeps the answer with its option", () => {
-  const quiz = Object.freeze({ options: Object.freeze(["one", "two", "three", "four"]), correctIdx: 1 });
-  let calls = 0;
-  const round = createKioskQuizRound(quiz, (order) => {
-    calls++;
-    return order.reverse();
-  });
-  assert.deepEqual(round.options, ["four", "three", "two", "one"]);
-  assert.equal(round.correctIdx, 2);
-  assert.equal(calls, 1);
-});
-
-test("reopening a kiosk preserves its reward identity without reordering a previous round", () => {
-  for (const quiz of GCP_KIOSK_QUIZZES) {
-    const first = createKioskQuizRound(quiz, (order) => order.reverse());
-    const review = createKioskQuizRound(quiz, (order) => order);
-    assert.equal(first.id, review.id);
-    assert.deepEqual(first.options, [...quiz.options].reverse());
-    assert.deepEqual(review.options, quiz.options);
-    assert.equal(first.options[first.correctIdx], quiz.options[quiz.correctIdx]);
-    assert.equal(review.correctIdx, quiz.correctIdx);
-    assert.ok(first.hint?.trim(), `Missing retry hint for ${quiz.id}`);
-    assert.notEqual(first.hint, quiz.explanation);
+test("client JS kiosk stubs contain zero question prompts, options, or answer keys", () => {
+  assert.equal(GCP_KIOSK_QUIZZES.length, 24);
+  for (const stub of GCP_KIOSK_QUIZZES) {
+    assert.ok(stub.id && stub.sceneId && stub.svc && stub.title);
+    assert.equal(stub.question, undefined, `Client JS must not contain question text for ${stub.id}`);
+    assert.equal(stub.options, undefined, `Client JS must not contain MC options for ${stub.id}`);
+    assert.equal(stub.correctIdx, undefined, `Client JS must not contain correctIdx for ${stub.id}`);
+    assert.equal(stub.explanation, undefined, `Client JS must not contain answer explanation for ${stub.id}`);
+    assert.equal(stub.keywords, undefined, `Client JS must not contain rubric keywords for ${stub.id}`);
   }
 });
 
-test("grading tracks the original index even when two choices have identical text", () => {
-  const quiz = { options: ["same", "other", "same"], correctIdx: 0 };
-  const round = createKioskQuizRound(quiz, (order) => order.reverse());
-  assert.equal(round.correctIdx, 2);
+test("getQuizForProp deterministically resolves kiosk locator stubs without exposing answers", () => {
+  const first = getQuizForProp("cloudstarter", 12, 18);
+  const second = getQuizForProp("cloudstarter", 12, 18);
+  assert.equal(first.id, second.id);
+  assert.equal(first.correctIdx, undefined);
+  assert.equal(first.options, undefined);
+});
+
+test("voice-only transcript quality gate accepts English, Cantonese, and mixed speech and rejects noise", () => {
+  assert.equal(isMeaningfulVoiceTranscript(""), false);
+  assert.equal(isMeaningfulVoiceTranscript("yes"), false);
+  assert.equal(isMeaningfulVoiceTranscript("aaaa"), false);
+  assert.equal(
+    isMeaningfulVoiceTranscript("Use Cloud Armor security policy at the load balancer edge"),
+    true
+  );
+  assert.equal(
+    isMeaningfulVoiceTranscript("我哋應該用 Cloud Armor 喺負載平衡器擋住 DDoS"),
+    true
+  );
+  assert.equal(ORAL_LANGUAGES.length, 3);
+});
+
+test("blockManualTextEntry blocks typing, pasting, and dropping into the voice transcript box", () => {
+  const handlers = new Map();
+  const fakeEl = {
+    addEventListener(type, fn) {
+      handlers.set(type, fn);
+    },
+  };
+  let blockedCount = 0;
+  blockManualTextEntry(fakeEl, () => {
+    blockedCount += 1;
+  });
+
+  for (const evtType of ["paste", "drop", "input", "beforeinput"]) {
+    let prevented = false;
+    handlers.get(evtType)({
+      type: evtType,
+      preventDefault() {
+        prevented = true;
+      },
+      stopPropagation() {},
+    });
+    assert.equal(prevented, true, `${evtType} must be prevented`);
+  }
+
+  let keyPrevented = false;
+  handlers.get("keydown")({
+    type: "keydown",
+    key: "a",
+    preventDefault() {
+      keyPrevented = true;
+    },
+    stopPropagation() {},
+  });
+  assert.equal(keyPrevented, true, "character keydown must be prevented");
+  assert.ok(blockedCount >= 5);
 });

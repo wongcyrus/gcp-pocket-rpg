@@ -1,0 +1,1584 @@
+"""Server-side GCP Architecture Oral Defense Question Bank, Hybrid Grader, and Rate Limiter.
+
+Architecture:
+1. Question Bank, Expected Concepts, and Answer Keys live 100% server-side (never in client JS).
+2. Voice-Only input enforcement (`input_mode == "voice"`, populated by browser `SpeechRecognition`).
+3. Hybrid Grading Pipeline:
+   - Tier 1 (Primary): On-Device Gemma 4 E2B WebGPU (`grader_mode == "gemma4-local"`) grades locally
+     at $0 cloud cost; the server verifies verbatim transcript evidence and anti-contradiction rules
+     before recording the mark.
+   - Tier 2 (Fallback): Serverless Cloud Function (2nd Gen, `min_instance_count = 0` scale-to-zero)
+     powered by Gemini (`gemini-2.5-flash`) with strict per-user & global rate limiting, plus a
+     deterministic trilingual rubric matcher fallback when offline.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import time
+from typing import Any, Callable
+import unicodedata
+
+logger = logging.getLogger(__name__)
+
+FORBIDDEN_VOICE_CLAIM_RE = re.compile(
+    r"\b(?:pronunciat\w*|mispronounc\w*|your\s+voice|voice\s+(?:is|was|quality|tone|clarity|inaccurate|accurate)|accent|intonation|enunciat\w*)\b|發音|讀音|咬字|聲線|語調|口音|发音|读音",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_NEGATION_PREFIX_RE = re.compile(
+    r"(?:\b(?:not|never|no|without|instead\s+of|rather\s+than|avoid|don't|dont|do\s+not|shouldn't|should\s+not|cannot|can't)\b|唔好|唔應該|唔用|唔係|不要|不能|切勿|避免|而非|唔會)\s*[^.!?;,。！？；，]{0,24}$",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_WORD_RE = re.compile(r"[\w]+", re.UNICODE)
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+# Strong Rate-Limit Constants for Server-Side Gemini Fallback
+ORAL_RATE_LIMIT_COOLDOWN_SEC = 10
+ORAL_RATE_LIMIT_PER_MIN = 5
+ORAL_RATE_LIMIT_PER_HOUR = 30
+ORAL_RATE_LIMIT_GLOBAL_PER_MIN = 60
+
+_GLOBAL_MINUTE_BUCKETS: dict[int, int] = {}
+
+
+class OralRateLimitExceededError(Exception):
+    """Raised when a student or classroom exceeds the server-side Gemini oral grading rate limit."""
+
+    def __init__(self, message: str, retry_after_seconds: int = 10) -> None:
+        super().__init__(message)
+        self.message = message
+        self.retry_after_seconds = max(1, int(retry_after_seconds))
+
+
+def check_and_consume_oral_rate_limit(
+    backing_store: Any,
+    user_id: str,
+    *,
+    now_ts: float | None = None,
+) -> dict[str, Any]:
+    """Enforce strict rate limits on server-side Gemini fallback grading."""
+    now = float(now_ts if now_ts is not None else time.time())
+    minute_bucket = int(now // 60)
+
+    # 1. Global per-minute cap
+    expired_buckets = [b for b in _GLOBAL_MINUTE_BUCKETS if b < minute_bucket - 2]
+    for b in expired_buckets:
+        _GLOBAL_MINUTE_BUCKETS.pop(b, None)
+    global_count = _GLOBAL_MINUTE_BUCKETS.get(minute_bucket, 0)
+    if global_count >= ORAL_RATE_LIMIT_GLOBAL_PER_MIN:
+        retry_sec = max(1, int(60 - (now % 60)))
+        raise OralRateLimitExceededError(
+            f"Server Gemini oral grader is busy (classroom rate limit reached). "
+            f"Please wait {retry_sec}s or enable on-device Gemma 4 WebGPU.",
+            retry_after_seconds=retry_sec,
+        )
+
+    # 2. Per-user cooldown, per-minute, and per-hour window
+    state = (
+        backing_store.get_rate_limit_state(user_id)
+        if hasattr(backing_store, "get_rate_limit_state")
+        else {}
+    )
+    oral_timestamps = [
+        float(ts)
+        for ts in (state.get("oral_gemini_timestamps") or [])
+        if isinstance(ts, (int, float)) and (now - float(ts)) < 3600.0
+    ]
+
+    if oral_timestamps:
+        since_last = now - max(oral_timestamps)
+        if since_last < ORAL_RATE_LIMIT_COOLDOWN_SEC:
+            retry_sec = max(1, int(round(ORAL_RATE_LIMIT_COOLDOWN_SEC - since_last)))
+            raise OralRateLimitExceededError(
+                f"Please wait {retry_sec}s between server-graded voice attempts.",
+                retry_after_seconds=retry_sec,
+            )
+
+    recent_minute = [ts for ts in oral_timestamps if (now - ts) < 60.0]
+    if len(recent_minute) >= ORAL_RATE_LIMIT_PER_MIN:
+        oldest_in_min = min(recent_minute)
+        retry_sec = max(1, int(round(60.0 - (now - oldest_in_min))))
+        raise OralRateLimitExceededError(
+            f"Server Gemini rate limit reached ({ORAL_RATE_LIMIT_PER_MIN}/min). "
+            f"Try again in {retry_sec}s or use on-device Gemma 4.",
+            retry_after_seconds=retry_sec,
+        )
+
+    if len(oral_timestamps) >= ORAL_RATE_LIMIT_PER_HOUR:
+        oldest_in_hr = min(oral_timestamps)
+        retry_sec = max(1, int(round(3600.0 - (now - oldest_in_hr))))
+        raise OralRateLimitExceededError(
+            f"Hourly server Gemini limit reached ({ORAL_RATE_LIMIT_PER_HOUR}/hr). "
+            f"Try again in {retry_sec}s or use on-device Gemma 4.",
+            retry_after_seconds=retry_sec,
+        )
+
+    oral_timestamps.append(now)
+    _GLOBAL_MINUTE_BUCKETS[minute_bucket] = global_count + 1
+    if hasattr(backing_store, "save_rate_limit_state"):
+        backing_store.save_rate_limit_state(
+            user_id,
+            {**state, "oral_gemini_timestamps": oral_timestamps[-ORAL_RATE_LIMIT_PER_HOUR:]},
+        )
+
+    return {
+        "remaining_minute": max(0, ORAL_RATE_LIMIT_PER_MIN - len(recent_minute) - 1),
+        "remaining_hour": max(0, ORAL_RATE_LIMIT_PER_HOUR - len(oral_timestamps)),
+    }
+
+
+def normalize_transcript(value: str) -> str:
+    """NFKC-normalize, lowercase, and collapse whitespace."""
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(value or "")).casefold()).strip()
+
+
+def is_meaningful_transcript(value: str) -> bool:
+    """Verify the spoken transcript contains meaningful words (not noise or a single word)."""
+    if not isinstance(value, str):
+        return False
+    norm = normalize_transcript(value)
+    if not norm or len(norm) > 6000:
+        return False
+    cjk_chars = _CJK_RE.findall(norm)
+    if len(cjk_chars) >= 6 and len(set(cjk_chars)) >= 3:
+        return True
+    words = [w for w in _WORD_RE.findall(norm) if not _CJK_RE.search(w)]
+    if len(words) >= 2 and sum(len(w) for w in words) >= 8 and len(set(words)) >= 2:
+        return True
+    if len(cjk_chars) >= 2 and len(words) >= 1 and (len(cjk_chars) + sum(len(w) for w in words)) >= 6:
+        return True
+    return False
+
+
+# ===========================================================================
+# Authoritative Server-Only Question Bank (24 Campus Kiosks)
+# ===========================================================================
+ORAL_QUIZ_BANK: tuple[dict[str, Any], ...] = (
+    # --- G/F cloudstarter (4) — Ingress & Edge ---
+    {
+        "id": "quiz-gf-1",
+        "scene_id": "cloudstarter",
+        "domain": "Ingress & Edge Networking",
+        "svc": "armor",
+        "title": "Block Edge Layer-7 DDoS",
+        "question": (
+            "An HKDI exhibition web app behind a Global External Application Load Balancer is hit by a "
+            "Layer-7 SQLi & DDoS flood. Speak aloud to explain which GCP service blocks this malicious traffic and where it enforces rules."
+        ),
+        "hint": "Look for Google Cloud's edge WAF/DDoS service that attaches to a Global External Application Load Balancer.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_armor",
+                "label": "Cloud Armor WAF / Security Policy",
+                "prompt": "Name the GCP WAF / DDoS defense service or security policy.",
+                "weight": 60,
+                "keywords": [
+                    "cloud armor", "armor", "security policy", "waf", "web application firewall",
+                    "adaptive protection", "防禦策略", "雲端裝甲", "防火牆策略",
+                ],
+            },
+            {
+                "id": "edge_lb_enforcement",
+                "label": "Enforced at the Google Edge / Load Balancer before reaching backends",
+                "prompt": "Explain where the malicious Layer-7 requests are blocked (edge / load balancer).",
+                "weight": 40,
+                "keywords": [
+                    "edge", "load balancer", "lb", "backend", "sql", "sqli", "ddos", "layer 7", "l7", "owasp",
+                    "邊緣", "負載平衡", "後端", "攻擊", "流量", "攔截", "擋住", "過濾",
+                ],
+            },
+        ],
+        "contradictions": ["cloud nat", "cloud scheduler", "vpc flow logs"],
+        "reference_answer": (
+            "Attach a Cloud Armor security policy to the Global External Application Load Balancer to block "
+            "Layer-7 SQLi, XSS, and DDoS attacks at Google's network edge before traffic reaches backend instances."
+        ),
+    },
+    {
+        "id": "quiz-gf-2",
+        "scene_id": "cloudstarter",
+        "domain": "Ingress & Edge Networking",
+        "svc": "cdn",
+        "title": "Cut Global Asset Latency",
+        "question": (
+            "Overseas visitors streaming portfolio images from Cloud Storage report high latency. "
+            "Speak aloud to explain the lowest-effort GCP architecture to serve static assets with low latency worldwide."
+        ),
+        "hint": "Which service caches static content at global edge PoPs behind an External Application Load Balancer?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_cdn",
+                "label": "Enable Cloud CDN",
+                "prompt": "Identify the GCP content delivery / edge caching service.",
+                "weight": 60,
+                "keywords": ["cloud cdn", "cdn", "content delivery", "快取", "內容傳遞"],
+            },
+            {
+                "id": "edge_cache_lb",
+                "label": "Cache static assets at global edge PoPs via Load Balancer / backend bucket",
+                "prompt": "Explain how it reduces latency (caching static assets at global edge locations / LB).",
+                "weight": 40,
+                "keywords": [
+                    "cache", "caching", "edge", "pop", "load balancer", "lb", "static", "bucket", "latency", "closest",
+                    "邊緣", "靜態", "減低延遲", "加速", "全球", "最近", "負載平衡",
+                ],
+            },
+        ],
+        "contradictions": ["coldline", "deploy vms in 20 regions", "cloud nat"],
+        "reference_answer": (
+            "Enable Cloud CDN on a Global External Application Load Balancer backed by your Cloud Storage bucket "
+            "so static portfolio assets are cached at Google edge PoPs close to viewers worldwide."
+        ),
+    },
+    {
+        "id": "quiz-gf-3",
+        "scene_id": "cloudstarter",
+        "domain": "Ingress & Edge Networking",
+        "svc": "sql",
+        "title": "Secure Cloud SQL Connection",
+        "question": (
+            "The Pacific Coffee backend can reach Cloud SQL for MySQL over private IP. "
+            "Speak aloud to explain how it can encrypt traffic and authenticate using its service account instead of a database password."
+        ),
+        "hint": "Combine the Cloud SQL connector/proxy that handles TLS with IAM-based database login.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "auth_proxy",
+                "label": "Cloud SQL Auth Proxy (TLS encryption)",
+                "prompt": "How is the connection to Cloud SQL encrypted and authorized?",
+                "weight": 55,
+                "keywords": [
+                    "auth proxy", "cloud sql proxy", "sql proxy", "proxy", "tls", "encrypt",
+                    "代理", "加密", "連線代理",
+                ],
+            },
+            {
+                "id": "iam_db_auth",
+                "label": "Automatic IAM database authentication (service account token)",
+                "prompt": "How does the backend log in without storing a static database password?",
+                "weight": 45,
+                "keywords": [
+                    "iam", "service account", "token", "passwordless", "without password", "no password", "database auth",
+                    "服務帳戶", "免密碼", "唔使密碼", "不用密碼", "身分驗證", "認證",
+                ],
+            },
+        ],
+        "contradictions": ["without tls", "private ip alone"],
+        "reference_answer": (
+            "Run the Cloud SQL Auth Proxy to encrypt connections with TLS and enable automatic IAM database "
+            "authentication so the service account logs in with short-lived tokens instead of a static password."
+        ),
+    },
+    {
+        "id": "quiz-gf-4",
+        "scene_id": "cloudstarter",
+        "domain": "Ingress & Edge Networking",
+        "svc": "iam",
+        "title": "Least-Privilege Bucket Access",
+        "question": (
+            "An intern only needs to read files inside one Cloud Storage bucket. "
+            "Speak aloud to explain which IAM role and resource scope follow the Principle of Least Privilege."
+        ),
+        "hint": "Name both the read-only Cloud Storage object role and the narrowest resource level where it is granted.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "object_viewer_role",
+                "label": "Read-only object role (roles/storage.objectViewer)",
+                "prompt": "Which IAM role or permission level should be granted?",
+                "weight": 55,
+                "keywords": [
+                    "objectviewer", "object viewer", "storage.objectviewer", "read-only", "read only", "viewer",
+                    "唯讀", "只讀", "讀取權限", "睇檔案", "讀取物件",
+                ],
+            },
+            {
+                "id": "single_bucket_scope",
+                "label": "Scoped to that single bucket (not Project or Organization)",
+                "prompt": "At what resource scope should the role be assigned?",
+                "weight": 45,
+                "keywords": [
+                    "bucket", "single bucket", "one bucket", "specific bucket", "narrow", "scope", "least privilege",
+                    "儲存桶", "單一", "指定", "嗰個 bucket", "最小權限",
+                ],
+            },
+        ],
+        "contradictions": ["roles/owner", "roles/editor", "storage.admin"],
+        "reference_answer": (
+            "Grant roles/storage.objectViewer scoped specifically to that single Cloud Storage bucket so the intern "
+            "has read-only object access without project-wide Owner or Editor privileges."
+        ),
+    },
+
+    # --- 1/F route1 (4) — Serverless & Event-Driven ---
+    {
+        "id": "quiz-1f-1",
+        "scene_id": "route1",
+        "domain": "Serverless & Event-Driven Architecture",
+        "svc": "run",
+        "title": "Zero-Idle Container Hosting",
+        "question": (
+            "A student event registration microservice receives bursty traffic during orientation week and "
+            "zero traffic overnight. Speak aloud to explain which GCP compute service fits best and how it saves cost when idle."
+        ),
+        "hint": "Which managed serverless container platform scales instances down to zero when there is no traffic?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_run",
+                "label": "Cloud Run (serverless containers)",
+                "prompt": "Which GCP serverless container service should host the microservice?",
+                "weight": 60,
+                "keywords": ["cloud run", "serverless container", "無伺服器容器"],
+            },
+            {
+                "id": "scale_to_zero",
+                "label": "Scales to zero when idle and auto-scales on bursts",
+                "prompt": "Why does it save cost overnight while handling daytime spikes?",
+                "weight": 40,
+                "keywords": [
+                    "scale to zero", "scales to zero", "zero instance", "0 instance", "idle", "autoscale", "auto-scale", "burst", "pay per",
+                    "縮到零", "減到零", "自動擴縮", "閒置", "無流量", "按用量",
+                ],
+            },
+        ],
+        "contradictions": ["bare metal", "cloud spanner", "always-on vm"],
+        "reference_answer": (
+            "Deploy the stateless container on Cloud Run, which automatically scales out for orientation traffic bursts "
+            "and scales down to zero instances overnight so you pay nothing when idle."
+        ),
+    },
+    {
+        "id": "quiz-1f-2",
+        "scene_id": "route1",
+        "domain": "Serverless & Event-Driven Architecture",
+        "svc": "pubsub",
+        "title": "Handle Poison-Pill Messages",
+        "question": (
+            "A Pub/Sub subscriber crashes repeatedly on malformed JSON payloads, stalling queue processing. "
+            "Speak aloud to explain which Pub/Sub feature isolates failing messages cleanly and how it works."
+        ),
+        "hint": "Where should Pub/Sub forward a message after it exceeds the maximum delivery attempts?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "dead_letter_topic",
+                "label": "Dead-Letter Topic (DLQ / DLT)",
+                "prompt": "Which Pub/Sub feature isolates repeatedly failing poison-pill messages?",
+                "weight": 60,
+                "keywords": [
+                    "dead-letter", "dead letter", "dlq", "dlt", "dead-letter topic",
+                    "死信", "死信主題", "死信佇列",
+                ],
+            },
+            {
+                "id": "max_delivery_attempts",
+                "label": "Forwards unacknowledged messages after max delivery attempts / retries",
+                "prompt": "When does Pub/Sub move the failing message out of the main subscription?",
+                "weight": 40,
+                "keywords": [
+                    "max delivery", "delivery attempt", "attempts", "retries", "retry", "unacknowledged", "nack", "isolate",
+                    "重試", "次數", "上限", "隔離", "失敗訊息",
+                ],
+            },
+        ],
+        "contradictions": ["cloud cdn", "vpc peering", "dnssec"],
+        "reference_answer": (
+            "Configure a Dead-Letter Topic on the Pub/Sub subscription with a maximum delivery attempts limit so "
+            "repeatedly failing poison-pill messages are forwarded out of the main queue for inspection."
+        ),
+    },
+    {
+        "id": "quiz-1f-3",
+        "scene_id": "route1",
+        "domain": "Serverless & Event-Driven Architecture",
+        "svc": "eventarc",
+        "title": "Trigger Cloud Run on File Upload",
+        "question": (
+            "You want a Cloud Run service to auto-generate thumbnails the moment a design student uploads a PNG "
+            "to a Cloud Storage bucket. Speak aloud to explain which GCP service routes this event and how."
+        ),
+        "hint": "Which managed eventing service delivers CloudEvents from Cloud Storage or Audit Logs to Cloud Run?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "eventarc",
+                "label": "Eventarc (or Cloud Storage event trigger)",
+                "prompt": "Which GCP service connects Cloud Storage events to Cloud Run?",
+                "weight": 60,
+                "keywords": ["eventarc", "cloudevents", "cloud events", "事件觸發", "事件路由"],
+            },
+            {
+                "id": "event_routing",
+                "label": "Triggers Cloud Run automatically when an object is uploaded/finalized in the bucket",
+                "prompt": "What event triggers the Cloud Run thumbnail service?",
+                "weight": 40,
+                "keywords": [
+                    "upload", "finalized", "bucket", "storage", "trigger", "cloud run", "event",
+                    "上載", "上傳", "觸發", "儲存桶", "自動",
+                ],
+            },
+        ],
+        "contradictions": ["cloud nat", "cloud trace", "cloud armor"],
+        "reference_answer": (
+            "Use Eventarc to route Cloud Storage object-finalized CloudEvents directly to the Cloud Run service "
+            "whenever a new PNG is uploaded."
+        ),
+    },
+    {
+        "id": "quiz-1f-4",
+        "scene_id": "route1",
+        "domain": "Serverless & Event-Driven Architecture",
+        "svc": "storage",
+        "title": "Archive Compliance Media Cheaply",
+        "question": (
+            "Graduation videos must be retained for 7 years for compliance and are accessed less than once a year. "
+            "Speak aloud to explain which Cloud Storage class minimizes storage cost and why."
+        ),
+        "hint": "Compare Standard, Nearline (30d), Coldline (90d), and Archive (365d) storage classes.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "archive_class",
+                "label": "Archive storage class",
+                "prompt": "Which Cloud Storage class has the lowest at-rest price for <1 access/year?",
+                "weight": 60,
+                "keywords": ["archive", "archive storage", "封存", "歸檔", "archive class"],
+            },
+            {
+                "id": "long_term_rare_access",
+                "label": "Optimized for data accessed less than once a year (365-day minimum duration)",
+                "prompt": "Why does this class fit 7-year compliance media?",
+                "weight": 40,
+                "keywords": [
+                    "once a year", "year", "365", "long-term", "long term", "lowest cost", "rare", "infrequent", "compliance",
+                    "一年", "少過一次", "長期", "最低成本", "最平", "罕有讀取",
+                ],
+            },
+        ],
+        "contradictions": ["standard storage", "firestore"],
+        "reference_answer": (
+            "Use the Cloud Storage Archive class, which offers the lowest monthly at-rest storage cost for compliance "
+            "data accessed less than once per year."
+        ),
+    },
+
+    # --- 2/F floor_2f (3) — VPC & Hybrid Networking ---
+    {
+        "id": "quiz-2f-1",
+        "scene_id": "floor_2f",
+        "domain": "VPC & Hybrid Networking",
+        "svc": "vpc",
+        "title": "Connect HKDI & IVE VPCs Privately",
+        "question": (
+            "Two teams have separate VPCs (hkdi-vpc and ive-lwl-vpc) with non-overlapping RFC 1918 CIDRs and "
+            "need private low-latency communication with zero public internet hop. Speak aloud to explain what to configure."
+        ),
+        "hint": "Look for a direct private RFC 1918 network link between two VPCs.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "vpc_peering",
+                "label": "VPC Network Peering",
+                "prompt": "Which GCP networking feature directly links the two VPCs?",
+                "weight": 60,
+                "keywords": [
+                    "vpc network peering", "vpc peering", "network peering", "peering",
+                    "對等連接", "對等互連", "vpc 互連",
+                ],
+            },
+            {
+                "id": "private_rfc1918_path",
+                "label": "Routes traffic over private internal IPs without traversing the public internet",
+                "prompt": "How does traffic flow between the two VPCs?",
+                "weight": 40,
+                "keywords": [
+                    "private", "internal ip", "rfc 1918", "no public", "without public", "low latency", "direct",
+                    "私有", "內網", "唔經公網", "不經公網", "內部 ip", "低延遲",
+                ],
+            },
+        ],
+        "contradictions": ["public external ip", "cloud cdn", "cloud scheduler"],
+        "reference_answer": (
+            "Configure VPC Network Peering between hkdi-vpc and ive-lwl-vpc so workloads communicate directly over "
+            "Google's private network using internal RFC 1918 IPs without touching the public internet."
+        ),
+    },
+    {
+        "id": "quiz-2f-2",
+        "scene_id": "floor_2f",
+        "domain": "VPC & Hybrid Networking",
+        "svc": "nat",
+        "title": "Patch Private-Only VMs Safely",
+        "question": (
+            "Production Compute Engine VMs have no external IP addresses, yet they need outbound HTTPS access "
+            "to download OS security updates. Speak aloud to explain which GCP service enables this safely."
+        ),
+        "hint": "The VMs need managed outbound source network address translation (SNAT) while blocking unsolicited inbound connections.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_nat",
+                "label": "Cloud NAT",
+                "prompt": "Which GCP service provides outbound internet access for private VMs?",
+                "weight": 60,
+                "keywords": ["cloud nat", "nat gateway", "nat", "snat", "網路位址轉譯"],
+            },
+            {
+                "id": "outbound_only_security",
+                "label": "Allows outbound egress while blocking unsolicited inbound traffic (no external IP on VMs)",
+                "prompt": "Why does this keep the private VMs secure?",
+                "weight": 40,
+                "keywords": [
+                    "outbound", "egress", "inbound", "no external ip", "private vm", "private ip", "patch", "update",
+                    "對外", "出站", "外連", "無公網 ip", "阻擋外部入站", "更新",
+                ],
+            },
+        ],
+        "contradictions": ["cloud armor", "cloud trace", "secret manager"],
+        "reference_answer": (
+            "Configure Cloud NAT on the Cloud Router in that region to provide managed outbound SNAT for private VMs "
+            "while blocking unsolicited inbound connections from the internet."
+        ),
+    },
+    {
+        "id": "quiz-2f-3",
+        "scene_id": "floor_2f",
+        "domain": "VPC & Hybrid Networking",
+        "svc": "vpc",
+        "title": "Private Google API Access",
+        "question": (
+            "A private-IP-only VM needs to read objects from Cloud Storage without traversing the public internet "
+            "or attaching an external IP. Speak aloud to explain which VPC subnet setting enables this."
+        ),
+        "hint": "The destination is a Google Cloud API (Cloud Storage), configured at the VPC subnet level.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "private_google_access",
+                "label": "Private Google Access (PGA)",
+                "prompt": "Which VPC subnet setting lets internal-IP VMs reach Google APIs?",
+                "weight": 60,
+                "keywords": [
+                    "private google access", "pga", "google access",
+                    "私人 google 存取", "私有 google 存取",
+                ],
+            },
+            {
+                "id": "subnet_private_api",
+                "label": "Enabled on the subnet so private VMs reach Cloud Storage / Google APIs internally",
+                "prompt": "Where is it enabled and what does it allow?",
+                "weight": 40,
+                "keywords": [
+                    "subnet", "google api", "cloud storage", "internal ip", "private ip", "without external",
+                    "子網路", "子網", "內網", "存取 api", "儲存桶",
+                ],
+            },
+        ],
+        "contradictions": ["signed cookies", "preemptible"],
+        "reference_answer": (
+            "Enable Private Google Access on the VPC subnet so VMs with only internal IP addresses can reach "
+            "Cloud Storage and other Google Cloud APIs over Google's private network."
+        ),
+    },
+
+    # --- M/F (2) ---
+    {
+        "id": "quiz-mf-1",
+        "scene_id": "floor_mf_cd",
+        "domain": "Enterprise Compute Mezzanine (Zones C/D)",
+        "svc": "compute",
+        "title": "Auto-Heal Unhealthy VMs",
+        "question": (
+            "An enterprise web tier runs on Compute Engine VMs and must automatically recreate crashed instances "
+            "and scale out when CPU exceeds 70%. Speak aloud to explain which Compute Engine feature handles both."
+        ),
+        "hint": "Look for a group of identical VMs managed from an instance template with health checks.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "mig",
+                "label": "Managed Instance Group (MIG)",
+                "prompt": "Which Compute Engine group type manages identical VMs from a template?",
+                "weight": 55,
+                "keywords": [
+                    "managed instance group", "mig", "instance group",
+                    "代管執行個體群組", "託管實例組",
+                ],
+            },
+            {
+                "id": "autoheal_autoscale",
+                "label": "Health-check autohealing + CPU-based autoscaling",
+                "prompt": "Which two capabilities on the group replace failed VMs and adjust capacity?",
+                "weight": 45,
+                "keywords": [
+                    "autoheal", "auto-heal", "health check", "autoscale", "auto-scale", "cpu", "recreate",
+                    "自動修復", "健康檢查", "自動擴縮", "自動擴展", "重建",
+                ],
+            },
+        ],
+        "contradictions": ["unmanaged instance group", "static external ip"],
+        "reference_answer": (
+            "Use a Regional Managed Instance Group (MIG) configured with a health-check autohealing policy to "
+            "recreate crashed VMs and an autoscaling policy based on CPU utilization."
+        ),
+    },
+    {
+        "id": "quiz-mf-2",
+        "scene_id": "floor_mf_ive",
+        "domain": "Governance & FinOps Mezzanine (IVE LWL)",
+        "svc": "iam",
+        "title": "Enforce Region Guardrails Org-Wide",
+        "question": (
+            "Campus IT security requires that NO team in any project can deploy resources outside asia-east2 "
+            "or asia-east1. Speak aloud to explain the cleanest central GCP governance mechanism to enforce this."
+        ),
+        "hint": "Which policy constraint is inherited downward across all folders and projects in a GCP Organization?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "org_policy",
+                "label": "Organization Policy Service / Constraint",
+                "prompt": "Which GCP governance service enforces guardrails across all projects?",
+                "weight": 55,
+                "keywords": [
+                    "organization policy", "org policy", "constraint", "resource location",
+                    "組織政策", "機構政策", "限制條件",
+                ],
+            },
+            {
+                "id": "location_restriction",
+                "label": "Restrict allowed resource locations to asia-east2 / asia-east1",
+                "prompt": "What specific restriction does the policy enforce?",
+                "weight": 45,
+                "keywords": [
+                    "location", "region", "asia-east2", "asia-east1", "inherit", "folder", "project",
+                    "地區", "區域", "繼承", "香港", "台灣", "專案",
+                ],
+            },
+        ],
+        "contradictions": ["emailing every developer", "cloud trace sampling"],
+        "reference_answer": (
+            "Configure an Organization Policy with the Resource Location Restriction constraint (gcp.resourceLocations) "
+            "allowing only asia-east2 and asia-east1 across the organization."
+        ),
+    },
+
+    # --- 3/F–6M/F (4) — Compute, Containers & CI/CD ---
+    {
+        "id": "quiz-lw3-1",
+        "scene_id": "harbor",
+        "domain": "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
+        "svc": "gke",
+        "title": "Keyless Pod Auth in GKE",
+        "question": (
+            "Pods in LW332's GKE cluster need to write to BigQuery without storing downloaded JSON service account "
+            "key files in Kubernetes Secrets. Speak aloud to explain the recommended GCP feature and how it works."
+        ),
+        "hint": "Think short-lived credentials binding a Kubernetes ServiceAccount to an IAM Service Account.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "workload_identity",
+                "label": "GKE Workload Identity Federation",
+                "prompt": "Which GKE feature eliminates static JSON service account keys for Pods?",
+                "weight": 60,
+                "keywords": [
+                    "workload identity", "workload identity federation",
+                    "工作負載身分", "工作負載身份",
+                ],
+            },
+            {
+                "id": "ksa_to_gsa_binding",
+                "label": "Binds a Kubernetes ServiceAccount to an IAM Service Account with short-lived tokens",
+                "prompt": "How does a Pod authenticate to BigQuery using this feature?",
+                "weight": 40,
+                "keywords": [
+                    "service account", "serviceaccount", "ksa", "iam", "short-lived", "token", "keyless", "no json key",
+                    "服務帳戶", "免金鑰", "唔使 json key", "短期 token", "綁定",
+                ],
+            },
+        ],
+        "contradictions": ["mount owner key", "make bigquery dataset public", "root password"],
+        "reference_answer": (
+            "Enable GKE Workload Identity Federation to bind the Kubernetes ServiceAccount to a least-privilege "
+            "IAM Service Account using short-lived tokens instead of static JSON keys."
+        ),
+    },
+    {
+        "id": "quiz-lw3-2",
+        "scene_id": "harbor",
+        "domain": "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
+        "svc": "artifactregistry",
+        "title": "Secure Container Supply Chain",
+        "question": (
+            "You want to store private Docker images, scan them for OS vulnerabilities automatically, and block "
+            "unverified images from deploying to GKE. Speak aloud to explain which two GCP services work together."
+        ),
+        "hint": "Pair Google Cloud's container repository/scanner with its cryptographic deployment admission gate.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "artifact_registry",
+                "label": "Artifact Registry (with vulnerability scanning)",
+                "prompt": "Which service stores private container images and scans for vulnerabilities?",
+                "weight": 50,
+                "keywords": [
+                    "artifact registry", "vulnerability scan", "container analysis", "image scan",
+                    "製品庫", "映像檔掃描", "漏洞掃描",
+                ],
+            },
+            {
+                "id": "binary_authorization",
+                "label": "Binary Authorization (blocks unverified / unsigned deploys to GKE)",
+                "prompt": "Which service enforces cryptographic attestations before deploying to GKE?",
+                "weight": 50,
+                "keywords": [
+                    "binary authorization", "attestation", "signature", "signed image", "block unverified",
+                    "二進位授權", "簽章驗證", "部署把關",
+                ],
+            },
+        ],
+        "contradictions": ["cloud dns + cloud nat", "dataproc + cloud cdn"],
+        "reference_answer": (
+            "Store and scan container images in Artifact Registry, and enforce Binary Authorization on GKE to "
+            "require cryptographic attestations before any container image can deploy."
+        ),
+    },
+    {
+        "id": "quiz-lw4-1",
+        "scene_id": "lw4",
+        "domain": "Compute, Containers & CI/CD (IVE 4/F)",
+        "svc": "compute",
+        "title": "Cut Fault-Tolerant Batch Compute Cost",
+        "question": (
+            "An engineering rendering farm runs checkpointed 20-minute batch jobs that can restart cleanly if "
+            "interrupted. Speak aloud to explain how to cut Compute Engine VM costs by 60–91%."
+        ),
+        "hint": "Checkpoints let you trade guaranteed VM availability for steep spare-capacity discounts.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "spot_vms",
+                "label": "Spot VMs (or Preemptible VMs)",
+                "prompt": "Which Compute Engine VM provisioning model gives 60–91% discounts?",
+                "weight": 60,
+                "keywords": ["spot vm", "spot vms", "spot instance", "preemptible", "搶佔式", "spot 虛擬機"],
+            },
+            {
+                "id": "fault_tolerant_batch",
+                "label": "Suited for fault-tolerant, checkpointed batch jobs that handle preemption",
+                "prompt": "Why is this workload safe to run on discounted spare capacity?",
+                "weight": 40,
+                "keywords": [
+                    "batch", "checkpoint", "restart", "interrupt", "preempt", "fault-tolerant", "discount", "spare",
+                    "批次", "檢查點", "中斷", "重啟", "容錯", "折扣", "平價",
+                ],
+            },
+        ],
+        "contradictions": ["sole-tenant", "cloud spanner", "cloud armor"],
+        "reference_answer": (
+            "Run the rendering workers on Compute Engine Spot VMs, which provide 60–91% discounts on spare capacity "
+            "for checkpointed, fault-tolerant batch workloads."
+        ),
+    },
+    {
+        "id": "quiz-lw6m-1",
+        "scene_id": "lw6m",
+        "domain": "Precision Timing & Distributed State (IVE 6M/F)",
+        "svc": "dataflow",
+        "title": "Streaming Windowed Analytics",
+        "question": (
+            "You need a serverless pipeline to ingest millions of IoT events per minute from Pub/Sub, compute "
+            "5-minute tumbling averages, and write to BigQuery. Speak aloud to explain which GCP service fits best and why."
+        ),
+        "hint": "Look for Google Cloud's serverless Apache Beam stream processor with event-time windowing.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "dataflow",
+                "label": "Cloud Dataflow (Apache Beam)",
+                "prompt": "Which serverless GCP data processing service runs streaming pipelines?",
+                "weight": 60,
+                "keywords": ["dataflow", "apache beam", "beam", "串流管線", "資料流"],
+            },
+            {
+                "id": "streaming_windows",
+                "label": "Handles streaming ingestion, 5-minute windowing/watermarks, and autoscaling",
+                "prompt": "What capabilities make it ideal for Pub/Sub-to-BigQuery windowed aggregation?",
+                "weight": 40,
+                "keywords": [
+                    "window", "tumbling", "stream", "streaming", "watermark", "pubsub", "pub/sub", "bigquery", "autoscale",
+                    "視窗", "串流", "即時", "自動擴縮", "聚合",
+                ],
+            },
+        ],
+        "contradictions": ["cloud dns", "cloud kms", "artifact registry"],
+        "reference_answer": (
+            "Use Cloud Dataflow (serverless Apache Beam) to ingest the Pub/Sub stream, compute 5-minute tumbling "
+            "window aggregations with event-time watermarks, and sink results to BigQuery."
+        ),
+    },
+
+    # --- 7/F forest (3) — Data, Analytics & Security ---
+    {
+        "id": "quiz-7f-1",
+        "scene_id": "forest",
+        "domain": "Data, Analytics & Security",
+        "svc": "bigquery",
+        "title": "Slash Petabyte BigQuery Scan Costs",
+        "question": (
+            "Analysts filter a 10 TB BigQuery events table by event_date and department_id every day, paying for "
+            "full table scans. Speak aloud to explain which two table schema optimizations cut scan cost and latency the most."
+        ),
+        "hint": "Combine date-based table segmentation with column-based block sorting.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "partitioning",
+                "label": "Partition by event_date",
+                "prompt": "How should the table be organized by event_date to skip irrelevant days?",
+                "weight": 50,
+                "keywords": ["partition", "partitioning", "event_date", "分割", "分區", "日期分割"],
+            },
+            {
+                "id": "clustering",
+                "label": "Cluster by department_id (prunes scanned blocks)",
+                "prompt": "How should blocks inside each date partition be sorted for department_id filters?",
+                "weight": 50,
+                "keywords": ["cluster", "clustering", "department_id", "prune", "叢集", "聚類", "減少掃描"],
+            },
+        ],
+        "contradictions": ["select *", "disable column compression", "local disk"],
+        "reference_answer": (
+            "Partition the BigQuery table by event_date and cluster by department_id so queries prune irrelevant "
+            "dates and blocks, scanning only a tiny fraction of the 10 TB dataset."
+        ),
+    },
+    {
+        "id": "quiz-7f-2",
+        "scene_id": "forest",
+        "domain": "Data, Analytics & Security",
+        "svc": "secretmanager",
+        "title": "Manage Rotating API Keys Safely",
+        "question": (
+            "Multiple Cloud Run services share a third-party payment API key that must rotate every 30 days "
+            "with full audit logging. Speak aloud to explain where the key should be stored and why."
+        ),
+        "hint": "Look for Google Cloud's dedicated encrypted credential store with versioning and IAM access control.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "secret_manager",
+                "label": "Secret Manager",
+                "prompt": "Which GCP service stores API keys and credentials securely?",
+                "weight": 60,
+                "keywords": ["secret manager", "密鑰管理", "機密管理"],
+            },
+            {
+                "id": "versioning_rotation_audit",
+                "label": "Supports secret versioning/rotation, IAM least privilege, and Cloud Audit Logs",
+                "prompt": "Why is it safer than hardcoding in Git or localStorage?",
+                "weight": 40,
+                "keywords": [
+                    "rotate", "rotation", "version", "audit", "encrypt", "iam", "cloud run",
+                    "輪替", "輪換", "版本", "審計", "加密", "權限",
+                ],
+            },
+        ],
+        "contradictions": ["hardcoded in git", "public cloud storage", "localstorage"],
+        "reference_answer": (
+            "Store the API key in Secret Manager, which provides encryption at rest, versioned 30-day secret "
+            "rotation, fine-grained IAM access for Cloud Run, and full Cloud Audit Logging."
+        ),
+    },
+    {
+        "id": "quiz-7f-3",
+        "scene_id": "forest",
+        "domain": "Data, Analytics & Security",
+        "svc": "kms",
+        "title": "Prevent Cloud Data Exfiltration",
+        "question": (
+            "A regulated dataset in BigQuery and Cloud Storage must be protected so even a compromised principal "
+            "with IAM read access cannot copy data to an external personal GCP project. Speak aloud to explain what adds this boundary."
+        ),
+        "hint": "IAM controls who can read; which network/service perimeter controls where managed GCP API data can go?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "vpc_service_controls",
+                "label": "VPC Service Controls (VPC-SC)",
+                "prompt": "Which GCP security feature wraps managed APIs in a data perimeter?",
+                "weight": 60,
+                "keywords": [
+                    "vpc service controls", "vpc-sc", "service perimeter", "service controls",
+                    "服務邊界", "服務控制",
+                ],
+            },
+            {
+                "id": "prevent_exfiltration",
+                "label": "Enforces a service perimeter around BigQuery/Cloud Storage to block data exfiltration",
+                "prompt": "How does it stop data from being copied to an unauthorized project?",
+                "weight": 40,
+                "keywords": [
+                    "perimeter", "exfiltration", "outside project", "external project", "bigquery", "storage", "boundary",
+                    "外洩", "邊界", "外部專案", "防止複製", "資料外流",
+                ],
+            },
+        ],
+        "contradictions": ["cloud cdn", "cloud scheduler", "http load balancing"],
+        "reference_answer": (
+            "Configure VPC Service Controls (VPC-SC) to create a service perimeter around BigQuery and Cloud Storage, "
+            "blocking unauthorized data exfiltration to external GCP projects."
+        ),
+    },
+
+    # --- 8/F ridge (2) — Observability & SRE ---
+    {
+        "id": "quiz-8f-1",
+        "scene_id": "ridge",
+        "domain": "Observability, SRE & HKIIT Cloud Core",
+        "svc": "trace",
+        "title": "Pinpoint Microservice Tail Latency",
+        "question": (
+            "Users see intermittent 4-second spikes across a 5-microservice Cloud Run chain, and you need to "
+            "identify which downstream RPC call is slow. Speak aloud to explain which GCP observability tool to use and how."
+        ),
+        "hint": "Follow a single distributed request across microservices and compare its span durations.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_trace",
+                "label": "Cloud Trace (distributed tracing)",
+                "prompt": "Which GCP tool collects and visualizes distributed request traces?",
+                "weight": 60,
+                "keywords": ["cloud trace", "distributed trace", "distributed tracing", "opentelemetry", "追蹤", "分佈式追蹤"],
+            },
+            {
+                "id": "span_waterfall",
+                "label": "Inspects end-to-end latency spans / waterfall across microservices to find the bottleneck",
+                "prompt": "How does it reveal which RPC in the 5-service chain caused the 4s delay?",
+                "weight": 40,
+                "keywords": [
+                    "span", "spans", "waterfall", "latency", "bottleneck", "rpc", "downstream", "p99", "microservice",
+                    "延遲", "瓶頸", "跨度", "瀑布圖", "微服務", "邊一隻慢",
+                ],
+            },
+        ],
+        "contradictions": ["cloud armor", "cloud dns", "cloud kms"],
+        "reference_answer": (
+            "Use Cloud Trace to inspect the end-to-end distributed span waterfall across all 5 Cloud Run microservices "
+            "and pinpoint which downstream RPC call caused the latency spike."
+        ),
+    },
+    {
+        "id": "quiz-8f-2",
+        "scene_id": "ridge",
+        "domain": "Observability, SRE & HKIIT Cloud Core",
+        "svc": "monitoring",
+        "title": "SRE Error-Budget Alerting",
+        "question": (
+            "Your HKIIT SRE team wants alerts that fire only when user-facing reliability threatens your 99.9% "
+            "monthly target rather than noisy 1-second CPU spikes. Speak aloud to explain what you should alert on."
+        ),
+        "hint": "Measure how fast your service is consuming its allowed monthly downtime (error budget).",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "slo_burn_rate",
+                "label": "Cloud Monitoring SLO Burn Rate Alert",
+                "prompt": "Which SRE metric/alert type tracks how fast the reliability target is being consumed?",
+                "weight": 60,
+                "keywords": [
+                    "slo", "burn rate", "burn-rate", "error budget", "service level objective",
+                    "錯誤預算", "消耗率", "燃燒率", "服務水準目標",
+                ],
+            },
+            {
+                "id": "user_impact_noise_reduction",
+                "label": "Focuses alerts on real user-facing reliability and remaining error budget instead of noisy CPU spikes",
+                "prompt": "Why is this better than alerting on every brief CPU spike?",
+                "weight": 40,
+                "keywords": [
+                    "error budget", "reliability", "99.9", "alert fatigue", "noise", "user", "availability", "downtime",
+                    "減少誤報", "噪音", "可用性", "用戶影響", "可靠性",
+                ],
+            },
+        ],
+        "contradictions": ["manual daily ssh", "dns ttl expiration"],
+        "reference_answer": (
+            "Configure Cloud Monitoring SLO burn-rate alerts tied to your 99.9% availability objective so SREs are "
+            "paged only when error-budget consumption threatens user-facing reliability."
+        ),
+    },
+
+    # --- 9/F sanctuary (2) — AI & Multi-Region Summit ---
+    {
+        "id": "quiz-9f-1",
+        "scene_id": "sanctuary",
+        "domain": "AI & Multi-Region Summit",
+        "svc": "spanner",
+        "title": "Global Active-Active Relational SQL",
+        "question": (
+            "A global e-commerce ledger needs strongly consistent ACID SQL transactions across North America, "
+            "Europe, and Asia with 99.999% uptime and horizontal write scaling. Speak aloud to explain which GCP database fits."
+        ),
+        "hint": "Which Google Cloud relational database coordinates global multi-region writes using TrueTime?",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "cloud_spanner",
+                "label": "Cloud Spanner",
+                "prompt": "Which GCP relational database provides global horizontal write scaling?",
+                "weight": 60,
+                "keywords": ["cloud spanner", "spanner", "truetime", "全球關聯式資料庫"],
+            },
+            {
+                "id": "global_acid_ha",
+                "label": "Global strong ACID consistency across regions with 99.999% multi-region availability",
+                "prompt": "What consistency and availability guarantees make it fit a global ledger?",
+                "weight": 40,
+                "keywords": [
+                    "acid", "strong consistency", "strongly consistent", "multi-region", "global", "99.999", "horizontal", "relational", "sql",
+                    "強一致性", "跨區", "多區域", "水平擴展", "關聯式", "交易",
+                ],
+            },
+        ],
+        "contradictions": ["single-zone cloud sql", "cloud cdn", "memorystore"],
+        "reference_answer": (
+            "Use Cloud Spanner, Google's globally distributed relational database backed by TrueTime, providing "
+            "strong external ACID consistency, horizontal write scaling, and 99.999% multi-region SLA."
+        ),
+    },
+    {
+        "id": "quiz-9f-2",
+        "scene_id": "sanctuary",
+        "domain": "AI & Multi-Region Summit",
+        "svc": "vertexai",
+        "title": "Reduce LLM Hallucinations in Production",
+        "question": (
+            "An HKIIT campus assistant built on Gemini/Gemma must answer policy questions accurately using "
+            "official VTC handbooks without inventing rules. Speak aloud to explain which architecture anchors responses to trusted docs."
+        ),
+        "hint": "Retrieve verified handbook passages via embeddings/vector search at query time before generating.",
+        "xp_reward": 25,
+        "ball_reward": 2,
+        "concepts": [
+            {
+                "id": "rag_grounding",
+                "label": "Retrieval-Augmented Generation (RAG) / Vertex AI Grounding",
+                "prompt": "Which generative AI technique anchors LLM output to verified source documents?",
+                "weight": 60,
+                "keywords": [
+                    "rag", "retrieval-augmented", "retrieval augmented", "grounding", "vector search", "embedding",
+                    "檢索增強", "接地", "向量搜尋", "知識庫檢索",
+                ],
+            },
+            {
+                "id": "trusted_context_citation",
+                "label": "Retrieves relevant handbook chunks at query time to prevent hallucinations",
+                "prompt": "How does it stop the model from inventing policy rules?",
+                "weight": 40,
+                "keywords": [
+                    "retrieve", "handbook", "document", "source", "context", "hallucination", "cite", "fact",
+                    "檢索", "手冊", "文件", "幻覺", "根據", "引用", "真實資料",
+                ],
+            },
+        ],
+        "contradictions": ["temperature to 2.0", "disabling system instructions", "removing context limits"],
+        "reference_answer": (
+            "Use Vertex AI Grounding / Retrieval-Augmented Generation (RAG) with Vector Search to retrieve verified "
+            "VTC handbook passages at query time and ground Gemini/Gemma responses in cited facts."
+        ),
+    },
+)
+
+ORAL_QUIZ_BY_ID: dict[str, dict[str, Any]] = {q["id"]: q for q in ORAL_QUIZ_BANK}
+
+
+def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str, Any]]:
+    """Load optional ADK-generated oral question bank (`oral_bank_data.json`) and merge into `ORAL_QUIZ_BY_ID`."""
+    target = json_path or (Path(__file__).resolve().parent / "oral_bank_data.json")
+    if not target.is_file():
+        return []
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+        items = raw.get("questions") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+        loaded: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            qid = str(item["id"]).strip()
+            prompts = item.get("prompts") if isinstance(item.get("prompts"), dict) else {}
+            question_en = str(item.get("question") or prompts.get("en-US") or "").strip()
+            if not question_en:
+                continue
+            normalized_item = {
+                "id": qid,
+                "scene_id": str(item.get("scene_id") or "cloudstarter"),
+                "domain": str(item.get("domain") or "GCP Architecture"),
+                "svc": str(item.get("svc") or item.get("service_id") or "gcp-cloud"),
+                "title": str(item.get("title") or qid),
+                "question": question_en,
+                "prompts": prompts or {"en-US": question_en},
+                "hint": str(item.get("hint") or "Explain the target GCP service and architectural trade-offs."),
+                "xp_reward": int(item.get("xp_reward") or 25),
+                "ball_reward": int(item.get("ball_reward") or 2),
+                "concepts": [
+                    {
+                        "id": str(c.get("id") or f"c{idx}"),
+                        "label": str(c.get("label") or c.get("description") or ""),
+                        "prompt": str(c.get("prompt") or c.get("description") or c.get("label") or ""),
+                        "weight": int(c.get("weight") or 50),
+                        "keywords": list(c.get("keywords") or []),
+                    }
+                    for idx, c in enumerate(item.get("concepts") or [])
+                    if isinstance(c, dict)
+                ],
+                "contradictions": list(item.get("contradictions") or item.get("misconceptions") or []),
+                "reference_answer": str(item.get("reference_answer") or item.get("referenceAnswer") or ""),
+                "gcp_doc_citations": list(item.get("gcp_doc_citations") or item.get("sources") or []),
+            }
+            if sum(c["weight"] for c in normalized_item["concepts"]) == 100:
+                ORAL_QUIZ_BY_ID[qid] = normalized_item
+                loaded.append(normalized_item)
+        return loaded
+    except Exception as exc:
+        logger.warning("Failed to load ADK oral bank %s: %s", target, exc)
+        return []
+
+
+load_adk_generated_oral_bank()
+
+
+def get_oral_quiz_by_id(quiz_id: str) -> dict[str, Any] | None:
+    return ORAL_QUIZ_BY_ID.get(str(quiz_id or "").strip())
+
+
+def get_oral_quiz_for_prop(scene_id: str, col: int = 0, row: int = 0) -> dict[str, Any]:
+    """Deterministic server-side kiosk resolution matching `(scene_id, col, row)`."""
+    sid = str(scene_id or "cloudstarter").strip()
+    pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"] == sid]
+    if not pool:
+        if re.match(r"^lw[3456]|^f[3456]_", sid):
+            pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"] in {"harbor", "lw4", "lw6m"}]
+        elif sid.startswith("floor_mf_"):
+            pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"].startswith("floor_mf_")]
+        elif sid.startswith("f2_"):
+            pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"] == "floor_2f"]
+        elif sid.startswith("f10_"):
+            pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"] == "sanctuary"]
+        else:
+            pool = list(ORAL_QUIZ_BANK)
+    idx = abs(int(round(col)) * 31 + int(round(row)) * 17) % len(pool)
+    return pool[idx]
+
+
+def get_oral_quiz_for_service(svc: str, scene_id: str = "cloudstarter") -> dict[str, Any]:
+    """Resolve an oral defense question by GCP service key (fallback to scene kiosk)."""
+    clean_svc = re.sub(r"[^a-z0-9-]", "", str(svc or "").lower())
+    service_aliases = {
+        "gcs": "storage",
+        "bq": "bigquery",
+        "cloudrun": "run",
+        "gce": "compute",
+        "lb": "loadbalancing",
+        "cloudarmor": "armor",
+        "cloudcdn": "cdn",
+        "cloudsql": "sql",
+        "cloudnat": "nat",
+        "cloudkms": "kms",
+        "cloudtrace": "trace",
+        "aiplatform": "vertexai",
+        "gemma": "vertexai",
+    }
+    target_svc = service_aliases.get(clean_svc, clean_svc)
+    for q in ORAL_QUIZ_BANK:
+        if q["svc"] == target_svc:
+            return q
+    return get_oral_quiz_for_prop(scene_id, 0, 0)
+
+
+def public_oral_quiz_view(quiz: dict[str, Any]) -> dict[str, Any]:
+    """Return ONLY public prompt fields — NEVER leak keywords, options, correctIdx, or reference_answer."""
+    out: dict[str, Any] = {
+        "id": quiz["id"],
+        "scene_id": quiz["scene_id"],
+        "domain": quiz["domain"],
+        "svc": quiz["svc"],
+        "title": quiz["title"],
+        "question": quiz["question"],
+        "hint": quiz["hint"],
+        "xp_reward": int(quiz.get("xp_reward", 25)),
+        "ball_reward": int(quiz.get("ball_reward", 2)),
+        "concept_prompts": [
+            {
+                "id": c["id"],
+                "label": c["prompt"],
+                "prompt": c["prompt"],
+                "weight": int(c["weight"]),
+            }
+            for c in quiz.get("concepts", [])
+        ],
+    }
+    if isinstance(quiz.get("prompts"), dict):
+        out["prompts"] = dict(quiz["prompts"])
+    return out
+
+
+def _extract_verbatim_evidence(raw_transcript: str, keyword: str) -> str:
+    """Extract a short verbatim excerpt from the student's transcript around the matched keyword."""
+    norm_full = unicodedata.normalize("NFKC", raw_transcript)
+    norm_lower = norm_full.casefold()
+    kw_lower = unicodedata.normalize("NFKC", keyword).casefold()
+    pos = norm_lower.find(kw_lower)
+    if pos == -1:
+        return keyword
+    start = max(0, pos - 18)
+    end = min(len(norm_full), pos + len(kw_lower) + 24)
+    snippet = norm_full[start:end].strip()
+    return re.sub(r"\s+", " ", snippet)
+
+
+def _has_unnegated_contradiction(norm_transcript: str, contradictions: list[str]) -> str | None:
+    for term in contradictions:
+        t_norm = normalize_transcript(term)
+        if not t_norm:
+            continue
+        idx = norm_transcript.find(t_norm)
+        while idx != -1:
+            prefix = norm_transcript[max(0, idx - 36) : idx]
+            if not _NEGATION_PREFIX_RE.search(prefix):
+                return term
+            idx = norm_transcript.find(t_norm, idx + len(t_norm))
+    return None
+
+
+def validate_ai_concept_assessment(
+    quiz: dict[str, Any],
+    transcript: str,
+    raw_assessment: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Two-Phase Anti-Hallucination Validator for Gemma 4 Local or Server Gemini assessments.
+
+    Verifies:
+    1. Every approved concept ID is accounted for.
+    2. Every `met` or `contradicted` concept cites a verbatim `evidence` substring that literally
+       occurs in `normalize_transcript(transcript)`.
+    3. Server-side contradiction check overrides any hallucinated pass.
+    4. Server-side keyword verification ensures a client cannot spoof `gemma_assessment` on a
+       nonsense transcript.
+    """
+    if not isinstance(raw_assessment, dict):
+        return None
+    raw_concepts = raw_assessment.get("concepts")
+    if not isinstance(raw_concepts, list):
+        return None
+
+    norm_trans = normalize_transcript(transcript)
+    contradicted_term = _has_unnegated_contradiction(norm_trans, list(quiz.get("contradictions") or []))
+    if contradicted_term:
+        return None
+
+    by_id = {str(c.get("id") or ""): c for c in raw_concepts if isinstance(c, dict)}
+    validated_concepts: list[dict[str, Any]] = []
+    score = 0
+
+    for idx, approved in enumerate(quiz.get("concepts") or []):
+        cid = approved["id"]
+        cand = by_id.get(cid)
+        if not cand:
+            return None
+        verdict = str(cand.get("verdict") or "missing").strip().lower()
+        if verdict not in {"met", "missing", "contradicted"}:
+            return None
+        evidence = str(cand.get("evidence") or "").strip()[:300]
+        if verdict in {"met", "contradicted"}:
+            ev_norm = normalize_transcript(evidence)
+            if not ev_norm or ev_norm not in norm_trans:
+                return None
+
+        # Cross-verify primary service concept (idx == 0) against server keywords so client
+        # cannot fabricate a passing gemma_assessment on unrelated speech.
+        if idx == 0 and verdict == "met":
+            has_primary_kw = any(
+                normalize_transcript(kw) in norm_trans for kw in (approved.get("keywords") or [])
+            )
+            if not has_primary_kw:
+                return None
+
+        weight = int(approved["weight"])
+        if verdict == "met":
+            score += weight
+        validated_concepts.append(
+            {
+                "id": cid,
+                "prompt": approved["prompt"],
+                "weight": weight,
+                "verdict": verdict,
+                "evidence": evidence if verdict != "missing" else "",
+            }
+        )
+
+    score = max(0, min(100, score))
+    passed = score >= 60 and not any(c["verdict"] == "contradicted" for c in validated_concepts)
+    raw_feedback = str(raw_assessment.get("feedback") or "").strip()[:800]
+    feedback = FORBIDDEN_VOICE_CLAIM_RE.sub("explanation", raw_feedback) if raw_feedback else ""
+    if not feedback:
+        return None
+
+    return {
+        "quiz_id": quiz["id"],
+        "score": score,
+        "passed": passed,
+        "concepts": validated_concepts,
+        "feedback": feedback,
+        "reference_answer": quiz["reference_answer"] if passed else None,
+    }
+
+
+def call_vertex_gemini_oral_grader(
+    quiz: dict[str, Any],
+    transcript: str,
+    language: str = "en-US",
+) -> dict[str, Any] | None:
+    """Invoke Vertex AI / Google GenAI Gemini (`gemini-2.5-flash`) at temperature=0 when configured."""
+    model_id = os.getenv("ORAL_GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    project_id = (
+        os.getenv("GCP_HOST_PROJECT_ID")
+        or os.getenv("GOOGLE_CLOUD_PROJECT")
+        or ""
+    ).strip()
+    location = os.getenv("ORAL_GEMINI_LOCATION", "us-central1").strip() or "us-central1"
+
+    if not api_key and not project_id:
+        return None
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = (
+            genai.Client(api_key=api_key)
+            if api_key
+            else genai.Client(vertexai=True, project=project_id, location=location)
+        )
+        rubric_concepts = [
+            {"id": c["id"], "description": c["label"], "prompt": c["prompt"], "weight": c["weight"]}
+            for c in quiz.get("concepts", [])
+        ]
+        system_prompt = (
+            "You grade a student's spoken Google Cloud architecture explanation against an approved concept rubric.\n"
+            "Accept English, Hong Kong Cantonese (zh-HK), Mandarin (zh-TW), and code-switching.\n"
+            "Never comment on voice, accent, or pronunciation.\n"
+            "For each concept, output verdict ('met', 'missing', or 'contradicted') and a short verbatim "
+            "evidence substring copied literally from the transcript (empty string if missing).\n"
+            'Return ONLY JSON: {"concepts":[{"id":"...","verdict":"met","evidence":"..."}],"feedback":"..."}'
+        )
+        payload = {
+            "question": quiz["question"],
+            "concepts": rubric_concepts,
+            "contradictions": quiz.get("contradictions", []),
+            "language": language,
+            "transcript": transcript,
+        }
+        resp = client.models.generate_content(
+            model=model_id,
+            contents=json.dumps(payload, ensure_ascii=False),
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.0,
+                max_output_tokens=320,
+                response_mime_type="application/json",
+            ),
+        )
+        raw_text = str(getattr(resp, "text", "") or "").strip()
+        if not raw_text:
+            return None
+        parsed = json.loads(raw_text)
+        return validate_ai_concept_assessment(quiz, transcript, parsed)
+    except Exception as exc:
+        logger.debug("Vertex/GenAI Gemini oral grader skipped/fell back to rubric: %s", exc)
+        return None
+
+
+def grade_oral_explanation(
+    quiz: dict[str, Any],
+    transcript: str,
+    language: str = "en-US",
+    *,
+    gemma_assessment: dict[str, Any] | None = None,
+    gemini_grader: Callable[[dict[str, Any], str, str], dict[str, Any] | None] | None = None,
+) -> dict[str, Any]:
+    """Hybrid Two-Phase Anti-Hallucination Grader (Gemma 4 Local -> Server Gemini -> Rubric)."""
+    raw = str(transcript or "").strip()
+    if not is_meaningful_transcript(raw):
+        raise ValueError(
+            "Please speak a complete architectural explanation in your own words "
+            "(at least a full phrase or sentence)."
+        )
+
+    # 1. If On-Device Gemma 4 E2B assessment was supplied, validate its verbatim evidence & rubric
+    if gemma_assessment is not None:
+        validated_local = validate_ai_concept_assessment(quiz, raw, gemma_assessment)
+        if validated_local is not None:
+            return {**validated_local, "grader_mode": "gemma4-local"}
+
+    # 2. Server-Side Gemini (Cloud Function / Vertex AI) when Gemma 4 is unavailable
+    grader_fn = gemini_grader or call_vertex_gemini_oral_grader
+    gemini_res = grader_fn(quiz, raw, language)
+    if gemini_res is not None:
+        validated_gemini = validate_ai_concept_assessment(quiz, raw, gemini_res)
+        if validated_gemini is not None:
+            return {**validated_gemini, "grader_mode": "gemini-cloud-function"}
+
+    # 3. Deterministic Trilingual Keyword & Contradiction Rubric Evaluation
+    norm = normalize_transcript(raw)
+    contradicted_term = _has_unnegated_contradiction(norm, list(quiz.get("contradictions") or []))
+
+    concept_results: list[dict[str, Any]] = []
+    score = 0
+    missing_prompts: list[str] = []
+
+    for idx, concept in enumerate(quiz.get("concepts") or []):
+        matched_kw: str | None = None
+        for kw in concept.get("keywords") or []:
+            kw_norm = normalize_transcript(kw)
+            if not kw_norm:
+                continue
+            if len(kw_norm) <= 3 and kw_norm.isascii() and kw_norm.isalnum():
+                if re.search(rf"\b{re.escape(kw_norm)}\b", norm):
+                    matched_kw = kw
+                    break
+            elif kw_norm in norm:
+                matched_kw = kw
+                break
+
+        if contradicted_term and idx == 0:
+            concept_results.append(
+                {
+                    "id": concept["id"],
+                    "prompt": concept["prompt"],
+                    "weight": int(concept["weight"]),
+                    "verdict": "contradicted",
+                    "evidence": _extract_verbatim_evidence(raw, contradicted_term),
+                }
+            )
+            missing_prompts.append(concept["prompt"])
+        elif matched_kw is not None:
+            evidence = _extract_verbatim_evidence(raw, matched_kw)
+            weight = int(concept["weight"])
+            score += weight
+            concept_results.append(
+                {
+                    "id": concept["id"],
+                    "prompt": concept["prompt"],
+                    "weight": weight,
+                    "verdict": "met",
+                    "evidence": evidence,
+                }
+            )
+        else:
+            missing_prompts.append(concept["prompt"])
+            concept_results.append(
+                {
+                    "id": concept["id"],
+                    "prompt": concept["prompt"],
+                    "weight": int(concept["weight"]),
+                    "verdict": "missing",
+                    "evidence": "",
+                }
+            )
+
+    score = max(0, min(100, score))
+    passed = score >= 60 and contradicted_term is None
+
+    lang_code = str(language or "en-US").strip().lower()
+    is_cantonese = "hk" in lang_code or "yue" in lang_code
+    is_mandarin = ("tw" in lang_code or "cn" in lang_code or "zh" in lang_code) and not is_cantonese
+
+    if contradicted_term:
+        if is_cantonese:
+            feedback = (
+                f"你嘅語音回答提到「{contradicted_term}」，同呢個場景嘅最佳 GCP 架構有衝突。"
+                f"提示：{quiz['hint']} 請再講一次！"
+            )
+        elif is_mandarin:
+            feedback = (
+                f"您的語音回答提到了「{contradicted_term}」，與此場景的最佳 GCP 架構衝突。"
+                f"提示：{quiz['hint']} 請再說一次！"
+            )
+        else:
+            feedback = (
+                f"Your spoken explanation proposed '{contradicted_term}', which conflicts with this scenario's requirements. "
+                f"Hint: {quiz['hint']}"
+            )
+    elif passed:
+        if score == 100:
+            if is_cantonese:
+                feedback = "滿分通過（100/100）！你清楚講出咗核心 GCP 服務同埋架構原理。"
+            elif is_mandarin:
+                feedback = "滿分通過（100/100）！您清楚說明了核心 GCP 服務與架構原理。"
+            else:
+                feedback = "Full marks (100/100)! You clearly articulated both the target GCP service and architectural rationale."
+        else:
+            missing_str = " ".join(missing_prompts)
+            if is_cantonese:
+                feedback = f"通過（{score}/100）！核心概念正確。如果想攞滿分，可以補充埋：{missing_str}"
+            elif is_mandarin:
+                feedback = f"通過（{score}/100）！核心概念正確。若要拿滿分，可進一步補充：{missing_str}"
+            else:
+                feedback = f"Passed ({score}/100)! Core concept demonstrated. For 100/100, also explain: {missing_str}"
+    else:
+        missing_str = " ".join(missing_prompts)
+        if is_cantonese:
+            feedback = f"未達標（{score}/100，需要 60 分通過）。提示：{quiz['hint']} 請補充：{missing_str}"
+        elif is_mandarin:
+            feedback = f"尚未達標（{score}/100，需 60 分通過）。提示：{quiz['hint']} 請補充：{missing_str}"
+        else:
+            feedback = f"Not quite there yet ({score}/100 — 60 required to pass). Hint: {quiz['hint']} Address: {missing_str}"
+
+    feedback = FORBIDDEN_VOICE_CLAIM_RE.sub("explanation", feedback)
+
+    return {
+        "quiz_id": quiz["id"],
+        "score": score,
+        "passed": passed,
+        "grader_mode": "gemini-cloud-function",
+        "concepts": concept_results,
+        "feedback": feedback,
+        "reference_answer": quiz["reference_answer"] if passed else None,
+    }

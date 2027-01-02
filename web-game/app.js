@@ -45,6 +45,7 @@ import {
   ALL_GCP_CONCEPT_CATALOG,
   CAMPUS_LORE_EGGS,
   getPickupGcpConcept,
+  getConceptCampusTarget,
   getQuizForProp,
   createKioskQuizRound,
   getLandmarkGcpCard,
@@ -53,6 +54,7 @@ import {
 } from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { createMiniGamesManager } from "./minigames.js";
+import { createOralQuizController } from "./oral-quiz.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
 (() => {
@@ -653,7 +655,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  let autoHunt = null, huntEnabled = false;
+  let autoHunt = null, huntEnabled = false, conceptHuntEnabled = true;
   function clearClickMove(huntStatus = "") {
     if (autoHunt) {
       autoHunt.controller.abort();
@@ -795,96 +797,26 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     );
   }
 
+  let oralQuizController = null;
+  function getOralQuizController() {
+    if (!oralQuizController) {
+      oralQuizController = createOralQuizController({
+        apiFetch,
+        localAi,
+        playSfx,
+        openModal,
+        state,
+        updateHud,
+        escapeHtml,
+      });
+    }
+    return oralQuizController;
+  }
+
   function openGcpQuizModal(prop) {
     const sc = getScene();
     if (!sc || !prop) return;
-    const source = getQuizForProp(sc.id, prop.col, prop.row);
-    if (!source) return;
-    const quiz = createKioskQuizRound(source, shuffleInPlace);
-    state.activeQuiz = quiz;
-    const alreadySolved = Boolean(state.solvedQuizzes[quiz.id]);
-    const letter = (idx) => String.fromCharCode(65 + idx);
-    const iconEl = document.getElementById("gcp-quiz-icon");
-    const domEl = document.getElementById("gcp-quiz-domain");
-    const titleEl = document.getElementById("gcp-quiz-title");
-    const qEl = document.getElementById("gcp-quiz-question");
-    const optsEl = document.getElementById("gcp-quiz-options");
-    const expEl = document.getElementById("gcp-quiz-explanation");
-    const solvedPill = document.getElementById("gcp-quiz-solved-pill");
-    const rewardBadge = document.getElementById("gcp-quiz-reward-badge");
-
-    if (iconEl) iconEl.src = `./assets/gcp-icons/${quiz.svc || "gcp-cloud"}.svg`;
-    if (domEl) domEl.textContent = `${quiz.domain || "GCP Architecture"} · Kiosk Quiz`;
-    if (titleEl) titleEl.textContent = quiz.title || "GCP Scenario Micro-Quiz";
-    if (qEl) qEl.textContent = quiz.question || "";
-    if (rewardBadge) rewardBadge.textContent = alreadySolved
-      ? "Reward claimed"
-      : `+${quiz.xpReward || 15} Bonus XP · +${quiz.ballReward || 1} Deploy Token`;
-    if (solvedPill) solvedPill.classList.toggle("hidden", !alreadySolved);
-    if (expEl) {
-      expEl.textContent = alreadySolved ? `✓ Solved! ${letter(quiz.correctIdx)} is correct. ${quiz.explanation}` : "";
-      expEl.classList.toggle("hidden", !alreadySolved);
-    }
-    if (optsEl) {
-      optsEl.innerHTML = quiz.options
-        .map(
-          (opt, idx) =>
-            `<button type="button" class="gcp-quiz-option" data-quiz-idx="${idx}">${letter(idx)}. ${escapeHtml(opt)}</button>`
-        )
-        .join("");
-      const buttons = optsEl.querySelectorAll("[data-quiz-idx]");
-      const showSolution = () => {
-        buttons[quiz.correctIdx].classList.add("is-correct");
-        buttons.forEach((btn) => {
-          btn.disabled = true;
-        });
-      };
-      if (alreadySolved) showSolution();
-      else buttons.forEach((btn, chosen) => {
-        btn.addEventListener("click", () => {
-          if (chosen === quiz.correctIdx) {
-            showSolution();
-            playSfx("score");
-            const firstTime = !state.solvedQuizzes[quiz.id];
-            if (firstTime) {
-              state.solvedQuizzes[quiz.id] = true;
-              const xpAmt = Number(quiz.xpReward || 15);
-              const ballAmt = Number(quiz.ballReward || 1);
-              state.bonusXp += xpAmt;
-              state.cloudBalls += ballAmt;
-              try {
-                localStorage.setItem("gcp_rpg_solved_quizzes", JSON.stringify(state.solvedQuizzes));
-                localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp));
-                localStorage.setItem("gcp_rpg_cloud_balls", String(state.cloudBalls));
-              } catch {
-                // ignore storage errors
-              }
-              updateHud();
-            }
-            if (solvedPill) solvedPill.classList.remove("hidden");
-            if (expEl) {
-              expEl.textContent = firstTime
-                ? `🎉 Correct! +${quiz.xpReward || 15} Bonus XP & +${quiz.ballReward || 1} Deploy Token! ${quiz.explanation}`
-                : `✓ Correct! ${quiz.explanation}`;
-              expEl.classList.remove("hidden");
-              expEl.tabIndex = -1;
-              expEl.focus();
-            }
-          } else {
-            btn.classList.add("is-wrong");
-            btn.disabled = true;
-            playSfx("error");
-            if (expEl) {
-              expEl.textContent = `${letter(chosen)} ruled out. Hint: ${quiz.hint} Try again!`;
-              expEl.classList.remove("hidden");
-            }
-            optsEl.querySelector("button:not(:disabled)")?.focus();
-          }
-        });
-      });
-    }
-    playSfx("click");
-    openModal("modal-gcp-quiz");
+    void getOralQuizController().openQuizForProp(sc, prop);
   }
 
   function getActiveNpcs() {
@@ -1453,33 +1385,31 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         "./assets/gcp-icons/gcp-cloud.svg"
       );
     },
-    onGoToRoom: (station) => {
-      if (!station || !station.sceneId || !SCENES[station.sceneId]) return;
-      const targetSc = SCENES[station.sceneId];
-      let destCol = targetSc.spawn ? targetSc.spawn.col : 20;
-      let destRow = targetSc.spawn ? targetSc.spawn.row : 20;
-      if (Number.isInteger(station.col) && Number.isInteger(station.row)) {
-        const adj = [
-          [0, 1], [0, -1], [1, 0], [-1, 0],
-          [1, 1], [-1, 1], [1, -1], [-1, -1],
-        ].find(([dc, dr]) => isWalkableInScene(targetSc, station.col + dc, station.row + dr));
-        if (adj) {
-          destCol = station.col + adj[0];
-          destRow = station.row + adj[1];
-        }
+    onGoToRoom: (station) => startAutoArcade(station),
+    getIgnoreInterruptions: () => state.ignoreInterruptions,
+    setIgnoreInterruptions: (val) => {
+      state.ignoreInterruptions = Boolean(val);
+      try {
+        localStorage.setItem("gcp_rpg_ignore_interruptions", String(state.ignoreInterruptions));
+      } catch {
+        // Ignore storage error
       }
-      switchScene(station.sceneId, destCol, destRow);
-      showDialogue(
-        "🕹️ ARCADE STATION",
-        `Arrived at ${station.roomCode || targetSc.name} — walk up to ${station.label || "the Arcade Cabinet"} and press [Space] or click it to play!`,
-        "./assets/gcp-icons/gcp-cloud.svg"
-      );
+      if (state.ignoreInterruptions && state.chattingNpc) closeNpcChat();
+      document.querySelectorAll(".hunt-quiet").forEach((cb) => {
+        cb.checked = state.ignoreInterruptions;
+      });
+      campusChat?.setQuiet(state.ignoreInterruptions);
+      if (autoHunt) autoHunt.steps = [];
     },
     playSfx: (type, opts) => playSfx(type, opts),
     prefersReducedMotion: () => prefersReducedMotion(),
     getStationsCatalog: () => {
       const list = [];
-      for (const sid of SCENE_ORDER) {
+      const order = [
+        state.currentScene,
+        ...SCENE_ORDER.filter((sid) => sid !== state.currentScene),
+      ];
+      for (const sid of order) {
         const scObj = SCENES[sid];
         if (!scObj || !Array.isArray(scObj.minigameStations)) continue;
         for (const st of scObj.minigameStations) {
@@ -1487,7 +1417,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             ...st,
             sceneId: sid,
             sceneName: scObj.name,
-            sceneShort: HABITAT_SHORT_FLOOR[sid] || scObj.name,
+            sceneShort: HABITAT_SHORT_FLOOR[sid] || scObj.floorCode || scObj.name,
           });
         }
       }
@@ -2044,9 +1974,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const result = await apiFetch("/api/trainer/name", {
         method: "PUT", body: JSON.stringify({ name }), optional: true, signal,
       });
-      if (result.name !== name) throw new Error("Could not confirm the saved name. Try again.");
+      const savedName = typeof result?.name === "string" && result.name.trim() ? result.name.trim() : name;
       nameVersion++;
-      applyTrainerName(result.name);
+      applyTrainerName(savedName);
     },
     choose: async (id) => {
       const session = authSession.signal;
@@ -2055,12 +1985,17 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         method: "PUT", body: JSON.stringify({ avatar: id }), optional: true, signal,
       });
       if (!knownTrainer(avatar)) throw new Error("Unknown trainer");
+      const prevAvatar = state.trainerAvatar;
       state.trainerAvatar = avatar;
+      if (prevAvatar && prevAvatar !== avatar && campusRoom?.session) {
+        campusRoom.leave("Updating trainer appearance…");
+        campusRoom.join();
+      }
       return avatar;
     },
     reloadProfile: refreshAuthProfile,
     suggest: (description, current, history) => localAi.suggestTrainer(description, current, history),
-    suggestNames: (current, exclude) => localAi.suggestTrainerNames(current, exclude),
+    suggestNames: (current, exclude, history) => localAi.suggestTrainerNames(current, exclude, 5, history),
     fetchTakenNames: async () => {
       try {
         const res = await apiFetch("/api/trainer/names", { optional: true });
@@ -2091,16 +2026,19 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       isFirebaseAuthActive() && !!state.idToken;
   }
 
+  let soloMode = false;
   function syncCampusRoomHud() {
-    campusRoom?.follow(canJoinCampusRoom() && trainerPicker.hasSaved());
+    campusRoom?.follow(!soloMode && canJoinCampusRoom() && trainerPicker.hasSaved());
     paintCampusEntrance();
   }
 
   let mapBlocked = true;
   function paintCampusEntrance() {
-    const online = campusRoom?.phase === "online";
+    const online = !soloMode && campusRoom?.phase === "online";
     const hasAccount = canJoinCampusRoom(), needsTrainer = hasAccount && !!campusRoom && !trainerPicker.hasSaved();
-    const note = online ? `Online · ${campusRoom.peers.size} nearby` :
+    const unblocked = online || soloMode || (hasAccount && !!campusRoom && trainerPicker.hasSaved() && !campusRoom?.replaced);
+    const note = soloMode ? "Solo mode" :
+      online ? `Online · ${campusRoom.peers.size} nearby` :
       isExamModeActive() ? "Campus is closed for the exam. Use CloudDex for your assigned labs." :
       !hasAccount ? "Sign in with your class account to enter the shared campus." :
       !campusRoom ? "Campus has not been configured on this host. Contact your instructor." :
@@ -2109,20 +2047,25 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       campusRoom.note || "Waiting for campus connection…";
     const hud = document.getElementById("campus-room-hud");
     hud.classList.toggle("hidden", !hasAccount || !campusRoom);
-    document.getElementById("campus-room-status").textContent = online ? note : "Waiting for campus";
+    document.getElementById("campus-room-status").textContent = soloMode ? "Solo mode" : online ? note : (campusRoom?.note && /closed/i.test(campusRoom.note) ? "Solo mode · Campus closed" : "Waiting for campus");
+    const modeBtn = document.getElementById("btn-campus-mode");
+    if (modeBtn) {
+      modeBtn.classList.toggle("hidden", !hasAccount || !campusRoom || needsTrainer);
+      modeBtn.textContent = soloMode ? "Join campus" : "Solo mode";
+    }
     const gate = document.getElementById("campus-gate");
-    document.getElementById("campus-gate-note").textContent = online ? "" : note;
+    document.getElementById("campus-gate-note").textContent = unblocked ? "" : note;
     const action = document.getElementById("campus-gate-action");
-    action.classList.toggle("hidden", !needsTrainer && !campusRoom?.replaced);
-    action.textContent = needsTrainer ? "Create trainer" : "Use this tab";
-    gate.classList.toggle("hidden", online);
-    for (const child of gate.parentElement.children) if (child !== gate) child.inert = !online;
-    if (!mapBlocked && !online) {
+    action.classList.toggle("hidden", unblocked);
+    action.textContent = needsTrainer ? "Create trainer" : campusRoom?.replaced ? "Use this tab" : "Play solo";
+    gate.classList.toggle("hidden", unblocked);
+    for (const child of gate.parentElement.children) if (child !== gate) child.inert = !unblocked;
+    if (!mapBlocked && !unblocked) {
       clearMovementKeys();
       clearClickMove();
       if (state.player.moving) placePlayer(state.player);
     }
-    mapBlocked = !online;
+    mapBlocked = !unblocked;
   }
 
   const elHudZone = document.getElementById("hud-zone-label");
@@ -2226,6 +2169,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
     }
     if (id === "modal-battle") stopSessionStatusPolling();
+    if (id === "modal-gcp-quiz") oralQuizController?.stopVoiceCapture?.();
     if (id === "modal-battle" || id === "modal-buddy") campusRoom?.move();
     if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     if (id === "modal-tour3d") {
@@ -2899,6 +2843,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (!state.replacementTimer && !autoHunt?.target) {
         spawnMapEntities();
       }
+      void getOralQuizController().syncProgressFromServer();
       updateHud();
       updateNearbyRadar();
       renderDexGrid();
@@ -5166,20 +5111,45 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             const found = Boolean(state.collectedLoreEggs[egg.id]);
             const sc = SCENES[egg.sceneId];
             const floorName = sc ? sc.name : egg.sceneId;
+            const floorShort = HABITAT_SHORT_FLOOR[egg.sceneId] || (sc && sc.floorCode) || egg.sceneId;
+            const eggRm = sc ? getRoomAt(egg.col, egg.row, sc) : null;
+            const eggLocLabel = eggRm && eggRm.code ? `${eggRm.code} (${floorShort})` : floorShort;
+            const loreAction = conceptHuntEnabled
+              ? `<button type="button" class="btn btn-sm btn-primary" data-lore-run="${escapeHtml(egg.id)}">🏃 Run to ${escapeHtml(eggLocLabel)}</button>`
+              : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(egg.sceneId)}" data-travel-zone="${escapeHtml(floorName)}">Explore ${escapeHtml(floorShort)}</button>`;
             if (found) {
               return `<div class="lore-egg-card">
                 <div class="lore-egg-title">${escapeHtml(egg.icon || "📜")} ${escapeHtml(egg.titleZh || egg.title)}</div>
                 <div class="lore-egg-body">${escapeHtml(egg.summary)}</div>
                 <div class="lore-egg-tiein">☁️ ${escapeHtml(egg.gcpTieIn || "")}</div>
+                <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span>${loreAction}</div>
               </div>`;
             }
             return `<div class="lore-egg-card is-locked">
               <div class="lore-egg-title">🔒 Hidden Campus Lore</div>
               <div class="lore-egg-body">Look for a golden ★ scroll on <strong>${escapeHtml(floorName)}</strong>!</div>
+              <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span>${loreAction}</div>
             </div>`;
           }).join("")}
         </div>
       `;
+      loreStripEl.querySelectorAll("[data-lore-run]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const egg = CAMPUS_LORE_EGGS.find((e) => e.id === btn.dataset.loreRun);
+          if (!egg) return;
+          playSfx("click");
+          closeModal("modal-dex");
+          startAutoLoreEgg(egg);
+        });
+      });
+      loreStripEl.querySelectorAll("[data-travel-scene]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const zName = btn.dataset.travelZone;
+          const sid = btn.dataset.travelScene || null;
+          closeModal("modal-dex");
+          if (!mapBlocked && (zName || sid)) teleportToZone(zName, sid);
+        });
+      });
     }
 
     const filtersEl = document.getElementById("dex-concepts-filters");
@@ -5219,6 +5189,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         const unlocked = Boolean(state.collectedItems[c.id]);
         const sc = SCENES[c.sceneId];
         const floorHint = sc ? sc.name : c.sceneId;
+        const targetInfo = getConceptCampusTarget(c, SCENES);
+        const goLabel = (targetInfo && targetInfo.goLabel) || (sc && sc.floorCode) || c.sceneId;
+        const conceptAction = conceptHuntEnabled
+          ? `<button type="button" class="btn btn-sm btn-primary" data-concept-run="${escapeHtml(c.id)}">🏃 Run to ${escapeHtml(goLabel)}</button>`
+          : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(c.sceneId)}" data-travel-zone="${escapeHtml(floorHint)}">Explore ${escapeHtml((targetInfo && targetInfo.floorCode) || goLabel)}</button>`;
         if (unlocked) {
           return `<div class="concept-card">
             <div class="concept-card-head">
@@ -5229,6 +5204,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
               </div>
             </div>
             <div class="concept-card-body">${escapeHtml(c.concept)}</div>
+            <div class="dex-card-actions">
+              <span class="dex-card-meta">✓ Unlocked · 📍 ${escapeHtml(goLabel)}</span>
+              ${conceptAction}
+            </div>
           </div>`;
         }
         return `<div class="concept-card is-locked">
@@ -5240,9 +5219,30 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             </div>
           </div>
           <div class="concept-card-body">Explore <strong>${escapeHtml(floorHint)}</strong> and collect the glowing Cloud Supply Capsule to unlock!</div>
+          <div class="dex-card-actions">
+            <span class="dex-card-meta">📍 ${escapeHtml(goLabel)}</span>
+            ${conceptAction}
+          </div>
         </div>`;
       })
       .join("");
+
+    gridEl.querySelectorAll("[data-concept-run]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.conceptRun;
+        playSfx("click");
+        closeModal("modal-dex");
+        startAutoConcept(cid);
+      });
+    });
+    gridEl.querySelectorAll("[data-travel-scene]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const zName = btn.dataset.travelZone;
+        const sid = btn.dataset.travelScene || null;
+        closeModal("modal-dex");
+        if (!mapBlocked && (zName || sid)) teleportToZone(zName, sid);
+      });
+    });
   }
 
   function setDexViewMode(mode) {
@@ -6266,14 +6266,224 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
+  function faceToward(actor, targetCol, targetRow) {
+    if (!actor) return;
+    const dc = targetCol - actor.col;
+    const dr = targetRow - actor.row;
+    if (Math.abs(dc) > Math.abs(dr)) {
+      actor.dir = dc > 0 ? "right" : "left";
+    } else if (dr !== 0) {
+      actor.dir = dr > 0 ? "down" : "up";
+    }
+  }
+
+  function startAutoArcade(station) {
+    if (!station) return;
+    const sid = station.sceneId && SCENES[station.sceneId] ? station.sceneId : state.currentScene;
+    const targetSc = SCENES[sid];
+    if (!targetSc) return;
+    clearMovementKeys();
+    clearClickMove();
+    campusChat?.minimize();
+    if (state.chattingNpc) closeNpcChat();
+    state.buddyTrail = null;
+    updateTrailAction();
+
+    if (sid !== state.currentScene) {
+      switchScene(sid);
+    }
+    const resolvedStation =
+      (Number.isInteger(station.col) && Number.isInteger(station.row) ? station : null) ||
+      (targetSc.minigameStations || []).find((s) => s.id === station.id || s.minigameId === station.minigameId) ||
+      null;
+    if (!resolvedStation || !Number.isInteger(resolvedStation.col) || !Number.isInteger(resolvedStation.row)) {
+      showDialogue(
+        "🕹️ CLOUD ARCADE",
+        `Arrived at ${station.roomCode || targetSc.name} — walk up to ${station.label || "the Arcade Cabinet"} and press [Space] or click it to play!`,
+        "./assets/gcp-icons/gcp-cloud.svg"
+      );
+      return;
+    }
+    const route = planHunt([resolvedStation]);
+    if (!route) {
+      clearClickMove("No clear route to Arcade Cabinet. Try Ignore interruptions.");
+      showDialogue(
+        "🕹️ CLOUD ARCADE",
+        "No clear route to the Arcade Cabinet — try checking Ignore interruptions!",
+        "./assets/gcp-icons/gcp-cloud.svg"
+      );
+      return;
+    }
+    if (route.steps.length === 0) {
+      faceToward(state.player, resolvedStation.col, resolvedStation.row);
+      miniGames.openMiniGame(resolvedStation.minigameId, resolvedStation);
+      return;
+    }
+    const roomLabel = resolvedStation.roomCode || resolvedStation.roomName || targetSc.floorCode || targetSc.name;
+    const cabinetLabel = resolvedStation.label || "Arcade Cabinet";
+    autoHunt = {
+      kind: "arcade",
+      controller: new AbortController(),
+      target: { ...resolvedStation, sceneId: sid },
+      steps: route.steps,
+    };
+    updateHuntUi(`🏃 Running to ${roomLabel} · ${cabinetLabel}…`);
+    showDialogue(
+      "🕹️ CLOUD ARCADE",
+      `🏃 Running to ${roomLabel} (${cabinetLabel})…`,
+      "./assets/gcp-icons/gcp-cloud.svg"
+    );
+  }
+
+  function startAutoConcept(conceptOrId) {
+    const targetInfo = getConceptCampusTarget(conceptOrId, SCENES);
+    if (!targetInfo) return;
+    clearMovementKeys();
+    clearClickMove();
+    campusChat?.minimize();
+    if (state.chattingNpc) closeNpcChat();
+    state.buddyTrail = null;
+    updateTrailAction();
+
+    const sid = targetInfo.sceneId;
+    if (sid && SCENES[sid] && sid !== state.currentScene) {
+      switchScene(sid);
+    }
+    const route = planHunt([targetInfo]);
+    if (!route) {
+      clearClickMove("No clear route to concept capsule. Try Ignore interruptions.");
+      showDialogue(
+        "📘 GCP CONCEPTS",
+        "No clear route to this GCP Concept capsule — try checking Ignore interruptions!",
+        `./assets/gcp-icons/${targetInfo.concept.svc || "gcp-cloud"}.svg`
+      );
+      return;
+    }
+    if (route.steps.length === 0) {
+      faceToward(state.player, targetInfo.col, targetInfo.row);
+      if (targetInfo.pickup && !state.collectedItems[targetInfo.pickup.id]) {
+        collectItemPickup(targetInfo.pickup);
+      } else {
+        playSfx("unlock");
+        showDialogue(
+          `📘 ${targetInfo.concept.conceptTitle}`,
+          `${targetInfo.concept.domain} — ${targetInfo.concept.concept}`,
+          `./assets/gcp-icons/${targetInfo.concept.svc || "gcp-cloud"}.svg`
+        );
+      }
+      return;
+    }
+    autoHunt = {
+      kind: "concept",
+      controller: new AbortController(),
+      target: targetInfo,
+      steps: route.steps,
+    };
+    updateHuntUi(`🏃 Running to ${targetInfo.goLabel} · ${targetInfo.concept.conceptTitle}…`);
+    showDialogue(
+      "📘 GCP CONCEPTS",
+      `🏃 Running to ${targetInfo.goLabel} (${targetInfo.concept.conceptTitle})…`,
+      `./assets/gcp-icons/${targetInfo.concept.svc || "gcp-cloud"}.svg`
+    );
+  }
+
+  function startAutoLoreEgg(egg) {
+    if (!egg || !egg.sceneId || !SCENES[egg.sceneId]) return;
+    clearMovementKeys();
+    clearClickMove();
+    campusChat?.minimize();
+    if (state.chattingNpc) closeNpcChat();
+    state.buddyTrail = null;
+    updateTrailAction();
+
+    if (egg.sceneId !== state.currentScene) {
+      switchScene(egg.sceneId);
+    }
+    const route = planHunt([egg]);
+    if (!route) {
+      clearClickMove("No clear route to Campus Lore scroll. Try Ignore interruptions.");
+      showDialogue(
+        "🥚 CAMPUS LORE",
+        "No clear route to this Campus Lore scroll — try checking Ignore interruptions!",
+        "./assets/gcp-icons/gcp-cloud.svg"
+      );
+      return;
+    }
+    if (route.steps.length === 0) {
+      faceToward(state.player, egg.col, egg.row);
+      if (!state.collectedLoreEggs[egg.id]) {
+        collectLoreEgg(egg);
+      } else {
+        playSfx("spin");
+        const titlePart = egg.titleZh ? `${egg.title} · ${egg.titleZh}` : egg.title;
+        showDialogue(`🥚 ${titlePart}`, `${egg.summary} ☁️ ${egg.gcpTieIn || ""}`, "./assets/gcp-icons/gcp-cloud.svg");
+      }
+      return;
+    }
+    autoHunt = {
+      kind: "lore_egg",
+      controller: new AbortController(),
+      target: { ...egg, egg },
+      steps: route.steps,
+    };
+    const sc = SCENES[egg.sceneId];
+    const floorShort = HABITAT_SHORT_FLOOR[egg.sceneId] || (sc && sc.floorCode) || egg.sceneId;
+    updateHuntUi(`🏃 Running to ${floorShort} · ${egg.titleZh || egg.title}…`);
+    showDialogue(
+      "🥚 CAMPUS LORE",
+      `🏃 Running to ${floorShort} (${egg.titleZh || egg.title})…`,
+      "./assets/gcp-icons/gcp-cloud.svg"
+    );
+  }
+
   function advanceAutoHunt() {
     const hunt = autoHunt;
     const { target } = hunt;
+    const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
+    if (hunt.kind === "arcade" || hunt.kind === "concept" || hunt.kind === "lore_egg") {
+      if (distance(state.player, target) <= 1) {
+        faceToward(state.player, target.col, target.row);
+        clearClickMove();
+        if (hunt.kind === "arcade") {
+          miniGames.openMiniGame(target.minigameId, target);
+        } else if (hunt.kind === "concept") {
+          if (target.pickup && !state.collectedItems[target.pickup.id]) {
+            collectItemPickup(target.pickup);
+          } else if (target.concept) {
+            playSfx("unlock");
+            showDialogue(
+              `📘 ${target.concept.conceptTitle}`,
+              `${target.concept.domain} — ${target.concept.concept}`,
+              `./assets/gcp-icons/${target.concept.svc || "gcp-cloud"}.svg`
+            );
+          }
+        } else if (hunt.kind === "lore_egg" && target.egg) {
+          if (!state.collectedLoreEggs[target.egg.id]) {
+            collectLoreEgg(target.egg);
+          } else {
+            playSfx("spin");
+            const titlePart = target.egg.titleZh ? `${target.egg.title} · ${target.egg.titleZh}` : target.egg.title;
+            showDialogue(`🥚 ${titlePart}`, `${target.egg.summary} ☁️ ${target.egg.gcpTieIn || ""}`, "./assets/gcp-icons/gcp-cloud.svg");
+          }
+        }
+        return;
+      }
+      const next = hunt.steps[0];
+      if (!next || distance(state.player, next) !== 1 || distance(target, hunt.steps.at(-1)) > 1 ||
+          huntBlockers().some((a) => distance(a, next) === 0 || (a.moving && a.targetCol === next.col && a.targetRow === next.row))) {
+        const route = planHunt([target]);
+        if (!route) return clearClickMove("The route is blocked. Try Ignore interruptions or choose another target.");
+        hunt.steps = route.steps;
+      }
+      tryStep(hunt.steps.shift().dir);
+      if (!state.player.moving && autoHunt === hunt) clearClickMove("The route changed. Select your target to try again.");
+      return;
+    }
     if (!state.mapEntities.includes(target) || target.mon.caught || !canAutoHunt()) {
       return clearClickMove("Target no longer available. Select another monster.");
     }
-    const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
     if (distance(state.player, target) <= 1) {
+      faceToward(state.player, target.col, target.row);
       clearClickMove();
       startEncounter(target.mon, { encounterToken: hunt.token, encounterSource: "overworld_sprite" });
       return;
@@ -9245,7 +9455,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     const quietControls = document.querySelectorAll(".hunt-quiet");
     const syncQuiet = () => {
-      for (const input of quietControls) input.checked = state.ignoreInterruptions;
+      document.querySelectorAll(".hunt-quiet").forEach((input) => {
+        input.checked = state.ignoreInterruptions;
+      });
       campusChat?.setQuiet(state.ignoreInterruptions);
       if (autoHunt) autoHunt.steps = [];
     };
@@ -9256,6 +9468,17 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (input.checked && state.chattingNpc) closeNpcChat();
       syncQuiet();
     });
+    const conceptHuntCb = document.getElementById("btn-concepts-hunt");
+    if (conceptHuntCb) {
+      conceptHuntCb.checked = conceptHuntEnabled;
+      conceptHuntCb.addEventListener("change", () => {
+        conceptHuntEnabled = conceptHuntCb.checked;
+        if (!conceptHuntEnabled && (autoHunt?.kind === "concept" || autoHunt?.kind === "lore_egg")) {
+          clearClickMove();
+        }
+        renderDexConceptsPanel();
+      });
+    }
     const hunts = document.querySelectorAll(".hunt-toggle input");
     for (const checkbox of hunts) checkbox.addEventListener("change", () => {
       huntEnabled = checkbox.checked;
@@ -9266,7 +9489,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     });
     document.getElementById("campus-gate-action").addEventListener("click", () => {
       if (!trainerPicker.hasSaved()) trainerPicker.open();
-      else if (campusRoom?.replaced) campusRoom.join();
+      else if (campusRoom?.replaced) { soloMode = false; campusRoom.join(); paintCampusEntrance(); }
+      else { soloMode = true; syncCampusRoomHud(); }
+    });
+    document.getElementById("btn-campus-mode")?.addEventListener("click", () => {
+      soloMode = !soloMode;
+      if (!soloMode && campusRoom?.replaced) campusRoom.join();
+      syncCampusRoomHud();
     });
     document.getElementById("campus-chat-dialog").addEventListener("focusin", () => {
       clearMovementKeys();

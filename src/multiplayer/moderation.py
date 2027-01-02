@@ -15,6 +15,10 @@ SUGGESTED_NAMES = ("Jade Otter", "Azure Fox", "Silver Heron", "Coral Swift",
                    "Amber Panda", "Lunar Finch", "Solar Robin", "Violet Koala")
 
 STYLE_PREFIXES = (
+    "Vertex", "Spanner", "Alloy", "Apigee", "Anthos", "Gemma", "Kube", "Cloud",
+    "Eventarc", "PubSub", "Dataflow", "Looker", "Armor", "Trace", "Subnet", "Zonal",
+    "Region", "Bucket", "Pipeline", "Registry", "Serverless", "Terraform", "Autopilot",
+    "Firestore", "BigQuery", "Chronicle", "Run",
     "Jade", "Azure", "Silver", "Coral", "Amber", "Lunar", "Solar", "Violet",
     "Cobalt", "Cyan", "Teal", "Mint", "Emerald", "Verdant", "Plum", "Rose",
     "Velvet", "Crimson", "Golden", "Topaz", "Indigo", "Nova", "Scarlet", "Olive",
@@ -23,13 +27,17 @@ STYLE_PREFIXES = (
     "Breeze", "Prism", "Quartz", "Zephyr", "Orbit",
 )
 STYLE_NOUNS = (
+    "Architect", "Guardian", "Runner", "Deployer", "Scaler", "Router", "Balancer",
+    "Cluster", "Node", "Pod", "Gateway", "Broker", "Vault", "Sentinel", "Tracer",
+    "Workflow", "Replica", "Shard", "Trigger", "Vector", "Agent", "Builder",
+    "Engineer", "Pioneer", "Navigator", "Ranger", "Scout", "Pilot", "Warden",
+    "Keeper", "Circuit", "Beacon", "Spark", "Canvas", "Pulse", "Glider", "Matrix",
+    "Nexus", "Packet", "Relay", "Vertex", "Vortex", "Widget", "Cipher", "Creator", "Guide",
     "Otter", "Fox", "Heron", "Swift", "Panda", "Finch", "Robin", "Koala",
-    "Circuit", "Vector", "Beacon", "Spark", "Canvas", "Router", "Scout", "Pulse",
-    "Glider", "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
+    "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
     "Ferret", "Gecko", "Hawk", "Ibis", "Jaguar", "Kestrel", "Lemur", "Marten",
     "Narwhal", "Ocelot", "Pelican", "Quail", "Raven", "Starling", "Toucan", "Viper",
-    "Walrus", "Yak", "Zebra", "Cipher", "Matrix", "Nexus", "Packet", "Relay",
-    "Vertex", "Vortex", "Widget",
+    "Walrus", "Yak", "Zebra",
 )
 _PREFIX_SET = {p.casefold() for p in STYLE_PREFIXES}
 _NOUN_SET = {n.casefold() for n in STYLE_NOUNS}

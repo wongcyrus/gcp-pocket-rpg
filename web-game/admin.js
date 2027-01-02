@@ -1,5 +1,5 @@
 import { isSafeHttpUrl, csvSafeCell as csvSafe, paginateRows } from "./utils.js";
-import { roomEndpoint, roomDeadline } from "./campus-room.js";
+import { roomEndpoint } from "./campus-room.js";
 import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 
 (() => {
@@ -10,7 +10,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   const authSession = createAuthSession();
   let roomRevision = 0;
   let roomActionPending = false;
-  let roomEndTimer;
+  let campusRoomState = { open: false, ends_at: 0, mode: "closed" };
 
   const state = {
     authConfig: { auth_mode: "firebase", api_key: "" },
@@ -23,6 +23,9 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     gradesDetailed: false,
     gradesPage: 1,
     gradesPageSize: 50,
+    oralRows: [],
+    oralPage: 1,
+    oralPageSize: 50,
     trialsRows: [],
     trialsPage: 1,
     trialsPageSize: 50,
@@ -183,7 +186,6 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   function showGate(msg, kind = "info") {
     roomRevision++;
     roomActionPending = false;
-    clearTimeout(roomEndTimer);
     document.getElementById("campus-room-admin").classList.add("hidden");
     document.getElementById("admin-auth-gate").classList.remove("hidden");
     document.getElementById("admin-dashboard").classList.add("hidden");
@@ -237,6 +239,8 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("kpi-projects").textContent = String(c.connected_projects || 0);
     document.getElementById("kpi-locks").textContent = String(c.active_locks || 0);
     document.getElementById("kpi-caught").textContent = String(c.total_caught_marks || 0);
+    const oralKpi = document.getElementById("kpi-oral-passed");
+    if (oralKpi) oralKpi.textContent = String(c.total_oral_passed || 0);
     document.getElementById("kpi-trials").textContent = `${c.passed_trials || 0} / ${c.failed_trials || 0}`;
     document.getElementById("kpi-games").textContent = `${c.enabled_games || 0} / ${c.total_games || 0}`;
 
@@ -347,7 +351,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 
     thead.innerHTML = `<tr>
       <th>Rank</th><th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>Caught</th>
-      <th>Base XP</th><th>Time Bonus</th><th>Final Score</th><th>Avg Task Rank</th><th>Trials (P/F)</th><th>Hints</th><th>Flags</th>
+      <th>Base XP</th><th>Time Bonus</th><th>Final Score</th><th>Oral Quizzes</th><th>Avg Task Rank</th><th>Trials (P/F)</th><th>Hints</th><th>Flags</th>
     </tr>`;
     tbody.innerHTML = rows.length
       ? rows
@@ -363,6 +367,10 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
                     : '<span class="muted-text">-</span>';
             const caughtTxt = r.total_tasks ? `${r.caught_count} / ${r.total_tasks} (${r.completion_pct}%)` : String(r.caught_count);
             const xpTxt = r.max_xp ? `${r.xp_earned} / ${r.max_xp}` : String(r.xp_earned);
+            const oralCnt = Number(r.oral_passed_count || 0);
+            const oralTxt = oralCnt > 0
+              ? `<span class="pill pill-green">🎤 ${oralCnt}/24</span>${r.oral_avg_score !== "" && r.oral_avg_score != null ? ` <span class="mono muted-text">(${escapeHtml(r.oral_avg_score)}%)</span>` : ""}`
+              : '<span class="muted-text">0/24</span>';
             const avgRankTxt = r.avg_task_rank !== "" && r.avg_task_rank != null
               ? `#${escapeHtml(r.avg_task_rank)}${Number(r.first_to_complete_count || 0) > 0 ? ` <span class="pill pill-amber">${escapeHtml(r.first_to_complete_count)}&times;1st</span>` : ""}`
               : '<span class="muted-text">-</span>';
@@ -383,6 +391,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
               <td class="mono">${escapeHtml(xpTxt)}</td>
               <td class="mono">+${escapeHtml(r.time_bonus_marks || 0)}</td>
               <td class="mono"><strong>${escapeHtml(r.final_ranked_score || 0)}</strong></td>
+              <td class="mono">${oralTxt}</td>
               <td class="mono">${avgRankTxt}</td>
               <td class="mono">${trialsHtml}</td>
               <td class="mono">${escapeHtml(r.hints_used)}</td>
@@ -390,7 +399,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
             </tr>`;
           })
           .join("")
-      : '<tr><td colspan="12" class="muted-text">No grade records match the current filter.</td></tr>';
+      : '<tr><td colspan="13" class="muted-text">No grade records match the current filter.</td></tr>';
     renderPager(
       "grades-pager",
       pageInfo,
@@ -468,7 +477,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const rows = getFilteredGradeRows();
     const cols = state.gradesDetailed
       ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "task_completion_rank", "task_total_passers", "mark", "full_marks", "task_time_bonus", "task_final_score", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
-      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
+      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "oral_passed_count", "oral_avg_score", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
     const lines = [cols.join(",")];
     for (const r of rows) {
       lines.push(cols.map((c) => csvSafe(r[c])).join(","));
@@ -500,6 +509,110 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const mode = document.getElementById("filter-grade-mode").value;
     triggerDownload(`gcp_rpg_grades_${mode}.json`, JSON.stringify(rows, null, 2) + "\n", "application/json");
     showToast("success", `Exported ${rows.length} rows to JSON.`);
+  }
+
+  // --- Tab 1A: Oral Defense Marks ---
+  async function loadOralMarks(refresh = false) {
+    const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
+    const qs = new URLSearchParams({
+      passed_only: String(passedOnly),
+      refresh: String(refresh),
+    });
+    const data = await apiFetch(`/api/admin/oral-marks?${qs.toString()}`);
+    state.oralRows = Array.isArray(data.rows) ? data.rows : [];
+    state.oralPage = 1;
+    renderOralMarksTable();
+  }
+
+  function getFilteredOralRows() {
+    const q = (document.getElementById("filter-oral-search")?.value || "").trim().toLowerCase();
+    return state.oralRows.filter((r) => {
+      if (!q) return true;
+      return (
+        String(r.trainer_email || "").toLowerCase().includes(q) ||
+        String(r.user_id || "").toLowerCase().includes(q) ||
+        String(r.quiz_id || "").toLowerCase().includes(q) ||
+        String(r.title || "").toLowerCase().includes(q) ||
+        String(r.svc || "").toLowerCase().includes(q) ||
+        String(r.transcript || "").toLowerCase().includes(q)
+      );
+    });
+  }
+
+  function renderOralMarksTable() {
+    const allRows = getFilteredOralRows();
+    const pageInfo = paginateRows(allRows, state.oralPage, state.oralPageSize);
+    state.oralPage = pageInfo.page;
+    const rows = pageInfo.items;
+    const pCnt = allRows.filter((r) => r.passed).length;
+    const metaEl = document.getElementById("oral-meta");
+    if (metaEl) {
+      metaEl.textContent = allRows.length
+        ? `Showing ${pageInfo.start}–${pageInfo.end} of ${allRows.length} oral defense submission(s) (${pCnt} passed)`
+        : "Showing 0 oral defense submissions";
+    }
+    const tbody = document.getElementById("oral-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = rows.length
+      ? rows
+          .map((r) => {
+            const graderBadge =
+              r.grader_mode === "gemma4-local"
+                ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
+                : '<span class="pill pill-amber">☁️ Server Gemini CF</span>';
+            return `<tr>
+              <td class="mono muted-text">${escapeHtml(String(r.completed_at || "").slice(0, 19).replace("T", " "))}</td>
+              <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
+              <td><div><strong>${escapeHtml(r.title)}</strong></div><div class="mono muted-text">${escapeHtml(r.quiz_id)} &middot; ${escapeHtml(r.svc)}</div></td>
+              <td>${r.passed ? '<span class="pill pill-green">Passed</span>' : '<span class="pill pill-red">Retry</span>'} <strong class="mono">${escapeHtml(r.best_score)}/100</strong></td>
+              <td><div class="mono">${escapeHtml(r.language)}</div>${graderBadge}</td>
+              <td><div>“${escapeHtml(r.transcript)}”</div><div class="muted-text" style="font-size:11.5px;margin-top:3px;">${escapeHtml(r.feedback)}</div></td>
+            </tr>`;
+          })
+          .join("")
+      : '<tr><td colspan="6" class="muted-text">No oral defense records match the current filter.</td></tr>';
+    renderPager(
+      "oral-pager",
+      pageInfo,
+      (next) => {
+        state.oralPage = next;
+        renderOralMarksTable();
+      },
+      (nextSize) => {
+        state.oralPageSize = nextSize;
+        state.oralPage = 1;
+        renderOralMarksTable();
+      }
+    );
+  }
+
+  async function exportOralXlsx() {
+    const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
+    const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const qs = new URLSearchParams({ search, passed_only: String(passedOnly), format: "xlsx" });
+    try {
+      const blob = await apiFetchBlob(`/api/admin/oral-marks?${qs.toString()}`);
+      triggerDownload("gcp_rpg_oral_marks.xlsx", blob, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      showToast("success", "Downloaded Oral Defense Marks Excel workbook (.xlsx).");
+    } catch (err) {
+      showToast("error", err.message);
+    }
+  }
+
+  async function exportOralCsv() {
+    const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
+    const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const qs = new URLSearchParams({ search, passed_only: String(passedOnly), format: "csv" });
+    const res = await fetch(`${API_BASE}/api/admin/oral-marks?${qs.toString()}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      showToast("error", `Oral Marks CSV export failed (${res.status})`);
+      return;
+    }
+    const csvText = await res.text();
+    triggerDownload("gcp_rpg_oral_marks.csv", csvText, "text/csv;charset=utf-8");
+    showToast("success", "Downloaded Oral Defense Marks CSV.");
   }
 
   // --- Tab 1B: All Trials (Every Pass & Fail Attempt) ---
@@ -661,45 +774,95 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   }
 
   // --- Tab 2: Config & Games ---
+  function paintCampusRoom(data = campusRoomState) {
+    campusRoomState = data || { open: false, ends_at: 0, mode: "closed" };
+    const badge = document.getElementById("admin-room-badge");
+    const status = document.getElementById("admin-room-status");
+    const openBtn = document.getElementById("btn-room-open");
+    const closeBtn = document.getElementById("btn-room-close");
+    const examMode = data?.mode === "exam" || Boolean(state.configData?.exam_mode);
+    const disabledMode = data?.mode === "disabled";
+    const isOpen = Boolean(data?.open) && !examMode && !disabledMode;
+
+    if (examMode) {
+      if (badge) {
+        badge.textContent = "Closed";
+        badge.className = "pill badge-Pending";
+      }
+      if (status) status.textContent = "Closed · exam mode";
+      if (openBtn) openBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = true;
+      return;
+    }
+    if (disabledMode) {
+      if (badge) {
+        badge.textContent = "Disabled";
+        badge.className = "pill badge-Pending";
+      }
+      if (status) status.textContent = "Campus disabled on this deployment";
+      if (openBtn) openBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = true;
+      return;
+    }
+    if (isOpen) {
+      if (badge) {
+        badge.textContent = "Open";
+        badge.className = "pill badge-Active";
+      }
+      if (status) {
+        status.textContent = "Campus is open for shared exploration. Close campus anytime to switch students to solo mode.";
+      }
+      if (openBtn) openBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = false;
+    } else {
+      if (badge) {
+        badge.textContent = "Closed";
+        badge.className = "pill badge-Pending";
+      }
+      if (status) {
+        status.textContent = "Online campus is closed (students play in solo mode). Click Open to enable shared campus exploration.";
+      }
+      if (openBtn) openBtn.disabled = false;
+      if (closeBtn) closeBtn.disabled = true;
+    }
+  }
+
+  async function openCampusRoom() {
+    return updateRoomControls("open");
+  }
+
+  async function closeCampusRoom() {
+    return updateRoomControls("close");
+  }
+
   async function updateRoomControls(action = null) {
     if (!roomConfigured || isLocalAuth() || roomActionPending ||
         document.getElementById("admin-dashboard").classList.contains("hidden")) return;
     const revision = ++roomRevision;
     roomActionPending = !!action;
-    clearTimeout(roomEndTimer);
     document.getElementById("campus-room-admin").classList.remove("hidden");
+    const badge = document.getElementById("admin-room-badge");
     const status = document.getElementById("admin-room-status");
-    const resume = document.getElementById("btn-room-resume");
     const open = document.getElementById("btn-room-open");
     const close = document.getElementById("btn-room-close");
-    resume.disabled = open.disabled = close.disabled = true;
+    open.disabled = close.disabled = true;
+    if (badge) {
+      badge.textContent = "Checking…";
+      badge.className = "pill badge-Pending";
+    }
     status.textContent = "Checking room…";
     try {
       if (action) {
         await apiFetch(`/api/admin/multiplayer/${action}`, {
-          method: "POST", ...(action === "open" ? { body: JSON.stringify({ minutes: 45 }) } : {}),
+          method: "POST",
         });
       }
       if (revision !== roomRevision) return;
       const data = await apiFetch("/api/admin/multiplayer/status", { cache: "no-store" });
       if (revision !== roomRevision) return;
       if (typeof data?.open !== "boolean" || !Number.isSafeInteger(data.ends_at) ||
-          !["always", "scheduled", "closed", "exam", "disabled"].includes(data.mode)) throw new Error();
-      const end = roomDeadline(data);
-      const locked = data.mode === "exam" || data.mode === "disabled";
-      resume.disabled = locked || (data.mode === "always" && !!end);
-      open.disabled = locked || (data.mode === "scheduled" && !!end);
-      close.disabled = !end;
-      if (end) {
-        status.textContent = data.mode === "always" ? "Always open" :
-          `Open until ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-        roomEndTimer = setTimeout(() => updateRoomControls(), end - Date.now());
-      } else {
-        status.textContent = {
-          exam: "Closed · exam mode", disabled: "Campus disabled on this deployment",
-          scheduled: "Class window ended", closed: "Campus paused",
-        }[data.mode] || "Campus unavailable";
-      }
+          !["always", "closed", "exam", "disabled"].includes(data.mode)) throw new Error();
+      paintCampusRoom(data);
     } catch {
       if (revision === roomRevision) status.textContent = "Room unavailable. Refresh to check again.";
     } finally {
@@ -968,8 +1131,9 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === tabName);
     });
-    ["grades", "trials", "config", "students", "audit"].forEach((name) => {
-      document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tabName);
+    ["grades", "oral", "trials", "config", "students", "audit"].forEach((name) => {
+      const el = document.getElementById(`tab-${name}`);
+      if (el) el.classList.toggle("hidden", name !== tabName);
     });
     await loadAllActive(false);
   }
@@ -978,6 +1142,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     try {
       await loadOverview(refresh);
       if (state.activeTab === "grades") await loadGrades(refresh);
+      else if (state.activeTab === "oral") await loadOralMarks(refresh);
       else if (state.activeTab === "trials") await loadTrials(refresh);
       else if (state.activeTab === "config") await loadConfig();
       else if (state.activeTab === "students") await loadStudents(refresh);
@@ -1048,11 +1213,18 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("btn-export-trials-csv").addEventListener("click", exportTrialsCsv);
     document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 
+    document.getElementById("filter-oral-search")?.addEventListener("input", () => {
+      state.oralPage = 1;
+      renderOralMarksTable();
+    });
+    document.getElementById("filter-oral-passed")?.addEventListener("change", () => loadOralMarks(false));
+    document.getElementById("btn-export-oral-xlsx")?.addEventListener("click", exportOralXlsx);
+    document.getElementById("btn-export-oral-csv")?.addEventListener("click", exportOralCsv);
+
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
     if (roomConfigured) {
-      document.getElementById("btn-room-resume").addEventListener("click", () => updateRoomControls("resume"));
-      document.getElementById("btn-room-open").addEventListener("click", () => updateRoomControls("open"));
-      document.getElementById("btn-room-close").addEventListener("click", () => updateRoomControls("close"));
+      document.getElementById("btn-room-open").addEventListener("click", openCampusRoom);
+      document.getElementById("btn-room-close").addEventListener("click", closeCampusRoom);
     }
     document.getElementById("filter-student-search").addEventListener("input", () => {
       state.studentsPage = 1;

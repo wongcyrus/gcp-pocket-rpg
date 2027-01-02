@@ -37,11 +37,31 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
     "failed_trials",
     "pass_rate_pct",
     "hints_used",
+    "oral_passed_count",
+    "oral_avg_score",
     "avg_solve_sec",
     "anomaly_count",
     "anomaly_flags",
     "first_completed_at",
     "last_completed_at",
+)
+
+ORAL_MARK_COLUMNS: tuple[str, ...] = (
+    "completed_at",
+    "trainer_email",
+    "user_id",
+    "gcp_project_id",
+    "quiz_id",
+    "title",
+    "domain",
+    "svc",
+    "passed",
+    "best_score",
+    "last_score",
+    "language",
+    "grader_mode",
+    "transcript",
+    "feedback",
 )
 
 DETAILED_COLUMNS: tuple[str, ...] = (
@@ -235,6 +255,7 @@ def _aggregate_row(
     total_tasks: int,
     max_xp: int,
     trial_logs_list: list[dict[str, Any]] | None = None,
+    oral_completions_list: list[dict[str, Any]] | None = None,
     task_ranks: dict[tuple[str, str, str], tuple[int, int]] | None = None,
     time_bonus_weight: float = 0.25,
 ) -> dict[str, Any]:
@@ -327,6 +348,12 @@ def _aggregate_row(
     )
     score_pct: Any = round((xp_earned / max_xp) * 100.0, 1) if max_xp > 0 else ""
 
+    oral_list = list(oral_completions_list or [])
+    oral_passed = [o for o in oral_list if o.get("passed")]
+    oral_passed_count = len(oral_passed)
+    oral_scores = [int(o.get("best_score") or o.get("last_score") or 0) for o in oral_list]
+    oral_avg_score: Any = round(sum(oral_scores) / len(oral_scores), 1) if oral_scores else ""
+
     return {
         "game_rank": "",
         "trainer_email": email,
@@ -352,6 +379,8 @@ def _aggregate_row(
         "failed_trials": failed_trials,
         "pass_rate_pct": pass_rate_pct,
         "hints_used": hints_count,
+        "oral_passed_count": oral_passed_count,
+        "oral_avg_score": oral_avg_score,
         "avg_solve_sec": avg_solve_sec,
         "anomaly_count": len(anomalies),
         "anomaly_flags": ";".join(anomalies),
@@ -368,6 +397,7 @@ def build_grade_rows(
     hints_used: list[dict[str, Any]],
     project_history: list[dict[str, Any]],
     trial_logs: list[dict[str, Any]] | None = None,
+    quiz_completions: list[dict[str, Any]] | None = None,
     catalog: dict[str, dict[str, dict[str, Any]]] | None = None,
     game_filter: str = "",
     email_filter: str = "",
@@ -411,6 +441,12 @@ def build_grade_rows(
         if uid and game:
             trials_by_uid_game.setdefault((uid, game), []).append(t)
 
+    oral_by_uid: dict[str, list[dict[str, Any]]] = {}
+    for qc in quiz_completions or []:
+        uid = str(qc.get("user_id") or "").strip()
+        if uid:
+            oral_by_uid.setdefault(uid, []).append(qc)
+
     all_uids: set[str] = set(acct_by_uid.keys()) | set(hist_by_uid.keys())
     if include_empty:
         all_uids |= set(users_by_uid.keys())
@@ -421,6 +457,8 @@ def build_grade_rows(
     for uid, _g in hints_by_uid_game:
         all_uids.add(uid)
     for uid, _g in trials_by_uid_game:
+        all_uids.add(uid)
+    for uid in oral_by_uid:
         all_uids.add(uid)
 
     email_sub = email_filter.strip().lower()
@@ -561,6 +599,7 @@ def build_grade_rows(
                 total_tasks=total_tasks,
                 max_xp=max_xp,
                 trial_logs_list=user_trials,
+                oral_completions_list=oral_by_uid.get(uid, []),
                 task_ranks=task_ranks,
                 time_bonus_weight=safe_weight,
             )
@@ -570,6 +609,7 @@ def build_grade_rows(
                 or row["xp_earned"] > 0
                 or row["total_trials"] > 0
                 or row["hints_used"] > 0
+                or row["oral_passed_count"] > 0
                 or current_proj
             ):
                 summary_rows.append(row)
@@ -609,6 +649,7 @@ def build_grade_rows(
                         total_tasks=total_tasks,
                         max_xp=max_xp,
                         trial_logs_list=g_trials,
+                        oral_completions_list=oral_by_uid.get(uid, []),
                         task_ranks=task_ranks,
                         time_bonus_weight=safe_weight,
                     )
@@ -1074,20 +1115,102 @@ def build_xlsx_workbook(
     return buf.getvalue()
 
 
+def build_oral_mark_rows(
+    *,
+    users_by_uid: dict[str, dict[str, Any]],
+    accounts: list[dict[str, Any]],
+    quiz_completions: list[dict[str, Any]],
+    search_filter: str = "",
+    passed_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Build chronologically sorted rows of student Oral Defense submissions for the Teacher Mark Report."""
+    acct_by_uid = {
+        str(a.get("user_id") or a.get("_doc_id") or "").strip(): a
+        for a in accounts
+        if str(a.get("user_id") or a.get("_doc_id") or "").strip()
+    }
+    s_filter = search_filter.strip().lower()
+    rows: list[dict[str, Any]] = []
+    for qc in quiz_completions or []:
+        uid = str(qc.get("user_id") or "").strip()
+        if not uid:
+            continue
+        passed = bool(qc.get("passed"))
+        if passed_only and not passed:
+            continue
+        prof = users_by_uid.get(uid) or {}
+        acct = acct_by_uid.get(uid) or {}
+        email = (
+            str(qc.get("email") or prof.get("email") or acct.get("email") or "").strip().lower()
+            or "(unknown)"
+        )
+        proj = str(acct.get("project_id") or "")
+        qid = str(qc.get("quiz_id") or "")
+        title = str(qc.get("title") or qid)
+        domain = str(qc.get("domain") or "")
+        svc = str(qc.get("svc") or "")
+        transcript = str(qc.get("transcript") or "")
+        feedback = str(qc.get("feedback") or "")
+        grader_mode = str(qc.get("grader_mode") or "gemini-cloud-function")
+        lang = str(qc.get("language") or "en-US")
+        if s_filter:
+            haystack = " ".join((email, uid, proj, qid, title, domain, svc, transcript, grader_mode)).lower()
+            if s_filter not in haystack:
+                continue
+        rows.append(
+            {
+                "completed_at": str(qc.get("completed_at") or qc.get("updated_at") or ""),
+                "trainer_email": email,
+                "user_id": uid,
+                "gcp_project_id": proj,
+                "quiz_id": qid,
+                "title": title,
+                "domain": domain,
+                "svc": svc,
+                "passed": passed,
+                "best_score": int(qc.get("best_score") or qc.get("last_score") or 0),
+                "last_score": int(qc.get("last_score") or qc.get("best_score") or 0),
+                "language": lang,
+                "grader_mode": grader_mode,
+                "transcript": transcript,
+                "feedback": feedback,
+            }
+        )
+    rows.sort(key=lambda r: (str(r.get("completed_at") or ""), r.get("trainer_email") or ""), reverse=True)
+    return rows
+
+
+def format_oral_marks_csv(rows: list[dict[str, Any]]) -> str:
+    """Serialize Oral Defense mark rows to spreadsheet-safe UTF-8 CSV."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(ORAL_MARK_COLUMNS), extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: csv_safe_cell(row.get(k, "")) for k in ORAL_MARK_COLUMNS})
+    return buf.getvalue()
+
+
 def format_gradebook_xlsx(
     *,
     summary_rows: list[dict[str, Any]],
     detailed_rows: list[dict[str, Any]],
     trial_rows: list[dict[str, Any]],
+    oral_rows: list[dict[str, Any]] | None = None,
 ) -> bytes:
-    """Create a 3-sheet Excel workbook: Final Grades, Per-Task Marks, and All Trials & Forensics."""
-    return build_xlsx_workbook(
-        [
-            ("Final Grades", SUMMARY_COLUMNS, summary_rows),
-            ("Per-Task Marks", DETAILED_COLUMNS, detailed_rows),
-            ("All Trials & Forensics", TRIAL_COLUMNS, trial_rows),
-        ]
-    )
+    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, and All Trials."""
+    sheets: list[tuple[str, Sequence[str], list[dict[str, Any]]]] = [
+        ("Final Grades", SUMMARY_COLUMNS, summary_rows),
+        ("Per-Task Marks", DETAILED_COLUMNS, detailed_rows),
+    ]
+    if oral_rows:
+        sheets.append(("Oral Defense Marks", ORAL_MARK_COLUMNS, list(oral_rows)))
+    sheets.append(("All Trials & Forensics", TRIAL_COLUMNS, trial_rows))
+    return build_xlsx_workbook(sheets)
+
+
+def format_oral_marks_xlsx(oral_rows: list[dict[str, Any]]) -> bytes:
+    """Create a single-sheet Excel workbook of Oral Defense marks."""
+    return build_xlsx_workbook([("Oral Defense Marks", ORAL_MARK_COLUMNS, oral_rows)])
 
 
 def format_trials_xlsx(trial_rows: list[dict[str, Any]]) -> bytes:

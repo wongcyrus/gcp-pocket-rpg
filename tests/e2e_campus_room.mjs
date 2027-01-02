@@ -147,10 +147,7 @@ async function pageFor(id, { admin = false, configured = true, connected = true,
     if (p === "/api/admin/multiplayer/status") return json({ ...status(), mode: end ? "always" : "closed" });
     if (p === "/api/admin/multiplayer/open" || p === "/api/admin/multiplayer/close" || p === "/api/admin/multiplayer/resume") {
       assert.ok(admin && req.method() === "POST");
-      if (p.endsWith("/open")) {
-        assert.deepEqual(req.postDataJSON(), { minutes: 45 });
-        end = now() + 2700;
-      } else if (p.endsWith("/resume")) {
+      if (p.endsWith("/open") || p.endsWith("/resume")) {
         end = now() + 10800;
       } else {
         end = 0;
@@ -937,14 +934,14 @@ try {
   await b.page.getByRole("button", { name: "Sign Out" }).click();
   await c.page.getByRole("button", { name: "Sign Out" }).click();
   await c.page.locator("#campus-room-hud").waitFor({ state: "hidden" });
-  await teacher.getByRole("button", { name: "Pause campus" }).click();
-  await teacher.getByText("Campus paused", { exact: true }).waitFor();
+  await teacher.getByRole("button", { name: "Close", exact: true }).click();
+  await teacher.getByText("Online campus is closed (students play in solo mode). Click Open to enable shared campus exploration.", { exact: true }).waitFor();
   await a.page.locator("#campus-gate").waitFor();
   await a.page.getByText("Campus closed. Waiting for it to reopen.", { exact: true }).waitFor();
   assert.ok(await a.page.locator("#game-canvas").evaluate(el => el.inert));
   assert.ok(await viewTrainer.evaluate(el => el === document.activeElement), "chat returns focus to Trainer on disconnect");
   assert.ok(await a.page.getByRole("button", { name: "Private chat" }).isHidden());
-  await teacher.getByRole("button", { name: "Resume always-open campus" }).click();
+  await teacher.getByRole("button", { name: "Open", exact: true }).click();
   await online(a.page);
   assert.equal(assessmentWrites, 0);
   assert.deepEqual(errors, []);

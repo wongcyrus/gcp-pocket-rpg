@@ -508,361 +508,87 @@ export function getPickupGcpConcept(pickup, sceneId = "cloudstarter") {
   };
 }
 
+export function getConceptCampusTarget(conceptOrId, scenes = {}) {
+  const c = typeof conceptOrId === "string" ? CONCEPT_BY_ID.get(conceptOrId) : conceptOrId;
+  if (!c) return null;
+  const sc = scenes[c.sceneId] || null;
+  const pickup = (sc && Array.isArray(sc.itemPickups))
+    ? sc.itemPickups.find((it) => it && it.id === c.id) || null
+    : null;
+  const rm = (pickup && sc && Array.isArray(sc.rooms))
+    ? sc.rooms.find(
+        (r) =>
+          pickup.col >= r.col &&
+          pickup.col < r.col + r.wCols &&
+          pickup.row >= r.row &&
+          pickup.row < r.row + r.hRows
+      ) || null
+    : null;
+  const floorCode = (sc && sc.floorCode) || c.sceneId;
+  const roomCode = (rm && rm.code) || "";
+  const goLabel = roomCode && floorCode && roomCode !== floorCode
+    ? `${roomCode} (${floorCode})`
+    : roomCode || floorCode;
+  return {
+    id: c.id,
+    sceneId: c.sceneId,
+    sceneName: (sc && sc.name) || c.sceneId,
+    floorCode,
+    roomCode,
+    goLabel,
+    col: pickup ? pickup.col : (sc?.spawn?.col ?? 0),
+    row: pickup ? pickup.row : (sc?.spawn?.row ?? 0),
+    concept: c,
+    pickup,
+  };
+}
+
 // ===========================================================================
-// 3. GCP_KIOSK_QUIZZES — 24 Floor-Themed 4-Choice GCP Scenario Micro-Quizzes
+// 3. GCP_KIOSK_QUIZZES — 24 Floor-Themed Kiosk Locator Stubs
+//    SECURITY: Question prompts, grading rubrics, and reference answers live
+//    100% server-side in `src/platform_api/oral_bank.py` (`GET /api/oral-quiz`).
+//    Zero questions, options, answer keys (`correctIdx`), or rubrics in client JS!
 // ===========================================================================
 export const GCP_KIOSK_QUIZZES = Object.freeze([
   // G/F cloudstarter (4) — Ingress & Edge
-  {
-    id: "quiz-gf-1",
-    sceneId: "cloudstarter",
-    domain: "Ingress & Edge Networking",
-    svc: "armor",
-    title: "Block Edge Layer-7 DDoS",
-    hint: "Look for a firewall that inspects web requests before they reach the app.",
-    question: "An HKDI exhibition web app behind a Global External Application Load Balancer is hit by a Layer-7 SQLi & DDoS flood. Which GCP service blocks malicious traffic at the edge?",
-    options: ["Cloud Armor Security Policy", "Cloud NAT Gateway", "Cloud Scheduler", "VPC Flow Logs"],
-    correctIdx: 0,
-    explanation: "Cloud Armor integrates directly with Google's Global External Application Load Balancer to enforce WAF and DDoS rules at the network edge.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-gf-2",
-    sceneId: "cloudstarter",
-    domain: "Ingress & Edge Networking",
-    svc: "cdn",
-    title: "Cut Global Asset Latency",
-    hint: "Which option caches copies close to visitors?",
-    question: "Overseas visitors streaming portfolio images from Cloud Storage report high latency. What is the lowest-effort way to serve static assets from edge PoPs worldwide?",
-    options: ["Deploy VMs in 20 regions", "Enable Cloud CDN on a Global External LB", "Switch to Coldline storage", "Add Cloud NAT rules"],
-    correctIdx: 1,
-    explanation: "Enabling Cloud CDN on an External Application Load Balancer with a Cloud Storage backend bucket caches static files at Google's global edge locations.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-gf-3",
-    sceneId: "cloudstarter",
-    domain: "Ingress & Edge Networking",
-    svc: "sql",
-    title: "Secure Cloud SQL Connection",
-    hint: "A private address tells the app where to connect. What encrypts the traffic and proves who is logging in?",
-    question: "The Pacific Coffee backend can reach Cloud SQL for MySQL over private IP. How can it encrypt traffic to Cloud SQL and log in with its service account instead of a database password?",
-    options: ["Use private IP alone", "Use the Cloud SQL Auth Proxy with automatic IAM database authentication", "Use a database password over TLS", "Grant Cloud SQL Client and connect directly without TLS"],
-    correctIdx: 1,
-    explanation: "Private IP provides a network path, not encryption or login. The proxy encrypts traffic to Cloud SQL with TLS. With IAM database authentication enabled and the service account added as a database user, the proxy can refresh login tokens automatically.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-gf-4",
-    sceneId: "cloudstarter",
-    domain: "Ingress & Edge Networking",
-    svc: "iam",
-    title: "Least-Privilege Bucket Access",
-    hint: "Check both the permissions and where the role is granted.",
-    question: "An intern only needs to read files inside one Cloud Storage bucket. Which IAM role follows the Principle of Least Privilege?",
-    options: ["roles/owner on the project", "roles/editor on the project", "roles/storage.objectViewer on that single bucket", "roles/storage.admin on the org"],
-    correctIdx: 2,
-    explanation: "Assigning roles/storage.objectViewer scoped specifically to that bucket grants read-only object access without excessive privileges.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-gf-1", sceneId: "cloudstarter", domain: "Ingress & Edge Networking", svc: "armor", title: "Block Edge Layer-7 DDoS", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-gf-2", sceneId: "cloudstarter", domain: "Ingress & Edge Networking", svc: "cdn", title: "Cut Global Asset Latency", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-gf-3", sceneId: "cloudstarter", domain: "Ingress & Edge Networking", svc: "sql", title: "Secure Cloud SQL Connection", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-gf-4", sceneId: "cloudstarter", domain: "Ingress & Edge Networking", svc: "iam", title: "Least-Privilege Bucket Access", xpReward: 25, ballReward: 2 }),
 
   // 1/F route1 (4) — Serverless & Event-Driven
-  {
-    id: "quiz-1f-1",
-    sceneId: "route1",
-    domain: "Serverless & Event-Driven Architecture",
-    svc: "run",
-    title: "Zero-Idle Container Hosting",
-    hint: "Which service starts containers on demand without an always-on VM?",
-    question: "A student event registration microservice receives bursty traffic during orientation week and zero traffic overnight. Which compute option scales to zero automatically?",
-    options: ["Cloud Run", "Compute Engine Standard VM", "Bare Metal Solution", "Cloud Spanner"],
-    correctIdx: 0,
-    explanation: "Cloud Run runs stateless containers serverlessly, automatically scaling up for bursts and scaling down to zero when idle.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-1f-2",
-    sceneId: "route1",
-    domain: "Serverless & Event-Driven Architecture",
-    svc: "pubsub",
-    title: "Handle Poison-Pill Messages",
-    hint: "Where could a message go after too many failed retries?",
-    question: "A Pub/Sub subscriber crashes repeatedly on malformed JSON payloads, stalling queue processing. Which Pub/Sub feature isolates failing messages cleanly?",
-    options: ["Dead-Letter Topic with max delivery attempts", "Cloud CDN caching", "VPC Peering", "Cloud DNSSEC"],
-    correctIdx: 0,
-    explanation: "Configuring a Dead-Letter Topic moves repeatedly unacknowledged messages out of the main subscription after N retries for safe debugging.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-1f-3",
-    sceneId: "route1",
-    domain: "Serverless & Event-Driven Architecture",
-    svc: "eventarc",
-    title: "Trigger Cloud Run on File Upload",
-    hint: "An upload is an event. What routes events to a service?",
-    question: "You want a Cloud Run service to auto-generate thumbnails the moment a design student uploads a PNG to a Cloud Storage bucket. Which service connects them natively?",
-    options: ["Eventarc", "Cloud NAT", "Cloud Trace", "Cloud Armor"],
-    correctIdx: 0,
-    explanation: "Eventarc delivers CloudEvents from Cloud Storage (and 130+ Google sources) directly to Cloud Run endpoints.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-1f-4",
-    sceneId: "route1",
-    domain: "Serverless & Event-Driven Architecture",
-    svc: "storage",
-    title: "Archive Compliance Media Cheaply",
-    hint: "With so few reads, cheaper storage matters more than retrieval fees.",
-    question: "Graduation videos must be kept for 7 years and are accessed less than once a year. Which Cloud Storage class minimizes storage cost?",
-    options: ["Standard", "Nearline", "Archive", "Firestore"],
-    correctIdx: 2,
-    explanation: "Cloud Storage Archive offers the lowest at-rest storage cost for data accessed less than once per year, still with millisecond retrieval.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-1f-1", sceneId: "route1", domain: "Serverless & Event-Driven Architecture", svc: "run", title: "Zero-Idle Container Hosting", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-1f-2", sceneId: "route1", domain: "Serverless & Event-Driven Architecture", svc: "pubsub", title: "Handle Poison-Pill Messages", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-1f-3", sceneId: "route1", domain: "Serverless & Event-Driven Architecture", svc: "eventarc", title: "Trigger Cloud Run on File Upload", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-1f-4", sceneId: "route1", domain: "Serverless & Event-Driven Architecture", svc: "storage", title: "Archive Compliance Media Cheaply", xpReward: 25, ballReward: 2 }),
 
   // 2/F floor_2f (3) — VPC & Hybrid Networking
-  {
-    id: "quiz-2f-1",
-    sceneId: "floor_2f",
-    domain: "VPC & Hybrid Networking",
-    svc: "vpc",
-    title: "Connect HKDI & IVE VPCs Privately",
-    hint: "Look for a direct link between two private networks.",
-    question: "Two teams have separate VPCs (hkdi-vpc and ive-lwl-vpc) with non-overlapping RFC 1918 CIDRs and need private low-latency communication with zero public internet hop. What should you configure?",
-    options: ["VPC Network Peering", "Public External IPs on every VM", "Cloud CDN", "Cloud Scheduler"],
-    correctIdx: 0,
-    explanation: "VPC Network Peering connects two VPCs directly over Google's private internal network using private IPs (note: peering is non-transitive).",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-2f-2",
-    sceneId: "floor_2f",
-    domain: "VPC & Hybrid Networking",
-    svc: "nat",
-    title: "Patch Private-Only VMs Safely",
-    hint: "The VMs need outbound address translation, not inbound access.",
-    question: "Production Compute Engine VMs have no external IP addresses, yet they need outbound HTTPS access to download OS security updates from external repositories. What enables this?",
-    options: ["Cloud NAT", "Cloud Armor", "Cloud Trace", "Secret Manager"],
-    correctIdx: 0,
-    explanation: "Cloud NAT provides managed outbound SNAT for private VMs while preventing unsolicited inbound connections from the internet.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-2f-3",
-    sceneId: "floor_2f",
-    domain: "VPC & Hybrid Networking",
-    svc: "vpc",
-    title: "Private Google API Access",
-    hint: "The destination is a Google API, not an arbitrary internet host.",
-    question: "A private-IP-only VM needs to read objects from Cloud Storage without traversing the public internet or attaching an external IP. Which subnet setting enables this?",
-    options: ["Private Google Access", "Auto-mode VPC conversion", "Cloud CDN signed cookies", "Preemptible scheduling"],
-    correctIdx: 0,
-    explanation: "Enabling Private Google Access on a subnet lets internal-IP-only VMs reach Google Cloud APIs over Google's private network.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-2f-1", sceneId: "floor_2f", domain: "VPC & Hybrid Networking", svc: "vpc", title: "Connect HKDI & IVE VPCs Privately", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-2f-2", sceneId: "floor_2f", domain: "VPC & Hybrid Networking", svc: "nat", title: "Patch Private-Only VMs Safely", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-2f-3", sceneId: "floor_2f", domain: "VPC & Hybrid Networking", svc: "vpc", title: "Private Google API Access", xpReward: 25, ballReward: 2 }),
 
   // M/F (2)
-  {
-    id: "quiz-mf-1",
-    sceneId: "floor_mf_cd",
-    domain: "Enterprise Compute Mezzanine (Zones C/D)",
-    svc: "compute",
-    title: "Auto-Heal Unhealthy VMs",
-    hint: "Who will replace a failed VM and adjust the number of replicas?",
-    question: "An enterprise web tier runs on Compute Engine VMs and must automatically recreate crashed instances and scale out when CPU exceeds 70%. Which feature handles both?",
-    options: ["Managed Instance Group (MIG) with Autohealing & Autoscaling", "Single Unmanaged Instance Group", "Cloud DNS Private Zone", "Static External IP"],
-    correctIdx: 0,
-    explanation: "Regional Managed Instance Groups combine health-check autohealing, multi-zone high availability, and metric-based autoscaling.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-mf-2",
-    sceneId: "floor_mf_ive",
-    domain: "Governance & FinOps Mezzanine (IVE LWL)",
-    svc: "iam",
-    title: "Enforce Region Guardrails Org-Wide",
-    hint: "Which rule can every project inherit from its parent?",
-    question: "Campus IT security requires that NO team in any project can deploy resources outside asia-east2 or asia-east1. What is the cleanest enforcement mechanism?",
-    options: ["Organization Policy Resource Location Restriction", "Emailing every developer", "Manual firewall rules", "Cloud Trace sampling"],
-    correctIdx: 0,
-    explanation: "Organization Policy constraints enforce preventative guardrails centrally across all folders and projects in your GCP Organization.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-mf-1", sceneId: "floor_mf_cd", domain: "Enterprise Compute Mezzanine (Zones C/D)", svc: "compute", title: "Auto-Heal Unhealthy VMs", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-mf-2", sceneId: "floor_mf_ive", domain: "Governance & FinOps Mezzanine (IVE LWL)", svc: "iam", title: "Enforce Region Guardrails Org-Wide", xpReward: 25, ballReward: 2 }),
 
   // 3/F–6M/F (4) — Compute, Containers & CI/CD
-  {
-    id: "quiz-lw3-1",
-    sceneId: "harbor",
-    domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
-    svc: "gke",
-    title: "Keyless Pod Auth in GKE",
-    hint: "Think short-lived credentials tied to a pod’s identity.",
-    question: "Pods in LW332's GKE cluster need to write to BigQuery without storing downloaded JSON service account key files in Kubernetes Secrets. What is the recommended GCP feature?",
-    options: ["GKE Workload Identity Federation", "Mount owner key via ConfigMap", "Make BigQuery dataset public", "Use Compute Engine default root password"],
-    correctIdx: 0,
-    explanation: "Workload Identity Federation securely binds a Kubernetes ServiceAccount to an IAM Service Account using short-lived tokens.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-lw3-2",
-    sceneId: "harbor",
-    domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)",
-    svc: "artifactregistry",
-    title: "Secure Container Supply Chain",
-    hint: "You need both an image store and a deployment gate.",
-    question: "You want to store private Docker images, scan them for OS vulnerabilities automatically, and block unverified images from deploying to GKE. Which pair works together?",
-    options: ["Artifact Registry + Binary Authorization", "Cloud DNS + Cloud NAT", "Cloud Scheduler + Firestore", "Dataproc + Cloud CDN"],
-    correctIdx: 0,
-    explanation: "Artifact Registry hosts and scans images while Binary Authorization enforces cryptographic attestations before deployment.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-lw4-1",
-    sceneId: "lw4",
-    domain: "Compute, Containers & CI/CD (IVE 4/F)",
-    svc: "compute",
-    title: "Cut Fault-Tolerant Batch Compute Cost",
-    hint: "Checkpoints let you trade guaranteed availability for a discount.",
-    question: "An engineering rendering farm runs checkpointed 20-minute batch jobs that can restart cleanly if interrupted. How do you cut VM costs by 60–91%?",
-    options: ["Use Spot VMs", "Upgrade to Sole-Tenant Nodes", "Enable Cloud Armor", "Use Cloud Spanner"],
-    correctIdx: 0,
-    explanation: "Spot VMs offer steep discounts (60–91%) on Compute Engine capacity for fault-tolerant, checkpointable batch workloads.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-lw6m-1",
-    sceneId: "lw6m",
-    domain: "Precision Timing & Distributed State (IVE 6M/F)",
-    svc: "dataflow",
-    title: "Streaming Windowed Analytics",
-    hint: "Look for a stream processor that groups events by time.",
-    question: "You need a serverless pipeline to ingest millions of IoT events per minute from Pub/Sub, compute 5-minute tumbling averages, and write to BigQuery. Which GCP service fits best?",
-    options: ["Dataflow (Apache Beam)", "Cloud DNS", "Cloud KMS", "Artifact Registry"],
-    correctIdx: 0,
-    explanation: "Dataflow runs serverless Apache Beam streaming pipelines with event-time windowing, watermarks, and autoscaling workers.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-lw3-1", sceneId: "harbor", domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)", svc: "gke", title: "Keyless Pod Auth in GKE", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-lw3-2", sceneId: "harbor", domain: "Compute, Containers & Cloud Innovation (HKIIT 3/F)", svc: "artifactregistry", title: "Secure Container Supply Chain", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-lw4-1", sceneId: "lw4", domain: "Compute, Containers & CI/CD (IVE 4/F)", svc: "compute", title: "Cut Fault-Tolerant Batch Compute Cost", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-lw6m-1", sceneId: "lw6m", domain: "Precision Timing & Distributed State (IVE 6M/F)", svc: "dataflow", title: "Streaming Windowed Analytics", xpReward: 25, ballReward: 2 }),
 
   // 7/F forest (3) — Data, Analytics & Security
-  {
-    id: "quiz-7f-1",
-    sceneId: "forest",
-    domain: "Data, Analytics & Security",
-    svc: "bigquery",
-    title: "Slash Petabyte BigQuery Scan Costs",
-    hint: "Use both filters to skip reading irrelevant data.",
-    question: "Analysts filter a 10 TB events table by event_date and department_id every day, paying for full table scans. What schema optimization cuts cost and latency the most?",
-    options: ["Partition by event_date and Cluster by department_id", "Use SELECT * on every query", "Store CSVs in Compute Engine local disk", "Disable column compression"],
-    correctIdx: 0,
-    explanation: "Partitioning prunes irrelevant dates and clustering sorts blocks by department_id, scanning only a tiny fraction of the table.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-7f-2",
-    sceneId: "forest",
-    domain: "Data, Analytics & Security",
-    svc: "secretmanager",
-    title: "Manage Rotating API Keys Safely",
-    hint: "Look for a central store with versioning and access logs.",
-    question: "Multiple Cloud Run services share a third-party payment API key that must rotate every 30 days with full audit logging. Where should it live?",
-    options: ["Secret Manager", "Hardcoded in Git repo", "Public Cloud Storage bucket", "Browser localStorage"],
-    correctIdx: 0,
-    explanation: "Secret Manager encrypts secrets at rest, versions rotations cleanly, integrates with IAM, and logs every access in Cloud Audit Logs.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-7f-3",
-    sceneId: "forest",
-    domain: "Data, Analytics & Security",
-    svc: "kms",
-    title: "Prevent Cloud Data Exfiltration",
-    hint: "IAM covers who can read. What limits where the data can go?",
-    question: "A regulated dataset in BigQuery and Cloud Storage must be protected so even a compromised user with IAM read access cannot copy data to an outside personal GCP project. What adds this perimeter?",
-    options: ["VPC Service Controls", "Cloud CDN", "Cloud Scheduler", "HTTP Load Balancing"],
-    correctIdx: 0,
-    explanation: "VPC Service Controls wraps managed GCP APIs (BigQuery, Cloud Storage, etc.) in a service perimeter to block unauthorized data exfiltration.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-7f-1", sceneId: "forest", domain: "Data, Analytics & Security", svc: "bigquery", title: "Slash Petabyte BigQuery Scan Costs", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-7f-2", sceneId: "forest", domain: "Data, Analytics & Security", svc: "secretmanager", title: "Manage Rotating API Keys Safely", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-7f-3", sceneId: "forest", domain: "Data, Analytics & Security", svc: "kms", title: "Prevent Cloud Data Exfiltration", xpReward: 25, ballReward: 2 }),
 
   // 8/F ridge (2) — Observability & SRE
-  {
-    id: "quiz-8f-1",
-    sceneId: "ridge",
-    domain: "Observability, SRE & HKIIT Cloud Core",
-    svc: "trace",
-    title: "Pinpoint Microservice Tail Latency",
-    hint: "Follow one request across services and compare its span durations.",
-    question: "Users see intermittent 4-second spikes across a 5-microservice Cloud Run chain, and you need to identify exactly which RPC call is slow. Which tool visualizes end-to-end spans?",
-    options: ["Cloud Trace", "Cloud Armor", "Cloud DNS", "Cloud KMS"],
-    correctIdx: 0,
-    explanation: "Cloud Trace collects distributed latency spans across services so SREs immediately spot which downstream call caused p99 latency spikes.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-8f-2",
-    sceneId: "ridge",
-    domain: "Observability, SRE & HKIIT Cloud Core",
-    svc: "monitoring",
-    title: "SRE Error-Budget Alerting",
-    hint: "How quickly are you using up the allowed downtime?",
-    question: "Your HKIIT SRE team wants alerts that fire only when user-facing reliability threatens your 99.9% monthly target rather than noisy transient CPU spikes. What should you alert on?",
-    options: ["Cloud Monitoring SLO Burn Rate", "Every single 1-second CPU spike > 60%", "Manual daily SSH checks", "DNS TTL expiration"],
-    correctIdx: 0,
-    explanation: "SLO burn-rate alerts focus SRE attention on real user impact and remaining error budget, eliminating alert fatigue.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-8f-1", sceneId: "ridge", domain: "Observability, SRE & HKIIT Cloud Core", svc: "trace", title: "Pinpoint Microservice Tail Latency", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-8f-2", sceneId: "ridge", domain: "Observability, SRE & HKIIT Cloud Core", svc: "monitoring", title: "SRE Error-Budget Alerting", xpReward: 25, ballReward: 2 }),
 
   // 9/F sanctuary (2) — AI & Multi-Region Summit
-  {
-    id: "quiz-9f-1",
-    sceneId: "sanctuary",
-    domain: "AI & Multi-Region Summit",
-    svc: "spanner",
-    title: "Global Active-Active Relational SQL",
-    hint: "Which relational database coordinates writes across regions?",
-    question: "A global e-commerce ledger needs strongly consistent ACID SQL transactions across North America, Europe, and Asia with 99.999% uptime and horizontal write scaling. Which database fits?",
-    options: ["Cloud Spanner", "Single-zone Cloud SQL", "Cloud CDN", "Memorystore Redis"],
-    correctIdx: 0,
-    explanation: "Cloud Spanner is Google's globally distributed, strongly consistent relational SQL database backed by TrueTime with up to 99.999% SLA.",
-    xpReward: 15,
-    ballReward: 1,
-  },
-  {
-    id: "quiz-9f-2",
-    sceneId: "sanctuary",
-    domain: "AI & Multi-Region Summit",
-    svc: "vertexai",
-    title: "Reduce LLM Hallucinations in Production",
-    hint: "The model needs relevant passages from the handbooks at answer time.",
-    question: "An HKIIT campus assistant built on Gemini/Gemma must answer policy questions accurately using official VTC handbooks without inventing rules. Which technique anchors responses to trusted docs?",
-    options: ["Vertex AI Grounding / RAG with Vector Search", "Increasing temperature to 2.0", "Disabling system instructions", "Removing context limits"],
-    correctIdx: 0,
-    explanation: "Grounding / Retrieval-Augmented Generation (RAG) retrieves verified source passages via Vector Search so models cite real facts.",
-    xpReward: 15,
-    ballReward: 1,
-  },
+  Object.freeze({ id: "quiz-9f-1", sceneId: "sanctuary", domain: "AI & Multi-Region Summit", svc: "spanner", title: "Global Active-Active Relational SQL", xpReward: 25, ballReward: 2 }),
+  Object.freeze({ id: "quiz-9f-2", sceneId: "sanctuary", domain: "AI & Multi-Region Summit", svc: "vertexai", title: "Reduce LLM Hallucinations in Production", xpReward: 25, ballReward: 2 }),
 ]);
 
 export function getQuizForProp(sceneId, col = 0, row = 0) {
@@ -885,13 +611,8 @@ export function getQuizForProp(sceneId, col = 0, row = 0) {
   return pool[idx];
 }
 
-export function createKioskQuizRound(quiz, shuffleInPlace) {
-  const order = shuffleInPlace(quiz.options.map((_, i) => i));
-  return {
-    ...quiz,
-    options: order.map((i) => quiz.options[i]),
-    correctIdx: order.indexOf(quiz.correctIdx),
-  };
+export function createKioskQuizRound(quiz) {
+  return { ...quiz };
 }
 
 // ===========================================================================

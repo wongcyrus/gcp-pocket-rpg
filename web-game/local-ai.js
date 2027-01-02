@@ -1,6 +1,8 @@
 import { TRAINERS, knownTrainer } from "./trainer-avatars.js";
 import {
   APPLY_TRAINER_LOOK_TOOL,
+  GCP_NOUNS,
+  GCP_PREFIXES,
   STYLE_NOUNS,
   STYLE_PREFIXES,
   extractStyleNames,
@@ -560,32 +562,123 @@ export function createLocalAiManager({
     return fallback;
   }
 
-  async function suggestTrainerNames(current = "cyan", exclude = [], count = 5) {
+  async function suggestTrainerNames(current = "cyan", exclude = [], countOrHistory = 5, maybeHistory = []) {
+    const history = Array.isArray(countOrHistory) ? countOrHistory : (Array.isArray(maybeHistory) ? maybeHistory : []);
+    const count = typeof countOrHistory === "number" ? countOrHistory : 5;
     const safeId = knownTrainer(current) ? current : "cyan";
-    const fallback = generateStyleNames(safeId, exclude, count);
+    const fallback = generateStyleNames(safeId, exclude, count, history);
     if (!disposed && status === "ready" && engine) {
       const fields = trainerFields(safeId);
       const blocked = (Array.isArray(exclude) ? exclude : []).slice(-16).join(", ");
+      const chatRequests = history
+        .slice(-4)
+        .map(h => typeof h === "string" ? h.trim() : String(h?.request || "").trim())
+        .filter(Boolean);
       const systemPrompt = [
-        "You are a campus trainer nickname generator. Suggest 5 distinct two-word nicknames matching the trainer's look.",
-        `Each name MUST combine one prefix (${STYLE_PREFIXES.slice(0, 28).join(", ")}) and one noun (${STYLE_NOUNS.slice(0, 28).join(", ")}).`,
+        "You are a Google Cloud (GCP) campus trainer nickname generator for HKIIT Cloud Guardians.",
+        "Suggest 5 distinct GCP-flavored two-word nicknames (max 20 chars each) inspired by the player's stylist chat history and final trainer look.",
+        `Each name MUST combine one Google Cloud service/concept prefix (${GCP_PREFIXES.join(", ")}) and one cloud engineering role/noun (${GCP_NOUNS.slice(0, 32).join(", ")}).`,
         "Reply with ONLY a comma-separated list of 5 two-word names, zero numbering or explanation.",
       ].join("\n");
       const prompt = [
-        `Trainer style: ${JSON.stringify(fields)}`,
+        chatRequests.length ? `Stylist chat history: ${JSON.stringify(chatRequests)}` : "",
+        `Final trainer style: ${JSON.stringify(fields)}`,
         blocked ? `Do not reuse: ${blocked}` : "",
         `Examples for this look: ${fallback.slice(0, 2).join(", ")}`,
       ].filter(Boolean).join("\n");
       try {
         const gen = engine.generate(prompt, { systemPrompt, temperature: 0.85, maxTokens: 80 });
         const raw = await withTimeout(gen, Math.min(timeoutMs, 6000), () => gen?.cancel?.());
-        const names = extractStyleNames(raw, safeId, exclude, count);
+        const names = extractStyleNames(raw, safeId, exclude, count, history);
         if (names.length > 0) return { names, source: "gemma4" };
       } catch {
         // Fall back to deterministic style-matched generator.
       }
     }
     return { names: fallback, source: "local" };
+  }
+
+  const FORBIDDEN_VOICE_CLAIM_RE =
+    /\b(?:pronunciat\w*|mispronounc\w*|your\s+voice|voice\s+(?:is|was|quality|tone|clarity|inaccurate|accurate)|accent|intonation|enunciat\w*)\b|發音|讀音|咬字|聲線|語調|口音|发音|读音/giu;
+
+  async function gradeOralExplanation({
+    title = "",
+    domain = "",
+    question = "",
+    hint = "",
+    conceptPrompts = [],
+    transcript = "",
+    language = "en-US",
+  } = {}) {
+    const cleanTranscript = String(transcript || "").trim();
+    if (!cleanTranscript || disposed || status !== "ready" || !engine) {
+      return null;
+    }
+    const conceptsSpec = (Array.isArray(conceptPrompts) ? conceptPrompts : []).map((c) => ({
+      id: String(c?.id || ""),
+      prompt: String(c?.prompt || c?.label || ""),
+      weight: Number(c?.weight || 50),
+    }));
+    if (!conceptsSpec.length) return null;
+
+    const systemPrompt = [
+      "You are an on-device Google Cloud (GCP) oral architecture examiner inside HKIIT Cloud Guardians.",
+      "Grade the student's spoken transcript against the concept dimensions below.",
+      "Accept English (en-US), Hong Kong Cantonese (zh-HK), Mandarin (zh-TW), and code-switching.",
+      "NEVER comment on pronunciation, accent, or voice tone.",
+      "For each concept ID, output verdict ('met', 'missing', or 'contradicted') and a short verbatim evidence substring copied literally from the student's transcript (or empty string if missing).",
+      'Reply with ONLY one compact JSON object: {"concepts":[{"id":"...","verdict":"met","evidence":"..."}],"feedback":"..."}',
+    ].join("\n");
+
+    const prompt = JSON.stringify({
+      title,
+      domain,
+      question,
+      hint,
+      language,
+      concepts: conceptsSpec,
+      transcript: cleanTranscript.slice(0, 1200),
+    });
+
+    try {
+      const gen = engine.generate(prompt, { systemPrompt, temperature: 0, maxTokens: 200 });
+      const raw = await withTimeout(gen, Math.min(timeoutMs, 10000), () => gen?.cancel?.());
+      const rawStr = typeof raw === "string" ? raw : String(raw?.text || "");
+      const start = rawStr.indexOf("{");
+      const end = rawStr.lastIndexOf("}");
+      if (start === -1 || end <= start) return null;
+      const parsed = JSON.parse(rawStr.slice(start, end + 1));
+      if (!Array.isArray(parsed?.concepts) || typeof parsed?.feedback !== "string") return null;
+
+      const normTrans = cleanTranscript.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+      const byId = new Map(parsed.concepts.map((c) => [String(c?.id || ""), c]));
+      const validatedConcepts = [];
+      for (const spec of conceptsSpec) {
+        const cand = byId.get(spec.id);
+        if (!cand) return null;
+        const verdict = String(cand.verdict || "missing").trim().toLowerCase();
+        if (!["met", "missing", "contradicted"].includes(verdict)) return null;
+        const evidence = String(cand.evidence || "").trim();
+        if (verdict !== "missing") {
+          const normEv = evidence.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+          if (!normEv || !normTrans.includes(normEv)) return null;
+        }
+        validatedConcepts.push({
+          id: spec.id,
+          verdict,
+          evidence: verdict === "missing" ? "" : evidence,
+        });
+      }
+      const safeFeedback = cleanReplyText(parsed.feedback).replace(FORBIDDEN_VOICE_CLAIM_RE, "explanation");
+      if (!safeFeedback) return null;
+      return {
+        grader_mode: "gemma4-local",
+        concepts: validatedConcepts,
+        feedback: safeFeedback,
+      };
+    } catch {
+      return null;
+    }
   }
 
   function dispose() {
@@ -608,6 +701,7 @@ export function createLocalAiManager({
     coachBattleTask,
     suggestTrainer,
     suggestTrainerNames,
+    gradeOralExplanation,
     resetStylistSession,
     getStatus,
     dispose,
