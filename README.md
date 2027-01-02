@@ -54,10 +54,13 @@ Students solve **practical Google Cloud tasks** in a dedicated sandbox project. 
 - **4-Trial Capture Loop**:
   - `Challenge Mode (100% XP)` vs `Unlock Detailed Guide (-50% XP)`.
   - Each failed `Activate Deploy Token!` deals `-25 HP` to Buddy Voltspark (up to 4 trials) and shares the sanitized `pytest` failure log.
-- **Off-Thread On-Device Gemma 4 E2B Classic Web Worker (`web-game/local-ai.js` + `web-game/local-ai-worker.js`)**:
-  - The worker loads the model from the OPFS cache or downloads it, initializes WebGPU and generates replies. If the worker cannot start, the game uses built-in dialogue and a built-in trainer stylist; it never loads Gemma on the UI thread or sends prompts to a cloud model.
-  - **203 campus NPCs**: Greetings use the character's role, floor and GCP domain. **Proximity chat** closes when you walk away.
-  - **Battle Narration & `✨ AI Tutor (Free)`**: Delivers real-time battle callouts plus `0% XP` penalty plain-English concept explanations and `pytest` error decoding.
+- **Off-Thread On-Device Gemma 4 E2B Classic Web Worker (`web-game/local-ai.js` + `web-game/local-ai-worker.js` — 5 Live Capabilities + Manual Fallbacks)**:
+  - The worker loads `gemma-4-E2B-it-web.litertlm` (`2.0 GB`) from the OPFS cache or downloads it via `TransformStream`, initializes WebGPU off the main thread (`47–60 FPS` UI, `$0` cloud LLM cost), and provides a deterministic manual/offline fallback for every capability if WebGPU is unavailable:
+  - **1. `✨ AI Tutor (Free, 0% XP Penalty)` (`coachBattleTask`)**: Plain-English GCP concept explanations and `pytest` `404`/`403` error decoding (enforcing non-spoiler guardrails while the Detailed Guide is locked; offline fallback: `buildOfflineGcpCoachReply()`).
+  - **2. Live Battle Narrator (`narrateBattleEvent`)**: 1-sentence play-by-play encounter, trial counter-attack, and Deploy Token capture callouts (offline fallback: `buildFallbackBattleCallout()`).
+  - **3. 203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc`)**: `SamplerType.TOP_P` (`k: 40, p: 0.92, temp: 0.88`, randomized `seed`) + 8 rotating greeting angles for always-fresh bilingual (English/Cantonese) dialogue grounded in each character's role, floor, and GCP domain (**proximity chat** closes automatically when you walk away).
+  - **4. Multi-Turn Conversational Trainer Stylist (`suggestTrainer` + `APPLY_TRAINER_LOOK_TOOL`)**: Persistent `stylistConv` session using LiteRT-LM's native `preface.tools` (`apply_trainer_look`) to edit 16-frame pixel-art trainer sprites (`web-game/trainer-art.js`, `31-byte` recipe) across **11 campus role presets**, **12 hairstyles/hats**, **11 accessories**, **9 patterns**, **6 skin tones**, and hex colors (offline fallback: Role Starters + Adjust-by-hand controls + `localStylistDraft()`).
+  - **5. GCP-Styled Trainer Name Generator (`suggestTrainerNames`)**: Generates 5 clickable Google Cloud-themed two-word nicknames (`27 GCP_PREFIXES × 40 GCP_NOUNS`, e.g., `Eventarc Trigger`, `Vertex Pioneer`, `Kube Architect`, `Spanner Shard`) below the style controls based on both stylist chat history and final outfit, with `🎲 Regenerate`, anytime customization, and 3-layer duplicate prevention (`GET /api/trainer/names`, `PUT /api/trainer/name` `409 Conflict`, and live `campus-room` collision check).
 
 ### 3. Production Security & Hardened Firebase
 - **Isolated Random-Suffixed GCP Projects** (`terraform/main.tf`):
