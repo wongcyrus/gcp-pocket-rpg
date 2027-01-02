@@ -129,7 +129,7 @@ export function createOralQuizController({
   function getGraderModeBadgeText() {
     return (
       t("oral.grader_pill", displayLang) ||
-      "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)"
+      "🎤 Voice-Only Oral Defense · Pass ≥ 60/100"
     );
   }
 
@@ -269,8 +269,12 @@ export function createOralQuizController({
 
   function renderConceptsChecklist(verdicts = []) {
     const listEl = documentRef?.getElementById?.("gcp-quiz-concepts");
-    if (!listEl) return;
+    const wrapEl = documentRef?.getElementById?.("gcp-quiz-concepts-wrap");
     const items = Array.isArray(verdicts) ? verdicts : [];
+    if (wrapEl) {
+      wrapEl.classList.toggle("hidden", items.length === 0);
+    }
+    if (!listEl) return;
     listEl.innerHTML = items
       .map((v) => {
         const st = v?.verdict || "pending";
@@ -361,8 +365,8 @@ export function createOralQuizController({
       if (expEl) {
         const graderLabel =
           res.grader_mode === "gemini-cloud-function"
-            ? "☁️ Server Gemini Grader"
-            : "⚡ Server Rubric Fast-Pass";
+            ? "☁️ AI Oral Grader"
+            : "⚡ Instant Rubric Check";
         const refBlock = res.reference_answer
           ? `\n📘 Reference Architecture: ${res.reference_answer}`
           : "";
@@ -856,8 +860,8 @@ export function createConceptSpeechController({
       if (fbEl) {
         const graderLabel =
           res.grader_mode === "gemini-decision-2"
-            ? "🎯 Gemini Decision 2"
-            : "⚡ Read-Aloud Fast-Pass ($0.00)";
+            ? "✨ AI Voice Check"
+            : "⚡ Instant Voice Check";
         fbEl.textContent = `[${graderLabel} · ${res.score}%] ${res.feedback || ""}`;
         fbEl.classList.remove("hidden");
       }

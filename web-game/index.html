@@ -264,19 +264,19 @@
       <!-- Floating Quest / Objective Card (Top-Left) -->
       <aside id="quest-card" class="quest-card hidden" aria-label="Current Objective">
         <div class="quest-header">
-          <span class="quest-badge" id="quest-step-badge">STEP 1</span>
-          <span class="quest-title">MISSION OBJECTIVE</span>
+          <span class="quest-badge" id="quest-step-badge" data-i18n="quest.step1">STEP 1</span>
+          <span class="quest-title" data-i18n="hud.mission_objective">MISSION OBJECTIVE</span>
         </div>
         <div id="quest-gcp-badge" class="quest-gcp-badge">
           <img src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
-          <span id="quest-gcp-project">No GCP Project</span>
+          <span id="quest-gcp-project" data-i18n="quest.no_project">No GCP Project</span>
         </div>
         <div id="quest-region-icons" class="quest-region-icons" aria-label="Region GCP Services"></div>
-        <p class="quest-text" id="quest-text">
+        <p class="quest-text" id="quest-text" data-i18n="quest.link_desc">
           Link your GCP lab project to start catching CloudMon.
         </p>
         <div class="quest-actions">
-          <button id="btn-quest-action" class="btn btn-sm btn-primary" type="button">
+          <button id="btn-quest-action" class="btn btn-sm btn-primary" type="button" data-i18n="hud.connect_gcp">
             Connect GCP
           </button>
         </div>
@@ -682,7 +682,6 @@
 
         <div id="dex-concepts-panel" class="dex-concepts-panel hidden">
           <div class="hunt-controls">
-            <label class="hunt-concept-toggle"><input id="btn-concepts-hunt" type="checkbox" checked /> <span data-i18n="dex.run_selected_concept">Run to selected concept</span></label>
             <label class="hunt-quiet-toggle" data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
           <div id="dex-lore-strip" class="dex-lore-strip"></div>
@@ -692,7 +691,6 @@
 
         <div id="dex-oral-panel" class="dex-concepts-panel hidden">
           <div class="hunt-controls">
-            <button id="btn-run-oral" class="btn btn-sm btn-primary" type="button" disabled data-i18n="dex.run_selected_oral">🏃 Run to selected oral kiosk</button>
             <label class="hunt-quiet-toggle" data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
           <div id="dex-oral-filters" class="dex-concepts-filters" aria-label="Filter Oral Defense Kiosks by Service"></div>
@@ -933,12 +931,14 @@
         <div class="gcp-quiz-reward-row">
           <span id="gcp-quiz-reward-badge" class="badge badge-xp" data-i18n="oral.reward_badge">+25 Bonus XP · +2 Deploy Tokens</span>
           <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden" data-i18n="oral.solved_pill">✓ Solved</span>
-          <span id="gcp-quiz-grader-pill" class="badge oral-grader-pill" data-i18n="oral.grader_pill">🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)</span>
+          <span id="gcp-quiz-grader-pill" class="badge oral-grader-pill" data-i18n="oral.grader_pill">🎤 Voice-Only Oral Defense · Pass ≥ 60/100</span>
         </div>
         <p id="gcp-quiz-question" class="gcp-quiz-question"></p>
         <div id="gcp-quiz-hint" class="oral-quiz-hint"></div>
-        <div class="oral-concepts-head" data-i18n="oral.breakdown_head">Server Grading Breakdown (Revealed After Submission &middot; Pass &ge; 60 / 100):</div>
-        <ul id="gcp-quiz-concepts" class="oral-concepts-list"></ul>
+        <div id="gcp-quiz-concepts-wrap" class="oral-concepts-wrap hidden">
+          <div class="oral-concepts-head" data-i18n="oral.breakdown_head">Grading Breakdown (Pass &ge; 60 / 100):</div>
+          <ul id="gcp-quiz-concepts" class="oral-concepts-list"></ul>
+        </div>
 
         <div class="oral-voice-panel">
           <div class="oral-voice-toolbar">
@@ -955,10 +955,10 @@
             </button>
           </div>
           <div id="gcp-quiz-voice-status" class="oral-voice-status" role="status" aria-live="polite" data-i18n="oral.voice_status_idle">
-            🔒 Voice-Only Mode (No typing or copy-paste). Choose 粵語 / English / 普通話 and click 🎤 to speak!
+            🔒 Voice-only (no typing or paste). Choose a language and click 🎤 to speak.
           </div>
           <label for="gcp-quiz-transcript" class="oral-transcript-label" data-i18n="oral.transcript_label">
-            🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)
+            🎙️ Live Spoken Transcript
           </label>
           <textarea
             id="gcp-quiz-transcript"
@@ -967,7 +967,7 @@
             readonly
             aria-readonly="true"
             data-i18n-placeholder="oral.transcript_placeholder"
-            placeholder="Click '🎤 Click to Speak Explanation Aloud' above and explain the GCP architecture in your own words (Typing &amp; Copy-Paste are disabled)..."
+            placeholder="Your spoken GCP architecture explanation will appear here..."
           ></textarea>
           <div class="oral-action-row">
             <button id="btn-gcp-quiz-submit" class="btn btn-accent" type="button" disabled data-i18n="oral.submit_btn">
@@ -1001,7 +1001,7 @@
         <div class="gcp-quiz-reward-row">
           <span id="concept-speak-reward-badge" class="badge badge-xp" data-i18n="concept.reward_badge">+1 Real Mark · +5 Bonus XP (Speak Aloud Once)</span>
           <span id="concept-speak-status-pill" class="badge gcp-quiz-solved-pill hidden" data-i18n="concept.status_pill">✓ Spoken &amp; Marked</span>
-          <span id="concept-speak-grader-pill" class="badge oral-grader-pill" data-i18n="concept.grader_pill">🔒 Voice-Only · Read Aloud Fast-Pass ($0) + Gemini Decision 2</span>
+          <span id="concept-speak-grader-pill" class="badge oral-grader-pill" data-i18n="concept.grader_pill">🎤 Voice-Only · Speak Aloud to Earn Mark</span>
         </div>
         <p id="concept-speak-summary" class="gcp-quiz-question"></p>
 
@@ -1020,10 +1020,10 @@
             </button>
           </div>
           <div id="concept-speak-voice-status" class="oral-voice-status" role="status" aria-live="polite" data-i18n="concept.voice_status_idle">
-            🔒 Voice-Only Mode (No typing or paste). Read this GCP concept aloud or explain it in 粵語 / English / 普通話!
+            🔒 Voice-only (no typing or paste). Choose a language and read or explain this concept aloud.
           </div>
           <label for="concept-speak-transcript" class="oral-transcript-label" data-i18n="oral.transcript_label">
-            🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)
+            🎙️ Live Spoken Transcript
           </label>
           <textarea
             id="concept-speak-transcript"
@@ -1032,7 +1032,7 @@
             readonly
             aria-readonly="true"
             data-i18n-placeholder="concept.transcript_placeholder"
-            placeholder="Click '🎤 Read / Speak Aloud Once to Earn Mark' above and read or explain this GCP concept (Typing &amp; Copy-Paste are disabled)..."
+            placeholder="Your spoken concept reading or explanation will appear here..."
           ></textarea>
           <div class="oral-action-row">
             <button id="btn-concept-speak-submit" class="btn btn-accent" type="button" disabled data-i18n="concept.submit_btn">

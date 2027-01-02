@@ -216,6 +216,66 @@ export const UI_STRINGS = Object.freeze({
     "zh-HK": "任務目標",
     "zh-CN": "任务目标",
   },
+  "quest.step1": {
+    "en-US": "STEP 1",
+    "zh-HK": "步驟 1",
+    "zh-CN": "步骤 1",
+  },
+  "quest.live_session": {
+    "en-US": "LIVE GCP SESSION",
+    "zh-HK": "進行中 GCP 實驗",
+    "zh-CN": "进行中 GCP 实验",
+  },
+  "quest.no_project": {
+    "en-US": "No GCP Project",
+    "zh-HK": "未連接 GCP 專案",
+    "zh-CN": "未连接 GCP 项目",
+  },
+  "quest.link_desc": {
+    "en-US": "Link your GCP lab project to start catching CloudMon.",
+    "zh-HK": "連接你嘅 GCP 實驗專案，開始收服 CloudMon。",
+    "zh-CN": "连接您的 GCP 实验项目，开始收服 CloudMon。",
+  },
+  "quest.live_desc": {
+    "en-US": "GCP grading session active for {name}.",
+    "zh-HK": "{name} 嘅 GCP 評分實驗進行中。",
+    "zh-CN": "{name} 的 GCP 评分实验进行中。",
+  },
+  "quest.return_battle": {
+    "en-US": "Return to Battle",
+    "zh-HK": "返回對戰",
+    "zh-CN": "返回对战",
+  },
+  "radar.scanning": {
+    "en-US": "Scanning region...",
+    "zh-HK": "掃描緊區域...",
+    "zh-CN": "正在扫描区域...",
+  },
+  "hud.gemma_ready": {
+    "en-US": "✨ Gemma 4",
+    "zh-HK": "✨ Gemma 4",
+    "zh-CN": "✨ Gemma 4",
+  },
+  "hud.gemma_loading": {
+    "en-US": "⏳ Gemma 4…",
+    "zh-HK": "⏳ Gemma 4…",
+    "zh-CN": "⏳ Gemma 4…",
+  },
+  "hud.gemma_loading_pct": {
+    "en-US": "⏳ Gemma 4 {pct}%",
+    "zh-HK": "⏳ Gemma 4 {pct}%",
+    "zh-CN": "⏳ Gemma 4 {pct}%",
+  },
+  "hud.gemma_retry": {
+    "en-US": "↻ Gemma 4",
+    "zh-HK": "↻ 重試 Gemma 4",
+    "zh-CN": "↻ 重试 Gemma 4",
+  },
+  "hud.gemma_off": {
+    "en-US": "⚡ Gemma Off",
+    "zh-HK": "⚡ Gemma 關閉",
+    "zh-CN": "⚡ Gemma 关闭",
+  },
   "hud.controls_hint": {
     "en-US": "Desktop Chrome only • WASD / Arrows: Move • Shift / R: Run • Click Map: Walk / Interact • M: CloudDex • Esc: Close",
     "zh-HK": "只支援桌面版 Chrome • WASD / 方向鍵：移動 • Shift / R：跑 • 撳地圖：行路 / 互動 • M：雲端圖鑑 • Esc：關閉",
@@ -353,10 +413,15 @@ export const UI_STRINGS = Object.freeze({
     "zh-HK": "全部（{count}）",
     "zh-CN": "全部（{count}）",
   },
+  "dex.concepts_all_services": {
+    "en-US": "All Services ({count})",
+    "zh-HK": "全部服務（{count}）",
+    "zh-CN": "全部服务（{count}）",
+  },
   "dex.concepts_spoken": {
-    "en-US": "Spoken & Marked ({count})",
-    "zh-HK": "已朗讀得分（{count}）",
-    "zh-CN": "已朗读得分（{count}）",
+    "en-US": "Spoken ({count})",
+    "zh-HK": "已朗讀（{count}）",
+    "zh-CN": "已朗读（{count}）",
   },
   "dex.concepts_spoken_badge": {
     "en-US": "✓ Spoken & Marked · +1 Real Mark",
@@ -446,14 +511,14 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "✓ 已通过",
   },
   "oral.grader_pill": {
-    "en-US": "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)",
-    "zh-HK": "🔒 伺服器即時評分（規則快速批改 + Scale-to-Zero Gemini CF）",
-    "zh-CN": "🔒 服务器权威评分（规则快速批改 + Scale-to-Zero Gemini CF）",
+    "en-US": "🎤 Voice-Only Oral Defense · Pass ≥ 60/100",
+    "zh-HK": "🎤 純語音口頭答辯・及格 ≥ 60/100",
+    "zh-CN": "🎤 纯语音口头答辩・及格 ≥ 60/100",
   },
   "oral.breakdown_head": {
-    "en-US": "Server Grading Breakdown (Revealed After Submission · Pass ≥ 60 / 100):",
-    "zh-HK": "伺服器評分細項（提交後顯示・及格 ≥ 60 / 100）：",
-    "zh-CN": "服务器评分细项（提交后显示・及格 ≥ 60 / 100）：",
+    "en-US": "Grading Breakdown (Pass ≥ 60 / 100):",
+    "zh-HK": "評分細項（及格 ≥ 60 / 100）：",
+    "zh-CN": "评分细项（及格 ≥ 60 / 100）：",
   },
   "oral.voice_lang_label": {
     "en-US": "Voice input language:",
@@ -471,19 +536,19 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "🔴 停止录音（正在聆听...）",
   },
   "oral.voice_status_idle": {
-    "en-US": "🔒 Voice-Only Mode (No typing or copy-paste). Choose a voice input language and click 🎤 to speak!",
-    "zh-HK": "🔒 純語音模式（唔准打字或複製貼上）。揀好語音輸入語言，再撳 🎤 開始講！",
-    "zh-CN": "🔒 纯语音模式（禁止打字或复制粘贴）。选择语音输入语言后，点击 🎤 开始说明！",
+    "en-US": "🔒 Voice-only (no typing or paste). Choose a language and click 🎤 to speak.",
+    "zh-HK": "🔒 純語音作答（不支援打字或貼上）。揀好語言再撳 🎤 開始講。",
+    "zh-CN": "🔒 纯语音作答（不支持打字或粘贴）。选择语言后点击 🎤 开始说明。",
   },
   "oral.transcript_label": {
-    "en-US": "🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)",
-    "zh-HK": "🎙️ 即時語音逐字稿（唯讀 — 只限經咪高峰語音辨識輸入）",
-    "zh-CN": "🎙️ 即时语音转写文本（只读 — 仅由麦克风语音识别填入）",
+    "en-US": "🎙️ Live Spoken Transcript",
+    "zh-HK": "🎙️ 即時語音逐字稿",
+    "zh-CN": "🎙️ 即时语音转写",
   },
   "oral.transcript_placeholder": {
-    "en-US": "Click '🎤 Click to Speak Explanation Aloud' above and explain the GCP architecture in your own words (Typing & Copy-Paste are disabled)...",
-    "zh-HK": "撳上面嘅「🎤 撳呢度開咪講出你嘅架構解釋」，用自己嘅說話解釋 GCP 架構（已停用打字同複製貼上）...",
-    "zh-CN": "请点击上方「🎤 点击开始语音说明架构」，用自己的话说明 GCP 架构（已禁用打字与复制贴上）...",
+    "en-US": "Your spoken GCP architecture explanation will appear here...",
+    "zh-HK": "你講出嚟嘅 GCP 架構解釋會即時顯示喺呢度...",
+    "zh-CN": "您口述的 GCP 架构说明将实时显示在这里...",
   },
   "oral.submit_btn": {
     "en-US": "✨ Submit Spoken Explanation",
@@ -523,9 +588,9 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "✓ 已朗读得分",
   },
   "concept.grader_pill": {
-    "en-US": "🔒 Voice-Only · Read Aloud Fast-Pass ($0) + Gemini Decision 2",
-    "zh-HK": "🔒 純語音・朗讀快速通過 ($0) + Gemini Decision 2",
-    "zh-CN": "🔒 纯语音・朗读快速通过 ($0) + Gemini Decision 2",
+    "en-US": "🎤 Voice-Only · Speak Aloud to Earn Mark",
+    "zh-HK": "🎤 純語音・大聲讀出即可得分",
+    "zh-CN": "🎤 纯语音・大声朗读即可得分",
   },
   "concept.mic_start": {
     "en-US": "🎤 Read / Speak Aloud Once to Earn Mark",
@@ -538,9 +603,9 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "🔴 停止录音（正在聆听...）",
   },
   "concept.voice_status_idle": {
-    "en-US": "🔒 Voice-Only Mode (No typing or paste). Choose a voice input language and read or explain this GCP concept aloud!",
-    "zh-HK": "🔒 純語音模式（唔准打字或貼上）。揀好語音輸入語言，再讀出或者解釋呢個 GCP 概念！",
-    "zh-CN": "🔒 纯语音模式（禁止打字或粘贴）。选择语音输入语言后，请朗读或说明这个 GCP 概念！",
+    "en-US": "🔒 Voice-only (no typing or paste). Choose a language and read or explain this concept aloud.",
+    "zh-HK": "🔒 純語音作答（不支援打字或貼上）。揀好語言再大聲讀出或解釋呢個概念。",
+    "zh-CN": "🔒 纯语音作答（不支持打字或粘贴）。选择语言后大声朗读或说明此概念。",
   },
   "concept.voice_status_done": {
     "en-US": "✓ Already Spoken & Marked! You can still practice reading it aloud anytime.",
@@ -548,9 +613,9 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "✓ 您已完成朗读并取得分数！随时可以再次练习。",
   },
   "concept.transcript_placeholder": {
-    "en-US": "Click '🎤 Read / Speak Aloud Once to Earn Mark' above and read or explain this GCP concept (Typing & Copy-Paste are disabled)...",
-    "zh-HK": "撳上面嘅「🎤 撳呢度大聲讀一次賺分」，讀出或者解釋呢個 GCP 概念（已停用打字同複製貼上）...",
-    "zh-CN": "请点击上方「🎤 点击大声朗读一次赚取分数」，朗读或说明此 GCP 概念（已禁用打字与复制贴上）...",
+    "en-US": "Your spoken concept reading or explanation will appear here...",
+    "zh-HK": "你讀出嚟嘅概念內容會即時顯示喺呢度...",
+    "zh-CN": "您朗读或说明的概念内容将实时显示在这里...",
   },
   "concept.submit_btn": {
     "en-US": "✨ Submit Spoken Concept (+1 Real Mark)",

@@ -1993,6 +1993,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const busy = [...campusRoom.peers.values()].filter((p) => p.inLab).map((p) => p.name || "Classmate");
       document.getElementById("nearby-lab-status").textContent = busy.length ? `In a lab: ${busy.join(", ")}.` : "";
       campusChat.setOnline(phase === "online" && !!campusRoom.social);
+      campusChat.setNearbyCount(campusRoom.peers.size);
       paintCampusEntrance();
     },
   }) : null;
@@ -2647,6 +2648,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const huntAvailable = canAutoHunt();
     for (const label of document.querySelectorAll(".hunt-toggle")) label.classList.toggle("hidden", !huntAvailable);
     if (!huntAvailable && autoHunt) clearClickMove();
+    const uiLang = getUiLanguage();
     const questCard = document.getElementById("quest-card");
     const badge = document.getElementById("quest-step-badge");
     const text = document.getElementById("quest-text");
@@ -2655,7 +2657,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (projBadge) {
       projBadge.textContent = state.account
         ? `${state.account.project_id} · ${state.account.region || defaultLabRegion()}`
-        : "No GCP Project";
+        : tUi("quest.no_project", uiLang);
     }
     const regionIconsEl = document.getElementById("quest-region-icons");
     if (regionIconsEl) {
@@ -2678,15 +2680,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     if (!state.account) {
       questCard.classList.remove("hidden");
-      badge.textContent = "STEP 1";
-      text.textContent = "Link your GCP lab project to start catching CloudMon.";
-      btn.textContent = "Connect GCP";
+      badge.textContent = tUi("quest.step1", uiLang);
+      text.textContent = tUi("quest.link_desc", uiLang);
+      btn.textContent = tUi("hud.connect_gcp", uiLang);
       btn.className = "btn btn-sm btn-primary";
     } else if (isActiveMissionPending()) {
       questCard.classList.remove("hidden");
-      badge.textContent = "LIVE GCP SESSION";
-      text.textContent = `GCP grading session active for ${state.activeMon.name}.`;
-      btn.textContent = "Return to Battle";
+      badge.textContent = tUi("quest.live_session", uiLang);
+      text.textContent = tUi("quest.live_desc", uiLang, { name: state.activeMon.name });
+      btn.textContent = tUi("quest.return_battle", uiLang);
       btn.className = "btn btn-sm btn-accent";
     } else {
       questCard.classList.add("hidden");
@@ -5193,21 +5195,43 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     for (const c of ALL_GCP_CONCEPT_CATALOG) {
       svcCounts.set(c.svc, (svcCounts.get(c.svc) || 0) + 1);
     }
-    const svcs = Array.from(svcCounts.keys()).sort();
-    filtersEl.innerHTML = [
-      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">${escapeHtml(tUi("dex.concepts_all", uiLang, { count: ALL_GCP_CONCEPT_CATALOG.length }))}</button>`,
-      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">${escapeHtml(tUi("dex.concepts_spoken", uiLang, { count: unlockedCount }))}</button>`,
-      ...svcs.map(
-        (s) =>
-          `<button type="button" class="concept-filter-pill${state.dexConceptFilter === s ? " active" : ""}" data-concept-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
-      ),
-    ].join("");
+    const svcs = Array.from(svcCounts.keys()).sort((a, b) =>
+      getServiceInfo(a).label.localeCompare(getServiceInfo(b).label)
+    );
+    const activeSvcValue =
+      state.dexConceptFilter !== "all" && state.dexConceptFilter !== "__unlocked__"
+        ? state.dexConceptFilter
+        : "all";
+    filtersEl.innerHTML = `
+      <div class="dex-concept-filter-bar">
+        <div class="dex-concept-toggle-pills" role="group" aria-label="Filter Concepts">
+          <button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">${escapeHtml(tUi("dex.concepts_all", uiLang, { count: ALL_GCP_CONCEPT_CATALOG.length }))}</button>
+          <button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">${escapeHtml(tUi("dex.concepts_spoken", uiLang, { count: unlockedCount }))}</button>
+        </div>
+        <select id="dex-concept-service-filter" class="dex-concept-service-select" aria-label="Filter GCP Concepts by Service">
+          <option value="all"${activeSvcValue === "all" ? " selected" : ""}>${escapeHtml(tUi("dex.concepts_all_services", uiLang, { count: ALL_GCP_CONCEPT_CATALOG.length }))}</option>
+          ${svcs
+            .map(
+              (s) =>
+                `<option value="${escapeHtml(s)}"${activeSvcValue === s ? " selected" : ""}>${escapeHtml(getServiceInfo(s).label)} (${svcCounts.get(s)})</option>`
+            )
+            .join("")}
+        </select>
+      </div>
+    `;
     filtersEl.querySelectorAll("[data-concept-svc]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.dexConceptFilter = btn.dataset.conceptSvc || "all";
         renderDexConceptsPanel();
       });
     });
+    const svcSelect = filtersEl.querySelector("#dex-concept-service-filter");
+    if (svcSelect) {
+      svcSelect.addEventListener("change", () => {
+        state.dexConceptFilter = svcSelect.value || "all";
+        renderDexConceptsPanel();
+      });
+    }
 
     const filtered = ALL_GCP_CONCEPT_CATALOG.filter((c) => {
       if (state.dexConceptFilter === "__unlocked__") return Boolean(state.spokenConcepts[c.id]);
@@ -5288,7 +5312,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     const filtersEl = document.getElementById("dex-oral-filters");
     const gridEl = document.getElementById("dex-oral-grid");
-    const runSelectedBtn = document.getElementById("btn-run-oral");
     if (!filtersEl || !gridEl) return;
 
     const svcCounts = new Map();
@@ -5325,15 +5348,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     ) {
       state.selectedOralQuizId = null;
     }
-    const syncRunSelectedBtn = () => {
-      if (!runSelectedBtn) return;
-      const sel = oralTargets.find((t) => t.quizId === state.selectedOralQuizId) || null;
-      runSelectedBtn.disabled = !sel;
-      runSelectedBtn.textContent = sel
-        ? tUi("dex.run_to", uiLang, { target: `${sel.goLabel} · ${sel.title}` })
-        : tUi("dex.run_selected_oral", uiLang);
-    };
-    syncRunSelectedBtn();
 
     gridEl.innerHTML = filtered
       .map((t) => {
@@ -5367,7 +5381,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           el.classList.toggle("is-selected", isSel);
           el.setAttribute("aria-pressed", isSel ? "true" : "false");
         });
-        syncRunSelectedBtn();
       };
       card.addEventListener("click", (e) => {
         if (e.target && e.target.closest && e.target.closest("[data-oral-run]")) return;
@@ -5622,6 +5635,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const pct = Math.round(Math.max(0, Math.min(1, Number(st?.progress) || 0)) * 100);
     const reasonText = String(st?.reason || "").trim();
     const canRetry = st?.status === "error" || st?.status === "idle";
+    const uiLang = getUiLanguage();
     const hudPill = document.getElementById("hud-gemma-pill");
     const hudLabel = document.getElementById("hud-gemma-label");
     if (hudPill) {
@@ -5629,19 +5643,19 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (st.status === "ready") {
         hudPill.classList.add("is-ready");
         hudPill.title = "Gemma 4 E2B On-Device Ready — live AI NPC chat active";
-        if (hudLabel) hudLabel.textContent = "✨ Gemma 4";
+        if (hudLabel) hudLabel.textContent = tUi("hud.gemma_ready", uiLang);
       } else if (st.status === "loading" || st.status === "checking") {
         hudPill.classList.add("is-loading");
         hudPill.title = `Loading Gemma 4 E2B (${pct}%) — ${reasonText || "warming up"}`;
-        if (hudLabel) hudLabel.textContent = pct > 0 ? `⏳ Gemma 4 ${pct}%` : "⏳ Gemma 4…";
+        if (hudLabel) hudLabel.textContent = pct > 0 ? tUi("hud.gemma_loading_pct", uiLang, { pct }) : tUi("hud.gemma_loading", uiLang);
       } else if (canRetry) {
         hudPill.classList.add("is-offline", "is-retryable");
         hudPill.title = `Click to retry loading Gemma 4 E2B${reasonText ? ` (${reasonText})` : ""}`;
-        if (hudLabel) hudLabel.textContent = "↻ Gemma 4";
+        if (hudLabel) hudLabel.textContent = tUi("hud.gemma_retry", uiLang);
       } else {
         hudPill.classList.add("is-offline");
         hudPill.title = `Gemma 4 E2B unavailable (${reasonText || "needs WebGPU"}) — Campus Dialogue active`;
-        if (hudLabel) hudLabel.textContent = "⚡ Gemma Off";
+        if (hudLabel) hudLabel.textContent = tUi("hud.gemma_off", uiLang);
       }
     }
     const statusEl = document.getElementById("webai-status");
@@ -6740,7 +6754,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       .slice(0, 3);
 
     if (sorted.length === 0 && !floorHintHtml) {
-      listEl.innerHTML = `<div style="font-size:11px; color:#94a3b8;">Scanning region...</div>`;
+      listEl.innerHTML = `<div style="font-size:11px; color:#94a3b8;">${escapeHtml(tUi("radar.scanning", getUiLanguage()))}</div>`;
       return;
     }
 
@@ -9655,17 +9669,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (input.checked && state.chattingNpc) closeNpcChat();
       syncQuiet();
     });
-    const conceptHuntCb = document.getElementById("btn-concepts-hunt");
-    if (conceptHuntCb) {
-      conceptHuntCb.checked = conceptHuntEnabled;
-      conceptHuntCb.addEventListener("change", () => {
-        conceptHuntEnabled = conceptHuntCb.checked;
-        if (!conceptHuntEnabled && (autoHunt?.kind === "concept" || autoHunt?.kind === "lore_egg")) {
-          clearClickMove();
-        }
-        renderDexConceptsPanel();
-      });
-    }
     const hunts = document.querySelectorAll(".hunt-toggle input");
     for (const checkbox of hunts) checkbox.addEventListener("change", () => {
       huntEnabled = checkbox.checked;
@@ -10160,6 +10163,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
 
     btnConnectGcp.addEventListener("click", () => {
+      if (!isLocalAuthActive() && !state.idToken) {
+        openModal("modal-signin");
+        return;
+      }
       updateConnectUi();
       openModal("modal-connect");
     });
@@ -10310,11 +10317,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     window.addEventListener(UI_LANG_EVENT, () => {
       updateRunToggleUi();
       renderSoundBtn();
-      renderCampusGate();
+      paintCampusEntrance?.();
+      updateQuestCard();
+      updateNearbyRadar();
+      updateWebAiBadge(localAi.getStatus());
       const dexModal = document.getElementById("modal-dex");
       if (dexModal && !dexModal.classList.contains("hidden")) {
-        renderDexConceptsPanel();
-        renderDexOralPanel();
+        renderDexGrid();
       }
     });
     if (soundBtn) {
@@ -10373,16 +10382,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (btnDexTabMon) btnDexTabMon.addEventListener("click", () => setDexViewMode("mon"));
     if (btnDexTabConcepts) btnDexTabConcepts.addEventListener("click", () => setDexViewMode("concepts"));
     if (btnDexTabOral) btnDexTabOral.addEventListener("click", () => setDexViewMode("oral"));
-    const btnRunOral = document.getElementById("btn-run-oral");
-    if (btnRunOral) {
-      btnRunOral.addEventListener("click", () => {
-        const target = getOralKioskTargets(SCENES).find((t) => t.quizId === state.selectedOralQuizId);
-        if (!target) return;
-        playSfx("click");
-        closeModal("modal-dex");
-        startAutoOralKiosk(target);
-      });
-    }
 
     document.getElementById("btn-close-npc-chat").addEventListener("click", closeNpcChat);
     document.getElementById("form-npc-chat").addEventListener("submit", async (e) => {
@@ -10722,8 +10721,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (openProjectReturn()) return;
     if (state.accountStatusLoaded && !state.account) {
       renderConnectSnippets();
-      openModal("modal-connect");
-      return;
     }
     if (isExamModeActive()) {
       renderDexGrid();

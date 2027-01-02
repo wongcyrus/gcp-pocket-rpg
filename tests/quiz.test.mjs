@@ -105,12 +105,9 @@ test("blockManualTextEntry blocks typing, pasting, and dropping into the voice t
 test("oral-quiz.js enforces 100% server-authoritative grading with zero browser marking", () => {
   assert.doesNotMatch(oralQuizJs, /gradeOralExplanation/);
   assert.doesNotMatch(oralQuizJs, /gemma_assessment/);
-  assert.match(
-    oralQuizJs,
-    /🔒 Server-Authoritative Grading \(Deterministic Fast-Pass \+ Scale-to-Zero Gemini CF\)/
-  );
-  assert.match(oralQuizJs, /☁️ Server Gemini Grader/);
-  assert.match(oralQuizJs, /⚡ Server Rubric Fast-Pass/);
+  assert.match(oralQuizJs, /🎤 Voice-Only Oral Defense · Pass ≥ 60\/100/);
+  assert.match(oralQuizJs, /☁️ AI Oral Grader/);
+  assert.match(oralQuizJs, /⚡ Instant Rubric Check/);
   assert.match(adminJs, /⚡ Server Rubric/);
   assert.match(adminJs, /☁️ Server Gemini CF/);
   assert.match(adminJs, /✨ Gemma 4 Local/);
@@ -151,7 +148,8 @@ test("CloudDex modal has scrollable mon/concepts/oral panels without nested max-
   assert.match(indexHtml, /id="btn-dex-tab-oral"[^>]*data-dex-tab="oral"/);
   assert.match(indexHtml, /id="dex-oral-count"/);
   assert.match(indexHtml, /id="dex-oral-panel"[^>]*class="dex-concepts-panel hidden"/);
-  assert.match(indexHtml, /id="btn-run-oral"/);
+  assert.doesNotMatch(indexHtml, /id="btn-run-oral"/);
+  assert.match(indexHtml, /id="gcp-quiz-concepts-wrap"[^>]*class="oral-concepts-wrap hidden"/);
   assert.match(indexHtml, /id="dex-oral-filters"/);
   assert.match(indexHtml, /id="dex-oral-grid"/);
   assert.match(

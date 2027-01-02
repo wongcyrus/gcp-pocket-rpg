@@ -196,8 +196,9 @@ test("GCP Concepts and Arcade Cabinets resolve campus targets and support findHu
   const indexHtml = fs.readFileSync(path.join(__dirname, "../web-game/index.html"), "utf8");
   const appJs = fs.readFileSync(path.join(__dirname, "../web-game/app.js"), "utf8");
 
-  assert.match(indexHtml, /id="btn-concepts-hunt"/);
-  assert.match(indexHtml, /Run to selected concept/);
+  assert.doesNotMatch(indexHtml, /id="btn-concepts-hunt"/);
+  assert.match(indexHtml, /id="dex-concepts-panel"[\s\S]*class="hunt-quiet"/);
+  assert.match(appJs, /id="dex-concept-service-filter"/);
   assert.match(appJs, /function startAutoArcade\(/);
   assert.match(appJs, /function startAutoConcept\(/);
   assert.match(appJs, /data-concept-run=/);

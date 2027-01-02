@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { CampusRoom, roomEndpoint } from "../web-game/campus-room.js";
 import { applyPresence } from "../web-game/campus-presence.js";
-import { validChatText } from "../web-game/campus-chat.js";
+import { mountCampusChat, validChatText } from "../web-game/campus-chat.js";
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -381,5 +381,88 @@ test("private text accepts Unicode and literal markup, but not oversized or cont
   assert.equal(validChatText("<b>literal</b>"), true);
   for (const invalid of [" ".repeat(4), "a\nb", "x\u0085y", "\ud800", "🙂".repeat(241), {}]) {
     assert.equal(validChatText(invalid), false);
+  }
+});
+
+test("private chat button stays hidden when nearbyCount is 0 and no session is active", () => {
+  const prevDoc = globalThis.document;
+  const elements = new Map();
+  const makeEl = (id) => {
+    const classes = new Set(id === "btn-campus-chat" ? ["hidden"] : []);
+    const listeners = new Map();
+    return {
+      id,
+      value: "",
+      textContent: "",
+      open: false,
+      options: [],
+      childElementCount: 0,
+      scrollTop: 0,
+      scrollHeight: 0,
+      clientHeight: 0,
+      classList: {
+        toggle: (c, force) => {
+          const next = force === undefined ? !classes.has(c) : Boolean(force);
+          if (next) classes.add(c);
+          else classes.delete(c);
+        },
+        contains: (c) => classes.has(c),
+      },
+      addEventListener: (type, fn) => {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch: (type, ev = {}) => {
+        for (const fn of listeners.get(type) || []) fn(ev);
+      },
+      setAttribute() {},
+      focus() {},
+      select() {},
+      show() { this.open = true; },
+      close() { this.open = false; },
+      contains() { return false; },
+      replaceChildren() {},
+      append() {},
+    };
+  };
+  for (const id of [
+    "campus-chat-dialog", "btn-campus-chat", "chat-share-code", "chat-text",
+    "chat-redeem-code", "chat-status", "chat-history", "chat-quick",
+    "btn-chat-compose", "chat-send-form", "chat-quick-form", "chat-mode-note",
+    "hud-trainer-pill", "chat-start", "chat-invite", "btn-chat-accept",
+    "chat-conversation", "btn-chat-leave", "btn-chat-invite", "btn-chat-back",
+    "chat-help", "chat-redeem-form", "btn-chat-copy",
+  ]) {
+    elements.set(id, makeEl(id));
+  }
+  globalThis.document = {
+    getElementById: (id) => elements.get(id) || null,
+    activeElement: null,
+  };
+  try {
+    const sent = [];
+    const chat = mountCampusChat((frame) => { sent.push(frame); return true; }, () => true);
+    const trigger = elements.get("btn-campus-chat");
+
+    chat.setOnline(true);
+    assert.equal(trigger.classList.contains("hidden"), true, "hidden when online with 0 nearby peers");
+
+    chat.setNearbyCount(1);
+    assert.equal(trigger.classList.contains("hidden"), false, "visible when at least 1 peer is nearby");
+
+    chat.setNearbyCount(0);
+    assert.equal(trigger.classList.contains("hidden"), true, "hidden again when nearby peer leaves and chat is idle");
+
+    // If an invite/session is active, stay visible even when nearbyCount drops to 0
+    chat.setNearbyCount(1);
+    elements.get("btn-chat-invite").dispatch("click");
+    chat.setNearbyCount(0);
+    assert.equal(trigger.classList.contains("hidden"), false, "stays visible while invite is active");
+
+    // Closing chat returns to idle and hides trigger when nearbyCount is 0
+    chat.receive({ type: "chat_closed" });
+    assert.equal(trigger.classList.contains("hidden"), true, "hides once session ends and nearbyCount is 0");
+  } finally {
+    globalThis.document = prevDoc;
   }
 });

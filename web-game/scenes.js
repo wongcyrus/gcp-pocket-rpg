@@ -226,7 +226,7 @@ function buildCustomPillarScene({
     pillarShaft: towerCode === "L" ? "LW" : towerCode,
     name,
     floorCode: floorLabel,
-    badgeName: `${floorLabel} Badge`,
+    badgeName: `${floorLabel} Badge ${floorLabel} 徽章`,
     accent,
     courtType: null,
     buildingHeaders: [{ col: bounds.c1, wCols: bounds.c2 - bounds.c1 + 1, text: headerText }],
@@ -382,7 +382,7 @@ function buildIveWingScene({
     pillarShaft: "LW",
     name,
     floorCode: floorLabel,
-    badgeName: `${floorLabel} Badge`,
+    badgeName: `${floorLabel} Badge ${floorLabel} 徽章`,
     accent,
     courtType: null,
     buildingHeaders: [{ col: minC1, wCols: maxC2 - minC1 + 1, text: headerText }],
@@ -660,7 +660,7 @@ function buildCampusMFIve() {
   return {
     id: "floor_mf_ive", apiScene: "cloudstarter", building: "IVE", shafts: ["LW"], pillarShaft: "LW",
     name: "M/F IVE · 李惠利閣樓", floorCode: "M/F",
-    badgeName: "M/F Badge", accent: "#0284c7", courtType: null,
+    badgeName: "M/F Badge 閣樓徽章", accent: "#0284c7", courtType: null,
     buildingHeaders: [{ col: 27, wCols: 23, text: "IVE (LWL) · M/F 閣樓 (LWM08 · LWM09 校務處 · LWM09b 院長室 · LWM09g FSO · LWM09k)" }],
     bridgeLabels: [
       { col: 31, row: 15, text: "LT UPPER VOID\nLW001–003 挑空" },

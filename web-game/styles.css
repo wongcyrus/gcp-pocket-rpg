@@ -433,7 +433,19 @@ html, body {
 .trainer-picker fieldset { margin: .75rem 0; padding: .5rem; border: 1px solid #475569; min-width: 0; }
 .trainer-picker legend, .trainer-picker label[for] { font-weight: 700; }
 .trainer-prompt, .trainer-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.trainer-prompt input { min-width: 0; flex: 1 1 12rem; padding: .45rem; font: inherit; }
+.trainer-prompt input {
+  min-width: 0;
+  flex: 1 1 12rem;
+  padding: .45rem .65rem;
+  font: inherit;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+}
+.trainer-prompt input::placeholder {
+  color: #94a3b8;
+}
 .trainer-name-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .45rem 0 .25rem; }
 .trainer-name-chip {
   padding: .25rem .6rem; font-size: .82rem; font-weight: 600; border-radius: 999px;
@@ -1588,6 +1600,39 @@ html, body {
   flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.dex-concept-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.dex-concept-toggle-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dex-concept-service-select {
+  min-width: 190px;
+  max-width: 280px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dex-concept-service-select:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 
 .dex-lore-strip {
@@ -4215,6 +4260,39 @@ html, body {
 .reset-controls {
   display: flex;
   gap: 8px;
+}
+
+@media (max-width: 1180px) {
+  .hud-bar {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .hud-row-top {
+    gap: 6px;
+  }
+  .hud-stats {
+    gap: 5px;
+  }
+  .stat-pill {
+    padding: 3px 7px;
+    gap: 4px;
+  }
+  .hud-actions {
+    gap: 5px;
+    padding-top: 4px;
+  }
+  .hud-group {
+    gap: 4px;
+    padding-right: 6px;
+  }
+  .hud-actions .btn,
+  .hud-actions .hud-gemma-pill,
+  .hud-actions .hud-turbo-pill,
+  .hud-actions #campus-room-status {
+    padding: 0 7px;
+    font-size: 11px;
+    gap: 4px;
+  }
 }
 
 @media (max-width: 860px) {

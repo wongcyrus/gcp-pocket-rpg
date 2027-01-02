@@ -695,7 +695,7 @@ export function createMiniGamesManager({
             </div>
             <div class="mg-hub-meta">
               <div class="mg-hub-title">${escapeHtml(g.title)}</div>
-              <div class="mg-hub-zh">${escapeHtml(g.zhTitle)} &bull; ${escapeHtml(g.durationLabel)}</div>
+              <div class="mg-hub-zh">${uiLang === "en-US" ? escapeHtml(g.durationLabel) : `${escapeHtml(g.zhTitle)} &bull; ${escapeHtml(g.durationLabel)}`}</div>
             </div>
             ${rankBadge}
           </div>

@@ -16,10 +16,23 @@ export function mountCampusChat(send, canOpen) {
   const status = el("chat-status");
   const history = el("chat-history");
   let online = false, phase = "idle", expires;
+  let nearbyCount = 0;
   let custom = false, writing = false, quiet = false;
   const quick = el("chat-quick");
   const compose = el("btn-chat-compose");
   const composer = () => writing ? input : quick;
+
+  function isSessionActive() {
+    return phase !== "idle" || dialog.open;
+  }
+
+  function syncTriggerVisibility() {
+    const visible = online && (nearbyCount > 0 || isSessionActive());
+    trigger.classList.toggle("hidden", !visible);
+    if (!visible && document.activeElement === trigger) {
+      el("hud-trainer-pill")?.focus({ preventScroll: true });
+    }
+  }
 
   function setComposer(write) {
     const active = document.activeElement;
@@ -39,7 +52,9 @@ export function mountCampusChat(send, canOpen) {
     dialog.close();
     trigger.setAttribute("aria-expanded", "false");
     if (quiet) trigger.textContent = "Private chat";
-    if (hadFocus) (online ? trigger : el("hud-trainer-pill")).focus({ preventScroll: true });
+    syncTriggerVisibility();
+    const triggerVisible = !trigger.classList.contains("hidden");
+    if (hadFocus) (online && triggerVisible ? trigger : el("hud-trainer-pill")).focus({ preventScroll: true });
   }
 
   function show(next, note) {
@@ -55,6 +70,7 @@ export function mountCampusChat(send, canOpen) {
     const leave = el("btn-chat-leave");
     leave.classList.toggle("hidden", next === "idle" || next === "closing");
     leave.textContent = next === "connected" ? "End chat" : next === "request" ? "Decline request" : "Cancel";
+    syncTriggerVisibility();
     if (dialog.open && dialog.contains(active) && (next === "connected" || active.closest(".hidden"))) {
       (next === "idle" ? el("btn-chat-invite") : next === "closing" ? el("btn-chat-back") :
         next === "connected" ? composer() : leave).focus();
@@ -216,10 +232,16 @@ export function mountCampusChat(send, canOpen) {
     if (online === value) return;
     online = value;
     if (!online) {
+      nearbyCount = 0;
       minimize();
       if (document.activeElement === trigger) el("hud-trainer-pill").focus({ preventScroll: true });
       reset();
     }
-    trigger.classList.toggle("hidden", !online);
+    syncTriggerVisibility();
+  }, setNearbyCount(count) {
+    const next = Math.max(0, Number(count) || 0);
+    if (nearbyCount === next) return;
+    nearbyCount = next;
+    syncTriggerVisibility();
   } };
 }
