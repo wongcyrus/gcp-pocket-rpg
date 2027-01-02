@@ -3,7 +3,7 @@ title: "Part 2: Inside HKIIT Cloud Guardians — WebSockets for Classmates, Work
 published: false
 description: "Under the hood of HKIIT Cloud Guardians: Cloud Run WebSockets for nearby avatars without Firestore writes, durable Cloud Workflows + pytest grading, zero-key Cloud Shell IAM, 100-student FinOps, and the /admin.html gradebook."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg?v=2
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians_arch.jpg?v=3
 tags: googlecloud, gcp, terraform, gde
 ---
 

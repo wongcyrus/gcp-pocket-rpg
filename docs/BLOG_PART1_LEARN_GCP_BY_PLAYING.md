@@ -3,7 +3,7 @@ title: "Part 1: Learn Google Cloud on a Shared Campus, One Practical Lab at a Ti
 published: false
 description: "Meet classmates on a 36-floor shared campus RPG, connect a disposable GCP project via Cloud Shell, and earn real Firestore marks through live GCP labs, 101 speak-once concepts, voice oral defense, and 16 GCP mini-games."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg?v=2
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_hkiit_cloud_guardians.jpg?v=3
 tags: googlecloud, gcp, gamedev, gde
 ---
 

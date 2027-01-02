@@ -3,7 +3,7 @@ title: "Part 6: 5 On-Device Gemma 4 E2B WebGPU UX Capabilities & 100% Server-Sid
 published: false
 description: "How we isolated a 2.0 GB LiteRT-LM WebGPU model inside a Classic Web Worker for 5 zero-cost on-device UX features while running official Voice-Only Trilingual Oral & Concept grading 100% server-side on Vertex AI Decisions API (gemini-decision-2) with gemini-3.1-flash-lite failover and 4-layer anti-cheat hardening."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_part6_gemma4_voice_oral.jpg?v=2
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_part6_gemma4_voice_oral.jpg?v=3
 tags: googlecloud, gcp, webdev, gde
 ---
 
