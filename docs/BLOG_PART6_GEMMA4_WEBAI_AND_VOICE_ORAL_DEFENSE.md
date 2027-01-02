@@ -254,6 +254,18 @@ Every oral defense attempt is persisted in Firestore (`quiz_completions/{user_id
 - Open **`/admin.html` → `🎤 Oral Defense Marks`** to filter every student's spoken transcript, language (`zh-HK` / `en-US` / `zh-TW`), best score, and grader mode across all 24 kiosks + ADK-generated oral questions, or
 - Export the standalone Oral Marks Report (`GET /api/admin/oral-marks?format=xlsx` / `csv`) or the full **4-sheet course Excel workbook** (`Final Grades`, `Per-Task Marks`, `All Trials & Forensics`, and `Oral Defense Marks`).
 
+### End-to-End Cost Summary: Question Generation, Task Generation & Classroom Runtime
+
+How much does it cost to generate the curriculum and run the hybrid voice-only grading architecture in production?
+
+| Cost Layer | Architecture & Model Mix | Token / Compute Footprint | Unit Cost (USD) | Full Bank / 100-Student Cohort Cost |
+| :--- | :--- | :--- | ---: | ---: |
+| **1. Oral Question Bank Generation (`Part 7`)** | **4-Agent Cyclic Google ADK** (`gemini-3.8-flash` Miner/Localizer + `gemini-4-hydrogen` Docs Rubric Author/Critic + Developer Knowledge MCP + 21 Skills) | `1,484,439` tokens across `32` newly generated services (`~46.4K` tokens/question, `100%` 1-cycle pass) | **`~$0.120 / question`** | **`$3.84 USD`** (`32` new services; **`~$4.20 USD`** across all `35` GCP services) |
+| **2. Hands-On Terraform Lab Generation (`Parts 3–5`)** | **6-Agent, 4-Loop Google ADK** (`CurriculumPlanner` → `Idea` → `NoveltyJudge` → `Generator` → `Reviewer` → `Fixer` + 3-mode live `pytest`) | `~81K` uncached + `~236K` cached tokens per zero-shot task | **`$0.2588` zero-shot** (`~$0.37–$0.77` all-in w/ retries) | **`~$13–$16`** for 50 tasks (**`~$80.00 USD`** for `104` new tasks at `93.7%` pass rate) |
+| **3. Tier-1 On-Device Voice Grading (`Part 6 Primary`)** | **Gemma 4 E2B WebGPU** (`local-ai-worker.js`) + Server Two-Phase `NFKC` Verbatim Substring Check | `100%` local browser GPU (`0` cloud LLM tokens) | **`$0.00 / attempt`** | **`$0.00 / month`** (unlimited student practice) |
+| **4. Tier-2 Cloud Function Voice Fallback (`Part 6 Fallback`)** | **Cloud Functions Gen 2 (`oral-grader`, `min_instance_count = 0`)** + Vertex AI `gemini-2.5-flash` + 4-Tier Rate Limiter | `~600` input + `~150` output tokens per fallback call (`$0.00` when idle) | **`~$0.00018 / attempt`** | **`~$0.18 USD` per `1,000` fallback voice checks** |
+| **5. Host Platform & Terraform Grader (`Part 2`)** | Scale-to-Zero Cloud Run (`platform-api`, `grader-worker`, `campus-room`, all `min = 0`) + Cloud Workflows + Firestore | `2,000` live lab gradings/month across `100` students | **`~$0.0075 / lab run`** | **`~$15.15 / month`** w/ Free Tier (**`~$0.15 / student / mo`**) |
+
 ***
 
 **Source code:** [github.com/wongcyrus/hkiit-cloud-guardians](https://github.com/wongcyrus/hkiit-cloud-guardians) (original engine/infrastructure under MIT; asset ownership & Google Cloud trademark non-affiliation notices in [`NOTICE.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/NOTICE.md)).

@@ -163,7 +163,18 @@ Scaling from 6 toy regions to a faithful **36-floor, 258-room** recreation of **
 
 Instructors often ask: *how much does it actually cost to run live Terraform + pytest cloud grading for a full 100-student course?*
 
-The table models **100 students × 20 labs/month** on the former `us-central1` + `nam5` architecture. It is **not a Hong Kong price quote** and includes **no multiplayer time or egress**. For HK, price grading at `asia-east2` rates and add room usage: 30 concurrent sockets sharing one instance for 45 minutes are about 45 active instance-minutes, not 30 separately billed instances. Fewer movement frames reduce bandwidth, but do not stop Cloud Run billing while a socket is open.
+### One-Time Curriculum Generation Costs (Hands-On Tasks + Oral Question Bank)
+
+Before a semester begins, instructors can generate or expand both the **hands-on Terraform + `pytest` lab bank** (Parts 3–5) and the **35-service trilingual oral defense question bank** (Part 7) via Google ADK:
+
+| Curriculum Generation Pipeline | ADK Agent Architecture | Token Footprint | Unit Cost | Full Bank Cost |
+| :--- | :--- | :--- | ---: | ---: |
+| **1. Trilingual Oral Question Bank (`Part 7`)** | **4-Agent Cyclic Google ADK** (`Miner` → `DocsRubricAuthor` + MCP + 21 Skills → `Localizer` → `CalibrationCritic`) | `1,484,439` tokens across `32` new services (`~46.4K` tokens/question, `100%` 1-cycle pass) | **`~$0.120 / question`** | **`$3.84 USD`** (`32` new services; **`~$4.20 USD`** across all `35` GCP services) |
+| **2. Hands-On Terraform + `pytest` Labs (`Parts 3–5`)** | **6-Agent, 4-Loop Google ADK** (`CurriculumPlanner` → `Idea` → `NoveltyJudge` → `Generator` → `Reviewer` → `Fixer` + 3-mode live `pytest`) | `~81K` uncached + `~236K` cached tokens per zero-shot task | **`$0.2588` zero-shot** (`~$0.37–$0.77` w/ retries) | **`~$13–$16`** for 50 tasks (**`~$80.00 USD`** for `104` new tasks / `226` total labs) |
+
+### Ongoing Monthly Runtime Costs (100 Active Students)
+
+The table below models **100 students × 20 labs/month** on the former `us-central1` + `nam5` architecture. It is **not a Hong Kong price quote** and includes **no multiplayer time or egress**. For HK, price grading at `asia-east2` rates and add room usage: 30 concurrent sockets sharing one instance for 45 minutes are about 45 active instance-minutes, not 30 separately billed instances. Fewer movement frames reduce bandwidth, but do not stop Cloud Run billing while a socket is open.
 
 | Service | 100-Student Monthly Usage (2,000 Labs) | Idle / mo | With Free Tier | Pure Pay-As-You-Go |
 | :--- | :--- | ---: | ---: | ---: |
