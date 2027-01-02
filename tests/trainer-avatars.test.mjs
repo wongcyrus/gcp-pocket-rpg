@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ACCESSORIES,
+  HAIRSTYLES,
+  PATTERNS,
   STARTERS,
+  TONES,
   describeTrainer,
   designId,
   knownTrainer,
@@ -11,6 +15,8 @@ import {
 import {
   APPLY_TRAINER_LOOK_TOOL,
   describeEdit,
+  generateStyleNames,
+  isCuratedTrainerName,
   localStylistDraft,
   matchRole,
   readStylistEdit,
@@ -48,6 +54,66 @@ test("campus personas HKIIT student, design student, IT student, and cloud engin
   assert.equal(matchRole("HKDI student")?.name, "Design Student");
   assert.equal(matchRole("IT student")?.name, "IT Student");
   assert.equal(matchRole("IT look")?.name, "IT Support");
+});
+
+test("expanded hairstyles (0..11), accessories (0..10), patterns (0..8), and tones (0..5) work in recipes and Gemma tool schema", () => {
+  assert.equal(HAIRSTYLES.length, 12);
+  assert.equal(ACCESSORIES.length, 11);
+  assert.equal(PATTERNS.length, 9);
+  assert.equal(TONES.length, 6);
+
+  // Max-index 31-char recipe: emerald.698957.304854.5.8.11.10
+  const maxRecipe = "emerald.698957.304854.5.8.11.10";
+  assert.equal(maxRecipe.length, 31);
+  assert.ok(knownTrainer(maxRecipe));
+  const d = trainerDesign(maxRecipe);
+  assert.deepEqual(d, {
+    base: "emerald",
+    jacket: "698957",
+    head: "304854",
+    tone: "5",
+    pattern: "8",
+    hair: "11",
+    gear: "10",
+  });
+  assert.equal(designId(d), maxRecipe);
+  assert.match(describeTrainer(maxRecipe).look, /Tech grid outfit #698957 · Bucket hat #304854 · Olive skin tone · Crown/);
+
+  // Tool schema exposes all new styles to Gemma
+  const props = APPLY_TRAINER_LOOK_TOOL.function.parameters.properties;
+  assert.deepEqual(props.hair.enum, HAIRSTYLES);
+  assert.deepEqual(props.gear.enum, ACCESSORIES);
+  assert.deepEqual(props.pattern.enum, PATTERNS);
+  assert.deepEqual(props.tone.enum, TONES);
+
+  // Synonyms for new styles in readStylistEdit & localStylistDraft
+  const toolRes = readStylistEdit(
+    {
+      text: "Here is your HKDI artist beret and messenger bag!",
+      toolCalls: [
+        {
+          name: "apply_trainer_look",
+          arguments: {
+            base: "rose",
+            jacket: "plum",
+            hair: "Beret",
+            pattern: "Chevron",
+            gear: "Messenger bag",
+            tone: "Warm tan",
+          },
+        },
+      ],
+    },
+    "cyan",
+    "warm tan skin with a beret, chevron plum jacket, and messenger bag"
+  );
+  assert.ok(toolRes);
+  assert.equal(toolRes.id, "rose.803969.2cccf0.4.7.10.9");
+
+  const localNew = localStylistDraft("varsity jacket with curly afro and student id lanyard", "cyan");
+  assert.equal(trainerDesign(localNew.id).pattern, "6");
+  assert.equal(trainerDesign(localNew.id).hair, "9");
+  assert.equal(trainerDesign(localNew.id).gear, "7");
 });
 
 test("readStylistEdit supports native apply_trainer_look tool calls and common trait/color synonyms", () => {
@@ -104,7 +170,7 @@ test("multi-turn stylist conversation edits iteratively and supports undo", () =
   draft = turn1.id;
   assert.equal(trainerDesign(draft).jacket, "168586");
   assert.equal(trainerDesign(draft).hair, "7");
-  assert.equal(trainerDesign(draft).gear, "5");
+  assert.equal(trainerDesign(draft).gear, "7");
 
   // Turn 2: give me a mint striped jacket
   const turn2 = localStylistDraft("give me a mint striped jacket", draft, history);
@@ -113,7 +179,7 @@ test("multi-turn stylist conversation edits iteratively and supports undo", () =
   assert.equal(trainerDesign(draft).jacket, "70dbb1");
   assert.equal(trainerDesign(draft).pattern, "1");
   assert.equal(trainerDesign(draft).hair, "7", "Turn 2 must preserve Knit beanie from Turn 1");
-  assert.equal(trainerDesign(draft).gear, "5", "Turn 2 must preserve Daypack from Turn 1");
+  assert.equal(trainerDesign(draft).gear, "7", "Turn 2 must preserve ID lanyard from Turn 1");
 
   // Turn 3: switch to glasses and darker hair
   const beforeTurn3 = draft;
@@ -128,6 +194,28 @@ test("multi-turn stylist conversation edits iteratively and supports undo", () =
   const turn4 = localStylistDraft("undo", draft, history);
   assert.equal(turn4.id, beforeTurn3, "Undo must restore the exact look before Turn 3");
   assert.ok(describeEdit("cyan", turn3.id).startsWith("Preview:"));
+});
+
+test("generateStyleNames produces curated style-matched names and never repeats excluded/taken names across regenerations", () => {
+  const hkiitLook = localStylistDraft("HKIIT student", "cyan").id;
+  const designLook = localStylistDraft("design student", "cyan").id;
+
+  const batch1 = generateStyleNames(hkiitLook, [], 5);
+  assert.equal(batch1.length, 5);
+  for (const name of batch1) {
+    assert.ok(isCuratedTrainerName(name), `Expected curated name, got "${name}"`);
+    assert.ok(name.length <= 20);
+  }
+
+  const batch2 = generateStyleNames(hkiitLook, batch1, 5);
+  assert.equal(batch2.length, 5);
+  for (const name of batch2) {
+    assert.ok(isCuratedTrainerName(name));
+    assert.ok(!batch1.includes(name), `Regenerated batch must exclude previous names: ${name}`);
+  }
+
+  const designBatch = generateStyleNames(designLook, [], 5);
+  assert.notDeepEqual(batch1, designBatch, "Different character styles should suggest different initial name sets");
 });
 
 test("STARTERS all produce valid trainer designs via matchTrainerStarter", () => {

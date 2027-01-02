@@ -316,8 +316,27 @@ class MemoryStore:
         with self._profile_lock:
             existing = self.trainer_profiles.get(user_id) or {}
             payload = {**existing, **data, "user_id": user_id, "updated_at": _utc_now()}
+            if isinstance(payload.get("trainer_name"), str) and payload["trainer_name"].strip():
+                payload["trainer_name_lower"] = payload["trainer_name"].strip().casefold()
             self.trainer_profiles[user_id] = payload
             return dict(payload)
+
+    def list_taken_trainer_names(self, exclude_user_id: str = "") -> set[str]:
+        with self._profile_lock:
+            taken: set[str] = set()
+            for uid, rec in self.trainer_profiles.items():
+                if uid == exclude_user_id:
+                    continue
+                name = str((rec or {}).get("trainer_name") or "").strip()
+                if name:
+                    taken.add(name.casefold())
+            return taken
+
+    def is_trainer_name_taken(self, name: str, exclude_user_id: str = "") -> bool:
+        target = str(name or "").strip().casefold()
+        if not target:
+            return False
+        return target in self.list_taken_trainer_names(exclude_user_id=exclude_user_id)
 
     def choose_trainer_avatar(self, user_id: str, avatar: TrainerAvatar) -> TrainerAvatar:
         with self._profile_lock:
@@ -767,8 +786,27 @@ class FirestoreStore:
 
     def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        if isinstance(payload.get("trainer_name"), str) and payload["trainer_name"].strip():
+            payload["trainer_name_lower"] = payload["trainer_name"].strip().casefold()
         self.db.collection("trainer_profiles").document(user_id).set(payload, merge=True)
         return payload
+
+    def list_taken_trainer_names(self, exclude_user_id: str = "") -> set[str]:
+        taken: set[str] = set()
+        for doc in self.db.collection("trainer_profiles").stream():
+            if doc.id == exclude_user_id:
+                continue
+            rec = doc.to_dict() or {}
+            name = str(rec.get("trainer_name") or "").strip()
+            if name:
+                taken.add(name.casefold())
+        return taken
+
+    def is_trainer_name_taken(self, name: str, exclude_user_id: str = "") -> bool:
+        target = str(name or "").strip().casefold()
+        if not target:
+            return False
+        return target in self.list_taken_trainer_names(exclude_user_id=exclude_user_id)
 
     def choose_trainer_avatar(self, user_id: str, avatar: TrainerAvatar) -> TrainerAvatar:
         from google.cloud import firestore

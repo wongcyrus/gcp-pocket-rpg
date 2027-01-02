@@ -123,12 +123,14 @@
         <legend><label for="trainer-name">Trainer name</label></legend>
         <form id="trainer-name-form">
           <div class="trainer-prompt">
-            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" required autocomplete="off" placeholder="Choose or type a nickname" aria-describedby="trainer-name-help" />
+            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" required autocomplete="off" placeholder="Pick a style-matched name below or click Regenerate" aria-describedby="trainer-name-help" />
             <datalist id="trainer-name-suggestions"></datalist>
+            <button id="btn-regen-names" type="button" class="btn btn-secondary" title="Generate fresh style-matched names">🎲 Regenerate</button>
             <button id="btn-save-name" type="submit" class="btn btn-secondary">Save name</button>
           </div>
         </form>
-        <small id="trainer-name-help">Use 1–20 letters, spaces or hyphens, not your real name. Suggested names work in every room; other names need approval before classmates can see them.</small>
+        <div id="trainer-name-chips" class="trainer-name-chips" role="group" aria-label="Style-matched name picks"></div>
+        <small id="trainer-name-help">Pick a style-matched trainer name below (or click 🎲 Regenerate for new picks), then click Save name.</small>
         <small id="trainer-name-status" role="status"></small>
         <small id="campus-name-status" role="status"></small>
       </fieldset>

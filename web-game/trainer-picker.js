@@ -1,8 +1,8 @@
 import { TRAINERS, TONES, PATTERNS, HAIRSTYLES, ACCESSORIES, STARTERS, describeTrainer, designId, matchTrainerStarter, trainerDesign } from "./trainer-avatars.js";
 import { showTrainerImage } from "./trainer-art.js";
-import { describeEdit, localStylistDraft } from "./trainer-stylist.js";
+import { describeEdit, generateStyleNames, localStylistDraft } from "./trainer-stylist.js";
 
-export function mountTrainerPicker({ getTrainer, choose, getName, canRename, rename, nameSuggestions, reloadProfile, suggest, beforeOpen, onProfileChange }) {
+export function mountTrainerPicker({ getTrainer, choose, getName, canRename, rename, nameSuggestions, reloadProfile, suggest, suggestNames, fetchTakenNames, beforeOpen, onProfileChange }) {
   const el = (id) => document.getElementById(id);
   const dialog = el("trainer-dialog"), trigger = el("hud-trainer-pill");
   const base = el("trainer-base"), message = el("trainer-description"), direction = el("trainer-direction");
@@ -10,10 +10,13 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
   const log = el("trainer-history"), history = [];
   const save = el("btn-trainer-save"), cancel = el("btn-trainer-cancel"), status = el("trainer-save-status");
   const nameInput = el("trainer-name"), nameNote = el("trainer-name-status");
+  const regenBtn = el("btn-regen-names"), nameChips = el("trainer-name-chips");
   let naming = false, nameEdited = false, nameSession = 0;
   let pending = null;
   let saved, review = null, saving = false, afterSave = null;
   let draft = getTrainer(), reviewReady = false;
+  const seenNames = new Set(), takenNames = new Set();
+  let currentChipNames = [];
   const jacket = el("trainer-jacket"), head = el("trainer-head"), tone = el("trainer-tone"), pattern = el("trainer-pattern"), hair = el("trainer-hair");
   const gear = el("trainer-gear"), starter = el("trainer-starter");
   for (const [control, values] of [[tone, TONES], [pattern, PATTERNS], [hair, HAIRSTYLES], [gear, ACCESSORIES]]) {
@@ -25,15 +28,75 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
   function faceDirection() { el("trainer-live-sprite").style.top = `${direction.selectedIndex * -100}%`; }
   direction.addEventListener("change", faceDirection);
 
+  function renderNameChips(names = currentChipNames) {
+    currentChipNames = names;
+    if (!nameChips) return;
+    const activeLower = nameInput.value.trim().toLowerCase();
+    const buttons = names.map((candidate) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isSelected = candidate.toLowerCase() === activeLower;
+      btn.className = `trainer-name-chip${isSelected ? " active" : ""}`;
+      btn.setAttribute("aria-pressed", String(isSelected));
+      btn.textContent = candidate;
+      btn.disabled = !canRename() || saving || naming;
+      btn.addEventListener("click", () => {
+        nameEdited = true;
+        nameInput.value = candidate;
+        nameNote.textContent = "";
+        el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+        renderNameChips(currentChipNames);
+      });
+      return btn;
+    });
+    nameChips.replaceChildren(...buttons);
+  }
+
+  async function refreshStyleNames({ pickFirst = false, useAi = false } = {}) {
+    const excluded = [...seenNames, ...takenNames];
+    const currentVal = nameInput.value.trim();
+    if (currentVal) excluded.push(currentVal.toLowerCase());
+    const localBatch = generateStyleNames(draft, excluded, 5);
+    renderNameChips(localBatch);
+    if (pickFirst && localBatch.length) {
+      nameEdited = true;
+      nameInput.value = localBatch[0];
+      nameNote.textContent = "";
+      el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+      renderNameChips(localBatch);
+    }
+    if (useAi && typeof suggestNames === "function") {
+      try {
+        const res = await suggestNames(draft, excluded);
+        const aiNames = Array.isArray(res?.names) && res.names.length ? res.names : localBatch;
+        for (const n of aiNames) seenNames.add(n.toLowerCase());
+        if (pickFirst && aiNames.length) {
+          nameEdited = true;
+          nameInput.value = aiNames[0];
+          el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+        }
+        renderNameChips(aiNames);
+        return;
+      } catch {
+        // Fall back to localBatch
+      }
+    }
+    for (const n of localBatch) seenNames.add(n.toLowerCase());
+  }
+
   function setDraft(id) {
     const d = trainerDesign(id);
     if (!d) return;
+    const prevDraft = draft;
     draft = id;
     starter.value = "";
     base.value = d.base;
     jacket.value = "#" + d.jacket; head.value = "#" + d.head;
     tone.value = d.tone; pattern.value = d.pattern; hair.value = d.hair; gear.value = d.gear;
     void showTrainerImage(el("trainer-live-sprite"), id);
+    if (id !== prevDraft || !currentChipNames.length) {
+      void refreshStyleNames({ pickFirst: false, useAi: false });
+    }
   }
   function changeBase(id) {
     const current = trainerDesign(draft), previous = trainerDesign(current.base), next = trainerDesign(id);
@@ -79,7 +142,9 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
       "Design your look before you lock it in. You can change your name anytime.";
     el("trainer-creation").classList.toggle("hidden", unavailable || !!look);
     el("trainer-nickname").disabled = !canRename() || saving || naming;
+    if (regenBtn) regenBtn.disabled = !canRename() || saving || naming;
     el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+    renderNameChips(currentChipNames);
     el("trainer-card").classList.toggle("hidden", !look);
     if (look) {
       el("trainer-card-name").textContent = look.name;
@@ -116,11 +181,27 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     status.textContent = "";
     nameNote.textContent = "";
     nameEdited = false;
+    seenNames.clear();
     nameInput.value = getName();
     el("trainer-name-suggestions").replaceChildren(...nameSuggestions().map(name => new Option(name, name)));
     clearChat();
     starter.value = "";
     setDraft(getTrainer());
+    void refreshStyleNames({ pickFirst: false, useAi: false });
+    if (typeof fetchTakenNames === "function") {
+      void Promise.resolve(fetchTakenNames()).then((list) => {
+        if (!Array.isArray(list)) return;
+        let hadCollision = false;
+        for (const item of list) {
+          const lower = String(item || "").trim().toLowerCase();
+          if (lower) {
+            takenNames.add(lower);
+            if (currentChipNames.some(c => c.toLowerCase() === lower)) hadCollision = true;
+          }
+        }
+        if (hadCollision && dialog.open) void refreshStyleNames({ pickFirst: false, useAi: false });
+      }).catch(() => {});
+    }
     direction.selectedIndex = 0;
     faceDirection();
     render();
@@ -193,7 +274,14 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
     nameEdited = true;
     nameNote.textContent = "";
     el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+    renderNameChips(currentChipNames);
   });
+  if (regenBtn) {
+    regenBtn.addEventListener("click", () => {
+      if (naming || saving || !canRename()) return;
+      void refreshStyleNames({ pickFirst: true, useAi: true });
+    });
+  }
   async function persistName() {
     const value = nameInput.value.trim();
     if (value === getName()) return true;
@@ -211,7 +299,14 @@ export function mountTrainerPicker({ getTrainer, choose, getName, canRename, ren
       nameNote.textContent = "Name saved to your trainer profile.";
       return true;
     } catch (error) {
-      if (session === nameSession) nameNote.textContent = error.message || "Could not save the name. Please try again.";
+      if (session === nameSession) {
+        const msg = error?.message || "Could not save the name. Please try again.";
+        nameNote.textContent = msg;
+        if (/already taken/i.test(msg)) {
+          takenNames.add(value.toLowerCase());
+          void refreshStyleNames({ pickFirst: true, useAi: true });
+        }
+      }
       return false;
     } finally {
       if (session === nameSession) { naming = false; render(); }

@@ -14,11 +14,48 @@ QUICK_REPLIES = ("Hello!", "Ready for the lab?", "Meet me in the plaza.", "Can y
 SUGGESTED_NAMES = ("Jade Otter", "Azure Fox", "Silver Heron", "Coral Swift",
                    "Amber Panda", "Lunar Finch", "Solar Robin", "Violet Koala")
 
+STYLE_PREFIXES = (
+    "Jade", "Azure", "Silver", "Coral", "Amber", "Lunar", "Solar", "Violet",
+    "Cobalt", "Cyan", "Teal", "Mint", "Emerald", "Verdant", "Plum", "Rose",
+    "Velvet", "Crimson", "Golden", "Topaz", "Indigo", "Nova", "Scarlet", "Olive",
+    "Sky", "Aqua", "Turquoise", "Maroon", "Magenta", "Peach", "Slate", "Charcoal",
+    "Cosmic", "Neon", "Pixel", "Retro", "Studio", "Arcade", "Summit", "Harbor",
+    "Breeze", "Prism", "Quartz", "Zephyr", "Orbit",
+)
+STYLE_NOUNS = (
+    "Otter", "Fox", "Heron", "Swift", "Panda", "Finch", "Robin", "Koala",
+    "Circuit", "Vector", "Beacon", "Spark", "Canvas", "Router", "Scout", "Pulse",
+    "Glider", "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
+    "Ferret", "Gecko", "Hawk", "Ibis", "Jaguar", "Kestrel", "Lemur", "Marten",
+    "Narwhal", "Ocelot", "Pelican", "Quail", "Raven", "Starling", "Toucan", "Viper",
+    "Walrus", "Yak", "Zebra", "Cipher", "Matrix", "Nexus", "Packet", "Relay",
+    "Vertex", "Vortex", "Widget",
+)
+_PREFIX_SET = {p.casefold() for p in STYLE_PREFIXES}
+_NOUN_SET = {n.casefold() for n in STYLE_NOUNS}
 
-def random_name():
-    first = secrets.choice(("Amber", "Azure", "Coral", "Jade", "Lunar", "Solar", "Silver", "Violet"))
-    last = secrets.choice(("Finch", "Fox", "Heron", "Koala", "Otter", "Panda", "Robin", "Swift"))
-    return f"{first} {last} {secrets.randbelow(1000):03d}"
+
+def is_curated_name(text: object) -> bool:
+    """Return True if text is in SUGGESTED_NAMES or the curated style-matched vocabulary."""
+    if not isinstance(text, str) or not valid_text("name", text):
+        return False
+    if text in SUGGESTED_NAMES:
+        return True
+    parts = [p for p in re.split(r"[\s-]+", text.strip()) if p]
+    if len(parts) == 2 and parts[0].casefold() in _PREFIX_SET and parts[1].casefold() in _NOUN_SET:
+        return parts[0][0].isupper() and parts[1][0].isupper()
+    return False
+
+
+def random_name(existing_lower: set[str] | None = None) -> str:
+    taken = existing_lower or set()
+    for _ in range(32):
+        first = secrets.choice(STYLE_PREFIXES[:16])
+        last = secrets.choice(STYLE_NOUNS[:16])
+        candidate = f"{first} {last} {secrets.randbelow(1000):03d}"
+        if candidate.casefold() not in taken:
+            return candidate
+    return f"Azure Fox {secrets.randbelow(1000):03d}"
 
 
 def valid_text(kind, text):

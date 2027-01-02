@@ -17,7 +17,7 @@ import httpx
 
 from src.multiplayer.avatars import is_trainer_avatar
 from src.multiplayer.chat import Chat
-from src.multiplayer.moderation import Moderator, QUICK_REPLIES, SUGGESTED_NAMES, random_name
+from src.multiplayer.moderation import Moderator, QUICK_REPLIES, SUGGESTED_NAMES, is_curated_name, random_name
 from src.multiplayer.presence import encode_presence
 from src.multiplayer.tickets import Admission, SESSION_ID, Session, TicketVerifier
 
@@ -171,7 +171,12 @@ class Room:
             raise ValueError("Admission denied")
         self.used[admission.jti] = admission.exp
         old = self.peers.get(admission.subject)
-        peer = Peer(admission)
+        existing_names = {
+            p.name.casefold()
+            for subj, p in self.peers.items()
+            if subj != admission.subject and p.name
+        }
+        peer = Peer(admission, alias=random_name(existing_names))
         self.peers[admission.subject] = peer
         if old:
             old.replaced = True
@@ -180,12 +185,19 @@ class Room:
         self.wake.set()
         return peer
 
+    def is_name_taken(self, peer: Peer, candidate: str) -> bool:
+        target = candidate.strip().casefold()
+        return any(
+            other is not peer and other.name.strip().casefold() == target
+            for other in self.peers.values()
+        )
+
     def fixed_mode(self, peer):
         if peer.review_task and peer.review_task is not asyncio.current_task() and (
                 peer.review_kind != "name" or not peer.can_moderate):
             peer.review_task.cancel()
         peer.custom = False
-        if not peer.can_moderate and peer.nickname not in SUGGESTED_NAMES:
+        if not peer.can_moderate and not is_curated_name(peer.nickname):
             peer.nickname = ""
         self.dirty = True
         peer.push({"type": "social_profile", "name": peer.name, "custom": False, "gemma": peer.can_moderate})
@@ -197,7 +209,10 @@ class Room:
         if kind == "name" and peer.review_kind == "name" and peer.review_task:
             peer.review_task.cancel()
             peer.review_task = None
-        if kind == "name" and text in SUGGESTED_NAMES:
+        if kind == "name" and (not isinstance(text, str) or self.is_name_taken(peer, text)):
+            peer.push({"type": "social_rejected", "kind": "name"})
+            return
+        if kind == "name" and is_curated_name(text):
             approve()
             return
         if not enabled() or peer.review_task and not peer.review_task.done():

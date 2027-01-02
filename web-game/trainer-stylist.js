@@ -51,21 +51,35 @@ const traitAliases = {
     hat: "Cap", "baseball cap": "Cap", swept: "Swept hair", spiky: "Spikes",
     buns: "Twin buns", "double buns": "Twin buns", pony: "Ponytail",
     beanie: "Knit beanie", "knit hat": "Knit beanie",
+    waves: "Long waves", wavy: "Long waves", "long hair": "Long waves",
+    afro: "Curly afro", curly: "Curly afro", "curly hair": "Curly afro",
+    beret: "Beret", "artist hat": "Beret",
+    bucket: "Bucket hat", "sun hat": "Bucket hat",
   },
   pattern: {
     plain: "Solid", striped: "Stripes", stripy: "Stripes",
     checked: "Checks", checkered: "Checks", plaid: "Checks",
     dotted: "Dots", polka: "Dots", "polka dots": "Dots", pinstripe: "Pinstripes",
+    varsity: "Varsity trim", trim: "Varsity trim",
+    chevron: "Chevron", zigzag: "Chevron",
+    grid: "Tech grid", circuit: "Tech grid", cyber: "Tech grid",
   },
   gear: {
     nothing: "None", "no accessory": "None", headphones: "Headset", earphones: "Headset",
     spectacles: "Glasses", shades: "Glasses", sunglasses: "Glasses",
     backpack: "Daypack", bag: "Daypack", pack: "Daypack", ribbon: "Bow",
+    lanyard: "ID lanyard", badge: "ID lanyard", "id card": "ID lanyard", "student id": "ID lanyard",
+    "cat ears": "Cat headphones", "cat headset": "Cat headphones",
+    messenger: "Messenger bag", crossbody: "Messenger bag", satchel: "Messenger bag",
+    crown: "Crown", tiara: "Crown", royal: "Crown",
+  },
+  tone: {
+    tan: "Warm tan", warm: "Warm tan", olive: "Olive",
   },
 };
 const colorWords = new RegExp(`#(?:[a-f0-9]{6}|[a-f0-9]{3})\\b|\\b(?:${Object.keys(colors).join("|")}|golden)\\b`, "gi");
-const headWords = /\b(?:hair|cap|hat|beanie|ponytail|bob|buns|mohawk|spikes)\b/i;
-const gearOff = /\b(?:no|without|remove|lose|drop|take off)\s+(?:(?:the|my|that|those|any)\s+)?(?:accessor(?:y|ies)|gear|headset|glasses|visor|scarf|daypack|backpack|bow)\b/i;
+const headWords = /\b(?:hair|cap|hat|beanie|ponytail|bob|buns|mohawk|spikes|waves|afro|beret|bucket)\b/i;
+const gearOff = /\b(?:no|without|remove|lose|drop|take off)\s+(?:(?:the|my|that|those|any)\s+)?(?:accessor(?:y|ies)|gear|headset|glasses|visor|scarf|daypack|backpack|bow|lanyard|badge|headphones|satchel|crown)\b/i;
 const skinWords = /\b(?:skin|complexion)\b|膚色|肤色/i;
 const themeLooks = [
   { words: /\b(?:astronaut|space|galaxy|star\w*|cosmic|moon|night)\b/i, jacket: "545495", gear: "3", pattern: "3" },
@@ -75,14 +89,14 @@ const themeLooks = [
   { words: /\b(?:winter|snow\w*|ice|mountain)\b/i, jacket: "7db4d2", gear: "4", pattern: "5" },
 ];
 const openPalettes = [
-  { jacket: "545495", head: "2cccf0", hair: "5", pattern: "3", gear: "3" },
-  { jacket: "287d99", head: "f5ac1c", hair: "1", pattern: "1", gear: "4" },
-  { jacket: "58835b", head: "805239", hair: "7", pattern: "2", gear: "5" },
-  { jacket: "2caeb7", head: "803969", hair: "3", pattern: "4", gear: "3" },
-  { jacket: "7db4d2", head: "243b60", hair: "2", pattern: "5", gear: "4" },
+  { jacket: "545495", head: "2cccf0", hair: "8", pattern: "8", gear: "3" },
+  { jacket: "287d99", head: "f5ac1c", hair: "11", pattern: "6", gear: "7" },
+  { jacket: "58835b", head: "805239", hair: "7", pattern: "2", gear: "9" },
+  { jacket: "2caeb7", head: "803969", hair: "3", pattern: "7", gear: "8" },
+  { jacket: "7db4d2", head: "243b60", hair: "10", pattern: "5", gear: "4" },
   { jacket: "d85b75", head: "44384c", hair: "4", pattern: "3", gear: "6" },
-  { jacket: "f2a141", head: "304854", hair: "6", pattern: "4", gear: "1" },
-  { jacket: "9659bf", head: "bac5cf", hair: "2", pattern: "5", gear: "2" },
+  { jacket: "f2a141", head: "304854", hair: "9", pattern: "4", gear: "10" },
+  { jacket: "9659bf", head: "bac5cf", hair: "2", pattern: "8", gear: "2" },
 ];
 
 function hexColor(value) {
@@ -212,12 +226,23 @@ export function localStylistDraft(request, current, history = []) {
   if (/\b(?:checked|checkered|plaid)\b/.test(text)) edit.pattern = "2";
   if (/\b(?:dotted|polka(?:\s+dots)?)\b/.test(text)) edit.pattern = "3";
   if (/\bpinstripe[ds]?\b/.test(text)) edit.pattern = "5";
+  if (/\bvarsity\b/.test(text)) edit.pattern = "6";
+  if (/\b(?:chevron|zigzag)\b/.test(text)) edit.pattern = "7";
+  if (/\b(?:tech\s+grid|grid|circuit)\b/.test(text)) edit.pattern = "8";
   if (/\bbeanie\b/.test(text)) edit.hair = "7";
+  if (/\b(?:waves|wavy|long\s+hair)\b/.test(text)) edit.hair = "8";
+  if (/\b(?:afro|curly)\b/.test(text)) edit.hair = "9";
+  if (/\bberet\b/.test(text)) edit.hair = "10";
+  if (/\bbucket\s+hat\b/.test(text)) edit.hair = "11";
   if (/\bbuns\b/.test(text)) edit.hair = "4";
   if (/\bspiky\b/.test(text)) edit.hair = "3";
   if (/\bswept\b/.test(text)) edit.hair = "1";
   if (/\b(?:backpack|bag)\b/.test(text)) edit.gear = "5";
-  if (/\b(?:headphones|earphones)\b/.test(text)) edit.gear = "1";
+  if (/\b(?:lanyard|badge|id\s+card|student\s+id)\b/.test(text)) edit.gear = "7";
+  if (/\b(?:cat\s+ears|cat\s+headphones|cat\s+headset)\b/.test(text)) edit.gear = "8";
+  if (/\b(?:messenger|crossbody|satchel)\b/.test(text)) edit.gear = "9";
+  if (/\b(?:crown|tiara|royal)\b/.test(text)) edit.gear = "10";
+  else if (/\b(?:headphones|earphones)\b/.test(text)) edit.gear = "1";
   if (/\b(?:sunglasses|shades|spectacles)\b/.test(text)) edit.gear = "2";
   if (gearOff.test(text)) edit.gear = "0";
   for (const part of text.split(/[,;]|\b(?:and|with|but|then)\b/)) {
@@ -259,4 +284,155 @@ export function describeEdit(before, after) {
     if (next[key] !== options[old[key]]) items.push(key === "gear" && next.gear === "None" ? "no accessory" : next[key]);
   }
   return items.length ? `Preview: ${items.join(" · ")}.` : "Your preview already has that look.";
+}
+
+export const STYLE_PREFIXES = [
+  "Jade", "Azure", "Silver", "Coral", "Amber", "Lunar", "Solar", "Violet",
+  "Cobalt", "Cyan", "Teal", "Mint", "Emerald", "Verdant", "Plum", "Rose",
+  "Velvet", "Crimson", "Golden", "Topaz", "Indigo", "Nova", "Scarlet", "Olive",
+  "Sky", "Aqua", "Turquoise", "Maroon", "Magenta", "Peach", "Slate", "Charcoal",
+  "Cosmic", "Neon", "Pixel", "Retro", "Studio", "Arcade", "Summit", "Harbor",
+  "Breeze", "Prism", "Quartz", "Zephyr", "Orbit",
+];
+
+export const STYLE_NOUNS = [
+  "Otter", "Fox", "Heron", "Swift", "Panda", "Finch", "Robin", "Koala",
+  "Circuit", "Vector", "Beacon", "Spark", "Canvas", "Router", "Scout", "Pulse",
+  "Glider", "Falcon", "Lynx", "Comet", "Badger", "Crane", "Dolphin", "Eagle",
+  "Ferret", "Gecko", "Hawk", "Ibis", "Jaguar", "Kestrel", "Lemur", "Marten",
+  "Narwhal", "Ocelot", "Pelican", "Quail", "Raven", "Starling", "Toucan", "Viper",
+  "Walrus", "Yak", "Zebra", "Cipher", "Matrix", "Nexus", "Packet", "Relay",
+  "Vertex", "Vortex", "Widget",
+];
+
+const prefixByLower = new Map(STYLE_PREFIXES.map(p => [p.toLowerCase(), p]));
+const nounByLower = new Map(STYLE_NOUNS.map(n => [n.toLowerCase(), n]));
+
+export function isCuratedTrainerName(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 20 || !/^[A-Za-z]+(?:[ -][A-Za-z]+)$/.test(trimmed)) return false;
+  const parts = trimmed.split(/[ -]+/);
+  return parts.length === 2 && prefixByLower.get(parts[0].toLowerCase()) === parts[0] &&
+    nounByLower.get(parts[1].toLowerCase()) === parts[1];
+}
+
+const BASE_PREFIX_POOLS = {
+  cyan: ["Cyan", "Azure", "Sky", "Cobalt", "Aqua", "Teal", "Breeze", "Harbor"],
+  amber: ["Amber", "Solar", "Golden", "Topaz", "Peach", "Summit", "Quartz", "Breeze"],
+  rose: ["Rose", "Plum", "Velvet", "Coral", "Crimson", "Magenta", "Studio", "Prism"],
+  emerald: ["Emerald", "Jade", "Mint", "Verdant", "Olive", "Teal", "Harbor", "Summit"],
+  indigo: ["Indigo", "Lunar", "Violet", "Nova", "Cosmic", "Orbit", "Cobalt", "Slate"],
+  coral: ["Coral", "Scarlet", "Crimson", "Arcade", "Neon", "Pixel", "Solar", "Zephyr"],
+};
+
+const GEAR_NOUN_POOLS = {
+  "0": ["Spark", "Fox", "Otter", "Heron", "Swift", "Panda", "Falcon", "Comet"],
+  "1": ["Circuit", "Pulse", "Relay", "Packet", "Router", "Falcon", "Fox", "Vertex"],
+  "2": ["Vector", "Cipher", "Matrix", "Vertex", "Heron", "Raven", "Lynx", "Crane"],
+  "3": ["Beacon", "Vortex", "Comet", "Glider", "Hawk", "Kestrel", "Swift", "Eagle"],
+  "4": ["Scout", "Finch", "Robin", "Otter", "Crane", "Starling", "Badger", "Marten"],
+  "5": ["Beacon", "Scout", "Nexus", "Router", "Otter", "Panda", "Falcon", "Dolphin"],
+  "6": ["Canvas", "Spark", "Koala", "Finch", "Heron", "Toucan", "Dolphin", "Starling"],
+  "7": ["Circuit", "Packet", "Nexus", "Router", "Beacon", "Otter", "Fox", "Falcon"],
+  "8": ["Pulse", "Spark", "Comet", "Vortex", "Lynx", "Fox", "Koala", "Starling"],
+  "9": ["Canvas", "Vector", "Scout", "Glider", "Heron", "Finch", "Robin", "Ocelot"],
+  "10": ["Vertex", "Beacon", "Falcon", "Eagle", "Hawk", "Comet", "Starling", "Phoenix" in nounByLower ? "Phoenix" : "Kestrel"],
+};
+
+function colorPrefixForHex(hex) {
+  const c = Object.keys(colors).find(k => colors[k] === hex);
+  const map = {
+    navy: "Cobalt", teal: "Teal", mint: "Mint", plum: "Plum", black: "Charcoal", white: "Quartz",
+    gray: "Slate", grey: "Slate", blue: "Azure", green: "Emerald", red: "Crimson", pink: "Rose",
+    purple: "Violet", orange: "Amber", yellow: "Golden", brown: "Topaz", cyan: "Cyan", gold: "Golden",
+    amber: "Amber", indigo: "Indigo", coral: "Coral", silver: "Silver", violet: "Violet", lavender: "Violet",
+    cobalt: "Cobalt", crimson: "Crimson", scarlet: "Scarlet", charcoal: "Charcoal", slate: "Slate",
+    olive: "Olive", sky: "Sky", aqua: "Aqua", turquoise: "Turquoise", maroon: "Maroon",
+    magenta: "Magenta", peach: "Peach", beige: "Quartz", cream: "Quartz", tan: "Topaz", khaki: "Olive",
+  };
+  return map[c] || null;
+}
+
+export function generateStyleNames(id, exclude = [], count = 5) {
+  const d = trainerDesign(id) || trainerDesign("cyan");
+  const excludeLower = new Set(
+    (Array.isArray(exclude) ? exclude : []).map(n => String(n || "").trim().toLowerCase()).filter(Boolean)
+  );
+  const prefixes = [];
+  const addPrefix = (p) => { if (p && prefixByLower.has(p.toLowerCase()) && !prefixes.includes(p)) prefixes.push(p); };
+  addPrefix(colorPrefixForHex(d.jacket));
+  addPrefix(colorPrefixForHex(d.head));
+  for (const p of BASE_PREFIX_POOLS[d.base] || BASE_PREFIX_POOLS.cyan) addPrefix(p);
+  if (d.pattern === "1" || d.pattern === "4") addPrefix("Prism");
+  if (d.pattern === "2" || d.pattern === "5") addPrefix("Pixel");
+  if (d.pattern === "3") addPrefix("Studio");
+  for (const p of STYLE_PREFIXES) addPrefix(p);
+
+  const nouns = [];
+  const addNoun = (n) => { if (n && nounByLower.has(n.toLowerCase()) && !nouns.includes(n)) nouns.push(n); };
+  for (const n of GEAR_NOUN_POOLS[d.gear] || GEAR_NOUN_POOLS["0"]) addNoun(n);
+  for (const n of STYLE_NOUNS) addNoun(n);
+
+  const styleKey = `${d.base}.${d.jacket}.${d.head}.${d.pattern}.${d.hair}.${d.gear}#${excludeLower.size}`;
+  let seed = 2166136261;
+  for (const ch of styleKey) seed = Math.imul(seed ^ ch.codePointAt(0), 16777619) >>> 0;
+
+  const picked = [];
+  const topPrefixes = prefixes.slice(0, 12);
+  const topNouns = nouns.slice(0, 14);
+  const totalTop = topPrefixes.length * topNouns.length;
+  for (let i = 0; i < totalTop && picked.length < count; i++) {
+    const idx = (seed + i * 17) % totalTop;
+    const p = topPrefixes[idx % topPrefixes.length];
+    const n = topNouns[Math.floor(idx / topPrefixes.length) % topNouns.length];
+    const candidate = `${p} ${n}`;
+    const lower = candidate.toLowerCase();
+    if (!excludeLower.has(lower) && !picked.includes(candidate)) {
+      picked.push(candidate);
+      excludeLower.add(lower);
+    }
+  }
+  const totalAll = prefixes.length * nouns.length;
+  for (let i = 0; i < totalAll && picked.length < count; i++) {
+    const idx = (seed + i * 31) % totalAll;
+    const p = prefixes[idx % prefixes.length];
+    const n = nouns[Math.floor(idx / prefixes.length) % nouns.length];
+    const candidate = `${p} ${n}`;
+    const lower = candidate.toLowerCase();
+    if (!excludeLower.has(lower) && !picked.includes(candidate)) {
+      picked.push(candidate);
+      excludeLower.add(lower);
+    }
+  }
+  return picked;
+}
+
+export function extractStyleNames(raw, id = "cyan", exclude = [], count = 5) {
+  const excludeLower = new Set(
+    (Array.isArray(exclude) ? exclude : []).map(n => String(n || "").trim().toLowerCase()).filter(Boolean)
+  );
+  const found = [];
+  const text = String(typeof raw === "string" ? raw : raw?.text || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "");
+  const pairRegex = /\b([A-Za-z]+)[ -]([A-Za-z]+)\b/g;
+  let m;
+  while ((m = pairRegex.exec(text)) !== null && found.length < count) {
+    const p = prefixByLower.get(m[1].toLowerCase());
+    const n = nounByLower.get(m[2].toLowerCase());
+    if (p && n) {
+      const candidate = `${p} ${n}`;
+      const lower = candidate.toLowerCase();
+      if (!excludeLower.has(lower) && !found.includes(candidate)) {
+        found.push(candidate);
+        excludeLower.add(lower);
+      }
+    }
+  }
+  if (found.length < count) {
+    for (const extra of generateStyleNames(id, [...excludeLower], count - found.length)) {
+      if (!found.includes(extra)) found.push(extra);
+    }
+  }
+  return found.slice(0, count);
 }

@@ -6,8 +6,8 @@ from pydantic import StringConstraints
 
 
 # base[.outfitRGB.hairRGB.skin.pattern.hairstyle[.accessory]], also used by the browser sprite compositor.
-_DESIGN = r"^(cyan|amber|rose|emerald|indigo|coral)(\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-3]\.[0-5]\.[0-7](\.[1-6])?)?$"
-_MAX_LENGTH = 29
+_DESIGN = r"^(cyan|amber|rose|emerald|indigo|coral)(\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-5]\.[0-8]\.([0-9]|1[01])(\.([1-9]|10))?)?$"
+_MAX_LENGTH = 31
 TrainerAvatar = Annotated[str, StringConstraints(strict=True, max_length=_MAX_LENGTH, pattern=_DESIGN)]
 
 

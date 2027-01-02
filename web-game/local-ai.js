@@ -1,5 +1,15 @@
 import { TRAINERS, knownTrainer } from "./trainer-avatars.js";
-import { APPLY_TRAINER_LOOK_TOOL, localStylistDraft, readStylistEdit, trainerFields, traitChoices } from "./trainer-stylist.js";
+import {
+  APPLY_TRAINER_LOOK_TOOL,
+  STYLE_NOUNS,
+  STYLE_PREFIXES,
+  extractStyleNames,
+  generateStyleNames,
+  localStylistDraft,
+  readStylistEdit,
+  trainerFields,
+  traitChoices,
+} from "./trainer-stylist.js";
 
 export const GEMMA4_MODEL = Object.freeze({
   id: "litert-community/gemma-4-E2B-it-litert-lm",
@@ -550,6 +560,34 @@ export function createLocalAiManager({
     return fallback;
   }
 
+  async function suggestTrainerNames(current = "cyan", exclude = [], count = 5) {
+    const safeId = knownTrainer(current) ? current : "cyan";
+    const fallback = generateStyleNames(safeId, exclude, count);
+    if (!disposed && status === "ready" && engine) {
+      const fields = trainerFields(safeId);
+      const blocked = (Array.isArray(exclude) ? exclude : []).slice(-16).join(", ");
+      const systemPrompt = [
+        "You are a campus trainer nickname generator. Suggest 5 distinct two-word nicknames matching the trainer's look.",
+        `Each name MUST combine one prefix (${STYLE_PREFIXES.slice(0, 28).join(", ")}) and one noun (${STYLE_NOUNS.slice(0, 28).join(", ")}).`,
+        "Reply with ONLY a comma-separated list of 5 two-word names, zero numbering or explanation.",
+      ].join("\n");
+      const prompt = [
+        `Trainer style: ${JSON.stringify(fields)}`,
+        blocked ? `Do not reuse: ${blocked}` : "",
+        `Examples for this look: ${fallback.slice(0, 2).join(", ")}`,
+      ].filter(Boolean).join("\n");
+      try {
+        const gen = engine.generate(prompt, { systemPrompt, temperature: 0.85, maxTokens: 80 });
+        const raw = await withTimeout(gen, Math.min(timeoutMs, 6000), () => gen?.cancel?.());
+        const names = extractStyleNames(raw, safeId, exclude, count);
+        if (names.length > 0) return { names, source: "gemma4" };
+      } catch {
+        // Fall back to deterministic style-matched generator.
+      }
+    }
+    return { names: fallback, source: "local" };
+  }
+
   function dispose() {
     disposed = true;
     const prev = engine;
@@ -569,6 +607,7 @@ export function createLocalAiManager({
     narrateBattleEvent,
     coachBattleTask,
     suggestTrainer,
+    suggestTrainerNames,
     resetStylistSession,
     getStatus,
     dispose,

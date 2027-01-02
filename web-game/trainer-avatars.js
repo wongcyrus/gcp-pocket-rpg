@@ -12,32 +12,32 @@ const palettes = {
   cyan: ["1c549c", "2cccf0"], amber: ["f5ac1c", "384c6c"], rose: ["b42c64", "44384c"],
   emerald: ["0e946c", "304854"], indigo: ["8c94fa", "6068ec"], coral: ["f45c68", "5c4054"],
 };
-export const TONES = ["Original", "Golden", "Brown", "Deep brown"];
-export const PATTERNS = ["Solid", "Stripes", "Checks", "Dots", "Diagonal", "Pinstripes"];
-export const HAIRSTYLES = ["Cap", "Swept hair", "Bob", "Spikes", "Twin buns", "Ponytail", "Mohawk", "Knit beanie"];
-export const ACCESSORIES = ["None", "Headset", "Glasses", "Visor", "Scarf", "Daypack", "Bow"];
+export const TONES = ["Original", "Golden", "Brown", "Deep brown", "Warm tan", "Olive"];
+export const PATTERNS = ["Solid", "Stripes", "Checks", "Dots", "Diagonal", "Pinstripes", "Varsity trim", "Chevron", "Tech grid"];
+export const HAIRSTYLES = ["Cap", "Swept hair", "Bob", "Spikes", "Twin buns", "Ponytail", "Mohawk", "Knit beanie", "Long waves", "Curly afro", "Beret", "Bucket hat"];
+export const ACCESSORIES = ["None", "Headset", "Glasses", "Visor", "Scarf", "Daypack", "Bow", "ID lanyard", "Cat headphones", "Messenger bag", "Crown"];
 export const STARTERS = [
-  { name: "HKIIT Student", aliases: ["hkiit", "hkiit student", "ive", "ive student", "vtc", "vtc student", "lee wai lee", "lwl"], base: "cyan", jacket: "168586", head: "243b60", hair: "7", pattern: "4", gear: "5" },
-  { name: "Design Student", aliases: ["design", "design student", "designer", "hkdi", "hkdi student", "fashion", "fashion student", "creative student"], base: "rose", jacket: "d85b75", head: "803969", hair: "4", pattern: "3", gear: "6" },
-  { name: "IT Student", aliases: ["it student", "cs", "cs student", "computer science", "computing", "software student", "coding student"], base: "indigo", jacket: "28466a", head: "337bc4", hair: "1", pattern: "2", gear: "1" },
+  { name: "HKIIT Student", aliases: ["hkiit", "hkiit student", "ive", "ive student", "vtc", "vtc student", "lee wai lee", "lwl"], base: "cyan", jacket: "168586", head: "243b60", hair: "7", pattern: "8", gear: "7" },
+  { name: "Design Student", aliases: ["design", "design student", "designer", "hkdi", "hkdi student", "fashion", "fashion student", "creative student"], base: "rose", jacket: "d85b75", head: "803969", hair: "10", pattern: "7", gear: "9" },
+  { name: "IT Student", aliases: ["it student", "cs", "cs student", "computer science", "computing", "software student", "coding student"], base: "indigo", jacket: "28466a", head: "337bc4", hair: "8", pattern: "6", gear: "7" },
   { name: "IT Support", aliases: ["it", "tech support", "help desk", "sysadmin"], jacket: "28466a", pattern: "2", gear: "1" },
-  { name: "Cloud Engineer", aliases: ["cloud", "cloud architect", "cloud student", "sre", "devops", "platform engineer"], base: "cyan", jacket: "439bc2", head: "1c549c", hair: "0", pattern: "1", gear: "5" },
-  { name: "Data Scientist", aliases: ["data", "data analyst", "scientist", "ai", "ai student", "ml", "machine learning"], base: "amber", jacket: "e0ddd4", head: "384c6c", hair: "2", pattern: "0", gear: "2" },
+  { name: "Cloud Engineer", aliases: ["cloud", "cloud architect", "cloud student", "sre", "devops", "platform engineer"], base: "cyan", jacket: "439bc2", head: "1c549c", hair: "0", pattern: "6", gear: "5" },
+  { name: "Data Scientist", aliases: ["data", "data analyst", "scientist", "ai", "ai student", "ml", "machine learning"], base: "amber", jacket: "e0ddd4", head: "384c6c", hair: "9", pattern: "8", gear: "2" },
   { name: "Network Technician", aliases: ["network", "network engineer", "network tech", "cyber", "cybersecurity", "security"], base: "amber", jacket: "f2a141", head: "20232a", hair: "3", pattern: "4", gear: "3" },
-  { name: "Creative Coder", aliases: ["coder", "developer", "programmer", "software engineer", "game dev", "hacker"], base: "indigo", jacket: "9659bf", head: "6068ec", hair: "5", pattern: "5", gear: "2" },
-  { name: "Field Explorer", aliases: ["explorer", "scout", "adventurer", "hiker", "ranger"], base: "emerald", jacket: "698957", head: "304854", hair: "6", pattern: "0", gear: "4" },
+  { name: "Creative Coder", aliases: ["coder", "developer", "programmer", "software engineer", "game dev", "hacker"], base: "indigo", jacket: "9659bf", head: "6068ec", hair: "5", pattern: "5", gear: "8" },
+  { name: "Field Explorer", aliases: ["explorer", "scout", "adventurer", "hiker", "ranger", "skater"], base: "emerald", jacket: "698957", head: "304854", hair: "11", pattern: "0", gear: "9" },
   { name: "Studio Artist", aliases: ["artist", "illustrator", "painter"], jacket: "d85b75", pattern: "3", gear: "6" },
-  { name: "Arcade Ace", aliases: ["gamer", "retro gamer", "esports", "arcade"], base: "coral", jacket: "31b9aa", head: "f45c68", hair: "3", pattern: "4", gear: "1" },
+  { name: "Arcade Ace", aliases: ["gamer", "retro gamer", "esports", "arcade", "streamer", "champion"], base: "coral", jacket: "31b9aa", head: "f45c68", hair: "3", pattern: "7", gear: "8" },
 ];
 const defaultHair = { cyan: "0", amber: "1", rose: "2", emerald: "3", indigo: "0", coral: "1" };
-const recipe = /^([a-z]+)\.([0-9a-f]{6})\.([0-9a-f]{6})\.([0-3])\.([0-5])\.([0-7])(?:\.([1-6]))?$/;
+const recipe = /^([a-z]+)\.([0-9a-f]{6})\.([0-9a-f]{6})\.([0-5])\.([0-8])\.(?:([0-9]|1[01]))(?:\.([1-9]|10))?$/;
 const storageKey = "gcp_rpg_trainer_avatar";
 export function trainerDesign(id) {
   if (byId.has(id)) {
     const [jacket, head] = palettes[id];
     return { base: id, jacket, head, tone: "0", pattern: "0", hair: defaultHair[id], gear: "0" };
   }
-  const m = typeof id === "string" && id.length <= 29 && recipe.exec(id);
+  const m = typeof id === "string" && id.length <= 31 && recipe.exec(id);
   return m && m[0] === id && byId.has(m[1])
     ? { base: m[1], jacket: m[2], head: m[3], tone: m[4], pattern: m[5], hair: m[6], gear: m[7] || "0" } : null;
 }

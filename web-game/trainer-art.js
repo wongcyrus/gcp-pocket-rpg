@@ -9,9 +9,16 @@ const ramps = {
   indigo: ["5c48b8 8c94fa", "3c44b4 6068ec c0b8ff"],
   coral: ["bc3048 f45c68 ff9878 ffe0d0", "281812 402a3c 5c4054"],
 };
-const skin = [null, [0x925331, 0xcf8d54, 0xeab983], [0x683e30, 0xa46648, 0xc48b68], [0x422a26, 0x764938, 0x985f49]];
+const skin = [
+  null,
+  [0x925331, 0xcf8d54, 0xeab983],
+  [0x683e30, 0xa46648, 0xc48b68],
+  [0x422a26, 0x764938, 0x985f49],
+  [0x82482c, 0xba7a52, 0xe0aa82],
+  [0x7c5238, 0xb88864, 0xe2b894],
+];
 const sheets = new Map(), bases = new Map();
-const heads = ["cyan", "amber", "rose", "emerald", "rose", "amber", "emerald", "rose"];
+const heads = ["cyan", "amber", "rose", "emerald", "rose", "amber", "emerald", "rose", "rose", "amber", "rose", "emerald"];
 const eyeLine = { cyan: 19, amber: 18, rose: 17, emerald: 17, indigo: 19, coral: 18 };
 const chin = id => id === "cyan" || id === "indigo" ? 22 : 21;
 
@@ -29,6 +36,10 @@ const stamps = {
   tail: [".ooo..", "ohmmo.", ".occo.", ".ommo.", ".ohmmo", ".ommso", "ommso.", "osso..", ".oo..."],
   crest: ["..o...o..", ".omo.omo.", ".ohmommo.", "omhhmmmo.", "ommmmmmmo", ".osssmmo."],
   beanie: [".......ooo.......", "......ohhmo......", "....ooommmooo....", "..oommmhhmmmmoo..", ".ommmmmmmmmmmmmo.", "ommmhmmmhmmmhmmmo", "osssmsssmsssmssso", ".ooooooooooooooo."],
+  waves: [".ooo.", "ohmmo", "omhmo", "ommso", "omhmo", "ommso", ".osso", "..oo."],
+  afro: ["...ooooooooo...", "..ohmhmmmhmho..", ".ommmhmmmhmmmo.", "ohmmmsmmmsmmmho", "ommmhmmmmmmhmmo", "osssmmmmmmmssso", ".ooosssssssooo."],
+  beret: ["....ooooooooo....", "..oohhhmmmmmmmoo.", ".ohhhmmmmmmmmmmmo", "ommmmmmmmmmmsssso", ".ooooooooooooooo."],
+  bucket: ["....ooooooooo....", "...ohmmmmmmmho...", "..ommmmmmmmmmmo..", ".ooossssssssssooo", "ohhhmmmmmmmmmhhho", ".ooooooooooooooo."],
   glasses: ["ooooo.ooooo", "oh..oooh..o", ".ooo...ooo."],
   lens: ["ooooo", "oh..o", ".ooo."],
   visor: ["ooooooooooooo", "ohhccccccccho", ".ooooooooooo."],
@@ -36,13 +47,17 @@ const stamps = {
   scarf: ["omccccccmo", ".ohhhhcco.", "....occmo.", "....oscco.", ".....ohho.", "......oo.."],
   pack: [".oooooo.", "occcccco", "ochhhcco", "occcccco", "osssssso", ".oooooo."],
   bow: ["oo...oo", "ohocomo", "ommcmmo", "oo...oo"],
+  lanyard: [".o....o.", ".o....o.", "..o..o..", "..oooo..", "..occo..", "..occo..", "..oooo.."],
+  catear: [".oo...oo.", "ohmo.omho", "ommmoommo"],
+  satchel: ["..oo....", "..osoo..", "...osoo.", "....osoo", "...ooooo", "...ochco", "...oscco", "...ooooo"],
+  crown: [".o...o...o.", "ogo.ogo.ogo", "ogggogggogo", "ogggggggggo", "ooooooooooo"],
 };
 
 function addDetails(ctx, d, headId) {
   if (Number(d.hair) < 4 && d.gear === "0") return;
   const rgb = parseInt(d.head, 16);
   const hex = n => "#" + n.toString(16).padStart(6, "0");
-  const ink = { o: "#182236", m: "#" + d.head, s: hex(shade(rgb, -.4)), h: hex(shade(rgb, .55)), c: "#68e5df" };
+  const ink = { o: "#182236", m: "#" + d.head, s: hex(shade(rgb, -.4)), h: hex(shade(rgb, .55)), c: "#68e5df", g: "#f5ac1c" };
   const rect = (x, y, w, h, key) => { ctx.fillStyle = ink[key]; ctx.fillRect(x, y, w, h); };
   const stamp = (name, x, y) => stamps[name].forEach((line, dy) => {
     for (let dx = 0; dx < line.length; dx++) if (line[dx] !== ".") rect(x + dx, y + dy, 1, 1, line[dx]);
@@ -61,9 +76,18 @@ function addDetails(ctx, d, headId) {
       case "5": stamp("tail", back ? 13 : 20, 12 + dy); break;
       case "6": stamp("crest", side ? 11 : 12, 1 + dy); break;
       case "7": stamp("beanie", 7, 4 + dy); break;
+      case "8":
+        stamp("waves", side ? 18 : 6, 13 + dy);
+        if (!side) stamp("waves", 21, 13 + dy);
+        break;
+      case "9": stamp("afro", 8, 3 + dy); break;
+      case "10": stamp("beret", 7, 4 + dy); break;
+      case "11": stamp("bucket", 7, 4 + dy); break;
     }
     switch (d.gear) {
       case "1":
+      case "8":
+        if (d.gear === "8") stamp("catear", side ? 11 : 11, eye - 14);
         rect(12, eye - 12, 8, 2, "o");
         rect(10, eye - 11, 3, 2, "o");
         rect(19, eye - 11, 3, 2, "o");
@@ -73,7 +97,7 @@ function addDetails(ctx, d, headId) {
         rect(22, eye - 7, 2, 5, "o");
         stamp("cup", side ? 17 : 7, eye - 3);
         if (!side) stamp("cup", 22, eye - 3);
-        if (!back) { rect(side ? 11 : 18, eye + 1, side ? 8 : 6, 1, "o"); rect(side ? 10 : 17, eye + 1, 2, 2, "c"); }
+        if (!back && d.gear === "1") { rect(side ? 11 : 18, eye + 1, side ? 8 : 6, 1, "o"); rect(side ? 10 : 17, eye + 1, 2, 2, "c"); }
         break;
       case "2":
       case "3":
@@ -89,6 +113,15 @@ function addDetails(ctx, d, headId) {
         else for (const x of [11, 19]) { rect(x, neck, 2, 5, "o"); rect(x, neck + 1, 1, 3, "c"); }
         break;
       case "6": stamp("bow", side ? 16 : 19, eye - 10); break;
+      case "7":
+        if (!back) stamp("lanyard", side ? 11 : 12, neck - 1);
+        break;
+      case "9":
+        stamp("satchel", side ? 13 : 12, neck - 1);
+        break;
+      case "10":
+        stamp("crown", 10, 2 + dy);
+        break;
     }
     ctx.restore();
   }
@@ -137,7 +170,10 @@ function paint(base, head, headId, d) {
         d.pattern === "2" && ((x >> 1) + (y >> 1)) % 2 === 0 ||
         d.pattern === "3" && x % 4 === (y >> 1) % 4 && y % 2 === 0 ||
         d.pattern === "4" && (x + y) % 4 < 2 ||
-        d.pattern === "5" && x % 4 === 0)) {
+        d.pattern === "5" && x % 4 === 0 ||
+        d.pattern === "6" && (y % 6 === 0 || x % 8 === 0) ||
+        d.pattern === "7" && (x + (y >> 1)) % 4 === 0 ||
+        d.pattern === "8" && ((x % 4 === 0 && y % 2 === 0) || (y % 4 === 0 && x % 2 === 0)))) {
       rgb = shade(rgb, ((rgb >> 16) + ((rgb >> 8) & 255) + (rgb & 255)) > 500 ? -.42 : .45);
     }
     px[i] = rgb >> 16; px[i + 1] = (rgb >> 8) & 255; px[i + 2] = rgb & 255;

@@ -2060,6 +2060,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     },
     reloadProfile: refreshAuthProfile,
     suggest: (description, current, history) => localAi.suggestTrainer(description, current, history),
+    suggestNames: (current, exclude) => localAi.suggestTrainerNames(current, exclude),
+    fetchTakenNames: async () => {
+      try {
+        const res = await apiFetch("/api/trainer/names", { optional: true });
+        return Array.isArray(res?.taken) ? res.taken : [];
+      } catch {
+        return [];
+      }
+    },
     beforeOpen: () => {
       if (isAnyModalOpen()) return false;
       campusChat?.minimize();

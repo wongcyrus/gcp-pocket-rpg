@@ -553,6 +553,10 @@ def test_loopback_private_pair_movement_and_no_third_party_delivery(live):
         send(bob, "social_enable")
         send(bob, "nickname", name="Unreviewed")
         assert recv(bob, "social_rejected")["kind"] == "name"
+        send(bob, "nickname", name="Cobalt Circuit")
+        assert recv(bob, "social_profile") == {"type": "social_profile", "name": "Cobalt Circuit", "custom": False}
+        send(alice, "nickname", name="cobalt circuit")
+        assert recv(alice, "social_rejected")["kind"] == "name"
         send(bob, "nickname", name="Jade Otter")
         assert recv(bob, "social_profile") == {"type": "social_profile", "name": "Jade Otter", "custom": False}
         assert recv(alice, "peers")["peers"][0]["name"] == "Jade Otter"

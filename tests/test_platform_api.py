@@ -574,6 +574,13 @@ def test_trainer_name_is_editable_independently_of_appearance(monkeypatch) -> No
     me = client.get("/api/auth/me", headers=alice).json()
     assert (me["trainer_name"], me["trainer_avatar"]) == ("Jade Otter", "rose")
     assert client.get("/api/auth/me", headers=bob).json()["trainer_name"] is None
+    # Bob sees Alice's name in /api/trainer/names taken list and gets 409 Conflict on duplicate (case-insensitive)
+    assert "jade otter" in client.get("/api/trainer/names", headers=bob).json()["taken"]
+    assert client.put(url, headers=bob, json={"name": "jade otter"}).status_code == 409
+    # Alice can re-save her own name without 409
+    assert client.put(url, headers=alice, json={"name": "Jade Otter"}).status_code == 200
+    # Bob can save a different style-matched name
+    assert client.put(url, headers=bob, json={"name": "Cobalt Circuit"}).json() == {"name": "Cobalt Circuit"}
 
 
 def test_trainer_appearance_first_choice_is_bound_to_uid(monkeypatch) -> None:
@@ -592,11 +599,11 @@ def test_trainer_appearance_first_choice_is_bound_to_uid(monkeypatch) -> None:
     alice, bob = ({"Authorization": "Bearer " + uid} for uid in ("alice", "bob"))
 
     assert client.put(url, json={"avatar": "rose"}).status_code == 401
-    custom = "emerald.0adbe1.2d3969.3.5.7.6"
+    custom = "emerald.0adbe1.2d3969.5.8.11.10"
     for invalid in ({}, {"avatar": "teal"}, {"avatar": None}, {"avatar": "rose", "uid": "bob"},
-                    {"avatar": custom + "\n"}, {"avatar": custom[:-1] + "7"}, {"avatar": custom + ".2"},
-                    {"avatar": custom.replace("0adbe1", "#0adbe1")}, {"avatar": custom.replace(".5.7.", ".6.7.")},
-                    {"avatar": custom.replace(".5.7.", ".5.8.")}):
+                    {"avatar": custom + "\n"}, {"avatar": custom[:-2] + "11"}, {"avatar": custom + ".2"},
+                    {"avatar": custom.replace("0adbe1", "#0adbe1")}, {"avatar": custom.replace(".8.11.", ".9.11.")},
+                    {"avatar": custom.replace(".8.11.", ".8.12.")}, {"avatar": custom.replace(".5.8.", ".6.8.")}):
         assert client.put(url, headers=alice, json=invalid).status_code == 422
     assert "trainer_avatar" not in store.get_trainer_profile("alice")
     for requested in (custom, custom, "indigo"):

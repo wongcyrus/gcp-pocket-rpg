@@ -1715,10 +1715,17 @@ def create_app(
             "trainer_name": profile.get("trainer_name"),
         }
 
+    @app.get("/api/trainer/names")
+    def get_trainer_names(user_id: str = Depends(_resolve_user_id)) -> dict[str, Any]:
+        taken = sorted(backing_store.list_taken_trainer_names(exclude_user_id=user_id))
+        return {"taken": taken}
+
     @app.put("/api/trainer/name")
     def set_trainer_name(req: TrainerNameRequest, user_id: str = Depends(_resolve_user_id)) -> dict[str, str]:
         if not valid_text("name", req.name):
             raise HTTPException(422, "Use a nickname of 1–20 letters, spaces or hyphens, not a reserved title.")
+        if backing_store.is_trainer_name_taken(req.name, exclude_user_id=user_id):
+            raise HTTPException(409, "That trainer name is already taken. Click Regenerate or pick another name!")
         backing_store.save_trainer_profile(user_id, {"trainer_name": req.name})
         return {"name": req.name}
 

@@ -557,5 +557,11 @@ test("suggestTrainer supports stateful multi-turn apply_trainer_look tool calls 
   }
   assert.equal(personaIds.size, 3, "HKIIT student, design student, and IT student must produce 3 distinct trainer looks");
 
+  // Test suggestTrainerNames with Gemma 4 + exclusion of taken names
+  const nameRes1 = await ai.suggestTrainerNames(personaDraft, ["Jade Otter", "Cobalt Circuit"], 5);
+  assert.equal(nameRes1.names.length, 5);
+  assert.ok(!nameRes1.names.includes("Jade Otter"));
+  assert.ok(!nameRes1.names.includes("Cobalt Circuit"));
+
   ai.dispose();
 });
