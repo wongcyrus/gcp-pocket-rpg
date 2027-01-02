@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.platform_api.oral_bank import (
+    ORAL_MAX_TRANSCRIPT_CHARS,
     ORAL_QUIZ_BANK,
     OralRateLimitExceededError,
     check_and_consume_oral_rate_limit,
@@ -23,8 +24,8 @@ class OralQuizSubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     quiz_id: str = Field(min_length=1, max_length=80)
     slot_id: str | None = Field(default=None, max_length=80)
-    transcript: str = Field(min_length=1, max_length=6000)
-    language: str = Field(default="en-US", max_length=32)
+    transcript: str = Field(min_length=1, max_length=ORAL_MAX_TRANSCRIPT_CHARS)
+    language: Literal["en-US", "zh-HK", "zh-TW", "zh-CN"] = Field(default="en-US")
     input_mode: str = Field(default="voice", max_length=24)
 
 
@@ -231,7 +232,7 @@ def build_oral_quiz_router(
                 "passed": bool(already_passed or graded["passed"]),
                 "best_score": best_score,
                 "last_score": int(graded["score"]),
-                "transcript": str(req.transcript).strip()[:2000],
+                "transcript": str(req.transcript).strip()[:ORAL_MAX_TRANSCRIPT_CHARS],
                 "language": req.language,
                 "input_mode": "voice",
                 "grader_mode": str(graded.get("grader_mode") or "server-rubric"),

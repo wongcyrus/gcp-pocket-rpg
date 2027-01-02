@@ -13,9 +13,15 @@ from src.platform_api.oral_bank import (
     ADK_ORAL_QUIZ_BANK,
     DEFAULT_ORAL_GEMINI_LOCATION,
     DEFAULT_ORAL_GEMINI_MODEL,
+    ORAL_GEMINI_MAX_OUTPUT_TOKENS,
+    ORAL_MAX_TRANSCRIPT_CHARS,
     ORAL_QUIZ_BANK,
+    ORAL_RATE_LIMIT_PER_DAY,
     ORAL_RATE_LIMIT_PER_MIN,
+    OralRateLimitExceededError,
     _extract_gemini_usage,
+    build_oral_gemini_config,
+    check_and_consume_oral_rate_limit,
     clear_gemini_price_cache,
     estimate_gemini_cost_usd,
     get_active_oral_gemini_location,
@@ -702,6 +708,85 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
         wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
         assert "Gemini Spend" in wb_xml
         assert "Oral Defense Marks" in wb_xml
+
+
+def test_api_protection_transcript_cap_daily_rate_limit_and_gemini_token_settings(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, store = client_and_store
+
+    # 1. Transcript > 1500 chars rejected (prompt-stuffing guard)
+    assert ORAL_MAX_TRANSCRIPT_CHARS == 1500
+    oversized = "Cloud Armor protects the load balancer at the edge. " * 40
+    assert len(oversized) > ORAL_MAX_TRANSCRIPT_CHARS
+
+    r_big = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "guard-student@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": oversized,
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_big.status_code == 422
+
+    cf_status, _cf_body, _cf_hdrs = handle_oral_function_request(
+        method="POST",
+        path="/api/oral-quiz/submit",
+        query_params={},
+        body={
+            "quiz_id": "quiz-gf-1",
+            "transcript": oversized,
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+        user_id="guard-student@hkiit.edu.hk",
+        store=store,
+    )
+    assert cf_status == 400
+
+    # 2. Invalid language rejected by allowlist
+    r_bad_lang = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "guard-student@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": "Use Cloud Armor at the Load Balancer edge.",
+            "language": "xx-BAD",
+            "input_mode": "voice",
+        },
+    )
+    assert r_bad_lang.status_code == 422
+
+    # 3. Non-admin student receives 403 Forbidden on /api/admin/gemini-spend
+    r_forbidden = client.get(
+        "/api/admin/gemini-spend",
+        headers={"X-Dev-User": "regular-student@hkiit.edu.hk"},
+    )
+    assert r_forbidden.status_code == 403
+
+    # 4. Per-user daily rate limit (ORAL_RATE_LIMIT_PER_DAY = 100) raises 429 with Retry-After
+    assert ORAL_RATE_LIMIT_PER_DAY == 100
+    now_ts = 1_800_000_000.0
+    # Seed 100 calls spread across the past 20 hours (none within the last hour, so hourly/minute pass)
+    past_day_ts = [now_ts - 7200.0 - (i * 600.0) for i in range(ORAL_RATE_LIMIT_PER_DAY)]
+    store.save_rate_limit_state("daily-cap-user", {"oral_gemini_timestamps": past_day_ts})
+    with pytest.raises(OralRateLimitExceededError) as exc_info:
+        check_and_consume_oral_rate_limit(store, "daily-cap-user", now_ts=now_ts)
+    assert exc_info.value.retry_after_seconds >= 1
+    assert "Daily" in exc_info.value.message
+
+    # 5. Gemini GenerateContentConfig has temperature=0.0, max_output_tokens=256, thinking_budget=0
+    assert ORAL_GEMINI_MAX_OUTPUT_TOKENS == 256
+    cfg = build_oral_gemini_config("System prompt test")
+    assert cfg.temperature == 0.0
+    assert cfg.max_output_tokens == 256
+    assert cfg.response_mime_type == "application/json"
+    if getattr(cfg, "thinking_config", None) is not None:
+        assert cfg.thinking_config.thinking_budget == 0
+
 
 
 

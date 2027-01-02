@@ -10,6 +10,8 @@ import json
 from typing import Any
 
 from src.platform_api.oral_bank import (
+    ORAL_ALLOWED_LANGUAGES,
+    ORAL_MAX_TRANSCRIPT_CHARS,
     ORAL_QUIZ_BANK,
     OralRateLimitExceededError,
     check_and_consume_oral_rate_limit,
@@ -130,7 +132,19 @@ def handle_oral_function_request(
         quiz_id = str(payload.get("quiz_id") or "").strip()
         slot_id_in = str(payload.get("slot_id") or "").strip()
         transcript = str(payload.get("transcript") or "")
+        if len(transcript) > ORAL_MAX_TRANSCRIPT_CHARS:
+            return (
+                400,
+                {"detail": f"Transcript exceeds maximum allowed length ({ORAL_MAX_TRANSCRIPT_CHARS} chars)."},
+                headers,
+            )
         language = str(payload.get("language") or "en-US").strip()
+        if language not in ORAL_ALLOWED_LANGUAGES:
+            return (
+                400,
+                {"detail": f"Unsupported language: {language!r}. Allowed: {sorted(ORAL_ALLOWED_LANGUAGES)}"},
+                headers,
+            )
 
         quiz = get_oral_quiz_by_id(quiz_id)
         if quiz is None:
@@ -208,7 +222,7 @@ def handle_oral_function_request(
                 "passed": bool(already_passed or graded["passed"]),
                 "best_score": best_score,
                 "last_score": int(graded["score"]),
-                "transcript": transcript.strip()[:2000],
+                "transcript": transcript.strip()[:ORAL_MAX_TRANSCRIPT_CHARS],
                 "language": language,
                 "input_mode": "voice",
                 "grader_mode": str(graded.get("grader_mode") or "server-rubric"),
