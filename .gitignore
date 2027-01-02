@@ -17,3 +17,4 @@ __pycache__/
 tests/screenshots/
 exports/
 .agents/
+docs/videos/*.mp4

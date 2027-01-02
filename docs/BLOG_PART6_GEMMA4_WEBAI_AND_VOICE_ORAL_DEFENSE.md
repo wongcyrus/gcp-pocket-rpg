@@ -241,6 +241,10 @@ We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`lo
 ![4-Layer Anti-Cheat Defense & 100% Server-Side gemini-decision-2 Grading Comic](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/comic_part6_anticheat_and_decision2.jpg?v=1)
 <figcaption>4-Layer Anti-Cheat Defense (Voice SHA-256 409 Conflict, Server-Only 101 Concept Catalog, HMAC Arcade run_token, $0.05/day FinOps Cap) paired with 100% server-side gemini-decision-2 grading and 7-sheet teacher forensics.</figcaption>
 
+> 🎬 **Watch the Agent Comic Explainer — *[4-Layer Anti-Cheat & Vertex AI gemini-decision-2 | Voice-Only GCP Oral Defense ($0.000044/Call)](https://youtu.be/G6Sr8CUEHwk)***
+
+{% youtube G6Sr8CUEHwk %}
+
 Because **HKIIT Cloud Guardians** awards real Firestore-backed marks across **4 assessment paths** (Live GCP Labs, 101 Speak-Once Concepts, Voice-Only Oral Defense, and 16 Graded GCP Mini-Games), a determined student could try four different browser-side bypasses: sharing a classmate's voice recording, spoofing `concept_text` in `POST /api/concepts/speak`, scripting instant `POST /api/arcade/complete` submissions, or flooding Vertex AI oral grading to burn classroom quota.
 
 We closed all four vectors server-side in `platform-api`:
