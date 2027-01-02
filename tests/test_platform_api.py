@@ -1344,24 +1344,18 @@ def test_fog_of_war_dex_redaction_and_exam_mode(monkeypatch: pytest.MonkeyPatch)
     dex_res = client.get("/api/dex?game=game02")
     assert dex_res.status_code == 200
     data = dex_res.json()
-    assert data["progression"]["required_per_tier"] == 3
+    # No sequential order restriction and no ??? masking for uncaught CloudMon
+    assert data["progression"]["required_per_tier"] == 0
     assert data["progression"]["beginner_caught"] == 0
-    assert data["progression"]["intermediate_unlocked"] is False
-    assert all(m["discovered"] is False for m in data["cloudmons"])
-    assert all(m["task_id"] is None and m["name"] == "???" for m in data["cloudmons"])
+    assert data["progression"]["intermediate_unlocked"] is True
+    assert data["progression"]["advanced_unlocked"] is True
+    assert all(m["discovered"] is True for m in data["cloudmons"])
+    assert all(m["task_id"] is not None and m["name"] != "???" for m in data["cloudmons"])
 
-    # Discovering one reveals only that CloudMon
-    store.mark_discovered("trainer-demo", "game02", "164_uptime_check_create")
-    dex_after = client.get("/api/dex?game=game02").json()
-    revealed = [m for m in dex_after["cloudmons"] if m["discovered"] is True]
-    assert len(revealed) == 1
-    assert revealed[0]["task_id"] == "164_uptime_check_create"
-    assert revealed[0]["name"] != "???"
-
-    # Exam Mode reveals all CloudMon
+    # Exam Mode also exposes all CloudMon without masking
     monkeypatch.setenv("EXAM_MODE", "true")
     dex_exam = client.get("/api/dex?game=game02").json()
-    assert all(m["discovered"] is True and m["task_id"] is not None for m in dex_exam["cloudmons"])
+    assert all(m["discovered"] is True and m["task_id"] is not None and m["name"] != "???" for m in dex_exam["cloudmons"])
 
 
 def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1460,7 +1454,9 @@ def test_selected_monster_can_be_found_beyond_the_eight_default_spawns(monkeypat
     target = next(f"{i:03d}_bucket" for i in range(10) if all(m["task_id"] != f"{i:03d}_bucket" for m in ordinary))
     selected = client.get(url + "&task_id=" + target).json()["spawns"]
     assert len(selected) == 8 and selected[0]["task_id"] == target and selected[0]["encounter_token"]
-    assert all(m["task_id"] != "010_bucket" for m in client.get(url + "&task_id=010_bucket").json()["spawns"])
+    # No sequential order restriction: advanced task 010_bucket is also immediately huntable
+    adv_selected = client.get(url + "&task_id=010_bucket").json()["spawns"]
+    assert len(adv_selected) == 8 and adv_selected[0]["task_id"] == "010_bucket" and adv_selected[0]["encounter_token"]
 
 
 def test_server_side_difficulty_progression_gate(
@@ -1495,11 +1491,11 @@ def test_server_side_difficulty_progression_gate(
     client = TestClient(app)
     client.post("/api/gcpaccount", json={"project_id": "student-gcp-sandbox-01"})
 
-    # Spawns must only include beginner tasks while beginner_caught < 3
+    # No sequential order restriction: spawns include all difficulties immediately
     spawns = client.get("/api/overworld/spawns?game=game02&scene=harbor").json()["spawns"]
-    assert {s["task_id"] for s in spawns} == {"001_b1", "002_b2", "003_b3"}
+    assert {s["task_id"] for s in spawns} == {"001_b1", "002_b2", "003_b3", "004_i1", "005_a1"}
 
-    # Starting intermediate/advanced directly even with a signed token is blocked (403)
+    # Intermediate and advanced tasks can be started immediately in any order with a valid encounter token
     inter_tok = _sign_encounter_token("trainer-demo", "game02", "004_i1", "harbor")
     adv_tok = _sign_encounter_token("trainer-demo", "game02", "005_a1", "harbor")
     assert (
@@ -1507,38 +1503,20 @@ def test_server_side_difficulty_progression_gate(
             "/api/mission/start",
             json={"game": "game02", "task_id": "004_i1", "encounter_token": inter_tok},
         ).status_code
-        == 403
+        == 200
     )
+    store.release_active_session_lock("trainer-demo")
     assert (
         client.post(
             "/api/mission/start",
             json={"game": "game02", "task_id": "005_a1", "encounter_token": adv_tok},
-        ).status_code
-        == 403
-    )
-
-    # Catch 3 beginner tasks -> intermediate unlocks (advanced still locked)
-    for b_tid in ("001_b1", "002_b2", "003_b3"):
-        store.save_mark("trainer-demo", "game02", b_tid, {"passed": True, "mark": 20})
-
-    assert (
-        client.post(
-            "/api/mission/start",
-            json={"game": "game02", "task_id": "004_i1", "encounter_token": inter_tok},
         ).status_code
         == 200
     )
-    assert (
-        client.post(
-            "/api/mission/start",
-            json={"game": "game02", "task_id": "005_a1", "encounter_token": adv_tok},
-        ).status_code
-        == 403
-    )
 
-    # Release the previous mission lock before testing EXAM_MODE bypass on a different task
+    # Release the previous mission lock before testing EXAM_MODE direct start
     store.release_active_session_lock("trainer-demo")
-    # EXAM_MODE=true bypasses progression gate
+    # EXAM_MODE=true bypasses encounter token requirement
     monkeypatch.setenv("EXAM_MODE", "true")
     assert (
         client.post(

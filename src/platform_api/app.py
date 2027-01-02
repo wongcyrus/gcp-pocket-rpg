@@ -293,9 +293,7 @@ def _compute_progression(catalog: list[dict[str, Any]], caught_ids: set[str]) ->
         totals[tier] += 1
         if item.get("task_id") in caught_ids:
             caught[tier] += 1
-    req = 3
-    inter_unlocked = caught["beginner"] >= min(req, totals["beginner"])
-    adv_unlocked = inter_unlocked and (caught["intermediate"] >= min(req, totals["intermediate"]))
+    # No sequential tier order restriction: every difficulty tier is unlocked from the start.
     return {
         "beginner_caught": caught["beginner"],
         "intermediate_caught": caught["intermediate"],
@@ -303,18 +301,13 @@ def _compute_progression(catalog: list[dict[str, Any]], caught_ids: set[str]) ->
         "beginner_total": totals["beginner"],
         "intermediate_total": totals["intermediate"],
         "advanced_total": totals["advanced"],
-        "required_per_tier": req,
-        "intermediate_unlocked": inter_unlocked,
-        "advanced_unlocked": adv_unlocked,
+        "required_per_tier": 0,
+        "intermediate_unlocked": True,
+        "advanced_unlocked": True,
     }
 
 
 def _is_tier_unlocked(progression: dict[str, Any], difficulty: str) -> bool:
-    diff = str(difficulty or "beginner").lower()
-    if diff == "intermediate":
-        return bool(progression.get("intermediate_unlocked"))
-    if diff == "advanced":
-        return bool(progression.get("advanced_unlocked"))
     return True
 
 
@@ -1943,13 +1936,11 @@ def create_app(
         }
         caught_ids = {tid for tid, m in marks_by_task.items() if m.get("passed")}
         progression = _compute_progression(catalog, caught_ids)
-        discovered_set = backing_store.list_discovered(user_id, safe_game)
         hints_set = (
             backing_store.list_hints_used(user_id, safe_game)
             if hasattr(backing_store, "list_hints_used")
             else None
         )
-        exam_mode = _effective_exam_mode()
 
         for idx, entry in enumerate(catalog, start=1):
             tid = entry["task_id"]
@@ -1963,16 +1954,8 @@ def create_app(
                 if hints_set is not None
                 else backing_store.is_hint_used(user_id, game, tid)
             )
-            if exam_mode:
-                entry["discovered"] = True
-            else:
-                discovered = is_caught or (tid in discovered_set)
-                entry["discovered"] = discovered
-                if not discovered:
-                    entry["task_id"] = None
-                    entry["name"] = "???"
-                    entry["title"] = "Undiscovered CloudMon"
-                    entry["description"] = f"Explore {entry['realm']} to discover this CloudMon."
+            # No ??? masking or discovery order restriction: every CloudMon is visible immediately.
+            entry["discovered"] = True
 
         return {
             "game": game,

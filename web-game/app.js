@@ -3048,8 +3048,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     } else {
       btnConnectGcp.classList.add("btn-gcp-disconnected");
       btnConnectGcp.classList.remove("btn-gcp-connected");
-      btnConnectLabel.textContent = "Connect GCP";
-      btnConnectGcp.title = "Connect GCP Project";
+      const uiLang = getUiLanguage();
+      btnConnectLabel.textContent = tUi("hud.connect_gcp", uiLang);
+      btnConnectGcp.title = tUi("hud.connect_gcp_title", uiLang);
       banner.className = "status-banner status-idle";
       banner.textContent = "Start here: copy your setup script, then open Cloud Shell.";
     }
@@ -4032,16 +4033,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
       updateBattleXpUi();
       renderBriefTab();
-      if (!isExamModeActive() && (!state.activeMon || state.activeMon.discovered === false)) {
-        apiFetch(`/api/dex?game=${encodeURIComponent(game)}`)
-          .then((dexRes) => {
-            if (state.gameId !== game) return;
-            state.dex = dexRes.cloudmons || [];
-            if (dexRes.progression) state.dexProgression = dexRes.progression;
-            renderDexGrid();
-          })
-          .catch(() => {});
-      }
     } catch (err) {
       if (state.gameId !== game || state.activeMon !== mon) return;
       elContent.innerHTML = `<p>Could not load brief from API (${escapeHtml(err.message)}).</p>`;
@@ -5465,27 +5456,15 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const badgesBar = document.getElementById("dex-badges-bar");
     if (badgesBar) {
       const badges = computeRegionBadges();
-      let progPill = "";
-      const p = state.dexProgression;
-      if (!examActive && p) {
-        if (p.intermediate_total > 0 && !p.intermediate_unlocked) {
-          const req = Math.min(p.required_per_tier || 3, p.beginner_total || 3);
-          progPill = `<div class="dex-tier-pill">🔒 Intermediate: ${p.beginner_caught}/${req} Beginner caught</div>`;
-        } else if (p.advanced_total > 0 && !p.advanced_unlocked) {
-          const req = Math.min(p.required_per_tier || 3, p.intermediate_total || 3);
-          progPill = `<div class="dex-tier-pill">🔒 Advanced: ${p.intermediate_caught}/${req} Intermediate caught</div>`;
-        }
-      }
-      badgesBar.innerHTML =
-        badges
-          .map(
-            (b) => `
+      badgesBar.innerHTML = badges
+        .map(
+          (b) => `
           <div class="gym-badge-pill ${b.earned ? "earned" : ""}" title="${escapeHtml(b.zone)}">
             <span class="gym-badge-hex"><img src="${escapeHtml(b.icon)}" alt="" /></span>
             <span>${escapeHtml(b.badgeName)}</span>
           </div>`
-          )
-          .join("") + progPill;
+        )
+        .join("");
     }
 
     const filtered = state.dex.filter((m) => {
@@ -5497,10 +5476,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       if (statusFilter === "caught" && !m.caught) return false;
       if (statusFilter === "uncaught" && m.caught) return false;
       if (searchQuery) {
-        const isMystery = !examActive && m.discovered === false;
-        const haystack = isMystery
-          ? `${m.realm || ""} ${m.difficulty || ""} ${(m.services || []).join(" ")}`.toLowerCase()
-          : `${m.name || ""} ${m.task_id || ""} ${getMonDisplayName(m)} ${m.realm || ""} ${(m.services || []).join(" ")}`.toLowerCase();
+        const questName = m.name && m.name !== "???" ? m.name : "";
+        const haystack = `${questName} ${m.task_id || ""} ${getMonDisplayName(m)} ${m.realm || ""} ${m.difficulty || ""} ${(m.services || []).join(" ")}`.toLowerCase();
         if (!haystack.includes(searchQuery)) return false;
       }
       return true;
@@ -5514,7 +5491,6 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     grid.innerHTML = filtered
       .map((m) => {
-        const isMystery = !examActive && m.discovered === false;
         const habitatSid = getHabitatSceneForMon(m);
         const habitatBadge = HABITAT_FLOOR_BADGE[habitatSid] || "📍 1/F · Podium";
         const zName = (SCENES[habitatSid] && SCENES[habitatSid].name) || REALM_TO_ZONE[m.realm] || "1/F Podium · 一樓平台";
@@ -5530,32 +5506,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           })
           .join("");
 
-        if (isMystery) {
-          const dexNum = m.dex_index != null ? `#${m.dex_index}` : "#?";
-          return `
-            <div class="dex-card${huntable ? " dex-huntable" : ""}">
-              <div class="dex-card-top">
-                <div class="dex-mystery-thumb" aria-hidden="true">?</div>
-                <div style="flex:1; min-width:0;">
-                  <div class="dex-card-title">${escapeHtml(dexNum)} ???</div>
-                  <div class="dex-card-meta">Undiscovered CloudMon &bull; ${escapeHtml(m.difficulty || "beginner")}</div>
-                  <div class="dex-card-meta" style="color:#94a3b8;">${escapeHtml(m.realm)} &bull; ${escapeHtml(habitatBadge)}</div>
-                </div>
-                <span class="badge badge-realm">${m.full_marks} XP</span>
-              </div>
-              <div class="dex-svc-row">${habitatPill}${svcPills}</div>
-              <div class="dex-card-actions">
-                <span class="dex-card-meta">Undiscovered</span>
-                ${travelAction}
-              </div>
-            </div>`;
-        }
-
         const markRec = m.task_id ? state.marksByTask[m.task_id] : null;
         const rawUrl = markRec && markRec.report_url ? markRec.report_url : null;
         const reportUrl = isSafeHttpUrl(rawUrl) ? rawUrl : null;
         const hintBadge = m.hint_used ? " &bull; Guide (-50%)" : "";
         const spriteId = getSpriteIdForMon(m);
+        const primarySvcLabel = getServiceInfo(getMonPrimaryService(m)).label;
+        const questLabel =
+          m.name && m.name !== "???"
+            ? m.name
+            : `${primarySvcLabel} · ${m.realm || "Cloudlands"}`;
         const setupSec = Number(m.setup_seconds_estimate || 15);
         const cleanupSec = Number(m.cleanup_seconds_estimate || 15);
         const maxWait = Math.max(setupSec, cleanupSec);
@@ -5565,11 +5525,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         return `
           <div class="dex-card ${m.caught ? "is-caught" : huntable ? "dex-huntable" : ""}">
             <div class="dex-card-top">
-              <img class="dex-mon-thumb" src="./assets/monsters/${spriteId}.png" alt="${escapeHtml(m.name)}" />
+              <img class="dex-mon-thumb" src="./assets/monsters/${spriteId}.png" alt="${escapeHtml(getMonDisplayName(m))}" />
               <div style="flex:1; min-width:0;">
                 <div class="dex-card-title">${escapeHtml(getMonDisplayName(m))}</div>
                 <div class="dex-card-meta">Lv.${getMonLevel(m)} &bull; ${escapeHtml(m.realm)} &bull; ${escapeHtml(m.difficulty)}</div>
-                <div class="dex-card-meta" style="color:#cbd5e1;">Quest: ${escapeHtml(m.name)}</div>
+                <div class="dex-card-meta" style="color:#cbd5e1;">Quest: ${escapeHtml(questLabel)}</div>
               </div>
               <span class="badge ${m.caught ? "badge-xp" : "badge-realm"}">
                 ${m.caught ? `${m.mark}/${m.full_marks} XP` : `${m.full_marks} XP`}
@@ -5582,7 +5542,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
               ${
                 reportUrl
                   ? `<a class="report-link" href="${escapeHtml(reportUrl)}" target="_blank" rel="noopener noreferrer">View Report</a>`
-                  : `<span class="dex-card-meta">${m.caught ? "Caught" : "Wild"}</span>`
+                  : `<span class="dex-card-meta">${m.caught ? "✓ Caught" : "Wild"}</span>`
               }
               ${
                 m.caught
@@ -10318,6 +10278,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       updateRunToggleUi();
       renderSoundBtn();
       paintCampusEntrance?.();
+      updateConnectUi();
       updateQuestCard();
       updateNearbyRadar();
       updateWebAiBadge(localAi.getStatus());

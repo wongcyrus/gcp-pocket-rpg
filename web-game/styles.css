@@ -4078,34 +4078,6 @@ html, body {
   object-fit: contain;
 }
 
-.dex-mystery-thumb {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px dashed rgba(148, 163, 184, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-pixel);
-  font-size: 16px;
-  color: #64748b;
-  flex-shrink: 0;
-}
-
-.dex-tier-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  color: #fde68a;
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .brief-markdown pre {
   background: #1e293b;
   padding: 10px;
