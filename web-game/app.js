@@ -47,6 +47,7 @@ import {
   getPickupGcpConcept,
   getConceptCampusTarget,
   getQuizForProp,
+  getOralKioskTargets,
   createKioskQuizRound,
   getLandmarkGcpCard,
   getLoreEggsForScene,
@@ -333,6 +334,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     })(),
     dexViewMode: "mon",
     dexConceptFilter: "all",
+    dexOralFilter: "all",
+    selectedOralQuizId: null,
     activeQuiz: null,
     candies: (() => {
       try {
@@ -2899,6 +2902,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       conceptsCountEl.textContent = `${unlocked} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
     }
 
+    const oralCountEl = document.getElementById("dex-oral-count");
+    if (oralCountEl) {
+      const oralTargets = getOralKioskTargets(SCENES);
+      const passedOral = oralTargets.filter((t) => Boolean(state.solvedQuizzes[t.quizId])).length;
+      oralCountEl.textContent = `${passedOral} / ${oralTargets.length}`;
+    }
+
     document.querySelectorAll(".zone-chip").forEach((chip) => {
       chip.classList.toggle("active", chip.dataset.zone === state.currentZone);
     });
@@ -5245,28 +5255,153 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     });
   }
 
+  function renderDexOralPanel() {
+    const oralTargets = getOralKioskTargets(SCENES);
+    const passedCount = oralTargets.filter((t) => Boolean(state.solvedQuizzes[t.quizId])).length;
+    const countEl = document.getElementById("dex-oral-count");
+    if (countEl) countEl.textContent = `${passedCount} / ${oralTargets.length}`;
+
+    const filtersEl = document.getElementById("dex-oral-filters");
+    const gridEl = document.getElementById("dex-oral-grid");
+    const runSelectedBtn = document.getElementById("btn-run-oral");
+    if (!filtersEl || !gridEl) return;
+
+    const svcCounts = new Map();
+    for (const t of oralTargets) {
+      svcCounts.set(t.svc, (svcCounts.get(t.svc) || 0) + 1);
+    }
+    const svcs = Array.from(svcCounts.keys()).sort();
+    filtersEl.innerHTML = [
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "all" ? " active" : ""}" data-oral-svc="all">All (${oralTargets.length})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__passed__" ? " active" : ""}" data-oral-svc="__passed__">✓ Passed (${passedCount})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__remaining__" ? " active" : ""}" data-oral-svc="__remaining__">Remaining (${oralTargets.length - passedCount})</button>`,
+      ...svcs.map(
+        (s) =>
+          `<button type="button" class="concept-filter-pill${state.dexOralFilter === s ? " active" : ""}" data-oral-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
+      ),
+    ].join("");
+    filtersEl.querySelectorAll("[data-oral-svc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.dexOralFilter = btn.dataset.oralSvc || "all";
+        renderDexOralPanel();
+      });
+    });
+
+    const filtered = oralTargets.filter((t) => {
+      if (state.dexOralFilter === "__passed__") return Boolean(state.solvedQuizzes[t.quizId]);
+      if (state.dexOralFilter === "__remaining__") return !state.solvedQuizzes[t.quizId];
+      if (state.dexOralFilter !== "all") return t.svc === state.dexOralFilter;
+      return true;
+    });
+
+    if (
+      state.selectedOralQuizId &&
+      !oralTargets.some((t) => t.quizId === state.selectedOralQuizId)
+    ) {
+      state.selectedOralQuizId = null;
+    }
+    const syncRunSelectedBtn = () => {
+      if (!runSelectedBtn) return;
+      const sel = oralTargets.find((t) => t.quizId === state.selectedOralQuizId) || null;
+      runSelectedBtn.disabled = !sel;
+      runSelectedBtn.textContent = sel
+        ? `🏃 Run to ${sel.goLabel} · ${sel.title}`
+        : "🏃 Run to selected oral kiosk";
+    };
+    syncRunSelectedBtn();
+
+    gridEl.innerHTML = filtered
+      .map((t) => {
+        const passed = Boolean(state.solvedQuizzes[t.quizId]);
+        const selected = state.selectedOralQuizId === t.quizId;
+        const statusPill = passed
+          ? `<span class="oral-status-pill is-passed">✓ Passed</span>`
+          : `<span class="oral-status-pill">🎤 Voice Defense · +${t.xpReward} XP</span>`;
+        return `<div class="concept-card oral-kiosk-card${passed ? " is-solved" : ""}${selected ? " is-selected" : ""}" data-oral-card="${escapeHtml(t.quizId)}" tabindex="0" role="button" aria-pressed="${selected ? "true" : "false"}">
+          <div class="concept-card-head">
+            <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(t.svc || "gcp-cloud")}.svg" alt="" />
+            <div>
+              <div class="concept-card-title">${escapeHtml(t.title)}</div>
+              <div class="concept-card-domain">${escapeHtml(t.domain)} · ${escapeHtml(t.sceneName)}</div>
+            </div>
+          </div>
+          ${statusPill}
+          <div class="dex-card-actions">
+            <span class="dex-card-meta">📍 ${escapeHtml(t.goLabel)}</span>
+            <button type="button" class="btn btn-sm btn-primary" data-oral-run="${escapeHtml(t.quizId)}">🏃 Run to ${escapeHtml(t.goLabel)}</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    gridEl.querySelectorAll("[data-oral-card]").forEach((card) => {
+      const selectCard = () => {
+        state.selectedOralQuizId = card.dataset.oralCard || null;
+        gridEl.querySelectorAll("[data-oral-card]").forEach((el) => {
+          const isSel = el.dataset.oralCard === state.selectedOralQuizId;
+          el.classList.toggle("is-selected", isSel);
+          el.setAttribute("aria-pressed", isSel ? "true" : "false");
+        });
+        syncRunSelectedBtn();
+      };
+      card.addEventListener("click", (e) => {
+        if (e.target && e.target.closest && e.target.closest("[data-oral-run]")) return;
+        selectCard();
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectCard();
+        }
+      });
+    });
+
+    gridEl.querySelectorAll("[data-oral-run]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const target = oralTargets.find((t) => t.quizId === btn.dataset.oralRun);
+        if (!target) return;
+        state.selectedOralQuizId = target.quizId;
+        playSfx("click");
+        closeModal("modal-dex");
+        startAutoOralKiosk(target);
+      });
+    });
+  }
+
   function setDexViewMode(mode) {
-    state.dexViewMode = mode === "concepts" ? "concepts" : "mon";
+    state.dexViewMode = mode === "concepts" || mode === "oral" ? mode : "mon";
     const monPanel = document.getElementById("dex-mon-panel");
     const conceptsPanel = document.getElementById("dex-concepts-panel");
+    const oralPanel = document.getElementById("dex-oral-panel");
     const btnMon = document.getElementById("btn-dex-tab-mon");
     const btnConcepts = document.getElementById("btn-dex-tab-concepts");
+    const btnOral = document.getElementById("btn-dex-tab-oral");
+    const isMon = state.dexViewMode === "mon";
     const isConcepts = state.dexViewMode === "concepts";
-    if (monPanel) monPanel.classList.toggle("hidden", isConcepts);
+    const isOral = state.dexViewMode === "oral";
+    if (monPanel) monPanel.classList.toggle("hidden", !isMon);
     if (conceptsPanel) conceptsPanel.classList.toggle("hidden", !isConcepts);
+    if (oralPanel) oralPanel.classList.toggle("hidden", !isOral);
     if (btnMon) {
-      btnMon.classList.toggle("active", !isConcepts);
-      btnMon.setAttribute("aria-selected", !isConcepts ? "true" : "false");
+      btnMon.classList.toggle("active", isMon);
+      btnMon.setAttribute("aria-selected", isMon ? "true" : "false");
     }
     if (btnConcepts) {
       btnConcepts.classList.toggle("active", isConcepts);
       btnConcepts.setAttribute("aria-selected", isConcepts ? "true" : "false");
     }
+    if (btnOral) {
+      btnOral.classList.toggle("active", isOral);
+      btnOral.setAttribute("aria-selected", isOral ? "true" : "false");
+    }
     if (isConcepts) renderDexConceptsPanel();
+    if (isOral) renderDexOralPanel();
   }
 
   function renderDexGrid() {
     renderDexConceptsPanel();
+    renderDexOralPanel();
     populateDexServiceFilter();
     const examActive = isExamModeActive();
     const examBanner = document.getElementById("dex-exam-banner");
@@ -6436,16 +6571,59 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     );
   }
 
+  function startAutoOralKiosk(target) {
+    if (!target || !target.sceneId || !SCENES[target.sceneId] || !target.prop) return;
+    clearMovementKeys();
+    clearClickMove();
+    campusChat?.minimize();
+    if (state.chattingNpc) closeNpcChat();
+    state.buddyTrail = null;
+    updateTrailAction();
+
+    if (target.sceneId !== state.currentScene) {
+      switchScene(target.sceneId);
+    }
+    const route = planHunt([target]);
+    if (!route) {
+      clearClickMove("No clear route to Oral Defense Kiosk. Try Ignore interruptions.");
+      showDialogue(
+        "🎤 ORAL DEFENSE",
+        "No clear route to this Oral Defense Kiosk — try checking Ignore interruptions!",
+        `./assets/gcp-icons/${target.svc || "gcp-cloud"}.svg`
+      );
+      return;
+    }
+    if (route.steps.length === 0) {
+      faceToward(state.player, target.col, target.row);
+      openGcpQuizModal(target.prop);
+      return;
+    }
+    autoHunt = {
+      kind: "oral_kiosk",
+      controller: new AbortController(),
+      target,
+      steps: route.steps,
+    };
+    updateHuntUi(`🏃 Running to ${target.goLabel} · ${target.title}…`);
+    showDialogue(
+      "🎤 ORAL DEFENSE",
+      `🏃 Running to ${target.goLabel} (${target.title})…`,
+      `./assets/gcp-icons/${target.svc || "gcp-cloud"}.svg`
+    );
+  }
+
   function advanceAutoHunt() {
     const hunt = autoHunt;
     const { target } = hunt;
     const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
-    if (hunt.kind === "arcade" || hunt.kind === "concept" || hunt.kind === "lore_egg") {
+    if (hunt.kind === "arcade" || hunt.kind === "concept" || hunt.kind === "lore_egg" || hunt.kind === "oral_kiosk") {
       if (distance(state.player, target) <= 1) {
         faceToward(state.player, target.col, target.row);
         clearClickMove();
         if (hunt.kind === "arcade") {
           miniGames.openMiniGame(target.minigameId, target);
+        } else if (hunt.kind === "oral_kiosk" && target.prop) {
+          openGcpQuizModal(target.prop);
         } else if (hunt.kind === "concept") {
           if (target.pickup && !state.collectedItems[target.pickup.id]) {
             collectItemPickup(target.pickup);
@@ -10157,8 +10335,20 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     const btnDexTabMon = document.getElementById("btn-dex-tab-mon");
     const btnDexTabConcepts = document.getElementById("btn-dex-tab-concepts");
+    const btnDexTabOral = document.getElementById("btn-dex-tab-oral");
     if (btnDexTabMon) btnDexTabMon.addEventListener("click", () => setDexViewMode("mon"));
     if (btnDexTabConcepts) btnDexTabConcepts.addEventListener("click", () => setDexViewMode("concepts"));
+    if (btnDexTabOral) btnDexTabOral.addEventListener("click", () => setDexViewMode("oral"));
+    const btnRunOral = document.getElementById("btn-run-oral");
+    if (btnRunOral) {
+      btnRunOral.addEventListener("click", () => {
+        const target = getOralKioskTargets(SCENES).find((t) => t.quizId === state.selectedOralQuizId);
+        if (!target) return;
+        playSfx("click");
+        closeModal("modal-dex");
+        startAutoOralKiosk(target);
+      });
+    }
 
     document.getElementById("btn-close-npc-chat").addEventListener("click", closeNpcChat);
     document.getElementById("form-npc-chat").addEventListener("submit", async (e) => {

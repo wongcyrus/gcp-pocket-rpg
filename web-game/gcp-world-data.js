@@ -6,6 +6,8 @@
 //   Architecture Domains & exam/lab-grade concepts.
 // ===========================================================================
 
+import { QUIZ_PROP_NAMES } from "./campus-path.js";
+
 export const VERIFIED_GCP_ICONS = Object.freeze(
   new Set([
     "apigee",
@@ -613,6 +615,63 @@ export function getQuizForProp(sceneId, col = 0, row = 0) {
 
 export function createKioskQuizRound(quiz) {
   return { ...quiz };
+}
+
+export function getOralKioskTargets(scenes = {}) {
+  const bestByQuiz = new Map();
+  for (const sc of Object.values(scenes || {})) {
+    if (!sc || !Array.isArray(sc.props)) continue;
+    for (const pr of sc.props) {
+      if (!pr || !QUIZ_PROP_NAMES.has(pr.name)) continue;
+      const quiz = getQuizForProp(sc.id, pr.col, pr.row);
+      if (!quiz) continue;
+      const isCanonical = sc.id === quiz.sceneId;
+      const existing = bestByQuiz.get(quiz.id);
+      if (existing && (existing._isCanonical || !isCanonical)) continue;
+      const rm = Array.isArray(sc.rooms)
+        ? sc.rooms.find(
+            (r) =>
+              pr.col >= r.col &&
+              pr.col < r.col + r.wCols &&
+              pr.row >= r.row &&
+              pr.row < r.row + r.hRows
+          ) || null
+        : null;
+      const floorCode = sc.floorCode || sc.id;
+      const roomCode = (rm && rm.code) || "";
+      const goLabel =
+        roomCode && floorCode && roomCode !== floorCode
+          ? `${roomCode} (${floorCode})`
+          : roomCode || floorCode;
+      bestByQuiz.set(quiz.id, {
+        quizId: quiz.id,
+        sceneId: sc.id,
+        sceneName: sc.name || sc.id,
+        sceneShort: floorCode,
+        floorCode,
+        roomCode,
+        goLabel,
+        domain: quiz.domain,
+        svc: quiz.svc,
+        title: quiz.title,
+        xpReward: quiz.xpReward ?? 25,
+        ballReward: quiz.ballReward ?? 2,
+        col: pr.col,
+        row: pr.row,
+        prop: pr,
+        _isCanonical: isCanonical,
+      });
+    }
+  }
+  const ordered = [];
+  for (const q of GCP_KIOSK_QUIZZES) {
+    const entry = bestByQuiz.get(q.id);
+    if (entry) {
+      const { _isCanonical, ...pub } = entry;
+      ordered.push(pub);
+    }
+  }
+  return ordered;
 }
 
 // ===========================================================================

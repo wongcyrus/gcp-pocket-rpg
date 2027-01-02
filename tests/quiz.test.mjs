@@ -3,7 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GCP_KIOSK_QUIZZES, getQuizForProp } from "../web-game/gcp-world-data.js";
+import { GCP_KIOSK_QUIZZES, getOralKioskTargets, getQuizForProp } from "../web-game/gcp-world-data.js";
+import { SCENES } from "../web-game/scenes.js";
+import { findHuntRoute } from "../web-game/campus-path.js";
+import { getSceneSolidTileKeys } from "../web-game/room-furniture.js";
 import {
   ORAL_LANGUAGES,
   blockManualTextEntry,
@@ -98,4 +101,51 @@ test("oral-quiz.js enforces 100% server-authoritative grading with zero browser 
   assert.match(adminJs, /⚡ Server Rubric/);
   assert.match(adminJs, /☁️ Server Gemini CF/);
   assert.match(adminJs, /✨ Gemma 4 Local/);
+});
+
+test("getOralKioskTargets locates physical oral kiosks with zero answers and 100% BFS reachability", () => {
+  const targets = getOralKioskTargets(SCENES);
+  assert.ok(targets.length >= 20, `Expected >=20 physical oral kiosk targets, got ${targets.length}`);
+  for (const t of targets) {
+    assert.ok(t.quizId && t.sceneId && t.svc && t.title && t.prop);
+    assert.equal(t.question, undefined);
+    assert.equal(t.options, undefined);
+    assert.equal(t.correctIdx, undefined);
+    assert.equal(t.keywords, undefined);
+    const sc = SCENES[t.sceneId];
+    assert.ok(sc, `Scene ${t.sceneId} must exist for ${t.quizId}`);
+    const solid = getSceneSolidTileKeys(sc);
+    const route = findHuntRoute(
+      sc,
+      sc.spawn,
+      [t],
+      [],
+      (c, r) =>
+        c >= 0 &&
+        r >= 0 &&
+        r < sc.grid.length &&
+        c < sc.grid[0].length &&
+        !"#W~".includes(sc.grid[r][c]) &&
+        !solid.has(`${c},${r}`)
+    );
+    assert.ok(route && Array.isArray(route.steps), `Oral kiosk ${t.quizId} on ${t.sceneId} must be BFS-reachable`);
+  }
+});
+
+test("CloudDex modal has scrollable mon/concepts/oral panels without nested max-height clipping", () => {
+  const indexHtml = fs.readFileSync(path.join(__dirname, "../web-game/index.html"), "utf8");
+  const stylesCss = fs.readFileSync(path.join(__dirname, "../web-game/styles.css"), "utf8");
+  assert.match(indexHtml, /id="btn-dex-tab-oral"[^>]*data-dex-tab="oral"/);
+  assert.match(indexHtml, /id="dex-oral-count"/);
+  assert.match(indexHtml, /id="dex-oral-panel"[^>]*class="dex-concepts-panel hidden"/);
+  assert.match(indexHtml, /id="btn-run-oral"/);
+  assert.match(indexHtml, /id="dex-oral-filters"/);
+  assert.match(indexHtml, /id="dex-oral-grid"/);
+  assert.match(
+    stylesCss,
+    /#dex-mon-panel,\s*\.dex-concepts-panel\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s
+  );
+  const conceptsGridMatch = stylesCss.match(/\.dex-concepts-grid\s*\{[^}]*\}/s);
+  assert.ok(conceptsGridMatch, ".dex-concepts-grid rule must exist");
+  assert.doesNotMatch(conceptsGridMatch[0], /max-height:/);
 });

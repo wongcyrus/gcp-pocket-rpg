@@ -1445,7 +1445,7 @@ html, body {
 .dex-mode-tabs {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .dex-mode-tab {
@@ -1466,15 +1466,33 @@ html, body {
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.24);
 }
 
+#dex-mon-panel,
+.dex-concepts-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+#dex-mon-panel > *,
+.dex-concepts-panel > * {
+  flex-shrink: 0;
+}
+
 .dex-concepts-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .dex-lore-strip {
-  margin-bottom: 12px;
+  flex-shrink: 0;
   padding: 10px 12px;
   border-radius: 12px;
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(14, 165, 233, 0.1));
@@ -1553,9 +1571,7 @@ html, body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 10px;
-  max-height: 430px;
-  overflow-y: auto;
-  padding-right: 4px;
+  flex: 0 0 auto;
 }
 
 .concept-card {
@@ -1572,6 +1588,46 @@ html, body {
   opacity: 0.62;
   border-style: dashed;
   border-color: rgba(148, 163, 184, 0.3);
+}
+
+.oral-kiosk-card {
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.oral-kiosk-card:hover {
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
+.oral-kiosk-card.is-selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32);
+  background: rgba(14, 165, 233, 0.14);
+}
+
+.oral-kiosk-card.is-solved {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.1), rgba(15, 23, 42, 0.88));
+}
+
+.oral-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  width: fit-content;
+}
+
+.oral-status-pill.is-passed {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #bbf7d0;
 }
 
 .concept-card-head {
@@ -2468,6 +2524,7 @@ html, body {
   padding: 16px 20px;
   border-bottom: 1px solid var(--border-subtle);
   background: #0f172a;
+  flex-shrink: 0;
 }
 
 .modal-header h2 {
@@ -3953,11 +4010,7 @@ html, body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 12px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 4px;
+  flex: 0 0 auto;
 }
 
 .dex-card {
@@ -4022,6 +4075,7 @@ html, body {
   border-radius: 12px;
   background: rgba(239, 68, 68, 0.08);
   border: 1px solid rgba(239, 68, 68, 0.35);
+  flex-shrink: 0;
 }
 
 .dex-reset-box p {
@@ -4552,9 +4606,14 @@ html, body {
 
 .arcade-modal-body {
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.arcade-modal-body > * {
+  flex-shrink: 0;
 }
 
 .mg-hub-summary {

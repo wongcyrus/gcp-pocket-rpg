@@ -609,8 +609,9 @@
           📝 EXAM MODE — Direct task launch enabled (overworld exploration skipped).
         </div>
         <div class="dex-mode-tabs" role="tablist" aria-label="CloudDex Views">
-          <button id="btn-dex-tab-mon" class="dex-mode-tab active" type="button" role="tab" aria-selected="true">🐾 CloudMon Dex</button>
-          <button id="btn-dex-tab-concepts" class="dex-mode-tab" type="button" role="tab" aria-selected="false">📘 GCP Concepts (<span id="dex-concepts-count">0 / 101</span>)</button>
+          <button id="btn-dex-tab-mon" class="dex-mode-tab active" type="button" role="tab" aria-selected="true" data-dex-tab="mon">🐾 CloudMon Dex</button>
+          <button id="btn-dex-tab-concepts" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="concepts">📘 GCP Concepts (<span id="dex-concepts-count">0 / 101</span>)</button>
+          <button id="btn-dex-tab-oral" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="oral">🎤 Oral Defense (<span id="dex-oral-count">0 / 21</span>)</button>
         </div>
 
         <div id="dex-mon-panel">
@@ -664,6 +665,15 @@
           <div id="dex-lore-strip" class="dex-lore-strip"></div>
           <div id="dex-concepts-filters" class="dex-concepts-filters" aria-label="Filter GCP Concepts by Service"></div>
           <div id="dex-concepts-grid" class="dex-concepts-grid"></div>
+        </div>
+
+        <div id="dex-oral-panel" class="dex-concepts-panel hidden">
+          <div class="hunt-controls">
+            <button id="btn-run-oral" class="btn btn-sm btn-primary" type="button" disabled>🏃 Run to selected oral kiosk</button>
+            <label class="hunt-quiet-toggle" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+          </div>
+          <div id="dex-oral-filters" class="dex-concepts-filters" aria-label="Filter Oral Defense Kiosks by Service"></div>
+          <div id="dex-oral-grid" class="dex-concepts-grid"></div>
         </div>
 
         <div class="dex-reset-box">
