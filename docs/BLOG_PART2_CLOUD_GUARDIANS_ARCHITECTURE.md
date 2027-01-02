@@ -132,7 +132,7 @@ Hosting a static web game with Firebase in a public repo requires defense-in-dep
 
 Running a `2.0 GB` quantized LLM (`gemma-4-E2B-it-web.litertlm`) inside an active 60 FPS canvas RPG initially caused noticeable frame drops during WASM initialization, OPFS reads, and WebGPU shader compilation on the main thread. Moving the entire LiteRT-LM lifecycle into a dedicated **Classic Web Worker (`web-game/local-ai-worker.js`)** eliminated main-thread freezes—delivering a **`4.19s` warm OPFS boot** and **`47–60 FPS` (`p95 19ms` frame time)** during live streaming inference on integrated **Chromium WebGPU (`intel gen-12lp`)**.
 
-![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — 5 On-Device UX Capabilities](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=3)
+![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — 5 On-Device UX Capabilities](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=4)
 <figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, persistent multi-turn preface.tools calling, and all 5 on-device WebGPU UX capabilities from the 60 FPS main thread (while official oral & concept grading runs 100% server-side).</figcaption>
 
 ### Summary of All 5 On-Device Worker RPC Flows (+ 100% Server-Side Oral & Concept Grading in [Part 6](./BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md))
@@ -206,7 +206,7 @@ Three practical classroom FinOps takeaways from running this stack (full formula
 
 For graded university courses, completion alone isn't always enough—instructors need fair **speed-order ranking**, **full pass/fail audit trails**, and **academic-integrity telemetry** without bloating Firestore costs.
 
-![Instructor Admin, Time-Ranked Scoring & GCS-Only Forensic Pipeline — GCP-style architecture diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_admin_forensics_gcp.jpg)
+![Instructor Admin, Time-Ranked Scoring & GCS-Only Forensic Pipeline — GCP-style architecture diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_admin_forensics_gcp.jpg?v=2)
 <figcaption>Zero raw Pytest logs in Firestore — full .html and .log artifacts stay in GCS (180d TTL) while time-ranked scoring and cross-student forensic flags run in Cloud Run RAM.</figcaption>
 
 ![Instructor Admin Console fail-closed sign-in gate](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_08_admin_signin.png)

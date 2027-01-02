@@ -3,7 +3,7 @@ title: "Part 6: 5 On-Device Gemma 4 E2B WebGPU UX Capabilities & 100% Server-Sid
 published: false
 description: "How we isolated a 2.0 GB LiteRT-LM WebGPU model inside a Classic Web Worker for 5 zero-cost on-device UX features while running official Voice-Only Trilingual Oral & Concept grading 100% server-side on Vertex AI Decisions API (gemini-decision-2) with gemini-3.1-flash-lite failover and 4-layer anti-cheat hardening."
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_part6_gemma4_voice_oral.jpg?v=1
+cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/cover_part6_gemma4_voice_oral.jpg?v=2
 tags: googlecloud, gcp, webdev, gde
 ---
 
@@ -33,7 +33,7 @@ tags: googlecloud, gcp, webdev, gde
 - **100% Server-Side 3-Tier Voice Oral & Concept Grading (`gemini-decision-2` Primary + `gemini-3.1-flash-lite` Preview Failover + `$0` Rubric):** While Gemma 4 E2B powers creative/coaching UX on-device, official Voice-Only Oral Defense (`quiz_completions`) and 101 Speak-Once GCP Concepts (`concept_completions`) marking runs **100% server-side** (`POST /api/oral-quiz/submit` with Pydantic `extra="forbid"` rejecting any client-supplied marks): **Stage 1 (`$0.00`, `0 ms`)** runs a deterministic trilingual `NFKC` keyword + contradiction rubric fast-pass; **Stage 2a (`~$0.000044/call`)** invokes the **Vertex AI Decisions API (`gemini-decision-2`, `location="global"`, `$0.10/1M` input, **`0` output tokens**, single prefill pass, calibrated `[0, 1]` confidence)**; **Stage 2b** automatically fails over to **`gemini-3.1-flash-lite`** (`thinking_level="MINIMAL"`) on any Preview API error, and finally falls back to the `$0` deterministic rubric—paired with **live Cloud Billing Catalog API pricing (`24h` cache, zero hardcoded prices)**, **4-layer anti-cheat hardening** (SHA-256 voice audio hash anti-sharing returning `409 Conflict`, server-only 101 concept catalog, signed single-use Arcade `run_token` + minimum play duration, and a `$0.05/day` per-student Gemini spend circuit breaker), and a live **`💸 Gemini Spend`** report in `/admin.html`.
 - **Zero Answer Keys in Client JS & 7-Sheet Teacher Gradebook:** All 24 campus kiosk rubrics + 35-service ADK oral bank + 101 concept texts live exclusively on the server (`src/platform_api/oral_bank.py`, `oral_bank_data.json`, `concept_bank.py`), and every student's spoken transcript, score, Round/Epoch rotation (`Round 1/2/3`), attempt count, grader model, and USD spend export directly into `/admin.html` and an **up to 7-sheet `.xlsx` workbook** (`Final Grades`, `Per-Task Marks`, `Oral Defense Marks`, `GCP Concepts Spoken`, `GCP Arcade Marks`, `Gemini Spend`, `All Trials & Forensics`).
 
-![Part 6 TL;DR Infographic — 5 On-Device Gemma 4 E2B UX Capabilities & 100% Server-Side Voice-Only Oral Defense](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part6_gemma4_voice_oral.jpg?v=1)
+![Part 6 TL;DR Infographic — 5 On-Device Gemma 4 E2B UX Capabilities & 100% Server-Side Voice-Only Oral Defense](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part6_gemma4_voice_oral.jpg?v=2)
 <figcaption>All 5 off-thread Gemma 4 E2B WebGPU UX capabilities in HKIIT Cloud Guardians, paired with deterministic fallbacks and 100% server-side gemini-decision-2 oral & concept grading.</figcaption>
 
 ***
@@ -46,7 +46,7 @@ In **Part 1** and **Part 2**, we introduced **HKIIT Cloud Guardians**—our 36-f
 2. **Three Subtle Chromium + LiteRT-LM Worker Traps:** Moving `@litert-lm/core` into a Web Worker is not as simple as `new Worker("...", { type: "module" })`.
 3. **Expanding from Passive Chat to Structured Tool Calling (While Keeping Grading 100% Server-Side):** We needed Gemma 4 to do more than chat—we wanted **multi-turn native tool calling** (`apply_trainer_look`) to edit a 16-frame pixel-art sprite sheet in real time, while keeping all official Voice-Only Oral Defense and Speak-Once Concept marking **100% server-side** so answer keys never touch client JavaScript.
 
-![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — 5 On-Device UX Capabilities](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=3)
+![Off-Thread On-Device Gemma 4 E2B WebGPU Architecture — 5 On-Device UX Capabilities](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part2_gemma4_worker_gcp.jpg?v=4)
 <figcaption>Classic Web Worker (local-ai-worker.js) isolating LiteRT-LM WASM, 2.0 GB OPFS streaming, persistent multi-turn preface.tools calling, and all 5 on-device WebGPU UX capabilities from the 60 FPS main thread.</figcaption>
 
 ### Solving the 3 Chromium + LiteRT-LM Web Worker Pitfalls
@@ -164,7 +164,7 @@ Traditional campus kiosks used multiple-choice buttons (`A / B / C / D`). In a r
 
 We replaced all 24 campus micro-quiz kiosks (`quiz-gf-1` through `quiz-9f-2`) with a **Voice-Only Trilingual Oral Architecture Defense** (`web-game/oral-quiz.js` + `src/platform_api/oral_bank.py` + `src/oral_function/main.py`):
 
-![Voice-Only Oral Architecture Defense — 100% Server-Side 3-Tier Grading with gemini-decision-2 & gemini-3.1-flash-lite Failover](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part6_hybrid_oral_defense_gcp.jpg?v=1)
+![Voice-Only Oral Architecture Defense — 100% Server-Side 3-Tier Grading with gemini-decision-2 & gemini-3.1-flash-lite Failover](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part6_hybrid_oral_defense_gcp.jpg?v=2)
 <figcaption>End-to-end Voice-Only Oral Defense architecture: zero answer keys in client JS, SpeechRecognition + MediaRecorder audio capture (zh-HK / en-US / zh-TW), SHA-256 voice hash anti-sharing (409 Conflict), and 100% server-side 3-tier grading (Stage 1 $0 NFKC rubric → Stage 2a Vertex AI Decisions API gemini-decision-2 → Stage 2b gemini-3.1-flash-lite Preview failover).</figcaption>
 
 ### Security Rule #1: Zero Question Banks or Answer Keys in Client JS
@@ -237,6 +237,9 @@ We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`lo
 ***
 
 ## 5. 4-Layer Anti-Cheat Architecture & Threat Model
+
+![4-Layer Anti-Cheat Defense & 100% Server-Side gemini-decision-2 Grading Comic](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/comic_part6_anticheat_and_decision2.jpg?v=1)
+<figcaption>4-Layer Anti-Cheat Defense (Voice SHA-256 409 Conflict, Server-Only 101 Concept Catalog, HMAC Arcade run_token, $0.05/day FinOps Cap) paired with 100% server-side gemini-decision-2 grading and 7-sheet teacher forensics.</figcaption>
 
 Because **HKIIT Cloud Guardians** awards real Firestore-backed marks across **4 assessment paths** (Live GCP Labs, 101 Speak-Once Concepts, Voice-Only Oral Defense, and 16 Graded GCP Mini-Games), a determined student could try four different browser-side bypasses: sharing a classmate's voice recording, spoofing `concept_text` in `POST /api/concepts/speak`, scripting instant `POST /api/arcade/complete` submissions, or flooding Vertex AI oral grading to burn classroom quota.
 
