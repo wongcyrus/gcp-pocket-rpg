@@ -1536,6 +1536,7 @@ _EXCLUDED_SKU_KEYWORDS: tuple[str, ...] = (
 
 # In-memory 24-hour cache: (model_id_lower, location_lower) -> rate dict with expires_at
 _GEMINI_PRICE_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+_ADC_CREDS: Any | None = None
 
 
 def get_active_oral_gemini_model() -> str:
@@ -2098,11 +2099,14 @@ def call_vertex_gemini_decision_oral_grader(
                 from google.auth.transport.requests import Request as GoogleAuthRequest
                 import httpx
 
-                creds, _proj = google.auth.default(
-                    scopes=["https://www.googleapis.com/auth/cloud-platform"]
-                )
-                creds.refresh(GoogleAuthRequest())
-                token = getattr(creds, "token", "") or ""
+                global _ADC_CREDS
+                if _ADC_CREDS is None:
+                    _ADC_CREDS, _proj = google.auth.default(
+                        scopes=["https://www.googleapis.com/auth/cloud-platform"]
+                    )
+                if not getattr(_ADC_CREDS, "valid", False) or not getattr(_ADC_CREDS, "token", ""):
+                    _ADC_CREDS.refresh(GoogleAuthRequest())
+                token = getattr(_ADC_CREDS, "token", "") or ""
                 if not token:
                     return None
                 url = (
@@ -2138,13 +2142,11 @@ def call_vertex_gemini_decision_oral_grader(
         if not isinstance(answers, dict) or not answers:
             return {"_validation_failed": True, "gemini_usage": usage} if usage else None
 
-        # Server-side contradiction check overrides any pass
+        # Server-side contradiction check overrides any pass (while preserving model verdicts/confidences)
         norm_trans = normalize_transcript(transcript)
         contradicted_term = _has_unnegated_contradiction(
             norm_trans, list(quiz.get("contradictions") or [])
         )
-        if contradicted_term:
-            return {"_validation_failed": True, "gemini_usage": usage} if usage else None
 
         concept_results: list[dict[str, Any]] = []
         missing_prompts: list[str] = []
@@ -2167,7 +2169,7 @@ def call_vertex_gemini_decision_oral_grader(
                 verdict = "contradicted"
                 any_contradicted = True
                 missing_prompts.append(approved["prompt"])
-            elif choice == "met" and confidence >= ORAL_DECISION_CONFIDENCE_THRESHOLD:
+            elif choice == "met" and confidence >= ORAL_DECISION_CONFIDENCE_THRESHOLD and not contradicted_term:
                 verdict = "met"
                 score += weight
             else:
@@ -2185,13 +2187,19 @@ def call_vertex_gemini_decision_oral_grader(
                 }
             )
 
+        if contradicted_term:
+            any_contradicted = True
+            score = 0
+            if concept_results and not any(c["verdict"] == "contradicted" for c in concept_results):
+                concept_results[0]["verdict"] = "contradicted"
+
         score = max(0, min(100, score))
         passed = score >= 60 and not any_contradicted
         feedback = _build_trilingual_feedback(
             quiz,
             score=score,
             passed=passed,
-            contradicted_term=None,
+            contradicted_term=contradicted_term,
             missing_prompts=missing_prompts,
             language=clean_lang,
         )

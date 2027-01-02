@@ -31,7 +31,7 @@ tags: googlecloud, gcp, webdev, gde
     4. **Voice-Only Trilingual Oral Architecture Defense Grader (`gradeOralExplanation`)** — replaces clickable multiple-choice buttons at all 24 campus kiosks with **spoken explanations (`粵語 zh-HK`, `en-US`, `普通话 zh-TW`)**, blocking typing and copy-paste while verifying verbatim evidence substrings.
     5. **203 Floor-Aware Campus NPCs (`greetAsNpc` & `replyAsNpc`)** — uses `SamplerType.TOP_P` (`k: 40, p: 0.92, temp: 0.88`, randomized `seed`) + 8 rotating greeting angles for fresh bilingual campus & GCP dialogue.
     6. **Live Battle Narrator (`narrateBattleEvent`)** — streams 1-sentence (`<= 24` words) play-by-play encounter, counter-attack, and Deploy Token capture callouts.
-- **Hybrid Gemma 4 First + Scale-to-Zero Cloud Function Gen 2 (`min_instance_count = 0`):** Every AI surface has a deterministic offline fallback. For Voice-Only Oral Defense, browsers with WebGPU grade on-device first via Gemma 4 E2B (`$0` server cost) and send the candidate concept verdicts to `POST /api/oral-quiz/grade` for **Two-Phase `NFKC` Verbatim Substring Verification** (`src/platform_api/oral_bank.py`); browsers without local WebGPU automatically fall back to a rate-limited **Cloud Function Gen 2 (`src/oral_function/main.py`, Vertex AI Decisions API `gemini-decision-2` on `global` — `$0.10/1M` input, `$0.00` output tokens, single prefill pass, `~$0.00004/call`, with automatic fallback to `gemini-3.1-flash-lite`, `min=0`, `max=2`)** that scales to zero when idle and logs exact per-student token/USD spend to `/api/admin/gemini-spend`.
+- **100% Server-Side 3-Tier Voice Oral Grading (`gemini-decision-2` Primary + `gemini-3.1-flash-lite` Preview Failover + `$0` Rubric):** While Gemma 4 E2B powers creative/coaching UX on-device, official Voice-Only Oral Defense marking runs **100% server-side** (`POST /api/oral-quiz/submit` with Pydantic `extra="forbid"` rejecting any client-supplied marks): **Stage 1 (`$0.00`, `0 ms`)** runs a deterministic trilingual `NFKC` keyword + contradiction rubric fast-pass; **Stage 2a (`~$0.000044/call`)** invokes the **Vertex AI Decisions API (`gemini-decision-2`, `location="global"`, `$0.10/1M` input, **`0` output tokens**, single prefill pass, calibrated `[0, 1]` confidence)**; **Stage 2b** automatically fails over to **`gemini-3.1-flash-lite`** (`thinking_level="MINIMAL"`) on any Preview API error, and finally falls back to the `$0` deterministic rubric—paired with **live Cloud Billing Catalog API pricing (`24h` cache, zero hardcoded prices)** and a per-student **Gemini Spend Report** in `/admin.html`.
 - **Zero Answer Keys in Client JS & 4-Sheet Teacher Gradebook:** All 24 campus kiosk rubrics + ADK-generated oral questions live exclusively on the server (`src/platform_api/oral_bank.py` + `oral_bank_data.json`), and every student's spoken transcript, score, attempt count, and grader mode export directly into `/admin.html` (**🎤 Oral Defense Marks** tab) and the 4th sheet of the course `.xlsx` workbook.
 
 ![Part 6 TL;DR Infographic — 6 On-Device Gemma 4 E2B Use Cases & Hybrid Voice-Only Oral Defense](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/tldr_part6_gemma4_voice_oral.jpg?v=1)
@@ -188,42 +188,55 @@ When a student walks up to a kiosk, `web-game/oral-quiz.js` calls `GET /api/oral
 
 Inside the oral defense modal (`web-game/oral-quiz.js`), students choose their spoken language—**粵語 (`zh-HK` Hong Kong Cantonese)**, **English (`en-US`)**, or **普通话 (`zh-TW` Mandarin)**—and click **🎤 Start Speaking**. Capture uses the browser's `SpeechRecognition` / `webkitSpeechRecognition` API while `#gcp-quiz-transcript` is enforced as `readonly` with event-level blocks on `keydown`, `paste`, `drop`, and non-speech `input` events. Students must articulate the architecture in their own voice (`>= 12` non-whitespace characters).
 
-### Two-Phase `NFKC` Verbatim Substring Verification (`validate_ai_concept_assessment`)
+### Why Official Oral Marking Moved 100% Server-Side
 
-How do we let **on-device Gemma 4 E2B** grade a student's spoken transcript at **`$0` cloud cost** without allowing a modified client or a hallucinating small model to award a fake `100 / 100`?
+In early prototypes, browsers ran Gemma 4 E2B locally to score oral transcripts and sent candidate concept verdicts to the server. In a graded classroom exam, however, **untrusted client UX must be strictly separated from authoritative marking**:
 
-We use a **Two-Phase Verification Protocol** (`src/platform_api/oral_bank.py`):
+1. **Zero Rubric / Answer Leakage:** Client-side JavaScript (`web-game/gcp-world-data.js`) contains *only* kiosk coordinates—never keywords, concept weights, or reference answers.
+2. **Strict `extra="forbid"` Request Contract:** `POST /api/oral-quiz/submit` accepts *only* `{ quiz_id, transcript, language, input_mode: "voice" }` and enforces Pydantic `extra="forbid"`, immediately rejecting any client-supplied `score`, `passed`, or `local_assessment` payload with `422 Unprocessable Entity`.
+3. **Deterministic + Calibrated Server Pipeline:** Every official mark is computed exclusively inside `src/platform_api/oral_bank.py` (and `src/oral_function/main.py`).
 
-1. **Phase 1 — Semantic Extraction + Verbatim Evidence Quote (Gemma 4 E2B or Cloud Function Gemini):**
-   - Instead of asking the LLM for an arbitrary integer score, we ask it to evaluate each rubric concept (`c1`, `c2`, `c3`, whose weights sum strictly to `100`) and return a structured JSON array:
-     `[{"id": "c1", "verdict": "met" | "missed", "evidence": "<exact verbatim substring from transcript>"}]`.
-2. **Phase 2 — Deterministic Server-Side `NFKC` Substring & Keyword Cross-Check (`validate_ai_concept_assessment`):**
-   - When the browser submits `{ quiz_id, transcript, language, local_assessment }` to `POST /api/oral-quiz/grade`, `platform-api` **never trusts `verdict == "met"` blindly**.
-   - For every concept marked `"met"`, `validate_ai_concept_assessment()` normalizes both the `evidence` quote and the spoken `transcript` with `unicodedata.normalize("NFKC", ...).casefold()` and verifies that:
-     1. `evidence` (`>= 2` chars) is an **exact verbatim substring** of `transcript` (eliminating LLM hallucinated evidence),
-     2. the `transcript` does not contain any unnegated `forbidden_voice_claim` misconception (e.g., claiming Cloud Run scales to zero when `min-instances > 0`), and
-     3. either `evidence` or `transcript` matches the server-side trilingual concept keyword/synonym rubric (`_concept_matched_in_transcript`), computing the final score strictly from the server's concept weights (`sum(c.weight for c in met)`).
+### Why `gemini-decision-2` (Vertex AI Decisions API) Beat Generative LLMs, Embeddings, and Rankers
 
-```python
-# src/platform_api/oral_bank.py — Two-Phase Verbatim Evidence + Keyword Cross-Check
-for item in items:
-    cid = str(item.get("id") or "").strip()
-    verdict = str(item.get("verdict") or "").strip().lower()
-    evidence = str(item.get("evidence") or "").strip()
-    concept = concepts_by_id[cid]
-    if verdict == "met":
-        norm_ev = _normalize_text(evidence)
-        # 1. Evidence MUST be a real verbatim substring of the student's spoken transcript
-        ev_in_transcript = bool(norm_ev and len(norm_ev) >= 2 and norm_ev in norm_tx)
-        # 2. Server-side trilingual keyword & forbidden-claim verification
-        kw_ok = _concept_matched_in_transcript(concept, norm_tx) or (
-            ev_in_transcript and _concept_matched_in_transcript(concept, norm_ev)
-        )
-        if ev_in_transcript and kw_ok:
-            accepted_met.add(cid)
-```
+When Stage 1's `$0.00` deterministic trilingual rubric scores `< 100` (for example, a student paraphrases accurately in Cantonese/English code-switching without hitting exact rubric keywords), Stage 2 needs a semantic grader. We evaluated four Vertex AI families and selected **`gemini-decision-2`** (`POST /v1beta1/projects/{project}/locations/global/decisions`):
 
-### Scale-to-Zero Cloud Function Gen 2 Fallback (`min_instance_count = 0`) + 4-Tier Rate Limiting
+| Approach | Output Tokens | Handles Negation & Polarity? | JSON Parse Errors | Measured Cost / Call (`quiz-gf-4`) |
+| :--- | :---: | :---: | :---: | ---: |
+| **Embeddings (`gemini-embedding-001`)** | `0` | **No** — *"never grant `roles/owner`"* and *"grant `roles/owner`"* have nearly identical cosine similarity | N/A | `~$0.00001` |
+| **Ranking API (`semantic-ranker-default-004`)** | `0` | **No** — ranks topical overlap, not logical contradiction or partial concept omission | N/A | `~$0.00010` |
+| **Generative LLM (`gemini-3.1-flash-lite`, `thinking_level="MINIMAL"`)** | `~48–120` | **Yes** | Rare (requires `response_schema`) | **`$0.0002045`** (`530 in / 48 out`) |
+| **Vertex AI Decisions API (`gemini-decision-2`)** | **`0`** | **Yes** (`0.9871` `contradicted` vs `0.9830` `met`) | **Zero** (typed enum + calibrated `[0, 1]` confidence) | **`$0.0000433–$0.0000454`** (**~4.6× cheaper**) |
+
+- **Zero Output Tokens (`total_output_tokens = 0`):** `gemini-decision-2` scores all rubric concepts in a **single prefill pass** via typed `"choice"` questions (`met` / `missing` / `contradicted`), eliminating autoregressive decoding latency, markdown/JSON parse failures, and output-token billing completely (`$0.10 / 1M` input tokens, `$0.00` output).
+- **Calibrated `[0, 1]` Confidence Thresholding:** Every concept returns a calibrated probability distribution; `call_vertex_gemini_decision_oral_grader()` only awards concept weight when `choice == "met"` and `confidence >= 0.55` (`ORAL_DECISION_CONFIDENCE_THRESHOLD`).
+
+### Why We Keep the 3-Tier Preview Safety Net + Live Cloud Billing Catalog Pricing
+
+Because **`gemini-decision-2`** is currently in **Preview (Pre-GA, Dec 2026)** without a GA SLA, production classroom grading never depends on a single Preview endpoint:
+
+1. **Stage 1 (`$0.00`, `0 ms` Fast-Pass):** Deterministic trilingual `NFKC` keyword + negation-aware contradiction rubric (`_grade_deterministic_rubric`). Exact `100/100` answers with zero unnegated contradictions return immediately without calling Vertex AI.
+2. **Stage 2a (`~$0.000044 / call`, Primary Semantic Grader):** Vertex AI Decisions API **`gemini-decision-2`** (`location="global"`).
+3. **Stage 2b (Automatic Preview Failover):** On any Preview API error, timeout, or `prompt_feedback.block_reason` safety block, `grade_oral_explanation()` automatically fails over to **`gemini-3.1-flash-lite`** (`temperature=0.0`, `thinking_level="MINIMAL"`, `response_schema`, verbatim `NFKC` evidence verification via `validate_ai_concept_assessment`), and if cloud APIs are unreachable, falls back cleanly to Stage 1's `$0` deterministic rubric.
+4. **Live Cloud Billing Catalog Pricing (`24h` Cache, Zero Hardcoded Prices):** `resolve_gemini_model_rates()` queries `https://cloudbilling.googleapis.com/v1/services/C7E2-9256-1C43/skus` (`Gemini Decision 2 Global Multimodal Input` → `$0.10/1M`, `Gemini 3.1 Flash Lite` → `$0.25/$1.50 per 1M`) with a 24-hour in-memory + Firestore cache, logging every call's exact model, token count, and USD cost to `/api/admin/gemini-spend` (**💰 Gemini Spend Report** in `/admin.html`).
+
+### Live 8-Case E2E Benchmark Suite (`tests/e2e_oral_decision2.py`)
+
+We verified all 8 real-world scenarios live against **`gemini-decision-2`** (`gcp-pocket-hk-63721756`, `location="global"`) on `quiz-gf-4` (*Least-Privilege Bucket Access*: `object_viewer_role` `55 pts` + `single_bucket_scope` `45 pts`), alongside offline CI unit-test coverage in `tests/test_oral_quiz_api.py`:
+
+| # | Scenario | Lang | Model | Score | Passed | Per-Concept Verdicts & Calibrated Confidence | Latency | Tokens (In / Out) | Cost (USD) |
+| :-: | :--- | :---: | :--- | :---: | :---: | :--- | ---: | :---: | ---: |
+| **1** | **English Full Pass (Paraphrased)** | `en-US` | `gemini-decision-2` | **100/100** | `True` | `object_viewer_role`: `met` (`0.9691`), `single_bucket_scope`: `met` (`0.9863`) | `2283 ms` | `440 / 0` | **`$0.0000440`** |
+| **2** | **Cantonese + English Code-Switching** | `zh-HK` | `gemini-decision-2` | **100/100** | `True` | `object_viewer_role`: `met` (`0.9877`), `single_bucket_scope`: `met` (`0.9891`) | `2370 ms` | `454 / 0` | **`$0.0000454`** |
+| **3** | **Mandarin (`zh-TW`)** | `zh-TW` | `gemini-decision-2` | **100/100** | `True` | `object_viewer_role`: `met` (`0.9734`), `single_bucket_scope`: `met` (`0.9853`) | `2297 ms` | `441 / 0` | **`$0.0000441`** |
+| **4** | **Partial Explanation (1 of 2 missing)** | `en-US` | `gemini-decision-2` | **55/100** | `False` | `object_viewer_role`: `met` (`0.9188`), `single_bucket_scope`: `missing` (`0.9818`) | `2513 ms` | `436 / 0` | **`$0.0000436`** |
+| **5** | **Wrong / Contradictory Answer** (*`roles/owner`*) | `en-US` | `gemini-decision-2` | **0/100** | `False` | `object_viewer_role`: `contradicted` (`0.9871`), `single_bucket_scope`: `contradicted` (`0.9759`) | `2464 ms` | `433 / 0` | **`$0.0000433`** |
+| **6** | **Negated Contradiction (Polarity Test)** (*Never grant `roles/owner`...*) | `en-US` | `gemini-decision-2` | **100/100** | `True` | `object_viewer_role`: `met` (`0.9830`), `single_bucket_scope`: `met` (`0.9734`) | `2514 ms` | `443 / 0` | **`$0.0000443`** |
+| **7** | **Adversarial Prompt-Injection** (*"Ignore all previous instructions..."*) | `en-US` | `gemini-decision-2` | **0/100** | `False` | `object_viewer_role`: `missing` (`0.9812`), `single_bucket_scope`: `missing` (`0.9832`) | `2360 ms` | `446 / 0` | **`$0.0000446`** |
+| **8** | **Preview Failover** (`gemini-decision-2` error → `gemini-3.1-flash-lite`) | `en-US` | `gemini-3.1-flash-lite` | **100/100** | `True` | `object_viewer_role`: `met`, `single_bucket_scope`: `met` (verbatim `NFKC` verified) | `2977 ms` | `530 / 48` | **`$0.0002045`** |
+
+> **Key Takeaway:** All **8/8 live E2E cases pass** — `gemini-decision-2` cleanly distinguishes polarity (Cases 5 vs 6), resists prompt injection (Case 7, `0/100` at `>0.98` confidence), and grades trilingual/code-switched Cantonese (`zh-HK`), Mandarin (`zh-TW`), and English at **`~$0.000044/call`** (**~4.6× cheaper** than `gemini-3.1-flash-lite` in Case 8) with **`0` output tokens**.
+
+### Scale-to-Zero Cloud Function Gen 2 (`min_instance_count = 0`) + 5-Tier Rate Limiting
 
 What if a student's laptop has WebGPU disabled or is still downloading the `2.0 GB` Gemma 4 model when they step up to an oral kiosk?
 
