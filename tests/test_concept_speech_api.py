@@ -63,6 +63,72 @@ def test_stage1_read_aloud_coverage_fast_pass() -> None:
     assert res["gemini_usage"] is None
 
 
+def test_stage1_cjk_cantonese_and_mandarin_read_aloud_fast_pass() -> None:
+    zh_hk_text = "一個 Anycast IP 會經 Google 全球網絡，將 HTTP(S) 流量自動路由去最近而且健康嘅區域後端。"
+    cov_hk = compute_read_aloud_coverage(
+        svc="loadbalancing",
+        title="Global External Application Load Balancer",
+        concept_text=zh_hk_text,
+        transcript="一個 Anycast IP 會經 Google 全球網絡將 HTTP 流量自動路由去最近而且健康嘅區域後端",
+    )
+    assert cov_hk["passed"] is True
+    assert cov_hk["coverage"] >= 0.45
+
+    res_hk = grade_concept_speech(
+        concept_id="cloudstarter-item-2",
+        svc="loadbalancing",
+        title="Global External Application Load Balancer",
+        concept_text=zh_hk_text,
+        transcript="一個 Anycast IP 會經 Google 全球網絡將 HTTP 流量自動路由去最近而且健康嘅區域後端",
+        language="zh-HK",
+    )
+    assert res_hk["passed"] is True
+    assert res_hk["grader_mode"] == "read-aloud-rubric"
+    assert res_hk["gemini_usage"] is None
+
+    zh_tw_text = "單一 Anycast IP 會透過 Google 全球網路，將 HTTP(S) 流量自動路由至最近且健康的區域後端。"
+    res_tw = grade_concept_speech(
+        concept_id="cloudstarter-item-2",
+        svc="loadbalancing",
+        title="Global External Application Load Balancer",
+        concept_text=zh_tw_text,
+        transcript="單一 Anycast IP 會透過 Google 全球網路將 HTTP 流量自動路由至最近且健康的區域後端",
+        language="zh-TW",
+    )
+    assert res_tw["passed"] is True
+    assert res_tw["grader_mode"] == "read-aloud-rubric"
+    assert res_tw["gemini_usage"] is None
+
+    # Paraphrase in Cantonese with low overlap should NOT false-pass Stage 1 and should fall back to Stage 2
+    called_stage2 = {"count": 0}
+
+    def _fake_decision(**kwargs):
+        called_stage2["count"] += 1
+        return {
+            "concept_id": kwargs["concept_id"],
+            "score": 85,
+            "passed": True,
+            "noul": 0.85,
+            "grader_mode": "gemini-decision-2",
+            "feedback": "ok",
+            "gemini_usage": None,
+            "_decision_validated": True,
+        }
+
+    res_para = grade_concept_speech(
+        concept_id="cloudstarter-item-2",
+        svc="loadbalancing",
+        title="Global External Application Load Balancer",
+        concept_text=zh_hk_text,
+        transcript="用單一網址幫我將網頁請求送去最就近正常運作嘅伺服器",
+        language="zh-HK",
+        decision_grader=_fake_decision,
+    )
+    assert called_stage2["count"] == 1
+    assert res_para["passed"] is True
+    assert res_para["grader_mode"] == "gemini-decision-2"
+
+
 def test_stage2_gemini_decision_noul_pass_and_usage(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ORAL_GEMINI_INPUT_RATE_PER_1M", "0.10")
     monkeypatch.setenv("ORAL_GEMINI_OUTPUT_RATE_PER_1M", "0.0")

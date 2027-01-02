@@ -3,7 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GCP_KIOSK_QUIZZES, getOralKioskTargets, getQuizForProp } from "../web-game/gcp-world-data.js";
+import {
+  ALL_GCP_CONCEPT_CATALOG,
+  GCP_KIOSK_QUIZZES,
+  getOralKioskTargets,
+  getQuizForProp,
+} from "../web-game/gcp-world-data.js";
+import { CONCEPT_SUMMARIES_I18N } from "../web-game/gcp-concept-i18n.js";
 import { SCENES } from "../web-game/scenes.js";
 import { findHuntRoute } from "../web-game/campus-path.js";
 import { getSceneSolidTileKeys } from "../web-game/room-furniture.js";
@@ -190,4 +196,168 @@ test("Voice-Only Speak-Once Concept modal & Admin Console Concepts Spoken are pr
   assert.equal(state.spokenConcepts["c-run-01"], true);
   assert.equal(state.collectedItems["c-run-01"], true);
   assert.ok(hudUpdated >= 1);
+});
+
+test("all 101 GCP Concept Flashcards have non-empty trilingual summaries and clean zh-TW Mandarin", () => {
+  assert.equal(ALL_GCP_CONCEPT_CATALOG.length, 101);
+  assert.equal(Object.keys(CONCEPT_SUMMARIES_I18N).length, 101);
+  const cantoneseOnlyRe = /[嘅喺唔畀佢哋乜啲揀嚟]/;
+  const cjkRe = /[\u3400-\u4dbf\u4e00-\u9fff]/;
+
+  for (const concept of ALL_GCP_CONCEPT_CATALOG) {
+    assert.ok(concept.summaries, `Concept ${concept.id} must have summaries`);
+    assert.ok(
+      typeof concept.summaries["en-US"] === "string" && concept.summaries["en-US"].trim().length > 10,
+      `Concept ${concept.id} must have non-empty en-US summary`
+    );
+    assert.ok(
+      typeof concept.summaries["zh-HK"] === "string" &&
+        concept.summaries["zh-HK"].trim().length > 10 &&
+        cjkRe.test(concept.summaries["zh-HK"]),
+      `Concept ${concept.id} must have non-empty CJK zh-HK summary`
+    );
+    assert.ok(
+      typeof concept.summaries["zh-TW"] === "string" &&
+        concept.summaries["zh-TW"].trim().length > 10 &&
+        cjkRe.test(concept.summaries["zh-TW"]),
+      `Concept ${concept.id} must have non-empty CJK zh-TW summary`
+    );
+    assert.doesNotMatch(
+      concept.summaries["zh-TW"],
+      cantoneseOnlyRe,
+      `Concept ${concept.id} zh-TW must not contain Cantonese-only characters`
+    );
+    assert.doesNotMatch(
+      concept.summaries["zh-TW"],
+      /點對點/,
+      `Concept ${concept.id} zh-TW must not mistranslate PITR as 點對點`
+    );
+  }
+});
+
+test("createConceptSpeechController dynamically switches displayed concept summary and submits localized text", async () => {
+  const sampleConcept = ALL_GCP_CONCEPT_CATALOG.find((c) => c.id === "cloudstarter-item-2");
+  assert.ok(sampleConcept);
+
+  const elements = new Map();
+  const makeEl = (id, extras = {}) => {
+    const listeners = new Map();
+    const classes = new Set();
+    const el = {
+      id,
+      textContent: "",
+      value: "",
+      src: "",
+      disabled: false,
+      dataset: {},
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)),
+        contains: (c) => classes.has(c),
+      },
+      setAttribute() {},
+      addEventListener(type, fn) {
+        listeners.set(type, fn);
+      },
+      click() {
+        listeners.get("click")?.();
+      },
+      ...extras,
+    };
+    elements.set(id, el);
+    return el;
+  };
+
+  const summaryEl = makeEl("concept-speak-summary");
+  makeEl("concept-speak-icon");
+  makeEl("concept-speak-domain");
+  makeEl("concept-speak-title");
+  makeEl("concept-speak-reward-badge");
+  makeEl("concept-speak-status-pill");
+  makeEl("concept-speak-feedback");
+  makeEl("concept-speak-voice-status");
+  makeEl("concept-speak-transcript");
+  makeEl("btn-concept-speak-mic");
+  makeEl("btn-concept-speak-clear");
+  const submitBtn = makeEl("btn-concept-speak-submit");
+
+  const langPills = ORAL_LANGUAGES.map((l) =>
+    makeEl(`pill-${l.id}`, { dataset: { conceptLang: l.id } })
+  );
+  const langBar = makeEl("concept-speak-lang-bar", {
+    querySelectorAll: (sel) => (sel === "[data-concept-lang]" ? langPills : []),
+  });
+  let innerHtmlSet = "";
+  Object.defineProperty(langBar, "innerHTML", {
+    get: () => innerHtmlSet,
+    set: (v) => {
+      innerHtmlSet = v;
+    },
+  });
+
+  const fakeDoc = {
+    getElementById: (id) => elements.get(id) || null,
+    querySelectorAll: (sel) => (sel === "[data-concept-lang]" ? langPills : []),
+  };
+
+  let lastPayload = null;
+  let fakeRecInstance = null;
+  class FakeSpeechRecognition {
+    constructor() {
+      fakeRecInstance = this;
+    }
+    start() {}
+    stop() {
+      this.onend?.();
+    }
+  }
+
+  const ctrl = createConceptSpeechController({
+    apiFetch: async (url, opts) => {
+      if (url === "/api/concepts/speak") {
+        lastPayload = JSON.parse(opts.body);
+        return {
+          passed: true,
+          score: 95,
+          first_clear: true,
+          xp_awarded: 5,
+          grader_mode: "read-aloud-rubric",
+          feedback: "ok",
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+    playSfx: () => {},
+    openModal: () => {},
+    state: { spokenConcepts: {}, collectedItems: {}, bonusXp: 0 },
+    updateHud: () => {},
+    documentRef: fakeDoc,
+    windowRef: { SpeechRecognition: FakeSpeechRecognition },
+  });
+
+  ctrl.openConceptModal(sampleConcept);
+  // Default selectedLang is zh-HK
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-HK"]);
+
+  // Switch to en-US
+  langPills.find((p) => p.dataset.conceptLang === "en-US").click();
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["en-US"]);
+
+  // Switch to zh-TW
+  langPills.find((p) => p.dataset.conceptLang === "zh-TW").click();
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-TW"]);
+
+  // Simulate speaking the zh-TW summary and submitting
+  elements.get("btn-concept-speak-mic").click();
+  fakeRecInstance.onresult({
+    results: [[{ transcript: sampleConcept.summaries["zh-TW"] }]],
+  });
+  elements.get("btn-concept-speak-mic").click();
+  submitBtn.click();
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.ok(lastPayload, "POST /api/concepts/speak should have been called");
+  assert.equal(lastPayload.language, "zh-TW");
+  assert.equal(lastPayload.concept_text, sampleConcept.summaries["zh-TW"]);
 });

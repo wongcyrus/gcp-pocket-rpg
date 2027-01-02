@@ -600,6 +600,24 @@ export function createConceptSpeechController({
     statusEl.dataset.tone = tone;
   }
 
+  function getLocalizedConceptText(concept = activeConcept, lang = selectedLang) {
+    if (!concept) return "";
+    return (
+      (concept.summaries && concept.summaries[lang]) ||
+      concept.concept ||
+      concept.summary ||
+      ""
+    );
+  }
+
+  function renderActiveConceptText() {
+    const textEl =
+      documentRef?.getElementById?.("concept-speak-summary") ||
+      documentRef?.getElementById?.("concept-speak-text");
+    if (!textEl || !activeConcept) return;
+    textEl.textContent = getLocalizedConceptText(activeConcept, selectedLang);
+  }
+
   function syncVoiceUi() {
     const micBtn = documentRef?.getElementById?.("btn-concept-speak-mic");
     const submitBtn = documentRef?.getElementById?.("btn-concept-speak-submit");
@@ -739,7 +757,7 @@ export function createConceptSpeechController({
           concept_id: activeConcept.id,
           svc: activeConcept.svc || "gcp",
           title: activeConcept.conceptTitle || activeConcept.title || activeConcept.id,
-          concept_text: activeConcept.concept || "",
+          concept_text: getLocalizedConceptText(activeConcept, selectedLang),
           transcript: spokenTranscript,
           language: selectedLang,
           input_mode: "voice",
@@ -865,6 +883,7 @@ export function createConceptSpeechController({
           }
           stopVoiceCapture();
           setSpokenTranscript("");
+          renderActiveConceptText();
           setVoiceStatus(`Switched voice language to ${selectedLang}. Click 🎤 to speak!`, "idle");
           syncVoiceUi();
         });
@@ -884,7 +903,6 @@ export function createConceptSpeechController({
     const iconEl = documentRef?.getElementById?.("concept-speak-icon");
     const domEl = documentRef?.getElementById?.("concept-speak-domain");
     const titleEl = documentRef?.getElementById?.("concept-speak-title");
-    const summaryEl = documentRef?.getElementById?.("concept-speak-summary");
     const rewardBadge = documentRef?.getElementById?.("concept-speak-reward-badge");
     const statusPill = documentRef?.getElementById?.("concept-speak-status-pill");
     const fbEl = documentRef?.getElementById?.("concept-speak-feedback");
@@ -892,7 +910,7 @@ export function createConceptSpeechController({
     if (iconEl) iconEl.src = `./assets/gcp-icons/${concept.svc || "gcp-cloud"}.svg`;
     if (domEl) domEl.textContent = `${concept.domain || "GCP Concept"} · 📘 Speak-Once Flashcard`;
     if (titleEl) titleEl.textContent = concept.conceptTitle || concept.title || concept.id;
-    if (summaryEl) summaryEl.textContent = concept.concept || "";
+    renderActiveConceptText();
     if (rewardBadge) {
       rewardBadge.textContent = alreadySpoken
         ? "✓ Spoken & Marked · +1 Real Mark · +5 Bonus XP"

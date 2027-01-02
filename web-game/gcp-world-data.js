@@ -7,6 +7,7 @@
 // ===========================================================================
 
 import { QUIZ_PROP_NAMES } from "./campus-path.js";
+import { CONCEPT_SUMMARIES_I18N } from "./gcp-concept-i18n.js";
 
 export const VERIFIED_GCP_ICONS = Object.freeze(
   new Set([
@@ -482,12 +483,19 @@ const CONCEPT_ENTRIES = [
 export const ALL_GCP_CONCEPT_CATALOG = Object.freeze(
   CONCEPT_ENTRIES.map(([id, sceneId, svc, conceptTitle, concept]) => {
     const floorDom = FLOOR_GCP_DOMAINS[sceneId];
+    const localized = CONCEPT_SUMMARIES_I18N[id] || null;
+    const summaries = Object.freeze({
+      "en-US": concept,
+      "zh-HK": (localized && localized["zh-HK"]) || concept,
+      "zh-TW": (localized && localized["zh-TW"]) || concept,
+    });
     return Object.freeze({
       id,
       sceneId,
       svc,
       conceptTitle,
       concept,
+      summaries,
       domain: floorDom ? floorDom.domain : "Google Cloud Architecture",
     });
   })
@@ -500,12 +508,18 @@ export function getPickupGcpConcept(pickup, sceneId = "cloudstarter") {
     return CONCEPT_BY_ID.get(pickup.id);
   }
   const dom = FLOOR_GCP_DOMAINS[sceneId] || FLOOR_GCP_DOMAINS.cloudstarter;
+  const fallbackText = pickup?.note || `Explore ${dom.subtitle} across the HKDI & IVE (LWL) campus.`;
   return {
     id: pickup?.id || `${sceneId}-concept`,
     sceneId,
     svc: dom.primarySvc,
     conceptTitle: `${dom.domain} Field Note`,
-    concept: pickup?.note || `Explore ${dom.subtitle} across the HKDI & IVE (LWL) campus.`,
+    concept: fallbackText,
+    summaries: Object.freeze({
+      "en-US": fallbackText,
+      "zh-HK": fallbackText,
+      "zh-TW": fallbackText,
+    }),
     domain: dom.domain,
   };
 }

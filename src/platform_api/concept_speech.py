@@ -40,6 +40,11 @@ CONCEPT_DECISION_NOUL_THRESHOLD = 0.65
 CONCEPT_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,79}$")
 _ASCII_TOKEN_RE = re.compile(r"[a-z0-9]{2,}")
 _CJK_CHAR_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+
+_CJK_STOP_CHARS: frozenset[str] = frozenset(
+    "的嘅喺係唔畀佢哋乜啲揀嚟咗會將同埋與及並而且把被讓由從對為以之不冇有就都也亦你我他它這呢那嗰個一可要需須做於在是到去用能更最只"
+)
 
 _STOP_WORDS: frozenset[str] = frozenset(
     {
@@ -65,6 +70,58 @@ def validate_concept_id(concept_id: str) -> str:
             "Invalid concept_id format (must be 1-80 alphanumeric, '_', '-', '.', or ':' characters)."
         )
     return clean
+
+
+def extract_cjk_bigrams(text: str) -> list[str]:
+    """Extract ordered distinct 2-char CJK bigrams from contiguous CJK runs (skipping pure stop-char pairs)."""
+    norm = normalize_transcript(text)
+    if not norm:
+        return []
+    seen: set[str] = set()
+    bigrams: list[str] = []
+    for run in _CJK_RUN_RE.findall(norm):
+        if len(run) < 2:
+            continue
+        for i in range(len(run) - 1):
+            bg = run[i : i + 2]
+            if bg[0] in _CJK_STOP_CHARS and bg[1] in _CJK_STOP_CHARS:
+                continue
+            if bg not in seen:
+                seen.add(bg)
+                bigrams.append(bg)
+    return bigrams
+
+
+def extract_cjk_content_chars(text: str) -> list[str]:
+    """Extract ordered distinct non-stop CJK characters."""
+    norm = normalize_transcript(text)
+    if not norm:
+        return []
+    seen: set[str] = set()
+    chars: list[str] = []
+    for ch in _CJK_CHAR_RE.findall(norm):
+        if ch in _CJK_STOP_CHARS:
+            continue
+        if ch not in seen:
+            seen.add(ch)
+            chars.append(ch)
+    return chars
+
+
+def extract_ascii_tokens(text: str) -> list[str]:
+    """Extract ordered distinct NFKC-normalized ASCII meaningful tokens."""
+    norm = normalize_transcript(text)
+    if not norm:
+        return []
+    seen: set[str] = set()
+    tokens: list[str] = []
+    for tok in _ASCII_TOKEN_RE.findall(norm):
+        if tok in _STOP_WORDS:
+            continue
+        if tok not in seen:
+            seen.add(tok)
+            tokens.append(tok)
+    return tokens
 
 
 def extract_meaningful_tokens(text: str) -> list[str]:
@@ -108,11 +165,70 @@ def compute_read_aloud_coverage(
     transcript: str,
     svc: str = "",
 ) -> dict[str, Any]:
-    """Stage 1 ($0.00, 0 ms): Deterministic NFKC read-aloud token coverage check."""
-    target_tokens = extract_meaningful_tokens(f"{title} {concept_text}")
-    anchor_tokens = extract_meaningful_tokens(f"{svc} {title}")
+    """Stage 1 ($0.00, 0 ms): Deterministic NFKC read-aloud token coverage check.
+
+    Handles both English and CJK (`zh-HK` / `zh-TW`) localized flashcards:
+    - For CJK `concept_text` (>= 4 CJK chars): blends English technical token + non-stop CJK
+      character overlap with contiguous CJK bigram overlap against the localized `concept_text`,
+      so reading Cantonese/Mandarin cards aloud fast-passes at $0.00 while paraphrases or
+      unrelated speech still fall back to Stage 2 (`gemini-decision-2`).
+    - For English `concept_text`: checks NFKC meaningful tokens across `title + concept_text`.
+    """
     norm_transcript = normalize_transcript(transcript)
     transcript_tokens = set(extract_meaningful_tokens(transcript))
+
+    cjk_chars_in_concept = extract_cjk_content_chars(concept_text)
+    if len(cjk_chars_in_concept) >= 4:
+        target_ascii = extract_ascii_tokens(concept_text)
+        target_bigrams = extract_cjk_bigrams(concept_text)
+        matched_ascii = [
+            tok
+            for tok in target_ascii
+            if _token_matches_transcript(tok, transcript_tokens, norm_transcript)
+        ]
+        matched_cjk_chars = [ch for ch in cjk_chars_in_concept if ch in norm_transcript]
+        matched_bigrams = [bg for bg in target_bigrams if bg in norm_transcript]
+
+        char_ascii_total = len(target_ascii) + len(cjk_chars_in_concept)
+        char_ascii_matched = len(matched_ascii) + len(matched_cjk_chars)
+        char_ascii_cov = (char_ascii_matched / float(char_ascii_total)) if char_ascii_total > 0 else 0.0
+        bigram_cov = (
+            (len(matched_bigrams) / float(len(target_bigrams)))
+            if target_bigrams
+            else char_ascii_cov
+        )
+        coverage = 0.6 * char_ascii_cov + 0.4 * bigram_cov
+
+        anchor_tokens = extract_meaningful_tokens(f"{svc} {title}")
+        has_anchor = any(
+            _token_matches_transcript(tok, transcript_tokens, norm_transcript)
+            for tok in anchor_tokens
+        ) or bool(matched_ascii)
+
+        matched_units = [*matched_ascii, *matched_bigrams]
+        total_units = len(target_ascii) + len(target_bigrams)
+        has_meaningful_cjk_overlap = (
+            len(matched_bigrams) >= 2
+            or (len(matched_ascii) >= 1 and len(matched_bigrams) >= 1)
+        )
+        passed = bool(
+            total_units > 0
+            and has_meaningful_cjk_overlap
+            and coverage >= CONCEPT_COVERAGE_THRESHOLD
+        )
+        score = min(100, max(0, int(round(coverage * 100))))
+        return {
+            "coverage": round(coverage, 4),
+            "matched_count": len(matched_units),
+            "total_tokens": total_units,
+            "matched_tokens": matched_units[:12],
+            "has_anchor": has_anchor,
+            "score": score,
+            "passed": passed,
+        }
+
+    target_tokens = extract_meaningful_tokens(f"{title} {concept_text}")
+    anchor_tokens = extract_meaningful_tokens(f"{svc} {title}")
 
     matched_tokens = [
         tok
@@ -143,6 +259,9 @@ def compute_read_aloud_coverage(
         "score": score,
         "passed": passed,
     }
+
+
+_compute_read_aloud_coverage = compute_read_aloud_coverage
 
 
 def _build_concept_feedback(*, title: str, passed: bool, score: int, language: str) -> str:
