@@ -9,9 +9,9 @@ tags: googlecloud, gcp, terraform, gde
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/RKWXOcW8fuY)***
+> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/Fa7r0hW3a1Y)***
 
-{% youtube RKWXOcW8fuY %}
+{% youtube Fa7r0hW3a1Y %}
 
 > 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 

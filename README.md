@@ -12,9 +12,9 @@
 
 > 📺 **Full Video Playlist (All 14 Official Videos):** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (`https://www.youtube.com/playlist?list=PLNSMDTV0RoT4`)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
-[![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/RKWXOcW8fuY/maxresdefault.jpg)](https://youtu.be/RKWXOcW8fuY)
+[![HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/Fa7r0hW3a1Y/maxresdefault.jpg)](https://youtu.be/Fa7r0hW3a1Y)
 
-- **Official Master Promotion Video (`2:36`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
+- **Official Master Promotion Video (`4:00`):** [HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
 - **Comic Explainer (Part 6 — Anti-Cheat & Voice Oral Defense):** [4-Layer Anti-Cheat & Vertex AI `gemini-decision-2` | Voice-Only GCP Oral Defense (`$0.000044/Call`) (`https://youtu.be/G6Sr8CUEHwk`)](https://youtu.be/G6Sr8CUEHwk)
 - **Comic Explainer (Part 7 — ADK Oral Question Bank Generator):** [6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + `$3.84` for 35 GCP Services (`https://youtu.be/279wiTcHBrU`)](https://youtu.be/279wiTcHBrU)
 
@@ -25,7 +25,7 @@
 | :-: | :--- | :--- |
 | **1** | Trilingual HUD & On-Device Gemma 4 Trainer Stylist | https://youtu.be/q6LNSfmv45s |
 | **2** | Exploring 36 Floors, Campus Lifts & Quick Floor Chips | https://youtu.be/8Q-CUL0pjsc |
-| **3** | Online Shared Campus, Solo Mode & Nearby Private Chat | https://youtu.be/SSlqYhZHqhY |
+| **3** | Online Shared Campus, Solo Mode & Nearby Private Chat | https://youtu.be/ThoAjW_-E30 |
 | **4** | Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1) | https://youtu.be/fReeuvxQnzE |
 | **5** | 101 Trilingual Speak-Once GCP Concept Flashcards (Score Path 2) | https://youtu.be/R30sCEzN264 |
 | **6** | Voice-Only GCP Oral Defense with Vertex AI `gemini-decision-2` (Score Path 3) | https://youtu.be/8zFP8jTeKhc |

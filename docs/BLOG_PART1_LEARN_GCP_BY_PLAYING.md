@@ -7,9 +7,9 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/m
 tags: googlecloud, gcp, gamedev, gde
 ---
 
-> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/RKWXOcW8fuY)***
+> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/Fa7r0hW3a1Y)***
 
-{% youtube RKWXOcW8fuY %}
+{% youtube Fa7r0hW3a1Y %}
 
 > 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
@@ -87,9 +87,9 @@ Now each student switches to Cloud Console. The game keeps its connection while 
 
 The [online campus guide](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/ONLINE_CAMPUS_DESIGN.md) has the exact controls, invite lifetime and reconnect behavior.
 
-> 🎬 **Guide 3 — *[Online Shared Campus, Solo Mode & Nearby Private Chat](https://youtu.be/SSlqYhZHqhY)***
+> 🎬 **Guide 3 — *[Online Shared Campus, Solo Mode & Nearby Private Chat](https://youtu.be/ThoAjW_-E30)***
 
-{% youtube SSlqYhZHqhY %}
+{% youtube ThoAjW_-E30 %}
 
 ***
 
