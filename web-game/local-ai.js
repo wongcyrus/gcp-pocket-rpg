@@ -1,5 +1,5 @@
 import { TRAINERS, knownTrainer } from "./trainer-avatars.js";
-import { localStylistDraft, readStylistEdit, trainerFields, traitChoices } from "./trainer-stylist.js";
+import { APPLY_TRAINER_LOOK_TOOL, localStylistDraft, readStylistEdit, trainerFields, traitChoices } from "./trainer-stylist.js";
 
 export const GEMMA4_MODEL = Object.freeze({
   id: "litert-community/gemma-4-E2B-it-litert-lm",
@@ -141,6 +141,13 @@ export function createLocalAiManager({
               };
               return p;
             },
+            resetStylist() {
+              try {
+                worker.postMessage({ type: "stylist_reset" });
+              } catch {
+                // ignore
+              }
+            },
             async dispose() {
               rejectAllPending("Worker disposed");
               try {
@@ -161,7 +168,12 @@ export function createLocalAiManager({
           const entry = pending.get(msg.id);
           if (entry) {
             pending.delete(msg.id);
-            entry.resolve(msg.text);
+            const toolCalls = Array.isArray(msg.toolCalls) ? msg.toolCalls : msg.text?.toolCalls;
+            entry.resolve(
+              Array.isArray(toolCalls) && toolCalls.length > 0
+                ? { text: typeof msg.text === "string" ? msg.text : String(msg.text?.text || ""), toolCalls }
+                : msg.text
+            );
           }
         } else if (msg.type === "error") {
           const entry = pending.get(msg.id);
@@ -477,35 +489,65 @@ export function createLocalAiManager({
     return { text: safeFallback, source: "fallback" };
   }
 
+  function resetStylistSession() {
+    try {
+      engine?.resetStylist?.();
+    } catch {
+      // ignore
+    }
+  }
+
   async function suggestTrainer(description, current, history = []) {
     const request = String(description || "").trim().slice(0, 160);
     if (!request) return null;
     if (!knownTrainer(current)) current = "cyan";
+    const fallback = localStylistDraft(request, current, history);
+    if (history.length > 0 && /^(?:undo|go back|previous look|undo (?:that|the last change))[.!]?$/i.test(request)) {
+      return fallback;
+    }
     if (!disposed && status === "ready" && engine) {
       const turns = history.slice(-3).map(({ request, reply, id }) => ({ request, reply, id }));
       const prompt = [...(turns.length ? [`Earlier turns: ${JSON.stringify(turns)}`] : []), `New request: ${request}`].join("\n");
+      const currentFields = trainerFields(current);
+      const draftFields = trainerFields(fallback.id);
+      const hintEdit = {};
+      for (const [k, v] of Object.entries(draftFields)) {
+        if (v !== currentFields[k]) hintEdit[k] = v;
+      }
+      hintEdit.reply = fallback.reply || "Here is a fresh look for your trainer! What would you tweak next?";
       const systemPrompt = [
         "You are a friendly pixel trainer stylist. Design a wearable look for any theme. For follow-ups edit the current preview, including any manual changes. Keep unmentioned traits, especially skin tone.",
-        `Current preview: ${JSON.stringify(trainerFields(current))}`,
-        "Reply with one flat JSON object containing only changed fields and an optional short conversational reply in the player's language. Don't claim to save anything.",
+        `Current preview: ${JSON.stringify(currentFields)}`,
+        "Call the apply_trainer_look tool (or reply with one flat JSON object) containing only changed fields and an optional short conversational reply in the player's language. Don't claim to save anything.",
         `base: ${TRAINERS.map(t => t.id).join(", ")}; jacket and head (hair/cap color): six-digit hex colors.`,
         ...Object.entries(traitChoices).map(([key, options]) => `${key}: ${options.join(", ")}.`),
-        'For example: {"jacket":"28466a","pattern":"Checks","gear":"Headset","reply":"A headset for the help desk! What would you change next?"}',
+        `For example: ${JSON.stringify(hintEdit)}`,
       ].join("\n");
       const deadline = Date.now() + timeoutMs;
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
           const remaining = deadline - Date.now();
           if (timeoutMs > 0 && remaining <= 0) break;
-          const input = attempt ? `${prompt}\nGive one valid edit only, e.g. {"gear":"Glasses"}.` : prompt;
-          const generation = engine.generate(input, { systemPrompt, temperature: 0, maxTokens: 160 });
+          const input = attempt
+            ? `${prompt}\nGive one valid edit only, e.g. ${JSON.stringify({ jacket: draftFields.jacket, gear: draftFields.gear })}.`
+            : prompt;
+          const generation = engine.generate(input, {
+            mode: "stylist",
+            resetSession: history.length === 0 && attempt === 0,
+            tools: [APPLY_TRAINER_LOOK_TOOL],
+            systemPrompt,
+            temperature: 0.45,
+            maxTokens: 160,
+          });
           const raw = await withTimeout(generation, remaining, () => generation?.cancel?.());
-          const result = readStylistEdit(typeof raw === "string" ? raw : raw?.text, current, request);
-          if (result) return result;
+          const result = readStylistEdit(raw, current, request);
+          if (result && !history.some(h => h.id === result.id && h.request.trim().toLowerCase() !== request.toLowerCase())) {
+            return result;
+          }
         }
       } catch { /* Use the built-in stylist, without logging the conversation. */ }
     }
-    return localStylistDraft(request, current, history);
+    return fallback;
   }
 
   function dispose() {
@@ -527,6 +569,7 @@ export function createLocalAiManager({
     narrateBattleEvent,
     coachBattleTask,
     suggestTrainer,
+    resetStylistSession,
     getStatus,
     dispose,
   };

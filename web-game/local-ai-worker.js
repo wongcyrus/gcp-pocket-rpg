@@ -12,8 +12,19 @@ const OPFS_FILE_NAME = "gemma4-3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17
 
 let rawEngine = null;
 let SamplerTypeRef = null;
+let stylistConv = null;
 let genQueue = Promise.resolve();
 const cancelledIds = new Set();
+
+async function resetStylistConv() {
+  const prev = stylistConv;
+  stylistConv = null;
+  try {
+    await prev?.delete?.();
+  } catch {
+    // ignore conversation cleanup errors
+  }
+}
 
 function postProgress(progress, label) {
   self.postMessage({ type: "progress", progress, label });
@@ -166,6 +177,7 @@ async function runSingleGenerate(id, prompt, opts = {}) {
     return;
   }
 
+  const isStylist = opts?.mode === "stylist";
   let conv = null;
   try {
     const temp = Number(opts.temperature);
@@ -182,31 +194,89 @@ async function runSingleGenerate(id, prompt, opts = {}) {
         ? { type: SamplerTypeRef.GREEDY }
         : undefined;
 
-    conv = await rawEngine.createConversation({
-      preface: {
-        messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
-        extra_context: { enable_thinking: false },
-      },
-      sessionConfig: {
-        maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 140)),
-        samplerParams,
-      },
-    });
+    if (isStylist) {
+      if (opts.resetSession || !stylistConv) {
+        await resetStylistConv();
+        const preface = {
+          messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
+          extra_context: { enable_thinking: false },
+        };
+        if (Array.isArray(opts.tools) && opts.tools.length > 0) {
+          preface.tools = opts.tools;
+        }
+        stylistConv = await rawEngine.createConversation({
+          preface,
+          sessionConfig: {
+            maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 160)),
+            samplerParams,
+          },
+        });
+      }
+      conv = stylistConv;
+    } else {
+      conv = await rawEngine.createConversation({
+        preface: {
+          messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
+          extra_context: { enable_thinking: false },
+        },
+        sessionConfig: {
+          maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 140)),
+          samplerParams,
+        },
+      });
+    }
 
     let text = "";
-    if (typeof conv.sendMessageStreaming === "function") {
+    let toolCalls = [];
+    if (!isStylist && typeof conv.sendMessageStreaming === "function") {
       for await (const chunk of conv.sendMessageStreaming(prompt)) {
         if (cancelledIds.has(id)) {
           cancelledIds.delete(id);
           self.postMessage({ type: "error", id, message: "Cancelled" });
           return;
         }
+        if (Array.isArray(chunk?.tool_calls) && chunk.tool_calls.length > 0) {
+          toolCalls = toolCalls.concat(chunk.tool_calls);
+        }
         const part = extractChunkText(chunk);
         if (part) text += part;
       }
     } else if (typeof conv.sendMessage === "function") {
       const res = await conv.sendMessage(prompt);
+      if (Array.isArray(res?.tool_calls) && res.tool_calls.length > 0) {
+        toolCalls = res.tool_calls;
+      }
       text = extractChunkText(res);
+    } else if (typeof conv.sendMessageStreaming === "function") {
+      for await (const chunk of conv.sendMessageStreaming(prompt)) {
+        if (cancelledIds.has(id)) {
+          cancelledIds.delete(id);
+          self.postMessage({ type: "error", id, message: "Cancelled" });
+          return;
+        }
+        if (Array.isArray(chunk?.tool_calls) && chunk.tool_calls.length > 0) {
+          toolCalls = toolCalls.concat(chunk.tool_calls);
+        }
+        const part = extractChunkText(chunk);
+        if (part) text += part;
+      }
+    }
+
+    if (toolCalls.length > 0 && isStylist && typeof conv.sendMessage === "function") {
+      try {
+        const follow = await conv.sendMessage({
+          role: "tool",
+          content: toolCalls.map((tc) => ({
+            type: "tool_response",
+            name: tc?.function?.name || tc?.name || "apply_trainer_look",
+            response: { status: "applied", ...(tc?.function?.arguments || {}) },
+          })),
+        });
+        const followText = extractChunkText(follow);
+        if (followText && !text.trim()) text = followText;
+      } catch {
+        // Ignore if conversation implementation does not require a tool response turn.
+      }
     }
 
     if (cancelledIds.has(id)) {
@@ -214,23 +284,33 @@ async function runSingleGenerate(id, prompt, opts = {}) {
       self.postMessage({ type: "error", id, message: "Cancelled" });
       return;
     }
-    if (!text.trim()) {
+    if (!text.trim() && toolCalls.length > 0) {
+      const firstArgs = toolCalls[0]?.function?.arguments ?? toolCalls[0]?.arguments;
+      text = typeof firstArgs === "string" ? firstArgs : JSON.stringify(firstArgs || {});
+    }
+    if (!text.trim() && toolCalls.length === 0) {
       self.postMessage({ type: "error", id, message: "Gemma 4 returned an empty response" });
       return;
     }
-    self.postMessage({ type: "result", id, text });
+    self.postMessage(toolCalls.length > 0 ? { type: "result", id, text, toolCalls } : { type: "result", id, text });
   } catch (err) {
+    if (isStylist) {
+      await resetStylistConv();
+    }
     self.postMessage({ type: "error", id, message: String(err?.message || err || "Generation failed") });
   } finally {
-    try {
-      await conv?.delete?.();
-    } catch {
-      // ignore conversation cleanup errors
+    if (!isStylist) {
+      try {
+        await conv?.delete?.();
+      } catch {
+        // ignore conversation cleanup errors
+      }
     }
   }
 }
 
 async function handleDispose() {
+  await resetStylistConv();
   const prev = rawEngine;
   rawEngine = null;
   cancelledIds.clear();
@@ -246,9 +326,12 @@ self.onmessage = (event) => {
   const msg = event?.data || {};
   if (msg.type === "init") {
     handleInit(msg);
-  } else if (msg.type === "generate") {
+  } else if (msg.type === "generate" || msg.type === "stylist_turn") {
     const id = msg.id;
-    genQueue = genQueue.then(() => runSingleGenerate(id, msg.prompt, msg.opts)).catch(() => {});
+    const opts = msg.type === "stylist_turn" ? { ...msg.opts, mode: "stylist" } : msg.opts;
+    genQueue = genQueue.then(() => runSingleGenerate(id, msg.prompt, opts)).catch(() => {});
+  } else if (msg.type === "stylist_reset") {
+    genQueue = genQueue.then(() => resetStylistConv()).catch(() => {});
   } else if (msg.type === "cancel") {
     if (msg.id != null) cancelledIds.add(msg.id);
   } else if (msg.type === "dispose") {

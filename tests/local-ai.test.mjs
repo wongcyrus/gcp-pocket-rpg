@@ -452,3 +452,110 @@ test("worker-backed local AI runs init, progress, off-thread generate, cancel on
   assert.ok(w.posted.some((m) => m.type === "dispose"));
   assert.equal(w.terminated, true);
 });
+
+test("suggestTrainer supports stateful multi-turn apply_trainer_look tool calls and prevents identical outputs across personas", async () => {
+  const seenOpts = [];
+  let mode = "tool";
+  const ai = createTestAi({
+    navigator: { gpu: { requestAdapter() {} } },
+    loadEngine: async () => ({
+      async generate(prompt, opts) {
+        seenOpts.push({ prompt, opts });
+        if (mode === "repetitive") {
+          // Simulate a greedy 2B model repeating the exact same Amber look for every prompt
+          return '{"jacket":"f5ac1c","head":"384c6c","hair":"Swept hair","reply":"Here is your look!"}';
+        }
+        const latest = prompt.split("\n").find((l) => l.startsWith("New request:")) || prompt;
+        if (latest.includes("HKIIT student")) {
+          return {
+            text: "Welcome to HKIIT!",
+            toolCalls: [
+              {
+                name: "apply_trainer_look",
+                arguments: { preset: "HKIIT Student" },
+              },
+            ],
+          };
+        }
+        if (latest.includes("mint striped jacket")) {
+          return {
+            text: "Mint stripes applied!",
+            toolCalls: [
+              {
+                name: "apply_trainer_look",
+                arguments: { jacket: "mint", pattern: "Stripes" },
+              },
+            ],
+          };
+        }
+        if (latest.includes("add glasses")) {
+          return {
+            text: "Added glasses!",
+            toolCalls: [
+              {
+                name: "apply_trainer_look",
+                arguments: { gear: "Glasses" },
+              },
+            ],
+          };
+        }
+        return '{"gear":"Visor"}';
+      },
+    }),
+  });
+
+  await ai.startBackgroundLoad();
+  const history = [];
+  let current = "cyan";
+
+  // Turn 1: HKIIT student (starts fresh session: resetSession = true)
+  const t1 = await ai.suggestTrainer("HKIIT student", current, history);
+  assert.equal(t1.source, "gemma4");
+  assert.equal(t1.reply, "Welcome to HKIIT!");
+  assert.equal(seenOpts[0].opts.mode, "stylist");
+  assert.equal(seenOpts[0].opts.resetSession, true);
+  assert.equal(seenOpts[0].opts.tools?.[0]?.function?.name, "apply_trainer_look");
+  history.push({ request: "HKIIT student", before: current, id: t1.id, reply: t1.reply });
+  current = t1.id;
+
+  // Turn 2: mint striped jacket (continues session: resetSession = false)
+  const t2 = await ai.suggestTrainer("mint striped jacket", current, history);
+  assert.equal(t2.source, "gemma4");
+  assert.equal(seenOpts[1].opts.resetSession, false);
+  assert.equal(trainerDesign(t2.id).jacket, "70dbb1");
+  assert.equal(trainerDesign(t2.id).pattern, "1");
+  assert.equal(trainerDesign(t2.id).hair, "7", "Preserves HKIIT beanie from Turn 1");
+  history.push({ request: "mint striped jacket", before: current, id: t2.id, reply: t2.reply });
+  current = t2.id;
+
+  // Turn 3: add glasses
+  const beforeT3 = current;
+  const t3 = await ai.suggestTrainer("add glasses", current, history);
+  assert.equal(t3.source, "gemma4");
+  assert.equal(trainerDesign(t3.id).jacket, "70dbb1");
+  assert.equal(trainerDesign(t3.id).gear, "2");
+  history.push({ request: "add glasses", before: current, id: t3.id, reply: t3.reply });
+  current = t3.id;
+
+  // Turn 4: undo restores look before Turn 3 without needing another LLM call
+  const callsBeforeUndo = seenOpts.length;
+  const t4 = await ai.suggestTrainer("undo", current, history);
+  assert.equal(t4.id, beforeT3);
+  assert.equal(seenOpts.length, callsBeforeUndo);
+
+  // Now simulate a greedy model returning the exact same JSON for HKIIT student, design student, and IT student
+  mode = "repetitive";
+  const personaHistory = [];
+  let personaDraft = "cyan.f5ac1c.384c6c.0.0.1";
+  const personaIds = new Set();
+  for (const req of ["HKIIT student", "design student", "IT student"]) {
+    const res = await ai.suggestTrainer(req, personaDraft, personaHistory);
+    assert.notEqual(res.id, "cyan.f5ac1c.384c6c.0.0.1", `${req} must not stay stuck on the Amber/Cyan look`);
+    personaIds.add(res.id);
+    personaHistory.push({ request: req, before: personaDraft, id: res.id, reply: res.reply });
+    personaDraft = res.id;
+  }
+  assert.equal(personaIds.size, 3, "HKIIT student, design student, and IT student must produce 3 distinct trainer looks");
+
+  ai.dispose();
+});

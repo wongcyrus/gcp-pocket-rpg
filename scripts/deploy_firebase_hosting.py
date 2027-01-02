@@ -317,16 +317,93 @@ def deploy_site(
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def resolve_local_tfstate_outputs(repo_root: Path | None = None) -> dict[str, str]:
+    """Read deployment outputs from local gitignored Terraform state if present."""
+    root = repo_root or Path(__file__).resolve().parent.parent
+    tf_dir = root / "terraform"
+    candidates: list[Path] = []
+    env_file = tf_dir / ".terraform" / "environment"
+    if env_file.is_file():
+        ws = env_file.read_text(encoding="utf-8", errors="replace").strip()
+        if ws and ws != "default":
+            candidates.append(tf_dir / "terraform.tfstate.d" / ws / "terraform.tfstate")
+    candidates.append(tf_dir / "terraform.tfstate")
+    if (tf_dir / "terraform.tfstate.d").is_dir():
+        candidates.extend(sorted((tf_dir / "terraform.tfstate.d").glob("*/terraform.tfstate")))
+
+    for state_path in candidates:
+        if not state_path.is_file():
+            continue
+        try:
+            raw = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        outputs = raw.get("outputs") if isinstance(raw, dict) else None
+        if not isinstance(outputs, dict) or not outputs:
+            continue
+        project = str(outputs.get("host_project_id", {}).get("value") or "").strip()
+        site_id = str(outputs.get("firebase_hosting_site_id", {}).get("value") or "").strip()
+        api_base = str(outputs.get("platform_api_url", {}).get("value") or "").strip()
+        room_url = str(outputs.get("multiplayer_room_url", {}).get("value") or "").strip()
+        if project or site_id or api_base:
+            return {
+                "project": project,
+                "site_id": site_id,
+                "api_base": api_base,
+                "room_url": room_url,
+            }
+    return {}
+
+
+def main(argv: list[str] | None = None, *, repo_root: Path | None = None) -> int:
+    root = repo_root or Path(__file__).resolve().parent.parent
+    tf_defaults = resolve_local_tfstate_outputs(root)
+
     parser = argparse.ArgumentParser(
         description="Deploy static web-game/ to Firebase Hosting via REST API."
     )
-    parser.add_argument("--project", required=True, help="Host GCP project ID.")
-    parser.add_argument("--site-id", required=True, help="Firebase Hosting site ID.")
-    parser.add_argument("--web-dir", required=True, help="Path to web-game directory.")
-    parser.add_argument("--api-base", required=True, help="Deployed Platform API URL.")
-    parser.add_argument("--room-url", default="", help="Optional deployed campus WebSocket URL.")
+    parser.add_argument(
+        "--project",
+        default=os.getenv("GCP_PROJECT_ID", "").strip() or tf_defaults.get("project", ""),
+        help="Host GCP project ID (defaults to GCP_PROJECT_ID or local terraform state).",
+    )
+    parser.add_argument(
+        "--site-id",
+        default=os.getenv("FIREBASE_SITE_ID", "").strip() or tf_defaults.get("site_id", ""),
+        help="Firebase Hosting site ID (defaults to FIREBASE_SITE_ID or local terraform state).",
+    )
+    parser.add_argument(
+        "--web-dir",
+        default=str(root / "web-game"),
+        help="Path to web-game directory (defaults to ./web-game).",
+    )
+    parser.add_argument(
+        "--api-base",
+        default=os.getenv("PLATFORM_API_URL", "").strip() or tf_defaults.get("api_base", ""),
+        help="Deployed Platform API URL (defaults to PLATFORM_API_URL or local terraform state).",
+    )
+    parser.add_argument(
+        "--room-url",
+        default=os.getenv("ROOM_WS_URL", "").strip() or tf_defaults.get("room_url", ""),
+        help="Optional deployed campus WebSocket URL (defaults to ROOM_WS_URL or local terraform state).",
+    )
     args = parser.parse_args(argv)
+
+    missing = [
+        flag
+        for flag, val in (
+            ("--project", args.project),
+            ("--site-id", args.site_id),
+            ("--api-base", args.api_base),
+        )
+        if not str(val or "").strip()
+    ]
+    if missing:
+        parser.error(
+            f"Missing required deployment target ({', '.join(missing)}). "
+            "Pass CLI flags, set GCP_PROJECT_ID / FIREBASE_SITE_ID / PLATFORM_API_URL, "
+            "or initialize local gitignored terraform state."
+        )
 
     summary = deploy_site(
         project=args.project,

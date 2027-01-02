@@ -17,6 +17,8 @@ from scripts.deploy_firebase_hosting import (
     build_csp_header,
     build_manifest,
     deploy_site,
+    main,
+    resolve_local_tfstate_outputs,
 )
 
 
@@ -165,3 +167,42 @@ def test_deploy_site_rest_flow_and_headers(tmp_path: Path) -> None:
 
     release_call = calls[-1]
     assert "versionName=sites/my-site/versions/ver-1" in release_call["url"]
+
+
+def test_resolve_local_tfstate_outputs_and_cli_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for env_var in ("GCP_PROJECT_ID", "FIREBASE_SITE_ID", "PLATFORM_API_URL", "ROOM_WS_URL"):
+        monkeypatch.delenv(env_var, raising=False)
+
+    # Empty repo_root has no tfstate -> returns {} and main() exits on missing flags
+    assert resolve_local_tfstate_outputs(tmp_path) == {}
+    with pytest.raises(SystemExit):
+        main([], repo_root=tmp_path)
+
+    # Active workspace state in terraform/terraform.tfstate.d/dev/terraform.tfstate
+    tf_dir = tmp_path / "terraform"
+    (tf_dir / ".terraform").mkdir(parents=True)
+    (tf_dir / ".terraform" / "environment").write_text("dev\n", encoding="utf-8")
+    ws_dir = tf_dir / "terraform.tfstate.d" / "dev"
+    ws_dir.mkdir(parents=True)
+    (ws_dir / "terraform.tfstate").write_text(
+        json.dumps(
+            {
+                "outputs": {
+                    "host_project_id": {"value": "fixture-proj"},
+                    "firebase_hosting_site_id": {"value": "fixture-site"},
+                    "platform_api_url": {"value": "https://api.example.run.app"},
+                    "multiplayer_room_url": {"value": "wss://room.example.run.app/room"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    resolved = resolve_local_tfstate_outputs(tmp_path)
+    assert resolved == {
+        "project": "fixture-proj",
+        "site_id": "fixture-site",
+        "api_base": "https://api.example.run.app",
+        "room_url": "wss://room.example.run.app/room",
+    }
