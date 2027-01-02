@@ -227,7 +227,7 @@ for item in items:
 
 What if a student's laptop has WebGPU disabled or is still downloading the `2.0 GB` Gemma 4 model when they step up to an oral kiosk?
 
-1. **4-Tier Server Rate Limiter (`check_and_consume_oral_rate_limit`):** Before calling any cloud LLM, `platform-api` enforces strict per-user and global classroom rate limits (`10s` cooldown between attempts, `<= 5` attempts/minute/user, `<= 30` attempts/hour/user, and `<= 60` attempts/minute globally across the cohort), returning `429 Too Many Requests` with `Retry-After` if exceeded.
+1. **5-Tier Server Rate Limiter (`check_and_consume_oral_rate_limit`):** Before calling any cloud LLM, `platform-api` enforces classroom-realistic per-user and global rate limits (`5s` cooldown between attempts, `<= 10` attempts/minute/user, `<= 120` attempts/hour/user, `<= 300` attempts/day/user, and `<= 300` attempts/minute globally across a 100–200 student class), returning `429 Too Many Requests` with `Retry-After` if exceeded.
 2. **Scale-to-Zero Cloud Function Gen 2 (`src/oral_function/main.py` & `terraform/oral_function.tf`):** `platform-api` invokes `google_cloudfunctions2_function.oral_grader` over OIDC (`roles/run.invoker`). The function runs `gemini-3.1-flash-lite` on Vertex AI (`location="global"`, `temperature=0.0`, `response_mime_type="application/json"`) — logging exact `usage_metadata` tokens and USD cost per student to Firestore `gemini_usage` — and is provisioned in Terraform with **`min_instance_count = 0`** and `max_instance_count = 2`—scaling to **`$0.00` when idle** and never keeping an always-on instance warm:
 
 ```hcl

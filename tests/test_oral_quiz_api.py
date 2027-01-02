@@ -304,7 +304,7 @@ def test_server_oral_submission_strong_rate_limit(
     )
     assert r2.status_code == 429
     assert int(r2.headers.get("Retry-After", "0")) >= 1
-    assert ORAL_RATE_LIMIT_PER_MIN == 5
+    assert ORAL_RATE_LIMIT_PER_MIN == 10
 
 
 def test_cloud_function_handler_and_teacher_mark_report(
@@ -767,25 +767,45 @@ def test_api_protection_transcript_cap_daily_rate_limit_and_gemini_token_setting
     )
     assert r_forbidden.status_code == 403
 
-    # 4. Per-user daily rate limit (ORAL_RATE_LIMIT_PER_DAY = 100) raises 429 with Retry-After
-    assert ORAL_RATE_LIMIT_PER_DAY == 100
+    # 4. Per-user daily rate limit (ORAL_RATE_LIMIT_PER_DAY = 300) raises 429 with Retry-After
+    assert ORAL_RATE_LIMIT_PER_DAY == 300
     now_ts = 1_800_000_000.0
-    # Seed 100 calls spread across the past 20 hours (none within the last hour, so hourly/minute pass)
-    past_day_ts = [now_ts - 7200.0 - (i * 600.0) for i in range(ORAL_RATE_LIMIT_PER_DAY)]
+    # Seed 300 calls spread across the past 20 hours (none within the last hour, so hourly/minute pass)
+    past_day_ts = [now_ts - 7200.0 - (i * 200.0) for i in range(ORAL_RATE_LIMIT_PER_DAY)]
     store.save_rate_limit_state("daily-cap-user", {"oral_gemini_timestamps": past_day_ts})
     with pytest.raises(OralRateLimitExceededError) as exc_info:
         check_and_consume_oral_rate_limit(store, "daily-cap-user", now_ts=now_ts)
     assert exc_info.value.retry_after_seconds >= 1
     assert "Daily" in exc_info.value.message
 
-    # 5. Gemini GenerateContentConfig has temperature=0.0, max_output_tokens=256, thinking_budget=0
-    assert ORAL_GEMINI_MAX_OUTPUT_TOKENS == 256
+    # 5. Gemini GenerateContentConfig has temperature=0.0, max_output_tokens=512, thinking_budget=0
+    assert ORAL_GEMINI_MAX_OUTPUT_TOKENS == 512
     cfg = build_oral_gemini_config("System prompt test")
     assert cfg.temperature == 0.0
-    assert cfg.max_output_tokens == 256
+    assert cfg.max_output_tokens == 512
     assert cfg.response_mime_type == "application/json"
     if getattr(cfg, "thinking_config", None) is not None:
         assert cfg.thinking_config.thinking_budget == 0
+
+    # 6. Decision-only Gemini JSON (no prose feedback) synthesizes server trilingual feedback cleanly
+    q1 = get_oral_quiz_by_id("quiz-gf-1")
+    assert q1 is not None
+    paraphrased = "Use Cloud Armor to stop bad web requests before they ever reach our app servers."
+    decision_only_res = grade_oral_explanation(
+        q1,
+        paraphrased,
+        language="zh-HK",
+        gemini_grader=lambda _q, _t, _l: {
+            "concepts": [
+                {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor"},
+                {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "before they ever reach our app servers"},
+            ]
+        },
+    )
+    assert decision_only_res["passed"] is True
+    assert decision_only_res["score"] == 100
+    assert decision_only_res["grader_mode"] == "gemini-cloud-function"
+    assert "100/100" in decision_only_res["feedback"]
 
 
 
