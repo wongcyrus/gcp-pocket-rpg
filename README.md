@@ -30,7 +30,7 @@
 | **5** | 101 Trilingual Speak-Once GCP Concept Flashcards (Score Path 2) | https://youtu.be/R30sCEzN264 |
 | **6** | Voice-Only GCP Oral Defense with Vertex AI `gemini-decision-2` (Score Path 3) | https://youtu.be/8zFP8jTeKhc |
 | **7** | 16 Graded GCP Arcade Mini-Games & Hidden Campus Easter Eggs (Score Path 4) | https://youtu.be/P62e1iHpoZk |
-| **8** | Connecting Your Live GCP Project & Multi-Game Selector | https://youtu.be/RHmRX9368Ok |
+| **8** | Connecting Your Live GCP Project & Multi-Game Selector | https://youtu.be/AP57-aZoC_U |
 
 </details>
 

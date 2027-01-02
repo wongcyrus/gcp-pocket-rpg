@@ -211,9 +211,9 @@ Nobody wants to walk out of G/F Plaza and immediately hit a multi-service debugg
 
 Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-CloudMon assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`187+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
 
-> 🎬 **Guide 8 — *[Connecting Your Live GCP Project & Multi-Game Selector](https://youtu.be/RHmRX9368Ok)***
+> 🎬 **Guide 8 — *[Connecting Your Live GCP Project & Multi-Game Selector](https://youtu.be/AP57-aZoC_U)***
 
-{% youtube RHmRX9368Ok %}
+{% youtube AP57-aZoC_U %}
 
 ***
 
