@@ -127,9 +127,9 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "🕹️ 街机",
   },
   "hud.arcade_title": {
-    "en-US": "HKDI & IVE (Lee Wai Lee) Cloud Arcade — 19 Playable Mini-Games",
-    "zh-HK": "HKDI 及 IVE（李惠利）雲端街機 — 19 款小遊戲任玩",
-    "zh-CN": "HKDI 及 IVE（李惠利）云端街机 — 19 款可玩小游戏",
+    "en-US": "HKDI & IVE (Lee Wai Lee) Cloud Arcade — 16 Graded GCP Concept Mini-Games",
+    "zh-HK": "HKDI 及 IVE（李惠利）雲端街機 — 16 款計分 GCP 概念小遊戲",
+    "zh-CN": "HKDI 及 IVE（李惠利）云端街机 — 16 款计分 GCP 概念小游戏",
   },
   "hud.clouddex": {
     "en-US": "CloudDex",
@@ -640,14 +640,19 @@ export const UI_STRINGS = Object.freeze({
     "zh-CN": "🕹️ HKDI 及 IVE（李惠利）云端街机",
   },
   "arcade.subtitle": {
-    "en-US": "19 Playable GCP & Campus Mini-Games",
-    "zh-HK": "19 款 GCP 同校園小遊戲任玩",
-    "zh-CN": "19 款可玩 GCP 与校园小游戏",
+    "en-US": "16 Graded GCP Concept Mini-Games",
+    "zh-HK": "16 款計分 GCP 概念小遊戲",
+    "zh-CN": "16 款计分 GCP 概念小游戏",
   },
   "arcade.subtitle_with_count": {
-    "en-US": "{count} Playable GCP & Campus Mini-Games · Earn Bonus XP & Deploy Tokens!",
-    "zh-HK": "{count} 款 GCP 同校園小遊戲・賺取額外 XP 同部署代幣！",
-    "zh-CN": "{count} 款 GCP 与校园小游戏・赚取额外 XP 与部署代币！",
+    "en-US": "{count} Graded GCP Concept Mini-Games · Reach Rank B+ to earn Real Arcade Marks!",
+    "zh-HK": "{count} 款計分 GCP 概念小遊戲・達到 B 級或以上即可獲得實分！",
+    "zh-CN": "{count} 款计分 GCP 概念小游戏・达到 B 级或以上即可获得实分！",
+  },
+  "arcade.easter_egg_note": {
+    "en-US": "🥚 Hidden Campus Easter Eggs: Explore campus floors to discover 3 secret sports & canteen cabinets (fun only, no marks)!",
+    "zh-HK": "🥚 隱藏校園彩蛋：自由探索校園各樓層，發掘 3 部隱藏運動及飯堂遊戲機台（純娛樂、不計分）！",
+    "zh-CN": "🥚 隐藏校园彩蛋：自由探索校园各楼层，发掘 3 台隐藏运动与食堂街机（纯娱乐、不计分）！",
   },
   "arcade.back_btn": {
     "en-US": "← All Games",

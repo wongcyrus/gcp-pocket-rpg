@@ -1395,10 +1395,41 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     soundEngine.playSfx(type, opts);
   }
 
+  async function syncArcadeProgressFromServer() {
+    try {
+      const data = await apiFetch("/api/arcade/progress");
+      if (data && data.completions && typeof data.completions === "object") {
+        miniGames.syncServerProgress(data.completions);
+      }
+    } catch {
+      // Non-fatal: local cache remains available offline
+    }
+  }
+
   // HKDI & HKIIT Cloud Arcade
   const miniGames = createMiniGamesManager({
     onOpenModal: (id) => openModal(id),
     onCloseModal: (id) => closeModal(id),
+    onArcadeComplete: async ({ game_id, score, rank }) => {
+      try {
+        const res = await apiFetch("/api/arcade/complete", {
+          method: "POST",
+          body: JSON.stringify({ game_id, score, rank }),
+        });
+        if (res && res.game_id) {
+          miniGames.syncServerProgress({
+            [res.game_id]: {
+              passed: res.passed,
+              best_score: res.best_score,
+              best_rank: res.best_rank,
+              plays: res.plays,
+            },
+          });
+        }
+      } catch {
+        // Non-fatal: client result screen already rendered
+      }
+    },
     onReward: ({ title, rank, score, xp, cloudBalls, isFirstClear, isNewBest }) => {
       if (xp > 0) {
         state.bonusXp += xp;
@@ -2897,6 +2928,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       }
       void getOralQuizController().syncProgressFromServer();
       void getConceptSpeechController().syncProgressFromServer();
+      void syncArcadeProgressFromServer();
       updateHud();
       updateNearbyRadar();
       renderDexGrid();

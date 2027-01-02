@@ -57,6 +57,7 @@ class MemoryStore:
     trial_logs: list[dict[str, Any]] = field(default_factory=list)
     quiz_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
     concept_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    arcade_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
     gemini_usage: list[dict[str, Any]] = field(default_factory=list)
     gemini_pricing_cache: dict[str, Any] = field(default_factory=dict)
 
@@ -305,6 +306,9 @@ class MemoryStore:
             concept_keys = [k for k, v in self.concept_completions.items() if v.get("user_id") == user_id]
             for k in concept_keys:
                 del self.concept_completions[k]
+            arcade_keys = [k for k, v in self.arcade_completions.items() if v.get("user_id") == user_id]
+            for k in arcade_keys:
+                del self.arcade_completions[k]
         return len(to_delete)
 
     def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
@@ -378,6 +382,34 @@ class MemoryStore:
 
     def list_all_concept_completions(self) -> list[dict[str, Any]]:
         return [dict(v) for v in self.concept_completions.values()]
+
+    def get_arcade_completion(self, user_id: str, game_id: str) -> dict[str, Any] | None:
+        rec = self.arcade_completions.get(f"{user_id}#{game_id}")
+        return dict(rec) if rec is not None else None
+
+    def save_arcade_completion(
+        self, user_id: str, game_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        key = f"{user_id}#{game_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "game_id": game_id,
+            "updated_at": _utc_now(),
+        }
+        self.arcade_completions[key] = payload
+        return dict(payload)
+
+    def list_arcade_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for v in self.arcade_completions.values():
+            if v.get("user_id") != user_id or not v.get("game_id"):
+                continue
+            out[str(v["game_id"])] = dict(v)
+        return out
+
+    def list_all_arcade_completions(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.arcade_completions.values()]
 
     def reset_trainer_profile(self, user_id: str) -> None:
         with self._profile_lock:
@@ -890,6 +922,8 @@ class FirestoreStore:
                 qdoc.reference.delete()
             for cdoc in self.db.collection("concept_completions").where("user_id", "==", user_id).stream():
                 cdoc.reference.delete()
+            for adoc in self.db.collection("arcade_completions").where("user_id", "==", user_id).stream():
+                adoc.reference.delete()
         return count
 
     def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
@@ -963,6 +997,37 @@ class FirestoreStore:
 
     def list_all_concept_completions(self) -> list[dict[str, Any]]:
         return [d.to_dict() or {} for d in self.db.collection("concept_completions").stream()]
+
+    def get_arcade_completion(self, user_id: str, game_id: str) -> dict[str, Any] | None:
+        key = f"{user_id}__{game_id}"
+        snap = self.db.collection("arcade_completions").document(key).get()
+        return snap.to_dict() if snap.exists else None
+
+    def save_arcade_completion(
+        self, user_id: str, game_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        key = f"{user_id}__{game_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "game_id": game_id,
+            "updated_at": _utc_now(),
+        }
+        self.db.collection("arcade_completions").document(key).set(payload, merge=True)
+        return payload
+
+    def list_arcade_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        docs = self.db.collection("arcade_completions").where("user_id", "==", user_id).stream()
+        out: dict[str, dict[str, Any]] = {}
+        for d in docs:
+            rec = d.to_dict() or {}
+            gid = str(rec.get("game_id") or "").strip()
+            if gid:
+                out[gid] = rec
+        return out
+
+    def list_all_arcade_completions(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("arcade_completions").stream()]
 
     def reset_trainer_profile(self, user_id: str) -> None:
         from google.cloud import firestore

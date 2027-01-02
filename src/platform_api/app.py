@@ -30,6 +30,7 @@ from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
 from src.multiplayer.moderation import SUGGESTED_NAMES, is_curated_name, valid_text
 from src.platform_api.routes.multiplayer import build_multiplayer_router
 from src.platform_api.routes.oral_quiz import build_oral_quiz_router
+from src.platform_api.routes.arcade import build_arcade_router
 from src.grader_worker.app import validate_project_id, validate_safe_id
 from src.platform_api.routes.admin import (
     AdminConfigUpdateRequest,
@@ -1659,6 +1660,7 @@ def create_app(
             "trial_logs": backing_store.list_all_trial_logs() if hasattr(backing_store, "list_all_trial_logs") else [],
             "quiz_completions": backing_store.list_all_quiz_completions() if hasattr(backing_store, "list_all_quiz_completions") else [],
             "concept_completions": backing_store.list_all_concept_completions() if hasattr(backing_store, "list_all_concept_completions") else [],
+            "arcade_completions": backing_store.list_all_arcade_completions() if hasattr(backing_store, "list_all_arcade_completions") else [],
             "gemini_usage": backing_store.list_gemini_usage() if hasattr(backing_store, "list_gemini_usage") else [],
             "catalog": _build_pack_catalog_for_grades(),
         }
@@ -2863,6 +2865,13 @@ def create_app(
             resolve_user_identity=_resolve_user_identity,
             invalidate_grades_cache=_invalidate_grades_cache,
             get_runtime_settings=_get_runtime_settings,
+        )
+    )
+    app.include_router(
+        build_arcade_router(
+            backing_store=backing_store,
+            resolve_user_identity=_resolve_user_identity,
+            invalidate_grades_cache=_invalidate_grades_cache,
         )
     )
     app.include_router(build_multiplayer_router(

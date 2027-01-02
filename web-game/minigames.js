@@ -469,6 +469,7 @@ export function createMiniGamesManager({
   onOpenModal,
   onCloseModal,
   onReward,
+  onArcadeComplete = null,
   onGoToRoom,
   playSfx = () => {},
   prefersReducedMotion = () => false,
@@ -480,7 +481,7 @@ export function createMiniGamesManager({
   let activeCleanup = null;
   let activeGameId = null;
   let activeStationLabel = null;
-  let hubCategory = "all";
+  const GRADED_GCP_GAMES = MINIGAMES_CATALOG.filter((g) => g.category === "gcp");
 
   function loadStats() {
     try {
@@ -501,6 +502,33 @@ export function createMiniGamesManager({
 
   function getStats() {
     return stats;
+  }
+
+  function syncServerProgress(completions) {
+    if (!completions || typeof completions !== "object") return;
+    const rankOrder = { C: 1, B: 2, A: 3, S: 4 };
+    const gradedIds = new Set(GRADED_GCP_GAMES.map((g) => g.id));
+    let changed = false;
+    for (const [gid, rec] of Object.entries(completions)) {
+      if (!gradedIds.has(gid) || !rec || typeof rec !== "object") continue;
+      const prev = stats[gid] || { bestScore: 0, bestRank: null, plays: 0, cleared: false, passed: false };
+      const srvScore = Math.max(0, Number(rec.best_score || rec.last_score || 0));
+      const srvRank = String(rec.best_rank || rec.last_rank || "");
+      const bestRank =
+        srvRank && (!prev.bestRank || (rankOrder[srvRank] || 0) > (rankOrder[prev.bestRank] || 0))
+          ? srvRank
+          : prev.bestRank;
+      const passed = Boolean(prev.passed || rec.passed);
+      stats[gid] = {
+        bestScore: Math.max(prev.bestScore || 0, srvScore),
+        bestRank,
+        plays: Math.max(prev.plays || 0, Number(rec.plays || 0)),
+        cleared: Boolean(prev.cleared || passed || srvScore > 0),
+        passed,
+      };
+      changed = true;
+    }
+    if (changed) saveStats();
   }
 
   function teardownActiveGame() {
@@ -533,7 +561,9 @@ export function createMiniGamesManager({
     teardownActiveGame();
     const cleanScore = Math.max(0, Math.round(score));
     const rank = computeRank(gameMeta, cleanScore);
-    const prev = stats[gameMeta.id] || { bestScore: 0, bestRank: null, plays: 0, cleared: false };
+    const isGradedGcp = gameMeta.category === "gcp";
+    const passed = rank === "S" || rank === "A" || rank === "B";
+    const prev = stats[gameMeta.id] || { bestScore: 0, bestRank: null, plays: 0, cleared: false, passed: false };
     const isFirstClear = !prev.cleared;
     const isNewBest = cleanScore > (prev.bestScore || 0);
 
@@ -546,6 +576,7 @@ export function createMiniGamesManager({
       bestRank,
       plays: (prev.plays || 0) + 1,
       cleared: true,
+      passed: isGradedGcp ? Boolean(prev.passed || passed) : false,
     };
     saveStats();
 
@@ -573,6 +604,18 @@ export function createMiniGamesManager({
         isNewBest,
       });
     }
+    if (isGradedGcp && typeof onArcadeComplete === "function") {
+      try {
+        onArcadeComplete({
+          game_id: gameMeta.id,
+          score: cleanScore,
+          rank,
+          passed,
+        });
+      } catch {
+        // Ignore network/callback errors so result card always renders
+      }
+    }
 
     const { playView, subtitle } = getModalElements();
     if (!playView) return;
@@ -581,11 +624,18 @@ export function createMiniGamesManager({
       score: cleanScore,
     });
     const rankColor = (RANK_REWARDS[rank] || RANK_REWARDS.C).color;
-    const rewardNote = isFirstClear
-      ? `🎉 First Clear Reward: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
-      : isNewBest
-        ? `🏆 New High Score Bonus: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
-        : `⚡ Practice Run Complete: +${xp} Bonus XP!`;
+    const modeBadgeHtml = isGradedGcp
+      ? passed
+        ? `<div class="mg-graded-badge" style="display:inline-block;margin:6px 0 10px;padding:4px 10px;border-radius:999px;background:rgba(52,211,153,0.16);border:1px solid rgba(52,211,153,0.45);color:#6ee7b7;font-size:12px;font-weight:700;">🏆 Graded GCP Mini-Game · +1 Real Arcade Mark (Rank ${rank})</div>`
+        : `<div class="mg-graded-badge" style="display:inline-block;margin:6px 0 10px;padding:4px 10px;border-radius:999px;background:rgba(148,163,184,0.16);border:1px solid rgba(148,163,184,0.4);color:#e2e8f0;font-size:12px;font-weight:700;">🎯 Graded GCP Mini-Game · Reach Rank B+ for +1 Arcade Mark</div>`
+      : `<div class="mg-easter-egg-badge" style="display:inline-block;margin:6px 0 10px;padding:4px 10px;border-radius:999px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.45);color:#fef08a;font-size:12px;font-weight:700;">🥚 Campus Easter Egg · Fun Only (No Mark)</div>`;
+    const rewardNote = !isGradedGcp
+      ? `🎉 Campus Easter Egg Run Complete (Fun Only · No Mark)!`
+      : isFirstClear
+        ? `🎉 First Clear Reward: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
+        : isNewBest
+          ? `🏆 New High Score Bonus: +${xp} Bonus XP${cloudBalls ? ` · +${cloudBalls} Deploy Token${cloudBalls > 1 ? "s" : ""}` : ""}!`
+          : `⚡ Practice Run Complete: +${xp} Bonus XP!`;
 
     playView.innerHTML = `
       <div class="mg-result-card">
@@ -594,6 +644,7 @@ export function createMiniGamesManager({
           <strong>${rank}</strong>
         </div>
         <h3>${gameMeta.icon} ${escapeHtml(gameMeta.title)} Complete!</h3>
+        ${modeBadgeHtml}
         <div class="mg-result-score-row">
           <div class="mg-stat-box"><span>SCORE</span><strong>${cleanScore}</strong></div>
           <div class="mg-stat-box"><span>BEST</span><strong>${stats[gameMeta.id].bestScore}</strong></div>
@@ -625,38 +676,37 @@ export function createMiniGamesManager({
     playView.querySelector("#mg-btn-replay")?.focus();
   }
 
-  function openArcadeHub(categoryOverride = null) {
+  function openArcadeHub() {
     teardownActiveGame();
-    if (categoryOverride) hubCategory = categoryOverride;
     const els = getModalElements();
     if (!els.modal || !els.hubView || !els.playView || !els.grid) return;
 
     const uiLang = getUiLanguage();
+    const visibleGames = GRADED_GCP_GAMES;
     els.title.textContent = t("arcade.title", uiLang);
-    els.subtitle.textContent = t("arcade.subtitle_with_count", uiLang, { count: MINIGAMES_CATALOG.length });
+    els.subtitle.textContent = t("arcade.subtitle_with_count", uiLang, { count: visibleGames.length });
     els.backBtn?.classList.add("hidden");
     els.hubView.classList.remove("hidden");
     els.playView.classList.add("hidden");
     els.playView.innerHTML = "";
 
     const stations = getStationsCatalog();
-    const gcpCount = MINIGAMES_CATALOG.filter((g) => g.category === "gcp").length;
-    const campusCount = MINIGAMES_CATALOG.filter((g) => g.category === "campus").length;
-    const clearedCount = MINIGAMES_CATALOG.filter((g) => stats[g.id]?.cleared).length;
-    const totalBest = MINIGAMES_CATALOG.reduce((sum, g) => sum + (stats[g.id]?.bestScore || 0), 0);
+    const passedCount = visibleGames.filter((g) => {
+      const st = stats[g.id];
+      return Boolean(st?.passed || (st?.bestRank && ["S", "A", "B"].includes(st.bestRank)));
+    }).length;
+    const totalBest = visibleGames.reduce((sum, g) => sum + (stats[g.id]?.bestScore || 0), 0);
     if (els.summary) {
       const ignoreChecked = Boolean(getIgnoreInterruptions?.());
       els.summary.innerHTML = `
         <div class="mg-hub-stats-row">
-          <span class="badge badge-xp">${escapeHtml(t("arcade.cleared", uiLang, { cleared: clearedCount, total: MINIGAMES_CATALOG.length }))}</span>
+          <span class="badge badge-xp">${escapeHtml(t("arcade.cleared", uiLang, { cleared: passedCount, total: visibleGames.length }))}</span>
           <span class="badge badge-realm">${escapeHtml(t("arcade.score", uiLang, { score: totalBest }))}</span>
           <label class="hunt-quiet-toggle"><input type="checkbox" class="hunt-quiet" ${ignoreChecked ? "checked" : ""} /> ${escapeHtml(t("dex.ignore_interruptions", uiLang))}</label>
           <span class="mg-hub-tip">${escapeHtml(t("arcade.tip", uiLang))}</span>
         </div>
-        <div class="mg-filter-bar" role="tablist" aria-label="Mini-Game Categories">
-          <button class="mg-filter-btn ${hubCategory === "all" ? "active" : ""}" data-mg-cat="all" type="button" role="tab" aria-selected="${hubCategory === "all"}">${escapeHtml(t("arcade.cat_all", uiLang, { count: MINIGAMES_CATALOG.length }))}</button>
-          <button class="mg-filter-btn ${hubCategory === "gcp" ? "active" : ""}" data-mg-cat="gcp" type="button" role="tab" aria-selected="${hubCategory === "gcp"}">${escapeHtml(t("arcade.cat_gcp", uiLang, { count: gcpCount }))}</button>
-          <button class="mg-filter-btn ${hubCategory === "campus" ? "active" : ""}" data-mg-cat="campus" type="button" role="tab" aria-selected="${hubCategory === "campus"}">${escapeHtml(t("arcade.cat_campus", uiLang, { count: campusCount }))}</button>
+        <div class="mg-easter-egg-note" style="margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(250,204,21,0.08);border:1px dashed rgba(250,204,21,0.35);color:#fef08a;font-size:12px;">
+          ${escapeHtml(t("arcade.easter_egg_note", uiLang))}
         </div>
       `;
       const quietCb = els.summary.querySelector(".hunt-quiet");
@@ -665,17 +715,7 @@ export function createMiniGamesManager({
           setIgnoreInterruptions?.(quietCb.checked);
         });
       }
-      els.summary.querySelectorAll("[data-mg-cat]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          playSfx("click");
-          openArcadeHub(btn.dataset.mgCat);
-        });
-      });
     }
-
-    const visibleGames = MINIGAMES_CATALOG.filter(
-      (g) => hubCategory === "all" || g.category === hubCategory
-    );
 
     els.grid.innerHTML = visibleGames.map((g) => {
       const st = stats[g.id] || {};
@@ -3032,6 +3072,7 @@ export function createMiniGamesManager({
     openMiniGame,
     closeArcade,
     getStats,
+    syncServerProgress,
     getActiveGameId: () => activeGameId,
   };
 }

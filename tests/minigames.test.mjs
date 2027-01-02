@@ -170,11 +170,25 @@ test("openArcadeHub removes Play Now, promotes Run to Cabinet primary button, an
       summaryHtml,
       /Pick a mini-game below to auto-run to its glowing 🕹️ Arcade Cabinet on campus!/
     );
+    // Arcade Hub displays ONLY the 16 graded GCP Concept Mini-Games and notes hidden Campus Easter Eggs
+    assert.match(summaryHtml, /Cleared:\s*0\s*\/\s*16/);
+    assert.match(summaryHtml, /Hidden Campus Easter Eggs/);
+    assert.doesNotMatch(summaryHtml, /Campus Breaks/);
+    assert.doesNotMatch(summaryHtml, /data-mg-cat="campus"/);
 
     assert.doesNotMatch(gridHtml, /data-mg-play/);
     assert.doesNotMatch(gridHtml, /▶ Play Now/);
     assert.match(gridHtml, /class="btn btn-sm btn-primary"\s+data-mg-goto="vpc_firewall"/);
     assert.match(gridHtml, /🏃 Run to B001 \(G\/F\)/);
+    // Non-GCP Campus Easter Egg mini-games must NOT appear in the Cloud Arcade Hub grid
+    assert.doesNotMatch(gridHtml, /data-mg-goto="rooftop_hoops"/);
+    assert.doesNotMatch(gridHtml, /data-mg-goto="swim_sprint"/);
+    assert.doesNotMatch(gridHtml, /data-mg-goto="canteen_rush"/);
+    assert.equal(MINIGAMES_CATALOG.filter((g) => g.category === "gcp").length, 16);
+    assert.deepEqual(
+      MINIGAMES_CATALOG.filter((g) => g.category === "campus").map((g) => g.id),
+      ["rooftop_hoops", "swim_sprint", "canteen_rush"]
+    );
 
     assert.equal(typeof quietHandler, "function");
     mockQuietCheckbox.checked = false;
@@ -246,4 +260,25 @@ test("GCP Concepts and Arcade Cabinets resolve campus targets and support findHu
     isWalkableInScene(sc, col, row)
   );
   assert.ok(ignoredRoute && ignoredRoute.steps.length > 0);
+});
+
+test("Campus Easter Egg games remain playable with Fun Only (No Mark) badge and never trigger onArcadeComplete", () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const minigamesSrc = fs.readFileSync(path.join(__dirname, "../web-game/minigames.js"), "utf8");
+  assert.match(minigamesSrc, /🥚 Campus Easter Egg · Fun Only \(No Mark\)/);
+  assert.match(minigamesSrc, /if \(isGradedGcp && typeof onArcadeComplete === "function"\)/);
+
+  const mgr = createMiniGamesManager({
+    onOpenModal() {},
+    onCloseModal() {},
+  });
+  mgr.syncServerProgress({
+    vpc_firewall: { passed: true, best_score: 950, best_rank: "S", plays: 2 },
+    rooftop_hoops: { passed: true, best_score: 999, best_rank: "S", plays: 1 },
+  });
+  const st = mgr.getStats();
+  assert.equal(st.vpc_firewall?.bestScore, 950);
+  assert.equal(st.vpc_firewall?.bestRank, "S");
+  assert.equal(st.vpc_firewall?.passed, true);
+  assert.equal(st.rooftop_hoops, undefined);
 });

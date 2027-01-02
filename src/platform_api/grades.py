@@ -41,6 +41,7 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
     "oral_avg_score",
     "concepts_spoken_count",
     "concepts_marks",
+    "arcade_passed_count",
     "gemini_calls",
     "gemini_tokens",
     "gemini_cost_usd",
@@ -96,6 +97,22 @@ CONCEPT_MARK_COLUMNS: tuple[str, ...] = (
     "gemini_cost_usd",
     "transcript",
     "feedback",
+)
+
+ARCADE_MARK_COLUMNS: tuple[str, ...] = (
+    "completed_at",
+    "trainer_email",
+    "user_id",
+    "gcp_project_id",
+    "game_id",
+    "title",
+    "passed",
+    "arcade_mark",
+    "best_rank",
+    "best_score",
+    "last_rank",
+    "last_score",
+    "plays",
 )
 
 GEMINI_SPEND_COLUMNS: tuple[str, ...] = (
@@ -308,6 +325,7 @@ def _aggregate_row(
     trial_logs_list: list[dict[str, Any]] | None = None,
     oral_completions_list: list[dict[str, Any]] | None = None,
     concept_completions_list: list[dict[str, Any]] | None = None,
+    arcade_completions_list: list[dict[str, Any]] | None = None,
     gemini_usage_list: list[dict[str, Any]] | None = None,
     task_ranks: dict[tuple[str, str, str], tuple[int, int]] | None = None,
     time_bonus_weight: float = 0.25,
@@ -412,6 +430,14 @@ def _aggregate_row(
     concepts_spoken_count = len(concept_passed)
     concepts_marks = sum(int(c.get("concept_mark") or 1) for c in concept_passed)
 
+    arcade_list = list(arcade_completions_list or [])
+    arcade_passed_ids = {
+        str(a.get("game_id") or "").strip()
+        for a in arcade_list
+        if a.get("passed") and str(a.get("game_id") or "").strip()
+    }
+    arcade_passed_count = len(arcade_passed_ids)
+
     gem_list = list(gemini_usage_list or [])
     gemini_calls = len(gem_list)
     gemini_tokens = sum(int(g.get("total_tokens") or 0) for g in gem_list)
@@ -446,6 +472,7 @@ def _aggregate_row(
         "oral_avg_score": oral_avg_score,
         "concepts_spoken_count": concepts_spoken_count,
         "concepts_marks": concepts_marks,
+        "arcade_passed_count": arcade_passed_count,
         "gemini_calls": gemini_calls,
         "gemini_tokens": gemini_tokens,
         "gemini_cost_usd": gemini_cost_usd,
@@ -467,6 +494,7 @@ def build_grade_rows(
     trial_logs: list[dict[str, Any]] | None = None,
     quiz_completions: list[dict[str, Any]] | None = None,
     concept_completions: list[dict[str, Any]] | None = None,
+    arcade_completions: list[dict[str, Any]] | None = None,
     gemini_usage: list[dict[str, Any]] | None = None,
     catalog: dict[str, dict[str, dict[str, Any]]] | None = None,
     game_filter: str = "",
@@ -523,6 +551,12 @@ def build_grade_rows(
         if uid:
             concept_by_uid.setdefault(uid, []).append(cc)
 
+    arcade_by_uid: dict[str, list[dict[str, Any]]] = {}
+    for ac in arcade_completions or []:
+        uid = str(ac.get("user_id") or "").strip()
+        if uid:
+            arcade_by_uid.setdefault(uid, []).append(ac)
+
     gemini_by_uid: dict[str, list[dict[str, Any]]] = {}
     for gu in gemini_usage or []:
         uid = str(gu.get("user_id") or "").strip()
@@ -543,6 +577,8 @@ def build_grade_rows(
     for uid in oral_by_uid:
         all_uids.add(uid)
     for uid in concept_by_uid:
+        all_uids.add(uid)
+    for uid in arcade_by_uid:
         all_uids.add(uid)
     for uid in gemini_by_uid:
         all_uids.add(uid)
@@ -687,6 +723,7 @@ def build_grade_rows(
                 trial_logs_list=user_trials,
                 oral_completions_list=oral_by_uid.get(uid, []),
                 concept_completions_list=concept_by_uid.get(uid, []),
+                arcade_completions_list=arcade_by_uid.get(uid, []),
                 gemini_usage_list=gemini_by_uid.get(uid, []),
                 task_ranks=task_ranks,
                 time_bonus_weight=safe_weight,
@@ -699,6 +736,7 @@ def build_grade_rows(
                 or row["hints_used"] > 0
                 or row["oral_passed_count"] > 0
                 or row["concepts_spoken_count"] > 0
+                or row["arcade_passed_count"] > 0
                 or row["gemini_calls"] > 0
                 or current_proj
             ):
@@ -741,6 +779,7 @@ def build_grade_rows(
                         trial_logs_list=g_trials,
                         oral_completions_list=oral_by_uid.get(uid, []),
                         concept_completions_list=concept_by_uid.get(uid, []),
+                        arcade_completions_list=arcade_by_uid.get(uid, []),
                         gemini_usage_list=gemini_by_uid.get(uid, []),
                         task_ranks=task_ranks,
                         time_bonus_weight=safe_weight,
@@ -1490,6 +1529,80 @@ def format_concept_marks_xlsx(concept_rows: list[dict[str, Any]]) -> bytes:
     return build_xlsx_workbook([("GCP Concepts Spoken", CONCEPT_MARK_COLUMNS, concept_rows)])
 
 
+def build_arcade_mark_rows(
+    *,
+    users_by_uid: dict[str, dict[str, Any]],
+    accounts: list[dict[str, Any]],
+    arcade_completions: list[dict[str, Any]],
+    search_filter: str = "",
+    passed_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Build chronologically sorted rows of student Graded GCP Arcade Mini-Game marks."""
+    acct_by_uid = {
+        str(a.get("user_id") or a.get("_doc_id") or "").strip(): a
+        for a in accounts
+        if str(a.get("user_id") or a.get("_doc_id") or "").strip()
+    }
+    s_filter = search_filter.strip().lower()
+    rows: list[dict[str, Any]] = []
+    for ac in arcade_completions or []:
+        uid = str(ac.get("user_id") or "").strip()
+        if not uid:
+            continue
+        passed = bool(ac.get("passed"))
+        if passed_only and not passed:
+            continue
+        prof = users_by_uid.get(uid) or {}
+        acct = acct_by_uid.get(uid) or {}
+        email = (
+            str(ac.get("email") or prof.get("email") or acct.get("email") or "").strip().lower()
+            or "(unknown)"
+        )
+        proj = str(acct.get("project_id") or "")
+        gid = str(ac.get("game_id") or "")
+        title = str(ac.get("title") or gid)
+        best_rank = str(ac.get("best_rank") or ac.get("last_rank") or "")
+        last_rank = str(ac.get("last_rank") or best_rank)
+        if s_filter:
+            haystack = " ".join((email, uid, proj, gid, title, best_rank)).lower()
+            if s_filter not in haystack:
+                continue
+        rows.append(
+            {
+                "completed_at": str(ac.get("completed_at") or ac.get("updated_at") or ""),
+                "trainer_email": email,
+                "user_id": uid,
+                "gcp_project_id": proj,
+                "game_id": gid,
+                "title": title,
+                "passed": passed,
+                "arcade_mark": int(ac.get("arcade_mark") or (1 if passed else 0)),
+                "best_rank": best_rank,
+                "best_score": int(ac.get("best_score") or ac.get("last_score") or 0),
+                "last_rank": last_rank,
+                "last_score": int(ac.get("last_score") or ac.get("best_score") or 0),
+                "plays": int(ac.get("plays") or 1),
+            }
+        )
+    rows.sort(key=lambda r: (str(r.get("completed_at") or ""), r.get("trainer_email") or ""), reverse=True)
+    return rows
+
+
+def format_arcade_marks_csv(rows: list[dict[str, Any]]) -> str:
+    """Serialize GCP Arcade Mini-Game mark rows to spreadsheet-safe UTF-8 CSV."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(ARCADE_MARK_COLUMNS), extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: csv_safe_cell(row.get(k, "")) for k in ARCADE_MARK_COLUMNS})
+    return buf.getvalue()
+
+
+def format_arcade_marks_xlsx(arcade_rows: list[dict[str, Any]]) -> bytes:
+    """Create a single-sheet Excel workbook of Graded GCP Arcade Mini-Game marks."""
+    return build_xlsx_workbook([("GCP Arcade Marks", ARCADE_MARK_COLUMNS, arcade_rows)])
+
+
 def format_gradebook_xlsx(
     *,
     summary_rows: list[dict[str, Any]],
@@ -1497,9 +1610,10 @@ def format_gradebook_xlsx(
     trial_rows: list[dict[str, Any]],
     oral_rows: list[dict[str, Any]] | None = None,
     concept_rows: list[dict[str, Any]] | None = None,
+    arcade_rows: list[dict[str, Any]] | None = None,
     gemini_spend_rows: list[dict[str, Any]] | None = None,
 ) -> bytes:
-    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, Oral Defense Marks, GCP Concepts Spoken, Gemini Spend, and All Trials."""
+    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, Oral Defense Marks, GCP Concepts Spoken, GCP Arcade Marks, Gemini Spend, and All Trials."""
     sheets: list[tuple[str, Sequence[str], list[dict[str, Any]]]] = [
         ("Final Grades", SUMMARY_COLUMNS, summary_rows),
         ("Per-Task Marks", DETAILED_COLUMNS, detailed_rows),
@@ -1508,6 +1622,8 @@ def format_gradebook_xlsx(
         sheets.append(("Oral Defense Marks", ORAL_MARK_COLUMNS, list(oral_rows)))
     if concept_rows:
         sheets.append(("GCP Concepts Spoken", CONCEPT_MARK_COLUMNS, list(concept_rows)))
+    if arcade_rows:
+        sheets.append(("GCP Arcade Marks", ARCADE_MARK_COLUMNS, list(arcade_rows)))
     if gemini_spend_rows:
         sheets.append(("Gemini Spend", GEMINI_SPEND_COLUMNS, list(gemini_spend_rows)))
     sheets.append(("All Trials & Forensics", TRIAL_COLUMNS, trial_rows))
