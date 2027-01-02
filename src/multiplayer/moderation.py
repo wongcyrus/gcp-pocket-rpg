@@ -11,6 +11,8 @@ import httpx
 
 QUICK_REPLIES = ("Hello!", "Ready for the lab?", "Meet me in the plaza.", "Can you help me?",
                  "I'm working on it.", "Thank you!", "Good luck!", "See you later!")
+SUGGESTED_NAMES = ("Jade Otter", "Azure Fox", "Silver Heron", "Coral Swift",
+                   "Amber Panda", "Lunar Finch", "Solar Robin", "Violet Koala")
 
 
 def random_name():

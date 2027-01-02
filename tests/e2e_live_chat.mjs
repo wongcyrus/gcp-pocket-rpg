@@ -21,17 +21,17 @@ try {
     await page.locator('#modal-connect [data-close="modal-connect"]').click();
     const skip = page.locator("#btn-story-skip");
     if (await skip.isVisible()) await skip.click();
-    await page.getByRole("button", { name: "Join room" }).click();
-    const review = page.getByRole("button", { name: "Review trainer" });
-    if (await review.isVisible()) {
-      await review.click();
+    const create = page.getByRole("button", { name: "Create trainer", exact: true });
+    if (await create.isVisible()) {
+      await create.click();
+      await page.getByRole("button", { name: "Review trainer" }).click();
       await page.getByRole("button", { name: "Lock in trainer" }).click();
     }
-    await page.getByRole("button", { name: "Leave room" }).waitFor();
+    await page.locator("#campus-gate").waitFor({ state: "hidden" });
     return page;
   }));
   stage = "same-floor presence";
-  await pages[0].getByText("1 nearby", { exact: true }).waitFor();
+  await pages[0].getByText("Online · 1 nearby", { exact: true }).waitFor();
   for (const page of pages) await page.getByRole("button", { name: "Private chat" }).click();
   const [owner, guest] = pages;
   async function requestChat() {

@@ -171,13 +171,13 @@ test("an unscoped or differently scoped ready never sends a pose; retries cannot
     f.room.join(); await settle();
     const s = f.sockets.at(-1);
     s.onopen(); s.message({ type: "ready", game: wrong });
-    assert.equal(f.room.phase, "solo");
+    assert.equal(f.room.phase, "offline");
     assert.deepEqual(s.frames.map((x) => x.type), ["join"]);
   }
   (await f.join()).onclose({ code: 1006 });
   game = "game02";
   f.tick(1000); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   const s = await f.join();
   assert.equal(f.calls.at(-1)[0], "/api/multiplayer/join?game=game02");
   assert.equal(s.frames.at(-1).type, "move");
@@ -202,7 +202,7 @@ test("only negotiated lab presence is sent, including stationary changes, withou
   f.room.move(); f.tick(999);
   assert.equal(s.frames.length, sent);
   f.tick(1);
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
 });
 
 test("disconnect retries use fresh admissions, stop at budget or when instructor closes", async (t) => {
@@ -221,13 +221,36 @@ test("disconnect retries use fresh admissions, stop at budget or when instructor
     tickets.add(socket.frames[0].ticket);
   }
   socket.onclose({ code: 1006 }); f.tick(20_000); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets.length, 4);
   assert.equal(tickets.size, 4);
   socket = await f.join();
   socket.onclose({ code: 1008 }); f.tick(20_000); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets.length, 5);
+});
+
+test("a saved name waits for admission and is resubmitted once on reconnect, even without Gemma", async (t) => {
+  const f = fixture(t);
+  const ready = { type: "ready", game: "game01", social: { name: "Random", phrases: [], gemma: false } };
+  f.room.setTrainerName("Jade Otter");
+  assert.equal(f.calls.length, 0);
+  f.room.join(); await settle();
+  const first = f.sockets[0];
+  first.onopen();
+  assert.deepEqual(first.frames, [{ type: "join", ticket: "t2" }]);
+  first.message(ready);
+  f.room.setTrainerName("Jade Otter");
+  f.room.setTrainerName("Azure Fox");
+  assert.deepEqual(first.frames.filter(p => p.type === "nickname"), [
+    { type: "nickname", name: "Jade Otter" }, { type: "nickname", name: "Azure Fox" },
+  ]);
+  first.onclose({ code: 1006 });
+  f.tick(1000); await settle();
+  const second = f.sockets[1];
+  second.onopen(); second.message(ready);
+  assert.deepEqual(second.frames.filter(p => p.type === "nickname"), [{ type: "nickname", name: "Azure Fox" }]);
+  f.room.leave();
 });
 
 test("peer looks come from the room and unknown presets use the default sprite", async (t) => {
@@ -240,6 +263,32 @@ test("peer looks come from the room and unknown presets use the default sprite",
     assert.equal(drawn, expected);
   }
   f.room.leave();
+});
+
+test("shared campus waits through closure, renews admission, and stays present while stationary", async t => {
+  let open = false, joins = 0;
+  const f = fixture(t, { async request(path) {
+    if (path.endsWith("/status")) return { open, ends_at: open ? 2010 : 0 };
+    return { ticket: `t${++joins}`, ends_at: 2010 };
+  } });
+  f.room.follow(true); await settle();
+  assert.equal(f.room.phase, "offline");
+  assert.equal(joins, 0);
+  open = true; f.tick(2100); await settle();
+  const first = f.sockets[0];
+  first.onopen(); first.message({ type: "ready", game: "game01", keepalive: true });
+  f.doc.hidden = true; f.doc.dispatchEvent(new Event("visibilitychange"));
+  for (let i = 0; i < 3; i++) f.tick(25_000);
+  assert.equal(f.room.phase, "online");
+  assert.equal(first.frames.filter(p => p.type === "present").length, 3);
+  f.doc.hidden = false;
+  first.onclose({ code: 4001 });
+  f.tick(60_000); await settle();
+  assert.equal(joins, 1, "a replaced tab must not take back the trainer automatically");
+  f.room.join(); await settle();
+  assert.equal(joins, 2);
+  f.room.follow(false); f.tick(120_000); await settle();
+  assert.equal(joins, 2, "signing out cancels all automatic admission attempts");
 });
 
 test("stale tickets, hanging joins, expired windows and hidden or idle players cannot reconnect", async (t) => {
@@ -256,16 +305,16 @@ test("stale tickets, hanging joins, expired windows and hidden or idle players c
   f.room.join(); await settle(); grant(); await settle();
   const s = f.sockets[0]; s.onopen(); s.message({ type: "ready", game: "game01" });
   f.tick(1500); s.onclose({ code: 1012 }); f.tick(1000); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets.length, 1);
   deadline = 2000;
   f.room.join(); await settle(); f.tick(30_001); grant(); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets.length, 1);
   f.room.join(); await settle(); grant(); await settle();
   f.sockets[1].onopen(); f.sockets[1].message({ type: "ready", game: "game01" });
   f.tick(60_001);
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets[1].readyState, 3);
 });
 
@@ -283,7 +332,7 @@ test("automatic reconnect and peer updates do not extend a stationary player's i
   assert.equal(f.room.peers.size, 1);
 
   f.tick(1);
-  assert.equal(f.room.phase, "solo", "one minute since the player joined without moving");
+  assert.equal(f.room.phase, "offline", "rooms without keepalive expire an inactive connection");
   assert.equal(second.readyState, 3);
   assert.equal(f.room.peers.size, 0);
 });
@@ -298,9 +347,9 @@ test("a new class with the same deadline cannot inherit consent across an outage
   s.onclose({ code: 1006 });
   statusTag = "next-window";
   f.tick(1000); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   f.room.join(); await settle();
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.sockets.length, 1);
 });
 
@@ -322,7 +371,7 @@ test("private chat only uses a ready socket; receiving frames does not keep an i
   s.message({ type: "chat_message", text: "test", self: false });
   assert.equal(received, 1);
   f.tick(10_000);
-  assert.equal(f.room.phase, "solo");
+  assert.equal(f.room.phase, "offline");
   assert.equal(f.room.sendChat(invite), false);
   assert.equal(s.onmessage, null);
 });

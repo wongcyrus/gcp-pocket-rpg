@@ -279,6 +279,33 @@ def test_firestore_store_settings_hints_marks_and_timeline(
     assert updated["status"] == "ready"
     assert updated["timeline"] == [{"step": "ready"}]
 
+
+def test_campus_initialization_does_not_overwrite_a_concurrent_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+    from src.platform_api.app import create_app
+
+    store = _make_store(monkeypatch)
+    monkeypatch.setenv("MULTIPLAYER_ENABLED", "true")
+    monkeypatch.setenv("EXAM_MODE", "false")
+    client = TestClient(create_app(store=store))
+    get_settings = store.get_platform_settings
+    store.save_platform_settings({"submissions_paused": True})
+
+    def pause_after_first_read():
+        snapshot = get_settings()
+        store.save_platform_settings({"multiplayer_mode": "closed"})
+        return snapshot
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "get_platform_settings", pause_after_first_read)
+        assert client.get("/api/multiplayer/status").json() == {"open": False, "ends_at": 0}
+    saved = get_settings()
+    assert saved["multiplayer_mode"] == "closed" and "multiplayer_session_key" not in saved
+    store.save_platform_settings({"multiplayer_mode": "always"})
+    opened = client.get("/api/multiplayer/status")
+    assert opened.json()["open"] is True and get_settings()["submissions_paused"] is True
+    assert client.get("/api/multiplayer/status").headers["etag"] == opened.headers["etag"]
+
     audit = store.append_admin_audit({"actor_email": "t@school.edu", "action": "update_config"})
     assert store.list_admin_audit()[0]["id"] == audit["id"]
 
@@ -331,14 +358,15 @@ def test_firestore_store_remaining_account_discovery_and_admin_list_helpers(
 def test_firestore_trainer_appearance_merges_once_and_survives_profile_sync(monkeypatch) -> None:
     store = _make_store(monkeypatch)
     store.save_trainer_profile("u1", {"email": "one@example.test", "legacy": True})
-    assert store.choose_trainer_avatar("u1", "indigo") == "indigo"
+    custom = "indigo.aabbcc.891fee.2.2.1"
+    assert store.choose_trainer_avatar("u1", custom) == custom
     first = store.get_trainer_profile("u1")
     assert first["email"] == "one@example.test" and first["legacy"] is True
-    assert store.choose_trainer_avatar("u1", "indigo") == "indigo"
-    assert store.choose_trainer_avatar("u1", "rose") == "indigo"
+    assert store.choose_trainer_avatar("u1", custom) == custom
+    assert store.choose_trainer_avatar("u1", "rose") == custom
     assert store.get_trainer_profile("u1") == first
     store.save_trainer_profile("u1", {"email": "two@example.test"})
-    assert store.get_trainer_profile("u1")["trainer_avatar"] == "indigo"
+    assert store.get_trainer_profile("u1")["trainer_avatar"] == custom
     assert store.choose_trainer_avatar("u2", "rose") == "rose"
     assert store.get_trainer_profile("u2")["trainer_avatar"] == "rose"
 

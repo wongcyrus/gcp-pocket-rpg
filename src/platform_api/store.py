@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import os
 from threading import RLock
-from typing import Any
+from typing import Any, Callable
 
 from src.common import DEFAULT_REGION
 from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
@@ -50,6 +50,7 @@ class MemoryStore:
     hints: set[str] = field(default_factory=set)
     discovered: set[str] = field(default_factory=set)
     platform_settings: dict[str, Any] = field(default_factory=dict)
+    _settings_lock: RLock = field(default_factory=RLock, init=False, repr=False, compare=False)
     trainer_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     _profile_lock: RLock = field(default_factory=RLock, init=False, repr=False, compare=False)
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
@@ -297,12 +298,19 @@ class MemoryStore:
     # --- Admin / Instructor store helpers ---
 
     def get_platform_settings(self) -> dict[str, Any]:
-        return dict(self.platform_settings)
+        with self._settings_lock:
+            return dict(self.platform_settings)
 
     def save_platform_settings(self, data: dict[str, Any]) -> dict[str, Any]:
-        payload = {**self.platform_settings, **data, "updated_at": _utc_now()}
-        self.platform_settings = payload
-        return dict(payload)
+        with self._settings_lock:
+            self.platform_settings = {**self.platform_settings, **data, "updated_at": _utc_now()}
+            return dict(self.platform_settings)
+
+    def update_platform_settings(self, patch_for: Callable[[dict], dict]) -> dict[str, Any]:
+        with self._settings_lock:
+            current = dict(self.platform_settings)
+            patch = patch_for(current)
+            return self.save_platform_settings(patch) if patch else current
 
     def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         with self._profile_lock:
@@ -406,7 +414,7 @@ class FirestoreStore:
 
     def save_account(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
-        self.db.collection("accounts").document(user_id).set(payload, merge=True)
+        self.db.collection("accounts").document(user_id).set(payload)
         return payload
 
     def get_account(self, user_id: str) -> dict[str, Any] | None:
@@ -739,6 +747,23 @@ class FirestoreStore:
         payload = {**data, "updated_at": _utc_now()}
         self.db.collection("platform_config").document("settings").set(payload, merge=True)
         return payload
+
+    def update_platform_settings(self, patch_for: Callable[[dict], dict]) -> dict[str, Any]:
+        from google.cloud import firestore
+
+        ref = self.db.collection("platform_config").document("settings")
+
+        @firestore.transactional
+        def update(txn: Any) -> dict[str, Any]:
+            current = ref.get(transaction=txn).to_dict() or {}
+            patch = patch_for(current)
+            if not patch:
+                return current
+            payload = {**patch, "updated_at": _utc_now()}
+            txn.set(ref, payload, merge=True)
+            return {**current, **payload}
+
+        return update(self.db.transaction())
 
     def save_trainer_profile(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
         payload = {**data, "user_id": user_id, "updated_at": _utc_now()}

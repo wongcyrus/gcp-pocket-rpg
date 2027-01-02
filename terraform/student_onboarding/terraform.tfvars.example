@@ -1,6 +1,5 @@
-student_project_id                = "your-student-project-id"
+student_project_id = "your-student-project-id"
 # This module grants IAM only. Also set the signed-in trainer's personal project
 # label shown in Connect GCP before verifying, without replacing existing labels.
-grader_service_account_email      = "gcp-pocket-grader@your-host-project-id.iam.gserviceaccount.com"
-impersonate_service_account_email = ""
-grant_iam_admin                   = false
+grader_service_account_email = "gcp-pocket-grader@your-host-project-id.iam.gserviceaccount.com"
+grant_iam_admin              = true # Required for the worker's live IAM verification.

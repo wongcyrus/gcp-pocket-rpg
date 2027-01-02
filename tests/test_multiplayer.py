@@ -1,5 +1,6 @@
 """Admission, room and real HTTP/WebSocket tests. Only the Google trust boundaries are stubbed."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
@@ -46,6 +47,7 @@ ADMIN = {"Authorization": "Bearer instructor"}
 STUDENT = {"Authorization": "Bearer student-a"}
 ADMIN_ROUTE = "/api/admin/multiplayer/"
 APPEARANCE = "/api/trainer/appearance"
+CUSTOM_TRAINER = "amber.aabbcc.803969.2.4.6.1"
 JOIN_ROUTE = "/api/multiplayer/join"
 JOIN = JOIN_ROUTE + "?game=game01"
 STATUS = "/api/multiplayer/status"
@@ -117,11 +119,15 @@ def test_admission_gates_and_never_writes_grading(platform, monkeypatch):
     store.save_platform_settings({"submissions_paused": True, "default_game": "keep"})
     client.put(APPEARANCE, headers=STUDENT, json={"avatar": "coral"}).raise_for_status()
     grading = {k: deepcopy(v) for k, v in vars(store).items() if k != "platform_settings" and not k.startswith("_")}
+    assert client.get(STATUS).json()["open"] is True
+    client.post(ADMIN_ROUTE + "close", headers=ADMIN).raise_for_status()
     assert client.get(STATUS).json() == CLOSED
     assert client.post(JOIN).status_code == 401
     assert client.post(JOIN, headers=STUDENT).status_code == 403
     assert client.post(ADMIN_ROUTE + "open", headers=STUDENT, json={"minutes": 45}).status_code == 403
     assert client.post(ADMIN_ROUTE + "close", headers=STUDENT).status_code == 403
+    assert client.post(ADMIN_ROUTE + "resume", headers=STUDENT).status_code == 403
+    assert client.get(ADMIN_ROUTE + "status", headers=STUDENT).status_code == 403
     for minutes in (0, True, "45", 181):
         assert client.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": minutes}).status_code == 422
     for value in ("", "1", "false"):
@@ -166,6 +172,79 @@ def test_admission_gates_and_never_writes_grading(platform, monkeypatch):
     assert client.post(ADMIN_ROUTE + "close", headers=ADMIN).json() == CLOSED
     assert store.platform_settings["submissions_paused"] and store.platform_settings["default_game"] == "keep"
     assert all(getattr(store, k) == v for k, v in grading.items())
+
+
+def test_always_open_lease_is_shared_then_renews_with_fresh_pseudonyms(platform, monkeypatch):
+    app, store = platform
+    clients = [TestClient(app), TestClient(create_app(store=store))]
+    clients[0].put(APPEARANCE, headers=STUDENT, json={"avatar": "rose"}).raise_for_status()
+    now = int(time.time())
+    monkeypatch.setattr(admission_api, "time", Mock(time=lambda: now))
+    barrier = threading.Barrier(2)
+    get_settings = store.get_platform_settings
+
+    def simultaneous_initial_reads():
+        settings = get_settings()
+        barrier.wait(timeout=5)
+        return settings
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
+        patch.setattr(store, "get_platform_settings", simultaneous_initial_reads)
+        first, other = pool.map(lambda client: client.get(STATUS), clients)
+    assert first.json() == other.json() and first.headers["etag"] == other.headers["etag"]
+    end = first.json()["ends_at"]
+    assert first.json()["open"] is True and now < end <= now + 180 * 60
+    initial = get_settings()
+    assert initial["multiplayer_ends_at"] == end and initial["multiplayer_session_key"] not in first.headers["etag"]
+    original = jwt.decode(clients[1].post(JOIN, headers=STUDENT).json()["ticket"], verify=False)
+    assert original["ends_at"] == end and original["sid"] == first.headers["etag"].strip('"')
+    now = end - 1
+    assert clients[0].post(ADMIN_ROUTE + "resume", headers=ADMIN).headers["etag"] == first.headers["etag"]
+    assert get_settings() == initial
+    now = end
+    renewed = clients[1].get(STATUS)
+    fresh = jwt.decode(clients[0].post(JOIN, headers=STUDENT).json()["ticket"], verify=False)
+    assert renewed.json()["open"] is True and now < renewed.json()["ends_at"] <= now + 180 * 60
+    assert original["sid"] != fresh["sid"] == renewed.headers["etag"].strip('"')
+    assert original["sub"] != fresh["sub"] and get_settings()["multiplayer_session_key"] != initial["multiplayer_session_key"]
+
+
+@pytest.mark.parametrize(("duration", "mode", "opened"), [(0, "closed", False), (-60, "scheduled", False),
+                                                          (900, "scheduled", True)])
+def test_legacy_class_migration_and_explicit_resume(platform, duration, mode, opened):
+    app, store = platform
+    client = TestClient(app)
+    end = int(time.time()) + duration if duration else 0
+    saved = store.save_platform_settings({"multiplayer_ends_at": end, "multiplayer_session_key": "b" * 32 if end else ""})
+    status = client.get(ADMIN_ROUTE + "status", headers=ADMIN)
+    assert status.json() == {"open": opened, "ends_at": end if opened else 0, "mode": mode}
+    assert store.get_platform_settings() == saved  # Reading does not restart or extend a legacy class.
+    resumed = client.post(ADMIN_ROUTE + "resume", headers=ADMIN)
+    assert resumed.json()["open"] and resumed.headers["etag"] != status.headers.get("etag")
+    assert client.get(ADMIN_ROUTE + "status", headers=ADMIN).json()["mode"] == "always"
+    assert client.post(ADMIN_ROUTE + "close", headers=ADMIN).json() == CLOSED
+    assert client.get(STATUS).json() == CLOSED
+    assert client.post(ADMIN_ROUTE + "resume", headers=ADMIN).headers["etag"] != resumed.headers["etag"]
+
+
+@pytest.mark.parametrize("mode", ["always", "closed", "scheduled"])
+def test_exam_blocks_admissions_then_restores_only_always_open(platform, mode):
+    client = TestClient(platform[0])
+    if mode == "closed":
+        client.post(ADMIN_ROUTE + "close", headers=ADMIN).raise_for_status()
+    elif mode == "scheduled":
+        client.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 5}).raise_for_status()
+    before = client.get(STATUS)
+    client.put("/api/admin/config", headers=ADMIN, json={"exam_mode": True}).raise_for_status()
+    assert client.get(ADMIN_ROUTE + "status", headers=ADMIN).json() == {**CLOSED, "mode": "exam"}
+    assert client.post(ADMIN_ROUTE + "resume", headers=ADMIN).status_code == 403
+    assert client.post(JOIN, headers=STUDENT).status_code == 403
+    client.put("/api/admin/config", headers=ADMIN, json={"exam_mode": False}).raise_for_status()
+    after = client.get(STATUS)
+    if mode == "always":
+        assert after.json()["open"] and before.headers["etag"] != after.headers["etag"]
+    else:
+        assert after.json() == CLOSED
 
 
 def test_signer_failure_and_local_dev_identity_do_not_admit(platform, monkeypatch):
@@ -407,13 +486,12 @@ def live_server(app):
 @pytest.fixture
 def live(platform, monkeypatch):
     with live_server(platform[0]) as (base, api):
-        for who, avatar in (("student-a", "amber"), ("student-b", "rose"), ("student-c", "cyan")):
+        for who, avatar in (("student-a", CUSTOM_TRAINER), ("student-b", "rose"), ("student-c", "cyan")):
             api.put(APPEARANCE, headers={"Authorization": f"Bearer {who}"}, json={"avatar": avatar}).raise_for_status()
         monkeypatch.setenv("PLATFORM_API_URL", base)
         monkeypatch.setattr(rooms, "POLICY_INTERVAL", 0.12)
         room_app = rooms.create_app()
         with live_server(room_app) as (room_base, _):
-            api.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 45}).raise_for_status()
             yield api, room_base.replace("http:", "ws:") + "/room", room_app.state.room
 
 
@@ -439,7 +517,7 @@ def joined(api, uri, who, game="game01"):
     with connect(uri, origin=ORIGIN, close_timeout=1) as ws:
         send(ws, "join", ticket=ticket)
         ready = recv(ws, "ready")
-        assert ready["avatars"] is True and ready["game"] == game
+        assert ready["avatars"] is True and ready["game"] == game and ready["keepalive"] is True
         yield ws
 
 
@@ -453,7 +531,7 @@ def test_loopback_private_pair_movement_and_no_third_party_delivery(live):
         peer = recv(bob, "peers")["peers"][0]
         alias = peer.pop("name")
         peer_id = peer.pop("id")
-        assert peer_id not in ("student-a", "student-b") and peer == {**movement, "avatar": "amber", "in_lab": False}
+        assert peer_id not in ("student-a", "student-b") and peer == {**movement, "avatar": CUSTOM_TRAINER, "in_lab": False}
         assert recv(third, "peers") == {"type": "peers", "peers": []}
         send(alice, "move", **movement, in_lab=True)
         busy = recv(bob, "peers")["peers"]
@@ -475,12 +553,15 @@ def test_loopback_private_pair_movement_and_no_third_party_delivery(live):
         send(bob, "social_enable")
         send(bob, "nickname", name="Unreviewed")
         assert recv(bob, "social_rejected")["kind"] == "name"
+        send(bob, "nickname", name="Jade Otter")
+        assert recv(bob, "social_profile") == {"type": "social_profile", "name": "Jade Otter", "custom": False}
+        assert recv(alice, "peers")["peers"][0]["name"] == "Jade Otter"
         text = "Ready for the lab?"
         send(bob, "chat_send", text=text)
         for ws, self_ in ((alice, False), (bob, True)):
             event = recv(ws, "chat_message")
             sender = event.pop("name")
-            assert sender and event == {"type": "chat_message", "text": text, "self": self_}
+            assert sender == "Jade Otter" and event == {"type": "chat_message", "text": text, "self": self_}
         assert alias and alias != "student-a"
         send(alice, "chat_leave")
         assert recv(alice, "chat_closed") == {"type": "chat_closed", "requested": True}
@@ -573,9 +654,9 @@ def test_loopback_saved_appearance_ignores_later_put_and_legacy_avatar_frames(li
         first = recv(bob, "peers")["peers"]
         if not first:  # Bob's initial pose may arrive first on the other connection.
             first = recv(bob, "peers")["peers"]
-        assert len(first) == 1 and first[0]["avatar"] == "amber"
+        assert len(first) == 1 and first[0]["avatar"] == CUSTOM_TRAINER
         repeat = api.put(APPEARANCE, headers=STUDENT, json={"avatar": "rose"})
-        assert repeat.status_code == 200 and repeat.json() == {"avatar": "amber"}
+        assert repeat.status_code == 200 and repeat.json() == {"avatar": CUSTOM_TRAINER}
         send(alice, "avatar", id="rose")
         with pytest.raises(TimeoutError):
             bob.recv(timeout=rooms.TICK * 2)
@@ -613,10 +694,17 @@ def test_loopback_gemma_approval_rejection_and_outage(live, monkeypatch):
                 send(ws, "move", floor="cloudstarter", col=39, row=37, dir="up", moving=False)
             send(alice, "social_enable")
             original = recv(alice, "social_profile")["name"]
+            send(alice, "social_fixed")
+            assert recv(alice, "social_profile")["custom"] is False
             send(alice, "nickname", name="Cloud Wren")
-            assert recv(alice, "social_profile")["name"] == "Cloud Wren"
+            assert recv(alice, "social_profile") == {"type": "social_profile", "name": "Cloud Wren", "custom": False}
+            assert reviewed == ["Cloud Wren"]
             send(alice, "nickname", name="Test rejection")
             assert recv(alice, "social_rejected")["kind"] == "name"
+            send(alice, "social_enable")
+            assert recv(alice, "social_profile")["name"] == "Cloud Wren"
+            send(bob, "nickname", name="Jade Otter")
+            assert recv(bob, "social_profile")["name"] == "Jade Otter"
             send(alice, "chat_invite")
             send(bob, "chat_redeem", code=recv(alice, "chat_code")["code"])
             recv(alice, "chat_request")
@@ -632,7 +720,9 @@ def test_loopback_gemma_approval_rejection_and_outage(live, monkeypatch):
             send(alice, "nickname", name="Outage")
             assert recv(alice, "social_profile") == {"type": "social_profile", "custom": False,
                                                       "gemma": False, "name": original}
-            assert recv(bob, "social_profile")["gemma"] is False
+            assert recv(bob, "social_profile") == {"type": "social_profile", "custom": False,
+                                                    "gemma": False, "name": "Jade Otter"}
+            assert "Jade Otter" not in reviewed
             send(alice, "chat_send", text="Another unchecked message.")
             recv(alice, "chat_error")
             send(alice, "chat_send", text="Thank you!")
@@ -752,8 +842,55 @@ def test_loopback_active_policy_and_idle_disconnect(live, monkeypatch, reason):
         assert closed.value.rcvd.code == 1008
 
 
+def test_loopback_replacement_notifies_only_the_retired_socket(live):
+    api, uri, _ = live
+    with joined(api, uri, "student-a") as old, joined(api, uri, "student-a") as current:
+        with pytest.raises(ConnectionClosed) as closed:
+            old.recv(timeout=3)
+        assert closed.value.rcvd.code == 4001
+        send(current, "move", floor="cloudstarter", col=1, row=1, dir="up", moving=False)
+        assert recv(current, "peers")["peers"] == []
+        api.post(ADMIN_ROUTE + "close", headers=ADMIN).raise_for_status()
+        with pytest.raises(ConnectionClosed) as paused:
+            current.recv(timeout=3)
+        assert paused.value.rcvd.code == 1008
+
+
+def test_loopback_positioned_heartbeats_stay_quiet_then_expire(live, monkeypatch):
+    api, uri, room = live
+    with joined(api, uri, "student-a") as ws:
+        send(ws, "move", floor="cloudstarter", col=1, row=1, dir="up", moving=False)
+        assert recv(ws, "peers")["peers"] == []
+        peer = next(iter(room.peers.values()))
+        initial = peer.last_change
+        pos, name = peer.pos, peer.name
+        monkeypatch.setattr(rooms, "IDLE_TIMEOUT", 1.2)
+        while time.monotonic() - initial < rooms.IDLE_TIMEOUT + rooms.TICK:
+            send(ws, "present")
+            with pytest.raises(TimeoutError):
+                ws.recv(timeout=.3)
+        assert peer.last_change > initial and peer.pos == pos and peer.name == name
+        with pytest.raises(ConnectionClosed) as idle:
+            ws.recv(timeout=3)
+        assert idle.value.rcvd.code == 1008
+
+
+@pytest.mark.parametrize("positioned", [False, True])
+def test_loopback_heartbeat_requires_position_and_no_extra_fields(live, positioned):
+    api, uri, _ = live
+    with joined(api, uri, "student-a") as ws:
+        if positioned:
+            send(ws, "move", floor="cloudstarter", col=1, row=1, dir="up", moving=False)
+            recv(ws, "peers")
+        send(ws, "present", **({"name": "ignored"} if positioned else {}))
+        with pytest.raises(ConnectionClosed) as rejected:
+            ws.recv(timeout=3)
+        assert rejected.value.rcvd.code == 1008
+
+
 def test_loopback_enforces_deadline_without_another_policy_read(live, platform, monkeypatch):
     api, uri, _ = live
+    api.post(ADMIN_ROUTE + "open", headers=ADMIN, json={"minutes": 1}).raise_for_status()
     end = int(time.time()) + 2
     platform[1].save_platform_settings({"multiplayer_ends_at": end})
     monkeypatch.setattr(rooms, "POLICY_INTERVAL", 60)

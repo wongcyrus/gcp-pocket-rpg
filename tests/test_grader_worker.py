@@ -1,4 +1,4 @@
-"""Tests for Cloud Run Grader Worker phases, Firestore status, impersonation, and cleanup."""
+"""Tests for Cloud Run Grader Worker phases, Firestore status, direct grader access, and cleanup."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -223,7 +223,7 @@ def test_grader_worker_phases_update_firestore_status(
         assert session_dir.exists()
 
 
-def test_grader_worker_impersonate_sa_env_and_validation(
+def test_grader_worker_uses_only_its_own_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pack_dir = _setup_pack(tmp_path)
@@ -232,6 +232,7 @@ def test_grader_worker_impersonate_sa_env_and_validation(
     monkeypatch.setenv("STORE_MODE", "memory")
     monkeypatch.setenv("GCP_TARGET_IMPERSONATE_SA", "stale@example.iam.gserviceaccount.com")
     monkeypatch.setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "stale@example.iam.gserviceaccount.com")
+    monkeypatch.setenv("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT", "stale@example.iam.gserviceaccount.com")
 
     captured_envs: list[dict[str, str]] = []
 
@@ -254,15 +255,12 @@ def test_grader_worker_impersonate_sa_env_and_validation(
             "impersonate_sa": " grader@student-gcp-sandbox-01.iam.gserviceaccount.com ",
         },
     )
-    assert res_with_sa.status_code == 200
-    assert (
-        captured_envs[0]["GCP_TARGET_IMPERSONATE_SA"]
-        == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
-    )
-    assert (
-        captured_envs[0]["GOOGLE_IMPERSONATE_SERVICE_ACCOUNT"]
-        == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
-    )
+    assert res_with_sa.status_code == 422
+    assert captured_envs == []
+    assert client.post("/verify-project", json={
+        "target_project_id": "student-gcp-sandbox-01",
+        "impersonate_sa": "grader@student-gcp-sandbox-01.iam.gserviceaccount.com",
+    }).status_code == 422
 
     res_without_sa = client.post(
         "/phase",
@@ -273,26 +271,12 @@ def test_grader_worker_impersonate_sa_env_and_validation(
             "task_id": "001_demo",
             "phase": "setup",
             "target_project_id": "student-gcp-sandbox-01",
-            "impersonate_sa": "",
         },
     )
     assert res_without_sa.status_code == 200
-    assert "GCP_TARGET_IMPERSONATE_SA" not in captured_envs[1]
-    assert "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT" not in captured_envs[1]
-
-    res_bad_sa = client.post(
-        "/phase",
-        json={
-            "session_id": "sess-sa-3",
-            "user_id": "trainer-1",
-            "game": "sample",
-            "task_id": "001_demo",
-            "phase": "setup",
-            "target_project_id": "student-gcp-sandbox-01",
-            "impersonate_sa": "not-an-email;rm -rf /",
-        },
-    )
-    assert res_bad_sa.status_code == 400
+    assert "GCP_TARGET_IMPERSONATE_SA" not in captured_envs[0]
+    assert "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT" not in captured_envs[0]
+    assert "CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT" not in captured_envs[0]
 
 
 def test_grader_worker_failure_and_cleanup_on_timeout(
@@ -526,22 +510,6 @@ def test_grader_worker_rejects_host_project_host_sa_and_invalid_region(
     assert res_host_proj.status_code == 400
     assert "platform-managed project" in res_host_proj.json()["detail"].lower()
 
-    res_host_sa = client.post(
-        "/phase",
-        json={
-            "session_id": "sess-sec-2",
-            "user_id": "trainer-1",
-            "game": "sample",
-            "task_id": "001_demo",
-            "phase": "setup",
-            "target_project_id": "student-gcp-sandbox-01",
-            "target_region": "us-central1",
-            "impersonate_sa": "gcp-pocket-grader@platform-host-2026.iam.gserviceaccount.com",
-        },
-    )
-    assert res_host_sa.status_code == 400
-    assert "platform-managed project service account" in res_host_sa.json()["detail"].lower()
-
     res_bad_region = client.post(
         "/phase",
         json={
@@ -630,7 +598,7 @@ def test_verify_target_project_checks_project_and_iam_roles(
                             "labels": {"cloud-guardians-trainer": "fixture-trainer", "unrelated": "private"}}),
             _FakeResp(200, {"permissions": list(worker_mod._ALL_VERIFY_PERMS)}),
         ),
-        token_getter=lambda _sa: "fake-token",
+        token_getter=lambda: "fake-token",
     )
     assert ok_res.verified is True
     assert ok_res.owner_label == "fixture-trainer"
@@ -645,7 +613,7 @@ def test_verify_target_project_checks_project_and_iam_roles(
             _FakeResp(200, {"projectId": "student-gcp-sandbox-01", "state": "ACTIVE"}),
             _FakeResp(200, {"permissions": list(worker_mod._EDITOR_VERIFY_PERMS)}),
         ),
-        token_getter=lambda _sa: "fake-token",
+        token_getter=lambda: "fake-token",
     )
     assert editor_only_res.verified is False
     assert editor_only_res.missing_roles == ["roles/resourcemanager.projectIamAdmin"]
@@ -655,7 +623,7 @@ def test_verify_target_project_checks_project_and_iam_roles(
     forbidden_res = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-02"),
         http_client=_FakeHttp(_FakeResp(403, {"error": {"message": "Permission denied"}})),
-        token_getter=lambda _sa: "fake-token",
+        token_getter=lambda: "fake-token",
     )
     assert forbidden_res.verified is False
     assert "roles/editor" in forbidden_res.missing_roles
@@ -815,7 +783,7 @@ def test_grader_worker_gcs_pack_zip_slip_upload_report_and_verify_errors(
     # 4. verify_target_project error paths (token failure, non-ACTIVE state, network error)
     tok_fail = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
-        token_getter=lambda _sa: (_ for _ in ()).throw(RuntimeError("no adc")),
+        token_getter=lambda: (_ for _ in ()).throw(RuntimeError("no adc")),
     )
     assert tok_fail.verified is False
 
@@ -843,7 +811,7 @@ def test_grader_worker_gcs_pack_zip_slip_upload_report_and_verify_errors(
     inactive = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
         http_client=_FakeHttp(_FakeResp(200, {"state": "DELETE_REQUESTED"})),
-        token_getter=lambda _sa: "tok",
+        token_getter=lambda: "tok",
     )
     assert inactive.verified is False
     assert "DELETE_REQUESTED" in (inactive.error or "")
@@ -851,7 +819,7 @@ def test_grader_worker_gcs_pack_zip_slip_upload_report_and_verify_errors(
     http_500 = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
         http_client=_FakeHttp(_FakeResp(500, {})),
-        token_getter=lambda _sa: "tok",
+        token_getter=lambda: "tok",
     )
     assert http_500.verified is False
     assert "500" in (http_500.error or "")
@@ -859,7 +827,7 @@ def test_grader_worker_gcs_pack_zip_slip_upload_report_and_verify_errors(
     net_err = worker_mod.verify_target_project(
         worker_mod.VerifyProjectRequest(target_project_id="student-gcp-sandbox-05"),
         http_client=_FakeHttp(RuntimeError("connection reset")),
-        token_getter=lambda _sa: "tok",
+        token_getter=lambda: "tok",
     )
     assert net_err.verified is False
     assert "network error" in (net_err.error or "").lower()

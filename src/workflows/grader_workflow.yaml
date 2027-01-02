@@ -11,7 +11,6 @@ main:
           - task_id: ${input.task_id}
           - target_project_id: ${input.target_project_id}
           - target_region: ${default(map.get(input, "target_region"), sys.get_env("GOOGLE_CLOUD_LOCATION"))}
-          - impersonate_sa: ${default(map.get(input, "impersonate_sa"), null)}
           - session_json: ${default(map.get(input, "session_json"), null)}
           - platform_api_url: ${default(sys.get_env("PLATFORM_API_URL"), default(map.get(input, "platform_api_url"), ""))}
           - wait_seconds: ${default(map.get(input, "wait_timeout_seconds"), 7200)}
@@ -64,7 +63,6 @@ main:
                     phase: "setup"
                     target_project_id: ${target_project_id}
                     target_region: ${target_region}
-                    impersonate_sa: ${impersonate_sa}
                     session_json: ${session_json}
                 result: setup_res
 
@@ -95,7 +93,6 @@ main:
                     phase: "ready"
                     target_project_id: ${target_project_id}
                     target_region: ${target_region}
-                    impersonate_sa: ${impersonate_sa}
                     session_json: ${session_json}
                 result: ready_res
 
@@ -144,7 +141,6 @@ main:
                     phase: "check"
                     target_project_id: ${target_project_id}
                     target_region: ${target_region}
-                    impersonate_sa: ${impersonate_sa}
                     session_json: ${session_json}
                 result: check_res
 
@@ -233,7 +229,6 @@ main:
                     phase: "cleanup"
                     target_project_id: ${target_project_id}
                     target_region: ${target_region}
-                    impersonate_sa: ${impersonate_sa}
                     session_json: ${session_json}
                 result: cleanup_res
 

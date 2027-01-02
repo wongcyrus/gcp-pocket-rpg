@@ -1,1 +1,2 @@
 scripts/deploy.sh text eol=lf
+scripts/disconnect_lab.sh text eol=lf

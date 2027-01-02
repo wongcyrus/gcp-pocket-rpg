@@ -17,7 +17,7 @@
 
 Students solve **practical Google Cloud tasks** in a dedicated sandbox project. A server-side grader runs `pytest` against their live resources. Only verified lab results earn marks; the RPG, quizzes and Arcade are optional practice. The game is set on a **36-floor, 258-room HKDI & IVE (Lee Wai Lee) / HKIIT campus** with an on-device Gemma 4 E2B tutor.
 
-**[Play on the Hong Kong host](https://gcp-pocket-hk-63721756-web.web.app)** with an instructor-provisioned account. You start solo. When an instructor opens the campus room, choose **Join room** to see nearby classmates in the same game and physical campus room. Use **Private chat** to pair using a code exchanged outside the game. You can leave for Cloud Console without losing your lab. See the **[online campus design and classroom walkthrough](./docs/ONLINE_CAMPUS_DESIGN.md)** for what is shared, what is saved, and why the room cannot award marks.
+**[Play on the Hong Kong host](https://gcp-pocket-hk-63721756-web.web.app)** with an instructor-provisioned account. **Only Google Chrome on desktop is supported.** The shared campus connects signed-in trainers automatically. You see nearby classmates in the same game and physical room; if the campus is paused or disconnected, the map waits rather than switching to solo play. **Private chat** still requires an invitation. Switching to Cloud Console does not cancel your lab. See the **[classroom walkthrough](./docs/ONLINE_CAMPUS_DESIGN.md)** for trainer creation, campus availability and finding a particular monster.
 
 ![HKIIT Cloud Guardians grading architecture](./docs/images/arch_hkiit_cloud_guardians.jpg)
 
@@ -55,7 +55,7 @@ Students solve **practical Google Cloud tasks** in a dedicated sandbox project. 
   - `Challenge Mode (100% XP)` vs `Unlock Detailed Guide (-50% XP)`.
   - Each failed `Activate Deploy Token!` deals `-25 HP` to Buddy Voltspark (up to 4 trials) and shares the sanitized `pytest` failure log.
 - **Off-Thread On-Device Gemma 4 E2B Classic Web Worker (`web-game/local-ai.js` + `web-game/local-ai-worker.js`)**:
-  - Runs 100% locally in a dedicated **Classic Web Worker** via **WebGPU + OPFS cache** (`~4s` warm OPFS boot, smooth `47–60 FPS` gameplay with zero main-thread UI stalls, zero Cloud AI fallback, `$0` API cost).
+  - The worker loads the model from the OPFS cache or downloads it, initializes WebGPU and generates replies. If the worker cannot start, the game uses built-in dialogue and a built-in trainer stylist; it never loads Gemma on the UI thread or sends prompts to a cloud model.
   - **203 campus NPCs**: Greetings use the character's role, floor and GCP domain. **Proximity chat** closes when you walk away.
   - **Battle Narration & `✨ AI Tutor (Free)`**: Delivers real-time battle callouts plus `0% XP` penalty plain-English concept explanations and `pytest` error decoding.
 
@@ -69,15 +69,17 @@ Students solve **practical Google Cloud tasks** in a dedicated sandbox project. 
   - **Frontend Security**: Tokens stored in `sessionStorage` (cleared on tab close/sign-out), zero client-side Firestore SDK, fail-closed `fetchAuthConfig()`.
   - **4 Server-Side Anti-Bypass Controls**: CloudDex Fog-of-War (`???` for unseen tasks in Game Mode), Secret Manager HMAC-SHA256 encounter tickets (`GET /api/overworld/spawns`), server-side difficulty tier gates (`beginner → intermediate → advanced`), and disabled student self-reset (`allow_student_reset = false` default) with solve-time telemetry.
 
-### 4. 3-Step Zero-Key Cloud Shell Onboarding (Live-Verified) & Opt-In Exam Mode
+### 4. Zero-Key Cloud Shell Onboarding & Opt-In Exam Mode
 - **Designed for Isolated Sandbox Projects:** Built specifically for throwaway lab projects funded by **Google Cloud Education Grants (Teaching Credits)** (up to `$50`/student, no student credit card required) or **event credits** (**GDG DevFests**, **Cloud Study Jams**, **Buildathons**, **hackathons**)—never production accounts.
 - **Connect GCP Project (`#modal-connect`)**:
   - Auto-opens right after sign-in when no project is bound yet.
   - Authenticated-only `GET /api/gcpaccount/status` supplies `grader_service_account` (never exposed unauthenticated on `/api/auth/config`).
-  - Displays ready-to-paste `gcloud projects add-iam-policy-binding` commands for Google Cloud Shell (`Open Cloud Shell ↗`), plus an optional self-contained Terraform alternative.
+  - Choose **Copy setup script**, then **Open Cloud Shell**. Check that the active **Project ID** is your disposable lab before running the script: it grants the grader **Editor** and **Project IAM Admin** without a second prompt. It stops before changing IAM if the project is blocked or labelled for another trainer. Open the game link on the last line (or paste the whole link into desktop Chrome), sign in if prompted, and choose **Verify & connect to `<project-id>`**. Opening the link alone does not bind the project to your trainer.
+  - New projects use the classroom's lab region automatically (`asia-east2` on the Hong Kong host). Verifying the same project again keeps its saved region.
   - **Proof of project control:** Connect GCP shows a `gcloud alpha projects update` command with a trainer-specific `cloud-guardians-trainer` label. The project operator must apply it (or set the same key/value in the Google Cloud console's **Labels** page). On **Verify & Connect**, the private grader reads the label from the project and tests its IAM permissions through Cloud Resource Manager. Neither a project ID nor grader IAM access alone can bind a lab. A failed check writes no ownership record.
   - **Permanent Historical Project Tracking (`project_history`):** Records every project ID a student has ever bound (`first_bound_at`, `last_bound_at`, `bind_count`, `historical_project_ids`) using an atomic Firestore transaction; blocks other trainers (`409 Conflict`) from reusing any current **or historical** project ID even after a teacher-unlocked project switch or account reset.
   - Enforces 1-to-1 project exclusivity and teacher-locked project binding (single-use unlock cleared on switch).
+  - **Finished with your project?** [Disconnect the grader in Cloud Shell](./docs/DISCONNECT_LAB.md). Revoking its access does not reset your marks or unlock a project switch.
 - **Opt-In Exam / Test Mode (`exam_mode = false` default)**:
   - When `exam_mode = true`, students skip the overworld/story and land directly on CloudDex with direct `Encounter` buttons.
 
@@ -133,7 +135,7 @@ PACKS_DIR="<PATH_TO_PACKS_DIR>" \
 ```
 
 Optional deployment flags:
-- `-EnableMultiplayer` / `ENABLE_MULTIPLAYER=true`: Provision the separate Cloud Run room. It starts closed; an authorized instructor opens it under **Games & Settings → Campus room**. See the [classroom walkthrough](./docs/ONLINE_CAMPUS_DESIGN.md#running-a-class) for the student controls.
+- `-EnableMultiplayer` / `ENABLE_MULTIPLAYER=true`: Provision the Cloud Run room required for the shared map. A newly configured campus opens automatically. Instructors can pause it or resume it under **Games & Settings → Campus room**; an existing closed or expired class stays closed until resumed.
 - For the **[Hong Kong dev game](https://gcp-pocket-hk-63721756-web.web.app)**, select workspace `hk-dev` from its existing Terraform state before deployment and verify `host_project_id` is `gcp-pocket-hk-63721756`. The US host is retired. Keep multiplayer enabled and use a new image tag for changed containers. Compute, Firestore, storage, build staging, application logs and the encounter secret replica default to `asia-east2`. Firebase Hosting uses a global CDN, Firebase Authentication is project-wide, and the built-in `_Required` audit log bucket is global on this project.
 - **Previously linked student labs:** Before starting another lab, run the personal label command from **Connect GCP** and verify again. Grant the displayed roles to the new grader if migrating hosts; remove obsolete grants after cutover. Existing marks and project history are retained. The platform does not write the ownership label or migrate student IAM.
 - On a **closed, disposable HK dev room**, run `python tests/e2e_deployed_classroom.py --project <gcp-pocket-hk-xxxxxxxx> --browser` with an authorized dev-project operator account. This uses real Firebase sign-in and WebSockets for a private-pair and spectator check. For browser checks, install the dev dependencies with `npm ci` and `npx playwright install chromium`. Pass `--lab-project <hk-lab-e2e-suffix>` only for an empty, billing-enabled test project bound to the new grader IAM roles; this also completes the `game01` storage practical and verifies the signed report.

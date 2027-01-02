@@ -39,7 +39,7 @@ export function mountCampusChat(send, canOpen) {
     dialog.close();
     trigger.setAttribute("aria-expanded", "false");
     if (quiet) trigger.textContent = "Private chat";
-    if (hadFocus) (online ? trigger : el("btn-campus-room")).focus({ preventScroll: true });
+    if (hadFocus) (online ? trigger : el("hud-trainer-pill")).focus({ preventScroll: true });
   }
 
   function show(next, note) {
@@ -217,7 +217,7 @@ export function mountCampusChat(send, canOpen) {
     online = value;
     if (!online) {
       minimize();
-      if (document.activeElement === trigger) el("btn-campus-room").focus({ preventScroll: true });
+      if (document.activeElement === trigger) el("hud-trainer-pill").focus({ preventScroll: true });
       reset();
     }
     trigger.classList.toggle("hidden", !online);

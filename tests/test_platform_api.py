@@ -145,7 +145,6 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
         json={
             "project_id": "student-gcp-sandbox-01",
             "region": "us-east1",
-            "impersonate_sa": "grader@student-gcp-sandbox-01.iam.gserviceaccount.com",
         },
     )
     res = client.post(
@@ -160,7 +159,7 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     stored = store.get_session(sess["session_id"])
     assert stored is not None
     assert stored["workflow_execution"].endswith("/executions/exec-123")
-    assert stored["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
+    assert "impersonate_sa" not in stored
 
     mock_client.workflow_path.assert_called_once_with(
         "host-rpg-proj-01", "us-central1", "grader-state-machine"
@@ -170,7 +169,7 @@ def test_cloud_workflow_execution_trigger_on_mission_start(
     assert arg_payload["session_id"] == sess["session_id"]
     assert arg_payload["target_project_id"] == "student-gcp-sandbox-01"
     assert arg_payload["target_region"] == "us-east1"
-    assert arg_payload["impersonate_sa"] == "grader@student-gcp-sandbox-01.iam.gserviceaccount.com"
+    assert "impersonate_sa" not in arg_payload
     assert arg_payload["platform_api_url"] == "https://platform-api.example.run.app"
     assert "seed" in arg_payload["session_json"]
 
@@ -342,7 +341,7 @@ def test_firebase_identity_platform_jwt_verification(monkeypatch: pytest.MonkeyP
     app = create_app(
         store=MemoryStore(),
         workflow_starter=lambda _s: None,
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("firebase-user-42")},
+        project_verifier=lambda pid: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("firebase-user-42")},
     )
     client = TestClient(app)
 
@@ -404,7 +403,7 @@ def test_grader_workflow_yaml_contract() -> None:
         "task_id",
         "target_project_id",
         "target_region",
-        "impersonate_sa",
+        "phase",
         "session_json",
     }
     for phase_step in (
@@ -414,7 +413,7 @@ def test_grader_workflow_yaml_contract() -> None:
         cleanup_step,
     ):
         body_keys = set(phase_step["args"]["body"].keys())
-        assert required_fields.issubset(body_keys)
+        assert body_keys == required_fields
 
 
 def test_mission_brief_and_web_game_static_mount(
@@ -477,6 +476,8 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(app)
 
     cfg_local = client.get("/api/auth/config").json()
+    suggestions = cfg_local.pop("trainer_name_suggestions")
+    assert "Jade Otter" in suggestions
     assert cfg_local == {
         "auth_mode": "local",
         "api_key": "",
@@ -495,6 +496,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "auth_mode": "local",
         "is_admin": False,
         "trainer_avatar": None,
+        "trainer_name": None,
     }
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
@@ -506,6 +508,7 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     cfg_fb = client.get("/api/auth/config").json()
+    assert cfg_fb.pop("trainer_name_suggestions") == suggestions
     assert cfg_fb == {
         "auth_mode": "firebase",
         "api_key": "AIzaFakeKeyForTest",
@@ -546,7 +549,31 @@ def test_auth_config_and_me_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         "auth_mode": "firebase",
         "is_admin": False,
         "trainer_avatar": None,
+        "trainer_name": None,
     }
+
+
+def test_trainer_name_is_editable_independently_of_appearance(monkeypatch) -> None:
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("AUTH_MODE", "firebase")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "name-fixture")
+    monkeypatch.setattr(id_token, "verify_firebase_token", lambda token, *a, **kw: {"sub": token})
+    client = TestClient(create_app(store=MemoryStore()))
+    alice, bob = ({"Authorization": "Bearer " + uid} for uid in ("alice", "bob"))
+    url = "/api/trainer/name"
+    assert client.put(url, json={"name": "Jade Otter"}).status_code == 401
+    assert client.put(url, headers=alice, json={"name": "Cloud-Wren"}).json() == {"name": "Cloud-Wren"}
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] is None
+    client.put("/api/trainer/appearance", headers=alice, json={"avatar": "rose"}).raise_for_status()
+    for invalid in ("Teacher", "name@example.test", " ", "A" * 21, " Raven", None, 12):
+        assert client.put(url, headers=alice, json={"name": invalid}).status_code == 422
+    assert client.put(url, headers=alice, json={"name": "Swift", "uid": "bob"}).status_code == 422
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_name"] == "Cloud-Wren"
+    assert client.put(url, headers=alice, json={"name": "Jade Otter"}).json() == {"name": "Jade Otter"}
+    me = client.get("/api/auth/me", headers=alice).json()
+    assert (me["trainer_name"], me["trainer_avatar"]) == ("Jade Otter", "rose")
+    assert client.get("/api/auth/me", headers=bob).json()["trainer_name"] is None
 
 
 def test_trainer_appearance_first_choice_is_bound_to_uid(monkeypatch) -> None:
@@ -565,21 +592,25 @@ def test_trainer_appearance_first_choice_is_bound_to_uid(monkeypatch) -> None:
     alice, bob = ({"Authorization": "Bearer " + uid} for uid in ("alice", "bob"))
 
     assert client.put(url, json={"avatar": "rose"}).status_code == 401
-    for invalid in ({}, {"avatar": "teal"}, {"avatar": None}, {"avatar": "rose", "uid": "bob"}):
+    custom = "emerald.0adbe1.2d3969.3.5.7.6"
+    for invalid in ({}, {"avatar": "teal"}, {"avatar": None}, {"avatar": "rose", "uid": "bob"},
+                    {"avatar": custom + "\n"}, {"avatar": custom[:-1] + "7"}, {"avatar": custom + ".2"},
+                    {"avatar": custom.replace("0adbe1", "#0adbe1")}, {"avatar": custom.replace(".5.7.", ".6.7.")},
+                    {"avatar": custom.replace(".5.7.", ".5.8.")}):
         assert client.put(url, headers=alice, json=invalid).status_code == 422
     assert "trainer_avatar" not in store.get_trainer_profile("alice")
-    for requested in ("rose", "rose", "indigo"):
+    for requested in (custom, custom, "indigo"):
         response = client.put(url, headers=alice, json={"avatar": requested})
-        assert response.status_code == 200 and response.json() == {"avatar": "rose"}
+        assert response.status_code == 200 and response.json() == {"avatar": custom}
     assert store.get_trainer_profile("alice")["email"] == "previous@example.test"
-    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == "rose"
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == custom
     profile = store.get_trainer_profile("alice")
     assert profile["legacy"] == "keep" and profile["email"] == "shared@example.test"
-    assert profile["trainer_avatar"] == "rose"
+    assert profile["trainer_avatar"] == custom
     assert client.get("/api/auth/me", headers=bob).json()["trainer_avatar"] is None
     assert client.put(url, headers=bob, json={"avatar": "emerald"}).json() == {"avatar": "emerald"}
     assert client.get("/api/auth/me", headers=bob).json()["trainer_avatar"] == "emerald"
-    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == "rose"
+    assert client.get("/api/auth/me", headers=alice).json()["trainer_avatar"] == custom
     assert store.get_mark("alice", "game01", "task") == mark
 
 
@@ -1062,7 +1093,7 @@ def test_second_pass_security_and_correctness(monkeypatch: pytest.MonkeyPatch) -
     app = create_app(
         store=store,
         signed_url_generator=lambda bucket, obj: f"https://signed.example/{bucket}/{obj}",
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-lock-1")},
+        project_verifier=lambda pid: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-lock-1")},
     )
     client = TestClient(app, base_url="http://platform-api-abc.a.run.app")
 
@@ -1237,6 +1268,9 @@ def test_grader_service_account_exposed_only_when_authenticated(
 
     monkeypatch.setenv("AUTH_MODE", "firebase")
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("GCP_HOST_PROJECT_ID", "host-rpg-proj-01")
+    monkeypatch.setenv("GCP_SANDBOX_PROJECT_ID", "class-sandbox")
+    monkeypatch.setenv("BLOCKED_TARGET_PROJECTS", "internal-ops")
     monkeypatch.setenv(
         "GRADER_SERVICE_ACCOUNT_EMAIL",
         "gcp-pocket-grader@host-rpg-proj-01.iam.gserviceaccount.com",
@@ -1250,13 +1284,14 @@ def test_grader_service_account_exposed_only_when_authenticated(
     app = create_app(
         store=MemoryStore(),
         workflow_starter=lambda _s: None,
-        project_verifier=lambda pid, _sa: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-007")},
+        project_verifier=lambda pid: {"verified": True, "project_id": pid, "owner_label": _trainer_project_label("student-007")},
     )
     client = TestClient(app)
 
     # Unauthenticated /api/auth/config must NOT leak grader_service_account or project_id
     auth_cfg = client.get("/api/auth/config").json()
     assert "grader_service_account" not in auth_cfg
+    assert "setup_policy" not in auth_cfg
     assert "project_id" not in auth_cfg
 
     # Unauthenticated /api/gcpaccount/status returns 401
@@ -1264,19 +1299,24 @@ def test_grader_service_account_exposed_only_when_authenticated(
 
     # Authenticated /api/gcpaccount/status returns grader_service_account (both disconnected and connected)
     auth_hdr = {"Authorization": "Bearer valid-fb-jwt"}
-    status_before = client.get("/api/gcpaccount/status", headers=auth_hdr).json()
+    status_response = client.get("/api/gcpaccount/status", headers=auth_hdr)
+    assert "no-store" in status_response.headers["Cache-Control"]
+    status_before = status_response.json()
+    assert status_before["setup_policy"] == {
+        "blocked_project_ids": ["class-sandbox", "host-rpg-proj-01", "internal-ops"],
+    }
+    candidate = {"project_id": "student-gcp-sandbox-07"}
+    for identity in ("runner@student-gcp-sandbox-07.iam.gserviceaccount.com", None):
+        assert client.post("/api/gcpaccount", headers=auth_hdr, json={**candidate, "impersonate_sa": identity}).status_code == 422
     assert status_before["connected"] is False
     assert (
         status_before["grader_service_account"]
         == "gcp-pocket-grader@host-rpg-proj-01.iam.gserviceaccount.com"
     )
 
-    client.post(
-        "/api/gcpaccount",
-        headers=auth_hdr,
-        json={"project_id": "student-gcp-sandbox-07", "region": "us-central1"},
-    )
+    assert client.post("/api/gcpaccount", headers=auth_hdr, json=candidate).status_code == 200
     status_after = client.get("/api/gcpaccount/status", headers=auth_hdr).json()
+    assert status_after["account"]["auth_mode"] == "cross_project_iam"
     assert status_after["connected"] is True
     assert (
         status_after["grader_service_account"]
@@ -1392,6 +1432,28 @@ def test_overworld_spawns_and_signed_encounter_tokens(monkeypatch: pytest.Monkey
         },
     )
     assert start_ok.status_code == 200
+
+
+def test_selected_monster_can_be_found_beyond_the_eight_default_spawns(monkeypatch, tmp_path):
+    import json
+
+    for i in range(11):
+        task = tmp_path / "game02" / f"{i:03d}_bucket"
+        task.mkdir(parents=True)
+        (task / "metadata.json").write_text(json.dumps({
+            "title": task.name, "difficulty": "advanced" if i == 10 else "beginner", "services": ["storage"],
+        }), encoding="utf-8")
+    monkeypatch.setenv("LOCAL_PACKS_ROOT", str(tmp_path))
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    client = TestClient(create_app(store=MemoryStore()))
+    url = "/api/overworld/spawns?game=game02&scene=cloudstarter"
+    ordinary = client.get(url).json()["spawns"]
+    assert len(ordinary) == 8
+    target = next(f"{i:03d}_bucket" for i in range(10) if all(m["task_id"] != f"{i:03d}_bucket" for m in ordinary))
+    selected = client.get(url + "&task_id=" + target).json()["spawns"]
+    assert len(selected) == 8 and selected[0]["task_id"] == target and selected[0]["encounter_token"]
+    assert all(m["task_id"] != "010_bucket" for m in client.get(url + "&task_id=010_bucket").json()["spawns"])
 
 
 def test_server_side_difficulty_progression_gate(
@@ -1540,10 +1602,10 @@ def test_gcpaccount_live_verification_blocks_saving_on_missing_roles(
     monkeypatch.setenv("LOCAL_PACKS_ROOT", str(Path(__file__).resolve().parents[2] / "gcp-game-rule-sample" / "tests"))
 
     store = MemoryStore()
-    verify_calls: list[tuple[str, str | None]] = []
+    verify_calls: list[str] = []
 
-    def fake_verifier(project_id: str, impersonate_sa: str | None) -> dict:
-        verify_calls.append((project_id, impersonate_sa))
+    def fake_verifier(project_id: str) -> dict:
+        verify_calls.append(project_id)
         if project_id == "student-missing-iam-01":
             return {
                 "verified": False,
@@ -1599,7 +1661,7 @@ def test_gcpaccount_verification_fails_closed_when_worker_url_missing_in_firebas
     from src.platform_api import app as api_mod
 
     with pytest.raises(api_mod.HTTPException) as exc_info:
-        api_mod._verify_target_project_via_worker("student-valid-lab-01", None)
+        api_mod._verify_target_project_via_worker("student-valid-lab-01")
     assert exc_info.value.status_code == 503
 
 
@@ -1620,7 +1682,7 @@ def test_historical_project_ids_tracked_and_blocked_from_reuse_by_other_students
     app = create_app(
         store=store,
         workflow_starter=lambda _s: None,
-        project_verifier=lambda pid, _sa: {
+        project_verifier=lambda pid: {
             "verified": True,
             "project_id": pid,
             "owner_label": _trainer_project_label("student-alice"),
@@ -1704,9 +1766,10 @@ def test_project_control_required_before_claim_or_legacy_grading(monkeypatch) ->
     status = lambda who: client.get(url + "/status", headers=who).json()
     my_label = status(student)["ownership_label"]["cloud-guardians-trainer"]
     assert "ownership_label" not in client.get("/api/auth/config").json()
+    assert client.post(url, headers=student, json={"project_id": project, "owner_label": my_label}).status_code == 422
     for label in (None, status(other)["ownership_label"]["cloud-guardians-trainer"]):
         verified["owner_label"] = label
-        response = client.post(url, headers=student, json={"project_id": project, "owner_label": my_label})
+        response = client.post(url, headers=student, json={"project_id": project})
         assert response.status_code == 403
         assert store.get_project_history(project) is None and store.get_account("student-one") is None
 

@@ -17,7 +17,7 @@ import httpx
 
 from src.multiplayer.avatars import is_trainer_avatar
 from src.multiplayer.chat import Chat
-from src.multiplayer.moderation import Moderator, QUICK_REPLIES, random_name
+from src.multiplayer.moderation import Moderator, QUICK_REPLIES, SUGGESTED_NAMES, random_name
 from src.multiplayer.presence import encode_presence
 from src.multiplayer.tickets import Admission, SESSION_ID, Session, TicketVerifier
 
@@ -109,6 +109,7 @@ class Peer:
     can_moderate: bool = False
     custom: bool = False
     review_task: asyncio.Task | None = None
+    review_kind: str = ""
     last_change: float = field(default_factory=time.monotonic)
     snapshot: Snapshot | None = None
     space_revision: int = 0
@@ -117,6 +118,7 @@ class Peer:
     events: deque = field(default_factory=deque)
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     closed: bool = False
+    replaced: bool = False
 
     @property
     def name(self):
@@ -172,27 +174,39 @@ class Room:
         peer = Peer(admission)
         self.peers[admission.subject] = peer
         if old:
+            old.replaced = True
             self.retire(old)
         self.dirty = True
         self.wake.set()
         return peer
 
     def fixed_mode(self, peer):
-        if peer.review_task:
+        if peer.review_task and peer.review_task is not asyncio.current_task() and (
+                peer.review_kind != "name" or not peer.can_moderate):
             peer.review_task.cancel()
         peer.custom = False
-        peer.nickname = ""
+        if not peer.can_moderate and peer.nickname not in SUGGESTED_NAMES:
+            peer.nickname = ""
         self.dirty = True
         peer.push({"type": "social_profile", "name": peer.name, "custom": False, "gemma": peer.can_moderate})
 
     def review(self, peer, kind, text, approve):
-        if not peer.custom or peer.review_task and not peer.review_task.done():
+        def enabled():
+            return peer.can_moderate if kind == "name" else peer.custom
+
+        if kind == "name" and peer.review_kind == "name" and peer.review_task:
+            peer.review_task.cancel()
+            peer.review_task = None
+        if kind == "name" and text in SUGGESTED_NAMES:
+            approve()
+            return
+        if not enabled() or peer.review_task and not peer.review_task.done():
             peer.push({"type": "social_rejected", "kind": kind})
             return
 
         async def finish():
             verdict = await self.moderator.review(kind, text)
-            if peer.closed or not peer.custom or time.time() >= peer.admission.session.ends_at:
+            if peer.closed or not enabled() or time.time() >= peer.admission.session.ends_at:
                 return
             if verdict == "allow":
                 approve()
@@ -201,11 +215,9 @@ class Room:
             else:
                 for member in self.peers.values():
                     member.can_moderate = False
-                    if member.custom:
-                        self.fixed_mode(member)
-                    else:
-                        member.push({"type": "social_profile", "name": member.name, "custom": False, "gemma": False})
+                    self.fixed_mode(member)
 
+        peer.review_kind = kind
         peer.review_task = asyncio.create_task(finish())
 
     def tick(self, active: Session | None) -> None:
@@ -268,6 +280,11 @@ async def incoming(room: Room, peer: Peer, socket: WebSocket) -> None:
         if peer.closed or credit < 0 or time.time() >= peer.admission.session.ends_at:
             return
         previous = now
+        if message.get("type") == "present":
+            if peer.pos is None or message != {"type": "present"}:
+                raise ValueError("Invalid presence heartbeat")
+            peer.last_change = now
+            continue
         if message.get("type") == "presence_sync":
             if (peer.pos or peer.deltas or message.keys() != {"type", "gzip"}
                     or type(message["gzip"]) is not bool):
@@ -284,11 +301,11 @@ async def incoming(room: Room, peer: Peer, socket: WebSocket) -> None:
                 room.fixed_mode(peer)
             continue
         if message.get("type") == "nickname":
-            if message.keys() == {"type", "name"} and peer.custom and room.chat.allowed(peer, "names", 60):
+            if message.keys() == {"type", "name"} and room.chat.allowed(peer, "names", 60):
                 def approved(name=message["name"]):
                     peer.nickname = name
                     room.dirty = True
-                    peer.push({"type": "social_profile", "name": peer.name, "custom": True})
+                    peer.push({"type": "social_profile", "name": peer.name, "custom": peer.custom})
                 room.review(peer, "name", message["name"], approved)
             else:
                 peer.push({"type": "social_rejected", "kind": "name"})
@@ -399,7 +416,7 @@ def create_app() -> FastAPI:
                 peer = room.admit(admission, await room.policy.current())
             room.pending -= 1
             peer.can_moderate = await room.moderator.ready()
-            await asyncio.wait_for(socket.send_json({"type": "ready", "game": admission.game, "avatars": True, "lab_presence": True, "presence_sync": 1,
+            await asyncio.wait_for(socket.send_json({"type": "ready", "game": admission.game, "avatars": True, "lab_presence": True, "presence_sync": 1, "keepalive": True,
                 "social": {"name": peer.name, "gemma": peer.can_moderate, "phrases": QUICK_REPLIES}}), SEND_TIMEOUT)
             tasks = [asyncio.create_task(incoming(room, peer, socket)), asyncio.create_task(outgoing(peer, socket))]
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -419,7 +436,7 @@ def create_app() -> FastAPI:
                 await asyncio.gather(*tasks, return_exceptions=True)
             try:
                 with suppress(RuntimeError, OSError, WebSocketDisconnect, TimeoutError):
-                    await asyncio.wait_for(socket.close(code=1008), SEND_TIMEOUT)
+                    await asyncio.wait_for(socket.close(code=4001 if peer and peer.replaced else 1008), SEND_TIMEOUT)
             finally:
                 room.connections -= 1
 

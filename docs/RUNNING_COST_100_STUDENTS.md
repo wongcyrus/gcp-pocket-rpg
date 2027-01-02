@@ -12,7 +12,7 @@ Use the [Cloud Run pricing calculator](https://cloud.google.com/products/calcula
 | Network transfer | Sum bytes **sent to recipients**, not tiles walked. Each client gets at most four presence updates per second for up to eight classmates in its game, scene and room. One synthetic eight-peer view was about 1.3 kB as JSON or 0.25 kB with gzip; a subsequent badge change needed only 69 bytes. These exclude transport overhead and are not a production egress estimate. Use observed outbound bytes from a representative class. |
 | Firestore and API | No movement or chat writes. Opening/closing a class updates its settings document. Admission reads settings, and the occupied room checks class policy through the API about every five seconds for the whole room, not once per student per tick. Grading still has its own reads and writes. |
 
-Hiding the tab or going idle disconnects the browser. This matters when a whole class switches to Cloud Console: the room can scale to zero, while Cloud Workflows independently waits for submissions.
+Budget for connected time even when students are stationary or switch to Cloud Console: the game keeps its socket while the tab can send heartbeats. Pausing the campus disconnects the class and lets the room scale to zero. Cloud Workflows independently waits for lab submissions.
 
 ---
 

@@ -15,6 +15,7 @@ from src.platform_api.grades import (
     format_trials_csv,
     format_trials_xlsx,
 )
+from src.platform_api.routes.multiplayer import campus_mode
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def build_admin_router(
     invalidate_settings_cache: Callable[[], None],
     list_available_games: Callable[[], list[dict[str, Any]]],
     is_game_enabled: Callable[[str], bool],
-    effective_exam_mode: Callable[[], bool],
+    effective_exam_mode: Callable[..., bool],
     effective_student_reset_allowed: Callable[[], bool],
     effective_submissions_paused: Callable[[], bool],
     default_game_env: Callable[[], str],
@@ -317,8 +318,6 @@ def build_admin_router(
         if req.exam_mode is not None:
             next_settings["exam_mode"] = bool(req.exam_mode)
             diff["exam_mode"] = bool(req.exam_mode)
-            if req.exam_mode or current.get("exam_mode") is True:
-                next_settings.update(multiplayer_ends_at=0, multiplayer_session_key="")
 
         if req.allow_student_reset is not None:
             next_settings["allow_student_reset"] = bool(req.allow_student_reset)
@@ -328,7 +327,17 @@ def build_admin_router(
             next_settings["submissions_paused"] = bool(req.submissions_paused)
             diff["submissions_paused"] = bool(req.submissions_paused)
 
-        if hasattr(backing_store, "save_platform_settings"):
+        if req.exam_mode is not None:
+            def exam_patch(latest: dict) -> dict:
+                if req.exam_mode or effective_exam_mode(latest):
+                    # End the old session. Only an always-open campus resumes after an exam.
+                    mode = "always" if campus_mode(latest) == "always" else "closed"
+                    return {**next_settings, "multiplayer_mode": mode,
+                            "multiplayer_ends_at": 0, "multiplayer_session_key": ""}
+                return next_settings
+
+            backing_store.update_platform_settings(exam_patch)
+        elif hasattr(backing_store, "save_platform_settings"):
             backing_store.save_platform_settings(next_settings)
         invalidate_settings_cache()
         _audit_admin(admin, "update_config", "platform_config/settings", diff)

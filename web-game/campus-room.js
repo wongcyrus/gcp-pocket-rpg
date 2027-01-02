@@ -36,18 +36,42 @@ export class CampusRoom {
     onChat, onSocial, onSpaceChange, openSocket = (endpoint) => new WebSocket(endpoint), doc = document, win = window }) {
     this.url = roomEndpoint(url);
     Object.assign(this, { request, eligible, getGame, getPosition, getBounds, onChange, onChat, onSocial, onSpaceChange, openSocket, doc, win });
-    this.phase = "solo";
+    this.phase = "offline";
     this.peers = new Map();
     this.pendingMoves = [];
   }
 
   setPhase(phase, note = "") {
     this.phase = phase;
+    this.note = note;
     this.onChange(phase, note, this.peers.size);
   }
 
+  follow(enabled) {
+    if (enabled === !!this.shared) return;
+    if (!enabled) {
+      this.shared.abort();
+      this.shared = null;
+      this.leave();
+      return;
+    }
+    this.shared = new AbortController();
+    this.failures = 0;
+    this.replaced = this.suspended = false;
+    const opts = { signal: this.shared.signal };
+    const wake = () => { if (!this.doc.hidden && !this.session && !this.replaced) this.join(); };
+    this.win.addEventListener("online", wake, opts);
+    this.win.addEventListener("offline", () => this.leave("Network offline. Waiting for connection."), opts);
+    this.win.addEventListener("pagehide", () => { this.suspended = true; this.leave(); }, opts);
+    this.win.addEventListener("pageshow", () => { this.suspended = false; wake(); }, opts);
+    this.doc.addEventListener("visibilitychange", wake, opts);
+    wake();
+  }
+
   join() {
-    if (!this.url || this.session || !this.eligible() || this.doc.hidden) return;
+    if (!this.url || this.session || !this.eligible() || this.doc.hidden || this.suspended || this.win.navigator?.onLine === false) return;
+    clearTimeout(this.followTimer);
+    this.replaced = false;
     this.game = this.getGame();
     if (!this.game) return;
     const session = this.session = new AbortController();
@@ -57,12 +81,13 @@ export class CampusRoom {
     this.activeAt = Date.now();
     const opts = { signal: session.signal };
     this.doc.addEventListener("visibilitychange", () => {
-      if (this.doc.hidden) this.leave("Tab hidden · solo");
+      if (this.doc.hidden && !this.shared) this.leave();
     }, opts);
     this.win.addEventListener("pagehide", () => this.leave(), opts);
     const checkIdle = () => {
+      if (this.shared && this.keepalive) return;
       const remaining = this.activeAt + IDLE_MS - Date.now();
-      if (remaining <= 0) this.leave("Inactive · solo");
+      if (remaining <= 0) this.leave("Reconnecting to campus…");
       else this.idleTimer = setTimeout(checkIdle, remaining);
     };
     this.idleTimer = setTimeout(checkIdle, IDLE_MS);
@@ -71,9 +96,9 @@ export class CampusRoom {
 
   current(session) {
     if (!session || this.session !== session) return false;
-    if (this.doc.hidden || !this.eligible() || this.getGame() !== this.game || (this.end && this.end <= Date.now()) ||
-        this.activeAt + IDLE_MS <= Date.now()) {
-      this.leave("Room ended · solo");
+    if ((!this.shared && this.doc.hidden) || !this.eligible() || this.getGame() !== this.game || (this.end && this.end <= Date.now()) ||
+        (!(this.shared && this.keepalive) && this.activeAt + IDLE_MS <= Date.now())) {
+      this.leave("Renewing campus connection…");
       return false;
     }
     return true;
@@ -82,23 +107,23 @@ export class CampusRoom {
   async connect(session) {
     if (!this.current(session)) return;
     this.setPhase(this.retries ? "retrying" : "joining");
-    this.handshakeTimer = setTimeout(() => this.leave("Room unavailable · solo"), 30_000);
+    this.handshakeTimer = setTimeout(() => this.leave("Campus unavailable. Retrying…"), 30_000);
     try {
       const options = { signal: session.signal, cache: "no-store" };
       const status = await this.request("/api/multiplayer/status", options);
       const end = roomDeadline(status);
       if (!this.current(session)) return;
       const tag = status?.windowTag || null;
-      if (!end || (this.end && (this.end !== end || this.windowTag !== tag))) return this.leave("Room closed · solo");
+      if (!end || (this.end && (this.end !== end || this.windowTag !== tag))) return this.leave("Campus closed. Waiting for it to reopen.");
       this.end = end;
       this.windowTag = tag;
       clearTimeout(this.endTimer);
-      this.endTimer = setTimeout(() => this.leave("Class ended · solo"), end - Date.now());
+      this.endTimer = setTimeout(() => this.leave("Renewing campus connection…"), Math.min(end - Date.now(), 2147483647));
 
       let { ticket, ends_at, windowTag } = await this.request(`/api/multiplayer/join?game=${encodeURIComponent(this.game)}`, { ...options, method: "POST" });
       if (!this.current(session)) return;
       if (typeof ticket !== "string" || !ticket || ends_at !== end / 1000 || (windowTag || null) !== tag) {
-        return this.leave("Room unavailable · solo");
+        return this.leave("Campus unavailable. Retrying…");
       }
       const socket = this.socket = this.openSocket(this.url);
       socket.binaryType = "arraybuffer";
@@ -112,10 +137,10 @@ export class CampusRoom {
       const receive = (data, compressed = false) => {
         if (this.socket !== socket || !this.current(session)) return;
         let msg;
-        try { msg = JSON.parse(data); } catch { return this.leave("Room unavailable · solo"); }
-        if (compressed && msg?.type !== "peers" && msg?.type !== "peer_delta") return this.leave("Room unavailable · solo");
+        try { msg = JSON.parse(data); } catch { return this.leave(); }
+        if (compressed && msg?.type !== "peers" && msg?.type !== "peer_delta") return this.leave();
         if (msg?.type === "ready" && this.phase !== "online") {
-          if (msg.game !== this.game) return this.leave("World unavailable · solo");
+          if (msg.game !== this.game) return this.leave("World unavailable. Retrying…");
           clearTimeout(this.handshakeTimer);
           this.labPresence = msg.lab_presence === true;
           sync = msg.presence_sync === 1;
@@ -125,10 +150,21 @@ export class CampusRoom {
           this.setPhase("online");
           this.onSocial?.(this.social);
           this.syncSocialMode();
+          this.syncTrainerName();
           this.move();
+          this.failures = 0;
+          this.keepalive = msg.keepalive === true && !!this.shared;
+          if (this.keepalive) {
+            const heartbeat = () => {
+              if (this.socket === socket && this.current(session) && this.send({ type: "present" })) {
+                this.heartbeatTimer = setTimeout(heartbeat, 25_000);
+              }
+            };
+            this.heartbeatTimer = setTimeout(heartbeat, 25_000);
+          }
         } else if (this.phase === "online" && (msg?.type === "peers" || (sync && msg?.type === "peer_delta"))) {
           if (sync) {
-            try { baseline = applyPresence(baseline, msg); } catch { return this.leave("Room unavailable · solo"); }
+            try { baseline = applyPresence(baseline, msg); } catch { return this.leave(); }
             this.replacePeers([...baseline.values()]);
           } else if (Array.isArray(msg.peers)) this.replacePeers(msg.peers);
         } else if (this.phase === "online" && msg?.type === "social_profile" && this.social) {
@@ -146,28 +182,32 @@ export class CampusRoom {
         if (this.socket !== socket || !this.current(session)) return;
         const binary = typeof data !== "string";
         if (binary ? !gzip || !(data instanceof ArrayBuffer) || data.byteLength > MAX_FRAME : data.length > MAX_FRAME) {
-          return this.leave("Room unavailable · solo");
+          return this.leave();
         }
         if (!binary && !queued) return receive(data);
         // WebSockets are ordered; do not let a delta or chat overtake an asynchronous inflate.
-        if (++queued > 32) return this.leave("Room unavailable · solo");
+        if (++queued > 32) return this.leave();
         chain = chain.then(async () => {
           if (this.socket === socket) receive(binary ? await inflatePresence(data) : data, binary);
         }).catch(() => {
-          if (this.socket === socket) this.leave("Room unavailable · solo");
+          if (this.socket === socket) this.leave();
         }).finally(() => queued--);
       };
       socket.onclose = ({ code }) => {
         if (this.socket !== socket || !this.current(session)) return;
         this.clearConnection();
+        if (code === 4001) {
+          this.replaced = true;
+          return this.leave("Your trainer is online in another tab or device.");
+        }
         if (![1001, 1006, 1011, 1012, 1013].includes(code) || this.retries >= RETRY_MS.length) {
-          return this.leave("Disconnected · solo");
+          return this.leave("Disconnected from campus. Retrying…");
         }
         this.setPhase("retrying");
         this.retryTimer = setTimeout(() => this.connect(session), RETRY_MS[this.retries++]);
       };
     } catch {
-      if (this.session === session) this.leave("Room unavailable · solo");
+      if (this.session === session) this.leave("Campus unavailable. Retrying…");
     }
   }
 
@@ -177,7 +217,7 @@ export class CampusRoom {
       this.socket.send(JSON.stringify(frame));
       return true;
     } catch {
-      this.leave("Disconnected · solo");
+      this.leave("Disconnected from campus. Retrying…");
       return false;
     }
   }
@@ -206,8 +246,15 @@ export class CampusRoom {
     else this.send({ type: "social_fixed" });
   }
 
-  requestName(name) {
-    return !!(this.aiReady && this.social?.custom && this.current(this.session) && this.send({ type: "nickname", name }));
+  setTrainerName(name) {
+    this.trainerName = name;
+    this.syncTrainerName();
+  }
+
+  syncTrainerName() {
+    if (!this.trainerName || !this.social || this.phase !== "online" || !this.current(this.session) ||
+        this.trainerName === this.submittedName) return;
+    if (this.send({ type: "nickname", name: this.trainerName })) this.submittedName = this.trainerName;
   }
 
   move() {
@@ -304,10 +351,13 @@ export class CampusRoom {
   }
 
   clearConnection() {
+    clearTimeout(this.heartbeatTimer);
+    this.keepalive = false;
     clearTimeout(this.moveTimer);
     clearTimeout(this.handshakeTimer);
     this.moveTimer = null;
     this.social = null;
+    this.submittedName = null;
     this.onSocial?.(null);
     this.lastMove = null;
     this.floor = this.room = undefined;
@@ -322,13 +372,18 @@ export class CampusRoom {
     }
   }
 
-  leave(note = "Solo") {
+  leave(note = "Waiting for campus connection…") {
     this.session?.abort();
     this.session = null;
     clearTimeout(this.idleTimer);
     clearTimeout(this.retryTimer);
     clearTimeout(this.endTimer);
+    clearTimeout(this.followTimer);
     this.clearConnection();
-    this.setPhase("solo", note);
+    this.setPhase("offline", note);
+    if (this.shared && !this.replaced && !this.suspended && !this.doc.hidden && this.win.navigator?.onLine !== false && this.eligible()) {
+      const backoff = Math.min(30_000, 1500 * 2 ** Math.min(this.failures++, 5));
+      this.followTimer = setTimeout(() => this.join(), backoff + Math.random() * 500);
+    }
   }
 }

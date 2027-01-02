@@ -18,14 +18,13 @@ import zipfile
 from src.common import DEFAULT_REGION, PROJECT_OWNER_LABEL
 from src.common.pack_zip import safe_extract_zip
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _PROJECT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
 _REGION_RE = re.compile(r"^[a-z]{2,16}-[a-z]{2,16}[0-9]{1,2}$")
-_SA_EMAIL_RE = re.compile(r"^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 PHASE_TO_FILE: dict[str, str] = {
     "setup": "test_01_setup.py",
@@ -55,17 +54,6 @@ def validate_project_id(value: str) -> str:
     clean = str(value or "").strip()
     if not _PROJECT_ID_RE.fullmatch(clean):
         raise ValueError(f"Invalid GCP project_id: {value!r}")
-    return clean
-
-
-def validate_service_account(value: str | None) -> str | None:
-    if value is None:
-        return None
-    clean = str(value).strip()
-    if not clean:
-        return None
-    if not _SA_EMAIL_RE.fullmatch(clean):
-        raise ValueError(f"Invalid impersonate_sa: {value!r}")
     return clean
 
 
@@ -117,6 +105,7 @@ def _update_session_status(
 
 
 class PhaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     session_id: str
     user_id: str
     game: str = "sample"
@@ -124,7 +113,6 @@ class PhaseRequest(BaseModel):
     phase: Literal["setup", "ready", "answer", "challenge", "check", "cleanup"]
     target_project_id: str
     target_region: str = DEFAULT_REGION
-    impersonate_sa: str | None = None
     session_json: dict[str, Any] = Field(default_factory=dict)
     timeout_seconds: int = Field(default=300, ge=10, le=1800)
 
@@ -141,8 +129,8 @@ class PhaseResult(BaseModel):
 
 
 class VerifyProjectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     target_project_id: str
-    impersonate_sa: str | None = None
 
 
 class VerifyProjectResult(BaseModel):
@@ -169,21 +157,12 @@ _IAM_ADMIN_VERIFY_PERMS: tuple[str, ...] = (
 _ALL_VERIFY_PERMS: tuple[str, ...] = _EDITOR_VERIFY_PERMS + _IAM_ADMIN_VERIFY_PERMS
 
 
-def _get_target_access_token(impersonate_sa: str | None = None) -> str:
-    """Obtain an OAuth2 access token for the Grader Worker (optionally impersonating a target SA)."""
+def _get_target_access_token() -> str:
+    """Obtain an OAuth2 access token for the Grader Worker itself."""
     import google.auth
     from google.auth.transport.requests import Request as GoogleAuthRequest
 
     creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-    if impersonate_sa:
-        from google.auth import impersonated_credentials
-
-        creds = impersonated_credentials.Credentials(
-            source_credentials=creds,
-            target_principal=impersonate_sa,
-            target_scopes=["https://www.googleapis.com/auth/cloud-platform"],
-            lifetime=300,
-        )
     creds.refresh(GoogleAuthRequest())
     token = str(getattr(creds, "token", "") or "").strip()
     if not token:
@@ -247,19 +226,13 @@ def verify_target_project(
 ) -> VerifyProjectResult:
     """Call Cloud Resource Manager v3 on the target project to verify existence and required IAM roles."""
     safe_project = validate_project_id(req.target_project_id)
-    safe_impersonate_sa = validate_service_account(req.impersonate_sa)
 
     blocked_projects = _get_blocked_projects()
     if safe_project.lower() in blocked_projects:
         raise ValueError("Refusing to verify platform-managed project as student target")
-    if safe_impersonate_sa and any(
-        safe_impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
-        for bp in blocked_projects
-    ):
-        raise ValueError("Refusing to impersonate platform-managed project service account")
 
     try:
-        token = (token_getter or _get_target_access_token)(safe_impersonate_sa)
+        token = (token_getter or _get_target_access_token)()
     except Exception as exc:
         logger.warning("Failed to obtain access token for project %s: %s", safe_project, exc)
         return VerifyProjectResult(
@@ -269,7 +242,7 @@ def verify_target_project(
             missing_roles=["roles/editor", "roles/resourcemanager.projectIamAdmin"],
             error=(
                 f"Failed to authenticate Grader Service Account for project '{safe_project}'. "
-                "Verify impersonation / IAM permissions and retry."
+                "Verify the grader's direct IAM permissions and retry."
             ),
         )
 
@@ -530,16 +503,10 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
     safe_region = req.target_region.strip() or DEFAULT_REGION
     if not _REGION_RE.fullmatch(safe_region):
         raise ValueError(f"Invalid target_region: {req.target_region!r}")
-    safe_impersonate_sa = validate_service_account(req.impersonate_sa)
 
     blocked_projects = _get_blocked_projects()
     if safe_project.lower() in blocked_projects:
         raise ValueError("Refusing to run grader against platform-managed project")
-    if safe_impersonate_sa and any(
-        safe_impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
-        for bp in blocked_projects
-    ):
-        raise ValueError("Refusing to impersonate platform-managed project service account")
 
     tmp_base = Path(os.getenv("STATEFUL_TMP_ROOT", tempfile.gettempdir())) / "gcp-pocket-rpg"
     work_dir = (tmp_base / safe_session).resolve()
@@ -588,12 +555,9 @@ def run_phase_in_workspace(req: PhaseRequest) -> PhaseResult:
         )
         env["TF_PLUGIN_CACHE_DIR"] = env.get("TF_PLUGIN_CACHE_DIR", str(tmp_base / "tf_plugin_cache"))
         Path(env["TF_PLUGIN_CACHE_DIR"]).mkdir(parents=True, exist_ok=True)
-        if safe_impersonate_sa:
-            env["GCP_TARGET_IMPERSONATE_SA"] = safe_impersonate_sa
-            env["GOOGLE_IMPERSONATE_SERVICE_ACCOUNT"] = safe_impersonate_sa
-        else:
-            env.pop("GCP_TARGET_IMPERSONATE_SA", None)
-            env.pop("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", None)
+        env.pop("GCP_TARGET_IMPERSONATE_SA", None)
+        env.pop("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", None)
+        env.pop("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT", None)
         # Only pass pre-rendered GCP_GAME_SESSION_JSON when it holds actual task variables
         # beyond metadata-only seed keys; otherwise let conftest.py render session.json.
         extra_var_keys = {

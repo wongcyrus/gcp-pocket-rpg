@@ -1,26 +1,132 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createLocalAiManager } from "../web-game/local-ai.js";
+import { trainerDesign } from "../web-game/trainer-avatars.js";
+import { localStylistDraft } from "../web-game/trainer-stylist.js";
+
+function createTestAi({ loadEngine, ...options }) {
+  class ModelWorker {
+    requests = new Map();
+    reply(data) { this.onmessage({ data }); }
+    async postMessage({ type, id, prompt, opts }) {
+      if (type === "init") {
+        this.model = await loadEngine((progress, label) => this.reply({ type: "progress", progress, label }));
+        this.reply({ type: "ready" });
+      } else if (type === "generate") {
+        try {
+          const result = this.model.generate(prompt, opts);
+          this.requests.set(id, result);
+          this.reply({ type: "result", id, text: await result });
+        } catch (err) {
+          this.reply({ type: "error", id, message: err.message });
+        } finally { this.requests.delete(id); }
+      } else if (type === "cancel") {
+        this.requests.get(id)?.cancel?.();
+        this.requests.delete(id);
+      }
+    }
+  }
+  return createLocalAiManager({ ...options, WorkerCtor: ModelWorker });
+}
 
 test("trainer stylist uses on-device inference only when ready and never accepts arbitrary output", async () => {
-  let result = "indigo", attempts = 0;
-  const ai = createLocalAiManager({ navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
+  let result = 'Try this outfit:\n```json\n{"jacket":"#ABC","hair":"Ponytail","pattern":"Diagonal","gear":"Visor"}\n```\nKeep editing!', attempts = 0;
+  const current = "amber.179fe2.426040.3.1.2";
+  const ai = createTestAi({ navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
     generate(prompt, { systemPrompt }) {
       attempts++;
-      assert.match(systemPrompt, /current preview is amber/);
-      assert.ok(prompt.length <= 160);
+      assert.match(systemPrompt, /"head":"426040"/);
+      assert.match(systemPrompt, /"tone":"Deep brown"/);
+      assert.ok(prompt.startsWith("New request:") && prompt.length < 300);
       return Promise.resolve(result);
     },
   }) });
-  assert.deepEqual(await ai.suggestTrainer("blue cap", "amber"), { id: "cyan", source: "fallback" });
+  assert.equal((await ai.suggestTrainer("blue cap", current)).id, "amber.179fe2.337bc4.3.1.0");
   assert.equal(attempts, 0);
   await ai.startBackgroundLoad();
-  assert.deepEqual(await ai.suggestTrainer("a deeper shade than this".repeat(12), "amber"), { id: "indigo", source: "gemma4" });
-  result = "student_rose.png";
-  assert.deepEqual(await ai.suggestTrainer("綠色的外套", "amber"), { id: "emerald", source: "fallback" });
-  assert.deepEqual(await ai.suggestTrainer("surprise me", "amber"), { id: null, source: "fallback" });
-  assert.equal(attempts, 3);
+  assert.deepEqual(await ai.suggestTrainer("a deeper shade than this".repeat(12), current),
+    { id: "amber.aabbcc.426040.3.4.5.3", source: "gemma4", reply: "" });
+  for (result of ['{"jacket":"123456","head":"not-a-color"}', '{"tone":"unknown"}', '{"base":"rose","extra":"x"}',
+    '[{"gear":"Glasses"}]', '{"gear":"Headset"} or {"gear":"Glasses"}', "rose"]) {
+    const fallback = await ai.suggestTrainer("surprise me", current);
+    assert.equal(fallback.source, "local");
+    assert.notEqual(fallback.id, current);
+    assert.equal(trainerDesign(fallback.id).tone, "3");
+  }
+  assert.equal(attempts, 13, "each malformed response gets one repair attempt");
   ai.dispose();
+});
+
+test("IT look prefers a usable model design, otherwise previews a clearly attributed role starter", async () => {
+  const current = "coral.123abc.6f4321.3.3.4.6";
+  let raw = "A smart outfit would look good.";
+  const ai = createTestAi({ navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
+    generate: async () => raw,
+  }) });
+  const starter = localStylistDraft("IT look", current);
+  assert.equal(starter.id, "coral.28466a.6f4321.3.2.4.1");
+  assert.deepEqual(await ai.suggestTrainer("IT look", current), starter);
+  await ai.startBackgroundLoad();
+  assert.deepEqual(await ai.suggestTrainer("an IT look!", current), starter);
+  raw = '{"gear":"Bow"}'; // No change to this draft; still give the requested theme a preview.
+  assert.deepEqual(await ai.suggestTrainer("IT look", current), starter);
+  raw = '{"jacket":"navy","tone":"Golden","gear":"Glasses"}';
+  assert.deepEqual(await ai.suggestTrainer("IT look", current),
+    { id: "coral.243b60.6f4321.3.3.4.2", source: "gemma4", reply: "" });
+  raw = "{}";
+  const lighter = trainerDesign((await ai.suggestTrainer("make it brighter", current)).id);
+  assert.notEqual(lighter.jacket, "123abc");
+  assert.deepEqual({ ...lighter, jacket: "123abc" }, trainerDesign(current));
+  ai.dispose();
+});
+
+test("follow-ups use the edited preview and bounded chat history; device failure still applies the requested traits", async () => {
+  const promptLog = [];
+  let raw = "oops";
+  const ai = createTestAi({ navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
+    generate(prompt, opts) {
+      promptLog.push([prompt, opts.systemPrompt]);
+      if (raw === null) throw Error("device lost");
+      if (prompt.includes("one valid edit only")) return '{"gear":"Visor","reply":"A visor for orbit!"}';
+      return raw;
+    },
+  }) });
+  await ai.startBackgroundLoad();
+  const current = "rose.123abc.6f4321.2.1.5.4";
+  const history = ["sentinel-oldest", "space cadet", "mint sleeves", "keep the scarf"].map(request => ({ request, before: "rose", id: current, reply: "Here is a look." }));
+  const result = await ai.suggestTrainer("now add a visor", current, history);
+  assert.deepEqual(result, { id: "rose.123abc.6f4321.2.1.5.3", reply: "A visor for orbit!", source: "gemma4" });
+  assert.match(promptLog[0][0], /space cadet.*keep the scarf/s);
+  assert.doesNotMatch(promptLog[0][0], /sentinel-oldest/);
+  assert.match(promptLog[0][1], /"jacket":"123abc"/);
+  raw = null;
+  const next = await ai.suggestTrainer("remove the visor and add a plum cap", result.id, history);
+  assert.deepEqual(trainerDesign(next.id), { ...trainerDesign(result.id), gear: "0", hair: "0", head: "803969" });
+  assert.equal(next.source, "local");
+  assert.equal(await ai.suggestTrainer("  ", current), null);
+  ai.dispose();
+});
+
+test("a timed-out Gemma request still creates a valid character and the next turn edits that same character", async () => {
+  let cancelCount = 0, hang = true;
+  const ai = createTestAi({ timeoutMs: 15, navigator: { gpu: { requestAdapter() {} } }, loadEngine: async () => ({
+    generate() {
+      return hang ? Object.assign(new Promise(() => {}), { cancel: () => cancelCount++ }) :
+        Promise.resolve('{"hair":"Twin buns","reply":"How about twin buns?"}');
+    },
+  }) });
+  await ai.startBackgroundLoad();
+  const keepNodeAwake = setTimeout(() => {}, 500);
+  try {
+    const first = await ai.suggestTrainer("a midnight space explorer with a navy jacket", "rose");
+    assert.equal(cancelCount, 1);
+    assert.equal(first.source, "local");
+    assert.equal(trainerDesign(first.id).jacket, "243b60");
+    hang = false;
+    const second = await ai.suggestTrainer("keep the outfit, change the hairstyle", first.id);
+    assert.equal(second.source, "gemma4");
+    assert.deepEqual(trainerDesign(second.id), { ...trainerDesign(first.id), hair: "4" });
+  } finally { clearTimeout(keepNodeAwake); ai.dispose(); }
 });
 
 test("replyAsNpc grounds Gemma 4 systemPrompt with npcRole, npcBio, and campusLocation", async () => {
@@ -28,7 +134,7 @@ test("replyAsNpc grounds Gemma 4 systemPrompt with npcRole, npcBio, and campusLo
   const statuses = [];
   const fakeNav = { gpu: { requestAdapter: async () => ({}) } };
 
-  const ai = createLocalAiManager({
+  const ai = createTestAi({
     navigator: fakeNav,
     onStatus: (st) => statuses.push({ ...st }),
     loadEngine: async (reportProgress) => {
@@ -120,7 +226,7 @@ test("replyAsNpc returns clean fallback when unloaded or WebGPU is unavailable",
 
 test("replyAsNpc falls back cleanly when engine throws or returns empty text", async () => {
   let mode = "throw";
-  const ai = createLocalAiManager({
+  const ai = createTestAi({
     navigator: { gpu: { requestAdapter: async () => ({}) } },
     loadEngine: async () => ({
       async generate() {
@@ -163,7 +269,7 @@ test("replyAsNpc falls back cleanly when engine throws or returns empty text", a
 
 test("greetAsNpc uses positive temperature, varies greeting angles across calls, and falls back when offline", async () => {
   const calls = [];
-  const ai = createLocalAiManager({
+  const ai = createTestAi({
     navigator: { gpu: { requestAdapter: async () => ({}) } },
     loadEngine: async () => ({
       async generate(prompt, opts) {
@@ -223,6 +329,55 @@ test("greetAsNpc uses positive temperature, varies greeting angles across calls,
   assert.match(calls[0].opts.systemPrompt, /Never discuss politics, protests, or real-world tragedies/i);
 
   ai.dispose();
+});
+
+test("missing or blocked workers never start the page runtime and the stylist still creates and edits a trainer", async () => {
+  for (const WorkerCtor of [null, class { constructor() { throw Error("blocked by browser"); } }]) {
+    const statuses = [];
+    let pageAdapterRequests = 0;
+    const ai = createLocalAiManager({
+      WorkerCtor, navigator: { gpu: { requestAdapter() { pageAdapterRequests++; } } },
+      onStatus: s => statuses.push(s),
+    });
+    try {
+      assert.equal(await ai.startBackgroundLoad(), false);
+      assert.deepEqual(ai.getStatus(), { status: "unavailable", progress: 0,
+        reason: WorkerCtor ? "Worker construct failed: blocked by browser" : "Web Worker unavailable" });
+      assert.equal(pageAdapterRequests, 0);
+      assert.ok(!statuses.some(s => /LiteRT|WASM|download/i.test(s.reason)));
+      const look = await ai.suggestTrainer("navy jacket", "rose");
+      assert.equal(look.source, "local");
+      assert.equal(trainerDesign(look.id).jacket, "243b60");
+      const edit = await ai.suggestTrainer("add glasses", look.id);
+      assert.deepEqual(trainerDesign(edit.id), { ...trainerDesign(look.id), gear: "2" });
+    } finally { ai.dispose(); }
+  }
+});
+
+test("a worker crash during a style edit falls back immediately and the next turn uses a fresh worker", async () => {
+  let launches = 0, terminated = 0;
+  class Worker {
+    constructor() { this.first = ++launches === 1; }
+    postMessage({ type, id }) {
+      if (type === "init") queueMicrotask(() => this.onmessage({ data: { type: "ready" } }));
+      if (type === "generate") queueMicrotask(() => this.first ? this.onerror({ message: "worker lost" }) :
+        this.onmessage({ data: { type: "result", id, text: '{"gear":"Glasses"}' } }));
+    }
+    terminate() { terminated++; }
+  }
+  const ai = createLocalAiManager({ WorkerCtor: Worker, navigator: { gpu: { requestAdapter() {} } }, timeoutMs: 0 });
+  try {
+    await ai.startBackgroundLoad();
+    const first = await ai.suggestTrainer("navy jacket", "rose");
+    assert.equal(first.source, "local");
+    assert.equal(trainerDesign(first.id).jacket, "243b60");
+    assert.equal(ai.getStatus().status, "error");
+    assert.equal(terminated, 1);
+    assert.ok(await ai.startBackgroundLoad());
+    const next = await ai.suggestTrainer("add glasses", first.id);
+    assert.equal(next.source, "gemma4");
+    assert.deepEqual(trainerDesign(next.id), { ...trainerDesign(first.id), gear: "2" });
+  } finally { ai.dispose(); }
 });
 
 test("worker-backed local AI runs init, progress, off-thread generate, cancel on timeout, and dispose", async () => {

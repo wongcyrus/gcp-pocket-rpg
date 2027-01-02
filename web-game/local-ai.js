@@ -1,4 +1,5 @@
-import { TRAINERS, knownTrainer, matchTrainerColor } from "./trainer-avatars.js";
+import { TRAINERS, knownTrainer } from "./trainer-avatars.js";
+import { localStylistDraft, readStylistEdit, trainerFields, traitChoices } from "./trainer-stylist.js";
 
 export const GEMMA4_MODEL = Object.freeze({
   id: "litert-community/gemma-4-E2B-it-litert-lm",
@@ -48,7 +49,6 @@ function cleanReplyText(raw) {
 
 export function createLocalAiManager({
   onStatus = null,
-  loadEngine = null,
   navigator = globalThis.navigator,
   timeoutMs = 30000,
   WorkerCtor = globalThis.Worker,
@@ -86,7 +86,7 @@ export function createLocalAiManager({
         worker = new WorkerCtor(new URL("./local-ai-worker.js", import.meta.url));
       } catch (ctorErr) {
         const err = new Error(`Worker construct failed: ${ctorErr?.message || ctorErr}`);
-        err.workerCtorFailed = true;
+        err.unavailable = true;
         rejectInit(err);
         return;
       }
@@ -103,6 +103,7 @@ export function createLocalAiManager({
       };
 
       const terminateSafely = () => {
+        worker.onmessage = worker.onerror = null;
         try {
           worker.terminate?.();
         } catch {
@@ -173,12 +174,14 @@ export function createLocalAiManager({
 
       worker.onerror = (event) => {
         const errMsg = String(event?.message || "Gemma 4 Worker crashed");
+        terminateSafely();
         if (!settled) {
           settled = true;
-          terminateSafely();
           rejectInit(new Error(errMsg));
         } else {
           rejectAllPending(errMsg);
+          engine = null;
+          if (!disposed) emit("error", 0, errMsg);
         }
       };
 
@@ -197,172 +200,6 @@ export function createLocalAiManager({
     });
   }
 
-  async function loadInThreadEngine(reportProgress) {
-    reportProgress?.(0.05, "Loading LiteRT-LM runtime...");
-    const mod = await import(/* @vite-ignore */ `${LITERT_CDN_BASE}/+esm`);
-    const Engine = mod?.Engine;
-    const loadLiteRtLm = mod?.loadLiteRtLm;
-    const SamplerType = mod?.SamplerType;
-    if (typeof Engine?.create !== "function" || typeof loadLiteRtLm !== "function") {
-      throw new Error("LiteRT-LM CDN module missing Engine/loadLiteRtLm");
-    }
-    reportProgress?.(0.15, "Initializing WASM...");
-    await loadLiteRtLm(`${LITERT_CDN_BASE}/wasm/`);
-    const OPFS_FILE_NAME = "gemma4-3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17e4ebf8a35af35b5.litertlm";
-    const totalMb = Math.round(GEMMA4_MODEL.bytes / (1024 * 1024));
-    let modelInput = null;
-
-    // 1. Check OPFS cache first
-    let opfsHandle = null;
-    try {
-      const storage = navigator?.storage;
-      if (storage?.getDirectory) {
-        const dir = await storage.getDirectory();
-        opfsHandle = await dir.getFileHandle(OPFS_FILE_NAME, { create: true });
-        const existing = await opfsHandle.getFile();
-        if (existing.size === GEMMA4_MODEL.bytes) {
-          reportProgress?.(0.92, "Loading cached Gemma 4 E2B...");
-          modelInput = existing.stream();
-        } else {
-          const est = await storage.estimate?.();
-          if (est && Number.isFinite(est.quota) && Number.isFinite(est.usage)) {
-            if (est.quota - est.usage < GEMMA4_MODEL.bytes) {
-              throw new Error("Insufficient browser storage for Gemma 4");
-            }
-          }
-        }
-      }
-    } catch (quotaErr) {
-      if (/Insufficient browser storage/i.test(String(quotaErr?.message || ""))) throw quotaErr;
-      opfsHandle = null;
-    }
-
-    // 2. Download full file to OPFS first
-    if (!modelInput) {
-      reportProgress?.(0.35, `Downloading 0/${totalMb} MB...`);
-      const resp = await fetch(GEMMA4_MODEL_URL);
-      if (!resp.ok || !resp.body) {
-        throw new Error(`Model download failed (${resp.status})`);
-      }
-      if (opfsHandle && typeof TransformStream === "function") {
-        let received = 0;
-        let lastPct = -1;
-        const writer = await opfsHandle.createWritable();
-        try {
-          await resp.body
-            .pipeThrough(new TransformStream({
-              transform(chunk, controller) {
-                received += chunk.byteLength || 0;
-                const ratio = Math.min(1, received / GEMMA4_MODEL.bytes);
-                const pct = Math.round(ratio * 100);
-                if (pct !== lastPct) {
-                  lastPct = pct;
-                  const mb = Math.round(received / (1024 * 1024));
-                  reportProgress?.(0.35 + ratio * 0.57, `Downloading ${mb}/${totalMb} MB`);
-                }
-                controller.enqueue(chunk);
-              },
-            }))
-            .pipeTo(writer);
-          const cachedFile = await opfsHandle.getFile();
-          if (cachedFile.size !== GEMMA4_MODEL.bytes) {
-            throw new Error(`Incomplete download (${cachedFile.size}/${GEMMA4_MODEL.bytes})`);
-          }
-          await navigator?.storage?.persist?.().catch?.(() => false);
-          modelInput = cachedFile.stream();
-        } catch (pipeErr) {
-          await writer.abort?.().catch?.(() => {});
-          throw pipeErr;
-        }
-      } else {
-        throw new Error("OPFS storage unavailable for Gemma 4 cache");
-      }
-    }
-
-    // 3. Initialize LiteRT-LM WebGPU Engine
-    reportProgress?.(0.95, "Initializing WebGPU engine...");
-    const rawEngine = await Engine.create({
-      model: modelInput,
-      mainExecutorSettings: { maxNumTokens: 2048 },
-    });
-    reportProgress?.(1, "Gemma 4 WebAI Ready");
-    return {
-      async generate(prompt, opts = {}) {
-        const temp = Number(opts.temperature);
-        const useTopP = Number.isFinite(temp) && temp > 0 && SamplerType?.TOP_P != null;
-        const samplerParams = useTopP
-          ? {
-              type: SamplerType.TOP_P,
-              k: 40,
-              p: 0.92,
-              temperature: temp,
-              seed: Math.floor(Math.random() * 0x7fffffff),
-            }
-          : SamplerType?.GREEDY != null
-            ? { type: SamplerType.GREEDY }
-            : undefined;
-        const conv = await rawEngine.createConversation({
-          preface: {
-            messages: [{ role: "system", content: opts.systemPrompt || "Be concise." }],
-            extra_context: { enable_thinking: false },
-          },
-          sessionConfig: {
-            maxOutputTokens: Math.max(16, Math.min(256, Number(opts.maxTokens) || 140)),
-            samplerParams,
-          },
-        });
-        let text = "";
-        try {
-          if (typeof conv.sendMessageStreaming === "function") {
-            for await (const chunk of conv.sendMessageStreaming(prompt)) {
-              const part = typeof chunk === "string"
-                ? chunk
-                : typeof chunk?.content === "string"
-                  ? chunk.content
-                  : Array.isArray(chunk?.content)
-                    ? chunk.content.filter((p) => typeof p?.text === "string").map((p) => p.text).join("")
-                    : typeof chunk?.text === "string"
-                      ? chunk.text
-                      : "";
-              if (!part) continue;
-              text += part;
-            }
-          } else if (typeof conv.sendMessage === "function") {
-            const res = await conv.sendMessage(prompt);
-            text = typeof res === "string"
-              ? res
-              : typeof res?.content === "string"
-                ? res.content
-                : Array.isArray(res?.content)
-                  ? res.content.filter((p) => typeof p?.text === "string").map((p) => p.text).join("")
-                  : (res?.text || "");
-          }
-        } finally {
-          try { await conv?.delete?.(); } catch {}
-        }
-        if (!text.trim()) throw new Error("Gemma 4 returned an empty response");
-        return text;
-      },
-      async dispose() {
-        await rawEngine.close?.();
-        await rawEngine.dispose?.();
-      },
-    };
-  }
-
-  async function defaultLoadEngine(reportProgress) {
-    if (typeof WorkerCtor === "function") {
-      try {
-        return await loadWorkerEngine(reportProgress);
-      } catch (err) {
-        if (!err?.workerCtorFailed) {
-          throw err;
-        }
-      }
-    }
-    return loadInThreadEngine(reportProgress);
-  }
-
   function startBackgroundLoad() {
     if (disposed) return Promise.resolve(false);
     if (status === "ready") return Promise.resolve(true);
@@ -374,22 +211,13 @@ export function createLocalAiManager({
         emit("unavailable", 0, "WebGPU not supported");
         return false;
       }
-      if (!loadEngine && typeof navigator?.gpu?.requestAdapter === "function") {
-        try {
-          const adapter = await navigator.gpu.requestAdapter();
-          if (!adapter) {
-            emit("unavailable", 0, "No WebGPU adapter");
-            return false;
-          }
-        } catch {
-          emit("unavailable", 0, "WebGPU adapter failed");
-          return false;
-        }
+      if (typeof WorkerCtor !== "function") {
+        emit("unavailable", 0, "Web Worker unavailable");
+        return false;
       }
       emit("loading", 0.02, "Loading Gemma 4 E2B...");
       try {
-        const loader = typeof loadEngine === "function" ? loadEngine : defaultLoadEngine;
-        const loaded = await loader((p, label) => {
+        const loaded = await loadWorkerEngine((p, label) => {
           if (!disposed && status === "loading") {
             emit("loading", p, label || "Loading Gemma 4 E2B...");
           }
@@ -408,8 +236,7 @@ export function createLocalAiManager({
       } catch (err) {
         if (!disposed) {
           const msg = String(err?.message || err || "");
-          const missing = Boolean(err?.unavailable) || (!loadEngine && /cannot find|failed to resolve|only urls with a scheme|unsupported.*scheme|module|litert-lm/i.test(msg));
-          emit(missing ? "unavailable" : "error", 0, msg || "Model load failed");
+          emit(err?.unavailable ? "unavailable" : "error", 0, msg || "Model load failed");
         }
         return false;
       } finally {
@@ -650,23 +477,35 @@ export function createLocalAiManager({
     return { text: safeFallback, source: "fallback" };
   }
 
-  async function suggestTrainer(description, current) {
-    const prompt = String(description || "").trim().slice(0, 160);
-    if (prompt && !disposed && status === "ready" && engine) {
+  async function suggestTrainer(description, current, history = []) {
+    const request = String(description || "").trim().slice(0, 160);
+    if (!request) return null;
+    if (!knownTrainer(current)) current = "cyan";
+    if (!disposed && status === "ready" && engine) {
+      const turns = history.slice(-3).map(({ request, reply, id }) => ({ request, reply, id }));
+      const prompt = [...(turns.length ? [`Earlier turns: ${JSON.stringify(turns)}`] : []), `New request: ${request}`].join("\n");
       const systemPrompt = [
-        "You are the campus trainer stylist. Pick the closest available look for the player's request.",
-        ...TRAINERS.map(({ id, look }) => `${id}: ${look}`),
-        `The current preview is ${knownTrainer(current) ? current : "cyan"}. Use it for follow-up requests.`,
-        "Return only the chosen lowercase ID, without formatting or explanation.",
+        "You are a friendly pixel trainer stylist. Design a wearable look for any theme. For follow-ups edit the current preview, including any manual changes. Keep unmentioned traits, especially skin tone.",
+        `Current preview: ${JSON.stringify(trainerFields(current))}`,
+        "Reply with one flat JSON object containing only changed fields and an optional short conversational reply in the player's language. Don't claim to save anything.",
+        `base: ${TRAINERS.map(t => t.id).join(", ")}; jacket and head (hair/cap color): six-digit hex colors.`,
+        ...Object.entries(traitChoices).map(([key, options]) => `${key}: ${options.join(", ")}.`),
+        'For example: {"jacket":"28466a","pattern":"Checks","gear":"Headset","reply":"A headset for the help desk! What would you change next?"}',
       ].join("\n");
+      const deadline = Date.now() + timeoutMs;
       try {
-        const generation = engine.generate(prompt, { systemPrompt, temperature: 0, maxTokens: 16 });
-        const raw = await withTimeout(generation, Math.min(timeoutMs, 8000), () => generation?.cancel?.());
-        const id = cleanReplyText(typeof raw === "string" ? raw : raw?.text).toLowerCase();
-        if (knownTrainer(id)) return { id, source: "gemma4" };
-      } catch { /* Do not log the player's description or model reply. */ }
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const remaining = deadline - Date.now();
+          if (timeoutMs > 0 && remaining <= 0) break;
+          const input = attempt ? `${prompt}\nGive one valid edit only, e.g. {"gear":"Glasses"}.` : prompt;
+          const generation = engine.generate(input, { systemPrompt, temperature: 0, maxTokens: 160 });
+          const raw = await withTimeout(generation, remaining, () => generation?.cancel?.());
+          const result = readStylistEdit(typeof raw === "string" ? raw : raw?.text, current, request);
+          if (result) return result;
+        }
+      } catch { /* Use the built-in stylist, without logging the conversation. */ }
     }
-    return { id: matchTrainerColor(prompt), source: "fallback" };
+    return localStylistDraft(request, current, history);
   }
 
   function dispose() {

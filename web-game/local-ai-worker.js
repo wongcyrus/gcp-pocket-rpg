@@ -1,7 +1,7 @@
 // ===========================================================================
-// Dedicated ES Module Web Worker for On-Device Gemma 4 E2B (LiteRT-LM WebGPU)
+// Dedicated classic Web Worker for On-Device Gemma 4 E2B (LiteRT-LM WebGPU)
 // Runs WASM init, OPFS model caching/download, WebGPU Engine.create, and
-// serialized token streaming completely off the main RPG UI thread (60 FPS!).
+// serialized token streaming off the main RPG UI thread.
 // ===========================================================================
 
 const DEFAULT_LITERT_CDN_BASE = "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.15.0";

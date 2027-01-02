@@ -27,8 +27,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.common import DEFAULT_REGION, PROJECT_OWNER_LABEL
 from src.common.pack_zip import safe_extract_zip
 from src.multiplayer.avatars import TrainerAvatar, saved_trainer_avatar
+from src.multiplayer.moderation import SUGGESTED_NAMES, valid_text
 from src.platform_api.routes.multiplayer import build_multiplayer_router
-from src.grader_worker.app import validate_project_id, validate_safe_id, validate_service_account
+from src.grader_worker.app import validate_project_id, validate_safe_id
 from src.platform_api.routes.admin import (
     AdminConfigUpdateRequest,
     AdminGameSettingUpdate,
@@ -133,14 +134,19 @@ _EPHEMERAL_ENCOUNTER_SECRET = secrets.token_hex(32)
 
 
 class GcpAccountRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     project_id: str
     region: str = DEFAULT_REGION
-    impersonate_sa: str | None = None
 
 
 class TrainerAppearanceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     avatar: TrainerAvatar
+
+
+class TrainerNameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(strict=True, min_length=1, max_length=20)
 
 
 class MissionStartRequest(BaseModel):
@@ -810,7 +816,6 @@ def _start_cloud_workflow(
         "task_id": session["task_id"],
         "target_project_id": session["target_project_id"],
         "target_region": session["target_region"],
-        "impersonate_sa": session.get("impersonate_sa"),
         "session_json": session.get("session_json") or {},
     }
     if platform_api_url:
@@ -1338,9 +1343,7 @@ def _render_mission_brief_markdown(
         return raw_text
 
 
-def _verify_target_project_via_worker(
-    project_id: str, impersonate_sa: str | None = None
-) -> dict[str, Any]:
+def _verify_target_project_via_worker(project_id: str) -> dict[str, Any]:
     """Call grader-worker POST /verify-project via OIDC to live-test target project & IAM roles."""
     worker_url = os.getenv("GRADER_WORKER_URL", "").strip().rstrip("/")
     if not worker_url:
@@ -1364,7 +1367,7 @@ def _verify_target_project_via_worker(
         oidc_token = id_token.fetch_id_token(GoogleAuthRequest(), worker_url)
         resp = httpx.post(
             f"{worker_url}/verify-project",
-            json={"target_project_id": project_id, "impersonate_sa": impersonate_sa},
+            json={"target_project_id": project_id},
             headers={"Authorization": f"Bearer {oidc_token}"},
             timeout=25.0,
         )
@@ -1684,6 +1687,7 @@ def create_app(
             "auth_mode": auth_mode,
             "api_key": api_key,
             "auth_domain": auth_domain,
+            "trainer_name_suggestions": SUGGESTED_NAMES,
             "default_region": DEFAULT_REGION,
             "allow_self_signup": allow_self_signup,
             "exam_mode": exam_mode,
@@ -1708,7 +1712,15 @@ def create_app(
             "auth_mode": str(ident["auth_mode"]),
             "is_admin": bool(ident.get("is_admin")),
             "trainer_avatar": saved_trainer_avatar(profile),
+            "trainer_name": profile.get("trainer_name"),
         }
+
+    @app.put("/api/trainer/name")
+    def set_trainer_name(req: TrainerNameRequest, user_id: str = Depends(_resolve_user_id)) -> dict[str, str]:
+        if not valid_text("name", req.name):
+            raise HTTPException(422, "Use a nickname of 1–20 letters, spaces or hyphens, not a reserved title.")
+        backing_store.save_trainer_profile(user_id, {"trainer_name": req.name})
+        return {"name": req.name}
 
     @app.put("/api/trainer/appearance")
     def choose_trainer_appearance(
@@ -1753,21 +1765,6 @@ def create_app(
         if not _REGION_RE.fullmatch(region):
             raise HTTPException(status_code=400, detail=f"Invalid GCP region: {region!r}")
 
-        try:
-            impersonate_sa = validate_service_account(req.impersonate_sa)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if impersonate_sa:
-            local_mode = _get_auth_mode_http() == "local"
-            allow_imp = os.getenv("ALLOW_STUDENT_IMPERSONATION", "").strip().lower() == "true"
-            if (not local_mode and not allow_imp) or any(
-                impersonate_sa.lower().endswith(f"@{bp}.iam.gserviceaccount.com")
-                for bp in blocked_projects
-            ):
-                raise HTTPException(
-                    status_code=403, detail="Service account impersonation is not permitted"
-                )
-
         existing_acct = backing_store.get_account(user_id)
         if (
             _get_auth_mode_http() != "local"
@@ -1791,7 +1788,7 @@ def create_app(
             raise HTTPException(status_code=409, detail=detail)
 
         verifier = project_verifier or _verify_target_project_via_worker
-        verify_res = verifier(project_id, impersonate_sa)
+        verify_res = verifier(project_id)
         if not isinstance(verify_res, dict) or not verify_res.get("verified"):
             missing_roles = (verify_res or {}).get("missing_roles") or []
             detail = str(
@@ -1851,8 +1848,7 @@ def create_app(
             {
                 "project_id": project_id,
                 "region": region,
-                "impersonate_sa": impersonate_sa,
-                "auth_mode": "impersonation" if impersonate_sa else "cross_project_iam",
+                "auth_mode": "cross_project_iam",
                 "verified": True,
                 "ownership_verified": hosted,
                 "verified_at": datetime.now(timezone.utc).isoformat(),
@@ -1864,7 +1860,8 @@ def create_app(
         return {"connected": True, "verified": True, "account": saved}
 
     @app.get("/api/gcpaccount/status")
-    def get_gcp_account_status(user_id: str = Depends(_resolve_user_id)) -> dict[str, Any]:
+    def get_gcp_account_status(response: Response, user_id: str = Depends(_resolve_user_id)) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "private, no-store"
         acct = backing_store.get_account(user_id)
         grader_sa = os.getenv("GRADER_SERVICE_ACCOUNT_EMAIL", "").strip()
         hist_rows = backing_store.list_user_project_history(user_id)
@@ -1877,12 +1874,15 @@ def create_app(
             if pid and pid not in hist_ids:
                 hist_ids.append(str(pid))
         hosted = _get_auth_mode_http() == "firebase"
-        connected = bool(acct and (not hosted or acct.get("ownership_verified") is True))
+        connected = bool(acct and acct.get("auth_mode") == "cross_project_iam" and (not hosted or acct.get("ownership_verified") is True))
         return {
             "connected": connected,
             "account": acct if connected else None,
             "ownership_label": {PROJECT_OWNER_LABEL: _trainer_project_label(user_id)} if hosted else {},
             "grader_service_account": grader_sa,
+            "setup_policy": {
+                "blocked_project_ids": sorted(_get_blocked_projects()),
+            },
             "historical_project_ids": hist_ids,
         }
 
@@ -1976,6 +1976,7 @@ def create_app(
     def list_overworld_spawns(
         game: str = "sample",
         scene: str = "cloudstarter",
+        task_id: str | None = None,
         user_id: str = Depends(_resolve_user_id),
     ) -> dict[str, Any]:
         if scene not in SCENE_REALMS:
@@ -2032,6 +2033,8 @@ def create_app(
                 str(item.get("task_id") or ""),
             )
         )
+        if task_id is not None:
+            pool.sort(key=lambda item: item["task_id"] != task_id)
         spawns = pool[:8]
         for item in spawns:
             item["encounter_token"] = _sign_encounter_token(
@@ -2060,17 +2063,8 @@ def create_app(
             )
         if _get_auth_mode_http() == "firebase" and acct.get("ownership_verified") is not True:
             raise HTTPException(status_code=403, detail="Reconnect your lab via Connect GCP to verify project ownership.")
-        acct_sa = acct.get("impersonate_sa")
-        if acct_sa:
-            local_mode = _get_auth_mode_http() == "local"
-            allow_imp = os.getenv("ALLOW_STUDENT_IMPERSONATION", "").strip().lower() == "true"
-            if (not local_mode and not allow_imp) or any(
-                str(acct_sa).lower().endswith(f"@{bp}.iam.gserviceaccount.com")
-                for bp in blocked_projects
-            ):
-                raise HTTPException(
-                    status_code=403, detail="Service account impersonation is not permitted"
-                )
+        if acct.get("auth_mode") != "cross_project_iam":
+            raise HTTPException(status_code=403, detail="Verify direct grader access in Connect GCP first.")
         try:
             safe_game = validate_safe_id(req.game, "game")
             safe_task = validate_safe_id(req.task_id, "task_id")
@@ -2220,7 +2214,6 @@ def create_app(
                 "task_id": safe_task,
                 "target_project_id": acct["project_id"],
                 "target_region": acct["region"],
-                "impersonate_sa": acct.get("impersonate_sa"),
                 "client_ip_hash": start_ip_hash,
                 "user_agent": start_ua,
                 "status": "setting_up",

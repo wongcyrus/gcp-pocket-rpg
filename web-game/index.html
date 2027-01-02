@@ -63,7 +63,7 @@
           <span class="stat-label">XP</span>
           <span class="stat-value" id="hud-xp">0</span>
         </div>
-        <button class="stat-pill stat-pill-trainer" id="hud-trainer-pill" type="button" title="Choose your trainer" aria-label="Choose your trainer" aria-haspopup="dialog" aria-controls="trainer-dialog">
+        <button class="stat-pill stat-pill-trainer" id="hud-trainer-pill" type="button" title="Create your trainer" aria-label="Create your trainer" aria-haspopup="dialog" aria-controls="trainer-dialog">
           <span class="trainer-preview trainer-badge" aria-hidden="true"><img id="hud-trainer-sprite" alt="" /></span>
           <span class="stat-label">TRAINER</span>
           <span class="stat-value" id="hud-trainer">Not signed in</span>
@@ -99,9 +99,8 @@
         <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" title="CloudDex &amp; Marks">
           CloudDex
         </button>
-        <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Optional campus room">
-          <button id="btn-campus-room" class="btn btn-hud btn-secondary" type="button" aria-describedby="campus-room-status" title="See nearby students in this game and campus room. Does not affect marks or battles.">Join room</button>
-          <span id="campus-room-status" role="status">Solo</span>
+        <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Shared campus">
+          <span id="campus-room-status" role="status">Waiting for campus</span>
           <button id="btn-campus-chat" class="btn btn-hud btn-secondary hidden" type="button" aria-haspopup="dialog" aria-controls="campus-chat-dialog" aria-expanded="false" aria-live="polite">Private chat</button>
         </div>
         <a id="btn-admin-console" class="btn btn-hud btn-secondary hidden" href="./admin.html" target="_blank" rel="noopener noreferrer" title="Instructor Admin Console">
@@ -114,46 +113,61 @@
     </header>
 
     <dialog id="trainer-dialog" class="trainer-picker" aria-labelledby="trainer-title">
-      <h2 id="trainer-title">Choose your trainer</h2>
-      <p id="trainer-intro">Preview as many looks as you like. You'll confirm one permanent look for this account.</p>
+      <h2 id="trainer-title">Create your trainer</h2>
+      <p id="trainer-intro">Design your look before you lock it in. You can change your name anytime.</p>
       <div id="trainer-card" class="trainer-card hidden">
         <span class="trainer-preview" aria-hidden="true"><img id="trainer-card-sprite" alt="" /></span>
         <div><strong id="trainer-card-name"></strong><small id="trainer-card-look"></small></div>
       </div>
-      <fieldset id="trainer-nickname" class="hidden">
-        <legend>Campus nickname</legend>
-        <strong id="campus-nickname"></strong>
-        <small id="campus-name-status" role="status">Join a room to receive a random nickname.</small>
-        <form id="campus-name-form" class="hidden">
-          <label for="campus-name">New nickname (not your real name)</label>
+      <fieldset id="trainer-nickname">
+        <legend><label for="trainer-name">Trainer name</label></legend>
+        <form id="trainer-name-form">
           <div class="trainer-prompt">
-            <input id="campus-name" maxlength="20" required autocomplete="off" />
-            <button type="submit" class="btn btn-secondary">Check nickname</button>
+            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" required autocomplete="off" placeholder="Choose or type a nickname" aria-describedby="trainer-name-help" />
+            <datalist id="trainer-name-suggestions"></datalist>
+            <button id="btn-save-name" type="submit" class="btn btn-secondary">Save name</button>
           </div>
         </form>
+        <small id="trainer-name-help">Use 1–20 letters, spaces or hyphens, not your real name. Suggested names work in every room; other names need approval before classmates can see them.</small>
+        <small id="trainer-name-status" role="status"></small>
+        <small id="campus-name-status" role="status"></small>
       </fieldset>
       <div id="trainer-creation">
         <fieldset>
-          <legend>Creation mode</legend>
-          <div class="trainer-modes">
-            <label><input type="radio" name="trainer-mode" id="trainer-mode-manual" checked /> Manual</label>
-            <label><input type="radio" name="trainer-mode" id="trainer-mode-gemma" aria-describedby="trainer-ai-status" disabled /> Gemma stylist</label>
+          <legend>Trainer stylist</legend>
+          <div class="trainer-workshop">
+            <div class="trainer-mannequin">
+              <span class="trainer-preview trainer-live-preview"><img id="trainer-live-sprite" alt="Your trainer design" /></span>
+              <label>Preview direction
+                <select id="trainer-direction"><option>Front</option><option>Left</option><option>Right</option><option>Back</option></select>
+              </label>
+            </div>
+            <form id="trainer-stylist">
+              <label for="trainer-description">Chat with your stylist</label>
+              <small id="trainer-help">Start with a theme, then tell me what to change. Try “IT support trainer”, then “keep the headset but make the jacket mint”.</small>
+              <div id="trainer-history" role="log" aria-label="Stylist conversation" tabindex="0"></div>
+              <div class="trainer-prompt">
+                <input id="trainer-description" type="text" maxlength="160" autocomplete="off" aria-describedby="trainer-help" placeholder="Describe a trainer or your next change" />
+                <button id="btn-trainer-suggest" type="submit" class="btn btn-secondary" disabled>Send</button>
+              </div>
+              <small id="trainer-ai-status" role="status">Chat stays on this device.</small>
+            </form>
           </div>
-          <small id="trainer-ai-status" role="status">Manual works without Gemma.</small>
         </fieldset>
-        <form id="trainer-stylist">
-          <label id="trainer-prompt-label" for="trainer-description">Find a trainer by color (optional)</label>
-          <small id="trainer-help">Pick any look below, or match a color without AI.</small>
-          <div class="trainer-prompt">
-            <input id="trainer-description" type="text" maxlength="160" autocomplete="off" aria-describedby="trainer-help" placeholder="Blue, green, pink..." />
-            <button id="btn-trainer-suggest" type="submit" class="btn btn-secondary">Match color</button>
-          </div>
-          <p id="trainer-reply" role="status"></p>
-        </form>
         <fieldset>
-          <legend>Preview a look</legend>
-          <div id="trainer-options" class="trainer-options"></div>
+          <legend>Adjust by hand</legend>
+          <div class="trainer-traits">
+              <label>Role starter <select id="trainer-starter"><option value="">Try a campus role…</option></select></label>
+              <label>Base outfit <select id="trainer-base"></select></label>
+              <label>Hairstyle or cap <select id="trainer-hair"></select></label>
+              <label>Accessory <select id="trainer-gear"></select></label>
+              <label>Outfit color <input id="trainer-jacket" type="color" /></label>
+              <label>Hair or cap color <input id="trainer-head" type="color" /></label>
+              <label>Outfit pattern <select id="trainer-pattern"></select></label>
+              <label>Skin tone <select id="trainer-tone"></select></label>
+          </div>
         </fieldset>
+        <p id="trainer-reply" role="status"></p>
       </div>
       <p id="trainer-save-status" role="status"></p>
       <div class="trainer-actions">
@@ -164,6 +178,13 @@
 
     <!-- Main Overworld Stage -->
     <main class="overworld-stage">
+      <section id="campus-gate" class="campus-gate" aria-label="Shared campus entrance">
+        <div>
+          <h2>Shared campus</h2>
+          <p id="campus-gate-note" role="status">Connecting to campus…</p>
+          <button id="campus-gate-action" type="button" class="btn btn-primary hidden">Create trainer</button>
+        </div>
+      </section>
       <dialog id="campus-chat-dialog" class="campus-chat" aria-labelledby="campus-chat-title">
         <div class="campus-chat-heading">
           <div class="campus-chat-title">
@@ -256,7 +277,7 @@
         <aside id="nearby-radar" class="nearby-radar" aria-label="Nearby CloudMon Radar">
           <div class="radar-header">📡 NEARBY RADAR</div>
           <div class="hunt-controls">
-            <button id="btn-auto-hunt" class="btn btn-sm btn-primary hidden" type="button" aria-pressed="false">Auto Hunt</button>
+            <label class="hunt-toggle hidden"><input id="btn-auto-hunt" type="checkbox" /> Run to selected monster</label>
             <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
           </div>
           <small id="hunt-status" role="status"></small>
@@ -338,7 +359,7 @@
 
         <!-- Desktop Keyboard & Mouse Controls Hint -->
         <div class="controls-hint" aria-label="Desktop Controls">
-          WASD / Arrows: Move &bull; Shift / R: Run &bull; Click Map: Walk / Interact &bull; M: CloudDex &bull; Esc: Close
+          Desktop Chrome only &bull; WASD / Arrows: Move &bull; Shift / R: Run &bull; Click Map: Walk / Interact &bull; M: CloudDex &bull; Esc: Close
         </div>
       </div>
 
@@ -354,70 +375,47 @@
         <div>
           <h2 id="connect-title">Connect GCP Project</h2>
           <p class="modal-sub">
-            Link your target GCP lab project so the Grader Worker can provision &amp; verify CloudMon challenges.
+            Use a disposable lab project. Never use a shared or production project.
           </p>
         </div>
         <button class="btn-close" data-close="modal-connect" type="button" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-body">
-        <div id="gcp-status-banner" class="status-banner status-idle">
-          Not connected yet. Configure your target project below.
+        <div id="gcp-status-banner" class="status-banner status-idle" role="status" tabindex="-1">
+          Start here: copy your setup script, then open Cloud Shell.
         </div>
 
-        <form id="form-connect-gcp" class="form-grid">
-          <div class="form-field">
-            <label for="input-project-id">Target GCP Project ID *</label>
-            <input id="input-project-id" name="project_id" type="text" required placeholder="e.g. my-gcp-lab-12345" autocomplete="off" />
+        <details id="connect-setup" class="snippet-box" open>
+          <summary class="snippet-header">Set up your lab in Cloud Shell</summary>
+          <div class="snippet-actions">
+            <button id="btn-copy-tf" class="btn btn-sm btn-primary" type="button" disabled>Copy setup script</button>
+            <a id="btn-open-cloudshell" class="btn btn-sm btn-secondary" href="https://console.cloud.google.com/?cloudshell=true" target="_blank" rel="noopener noreferrer">Open Cloud Shell ↗</a>
           </div>
-          <div class="form-field">
-            <label for="input-region">Default Region *</label>
-            <input id="input-region" name="region" type="text" value="asia-east2" list="gcp-regions" required />
-            <datalist id="gcp-regions">
-              <option value="asia-east2"></option>
-              <option value="us-central1"></option>
-              <option value="us-east1"></option>
-              <option value="europe-west1"></option>
-              <option value="asia-east1"></option>
-              <option value="asia-southeast1"></option>
-            </datalist>
-          </div>
-          <div class="form-field form-field-full">
-            <label for="input-impersonate-sa">Optional Service Account Impersonation Email</label>
-            <input id="input-impersonate-sa" name="impersonate_sa" type="email" placeholder="grader-impersonate@your-project.iam.gserviceaccount.com" />
-          </div>
+          <ol class="cloudshell-steps">
+            <li>Copy your personal script and open Cloud Shell. Before running it, check that the active <strong>Project ID</strong> in Cloud Shell is your disposable lab project.</li>
+            <li>Paste the script and press Enter. Running it grants the grader <strong>Editor</strong> and <strong>Project IAM Admin</strong> on that project without another prompt.</li>
+            <li>Open the game link it prints and choose <strong>Verify &amp; connect</strong>. If it isn't clickable, paste the entire link into the address bar in desktop Chrome. Do not share your personal script.</li>
+          </ol>
+          <p id="setup-message" role="status"></p>
+          <details class="tf-alt-details">
+            <summary>View script and grader account</summary>
+            <small id="grader-identity"></small>
+            <pre id="tf-snippet" class="code-block" tabindex="0"></pre>
+          </details>
+        </details>
 
+        <form id="form-connect-gcp" class="form-grid hidden">
           <div id="field-dev-user" class="form-field form-field-full hidden">
             <label for="input-dev-user">Local Trainer ID (when AUTH_MODE=local)</label>
             <input id="input-dev-user" name="dev_user" type="text" placeholder="trainer-local" />
           </div>
 
           <div class="form-actions form-field-full">
-            <button type="submit" class="btn btn-primary" id="btn-save-gcp">Verify &amp; Connect Project</button>
+            <button type="submit" class="btn btn-primary" id="btn-save-gcp" disabled>Verify &amp; connect</button>
           </div>
         </form>
-
-        <div class="snippet-box">
-          <div class="snippet-header">
-            <strong>One-Time Setup in Google Cloud Shell</strong>
-            <div class="snippet-actions">
-              <a id="btn-open-cloudshell" class="btn btn-sm btn-secondary" href="https://shell.cloud.google.com/" target="_blank" rel="noopener noreferrer">
-                Open Cloud Shell ↗
-              </a>
-              <button id="btn-copy-tf" class="btn btn-sm btn-primary" type="button">Copy Cloud Shell Commands</button>
-            </div>
-          </div>
-          <ol class="cloudshell-steps">
-            <li>Enter your dedicated <strong>Target GCP Project ID</strong> above (each student uses their own lab project).</li>
-            <li>Open <strong>Cloud Shell ↗</strong> in your disposable lab project. Run your own commands below to label it for your trainer account and grant the grader access. Do not use another student's label.</li>
-            <li>Return here and click <strong>Verify &amp; Connect Project</strong> (we live-test IAM access before saving).</li>
-          </ol>
-          <pre id="tf-snippet" class="code-block"></pre>
-          <details class="tf-alt-details">
-            <summary>Optional: Terraform alternative (for Cloud Shell)</summary>
-            <pre id="tf-alt-snippet" class="code-block"></pre>
-          </details>
-        </div>
+        <button id="btn-connect-next" type="button" class="btn btn-primary hidden">Find a lab</button>
       </div>
     </div>
   </div>
@@ -496,7 +494,6 @@
                   <img id="battle-candy-icon" class="svc-tag-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
                   <span id="battle-candy-badge">0 Candy</span>
                 </span>
-                <button id="btn-mode-challenge" class="btn-link-mode active" type="button">100% XP Mode</button>
               </div>
             </div>
           </div>
@@ -516,9 +513,10 @@
           <!-- Bottom Command Deck -->
           <div class="battle-command-deck">
             <div class="battle-dialogue-pane">
-              <div id="battle-status-banner" class="status-banner status-idle">
-                Complete the GCP task on the right, then activate your Deploy Token to sync and certify it!
+              <div id="battle-status-banner" class="status-banner status-idle" role="status">
+                Prepare the lab, then follow the Challenge Brief in Google Cloud Console.
               </div>
+              <small id="battle-partner-line"></small>
               <div id="battle-report-hint" class="report-hint">Runs the live GCP grader against your project.</div>
               <div id="battle-diagnostic" class="diagnostic-box hidden" aria-live="polite">
                 <div class="diag-row">
@@ -535,14 +533,12 @@
                 1. Prepare GCP Lab
               </button>
               <button id="btn-throw-ball" class="btn btn-accent" type="button" disabled>
-                2. Use Surge Bolt!
+                Verify lab · Surge Bolt
               </button>
-              <button id="btn-mode-guide" class="btn btn-warning" type="button">
-                Unlock Guide (-50%)
-              </button>
-              <button id="btn-skip-mission" class="btn btn-secondary" type="button" title="Stop this lab, clean up temporary GCP resources, and exit (60s cooldown)">
+              <button id="btn-skip-mission" class="btn btn-secondary hidden" type="button" title="Stop this lab, clean up temporary GCP resources, and exit (60s cooldown)">
                 Give Up &amp; Clean Up
               </button>
+              <button id="btn-lab-marks" class="btn btn-primary hidden" type="button">View lab marks</button>
             </div>
           </div>
         </section>
@@ -616,14 +612,14 @@
 
         <div id="dex-mon-panel">
           <div class="hunt-controls">
-            <button id="btn-dex-hunt" class="btn btn-sm btn-primary hidden" type="button">Auto Hunt on map</button>
+            <label class="hunt-toggle hidden"><input id="btn-dex-hunt" type="checkbox" /> Run to selected monster</label>
             <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
           </div>
         <div class="dex-summary-bar">
           <div class="dex-progress-wrap">
             <div class="dex-progress-label">
-              <span>Caught: <strong id="dex-caught-count">0 / 26</strong></span>
-              <span>Total Score: <strong id="dex-total-marks">0 XP</strong></span>
+              <span>Caught: <strong id="dex-caught-count">0 / 0</strong></span>
+              <span>Lab marks: <strong id="dex-total-marks">0</strong></span>
               <button id="btn-open-champion" class="btn btn-sm btn-champion hidden" type="button">🏆 Champion Certificate</button>
             </div>
             <div class="dex-progress-track">
@@ -684,22 +680,20 @@
         <div class="signin-brand-row">
           <img src="./assets/logo.jpg" alt="HKIIT Cloud Guardians" class="signin-brand-logo" />
           <div>
-            <h2 id="signin-title">HKIIT Cloud Guardians — Trainer Sign-In</h2>
-            <p class="modal-sub">Sign in with your classroom Trainer credentials to enter Cloudlands.</p>
+            <h2 id="signin-title">Trainer sign-in</h2>
+            <p class="modal-sub">Only Google Chrome on desktop is supported.</p>
           </div>
         </div>
       </div>
       <div class="modal-body">
         <div id="signin-closed-note" class="signin-closed-note">
-          Open registration is disabled. Sign in with credentials provided by your instructor.
+          Use the trainer login from your instructor. You'll use your Google account separately in Cloud Console.
         </div>
         <div id="signin-mode-tabs" class="signin-mode-tabs hidden" role="tablist" aria-label="Authentication Mode">
           <button id="tab-auth-signin" class="signin-mode-tab active" type="button">Sign In</button>
           <button id="tab-auth-signup" class="signin-mode-tab" type="button">Create Account</button>
         </div>
-        <div id="signin-status-banner" class="status-banner status-idle">
-          Sign in with your classroom Trainer credentials.
-        </div>
+        <div id="signin-status-banner" class="status-banner status-idle" role="status"></div>
         <form id="form-signin" class="form-grid">
           <div class="form-field form-field-full">
             <label for="input-signin-email">Trainer Email *</label>

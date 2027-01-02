@@ -669,9 +669,10 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     clearTimeout(roomEndTimer);
     document.getElementById("campus-room-admin").classList.remove("hidden");
     const status = document.getElementById("admin-room-status");
+    const resume = document.getElementById("btn-room-resume");
     const open = document.getElementById("btn-room-open");
     const close = document.getElementById("btn-room-close");
-    open.disabled = close.disabled = true;
+    resume.disabled = open.disabled = close.disabled = true;
     status.textContent = "Checking room…";
     try {
       if (action) {
@@ -680,22 +681,24 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
         });
       }
       if (revision !== roomRevision) return;
-      const data = await apiFetch("/api/multiplayer/status", { cache: "no-store" });
+      const data = await apiFetch("/api/admin/multiplayer/status", { cache: "no-store" });
       if (revision !== roomRevision) return;
-      if (typeof data?.open !== "boolean" || !Number.isSafeInteger(data.ends_at)) throw new Error();
+      if (typeof data?.open !== "boolean" || !Number.isSafeInteger(data.ends_at) ||
+          !["always", "scheduled", "closed", "exam", "disabled"].includes(data.mode)) throw new Error();
       const end = roomDeadline(data);
-      const displayClosed = () => {
-        const exam = state.configData?.exam_mode === true;
-        status.textContent = exam ? "Closed · exam mode" : "Closed";
-        open.disabled = exam;
-        close.disabled = true;
-      };
+      const locked = data.mode === "exam" || data.mode === "disabled";
+      resume.disabled = locked || (data.mode === "always" && !!end);
+      open.disabled = locked || (data.mode === "scheduled" && !!end);
+      close.disabled = !end;
       if (end) {
-        status.textContent = `Open until ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-        close.disabled = false;
-        roomEndTimer = setTimeout(displayClosed, end - Date.now());
+        status.textContent = data.mode === "always" ? "Always open" :
+          `Open until ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        roomEndTimer = setTimeout(() => updateRoomControls(), end - Date.now());
       } else {
-        displayClosed();
+        status.textContent = {
+          exam: "Closed · exam mode", disabled: "Campus disabled on this deployment",
+          scheduled: "Class window ended", closed: "Campus paused",
+        }[data.mode] || "Campus unavailable";
       }
     } catch {
       if (revision === roomRevision) status.textContent = "Room unavailable. Refresh to check again.";
@@ -1047,6 +1050,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 
     document.getElementById("btn-save-config").addEventListener("click", saveConfig);
     if (roomConfigured) {
+      document.getElementById("btn-room-resume").addEventListener("click", () => updateRoomControls("resume"));
       document.getElementById("btn-room-open").addEventListener("click", () => updateRoomControls("open"));
       document.getElementById("btn-room-close").addEventListener("click", () => updateRoomControls("close"));
     }

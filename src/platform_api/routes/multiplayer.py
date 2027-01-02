@@ -1,4 +1,4 @@
-"""Instructor class windows and Firebase-authenticated, presence-only admission."""
+"""Campus availability, instructor controls and Firebase-authenticated presence admission."""
 from __future__ import annotations
 
 import hashlib
@@ -17,9 +17,31 @@ from src.multiplayer.avatars import saved_trainer_avatar
 from src.multiplayer.tickets import AUDIENCE, GAME_ID, SESSION_ID, TICKET_SECONDS, Session, signer_email
 
 
+MAX_WINDOW_MINUTES = 180
+
+
 class OpenClass(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    minutes: int = Field(strict=True, ge=1, le=180)
+    minutes: int = Field(strict=True, ge=1, le=MAX_WINDOW_MINUTES)
+
+
+def campus_mode(settings: dict) -> str:
+    if "multiplayer_mode" in settings:
+        mode = settings["multiplayer_mode"]
+        return mode if mode in ("always", "scheduled") else "closed"
+    # Legacy deadlines (including expired classes) never opt an instructor into always-open.
+    if "multiplayer_ends_at" in settings or "multiplayer_session_key" in settings:
+        end = settings.get("multiplayer_ends_at")
+        return "scheduled" if type(end) is int and end > 0 else "closed"
+    return "always"
+
+
+def new_window(mode: str, minutes: int) -> dict:
+    return {
+        "multiplayer_mode": mode,
+        "multiplayer_ends_at": int(time.time()) + 60 * minutes,
+        "multiplayer_session_key": secrets.token_hex(16),
+    }
 
 
 def sign_ticket(email: str, claims: dict[str, Any]) -> str:
@@ -43,18 +65,33 @@ def build_multiplayer_router(
     def enabled() -> bool:
         return os.getenv("MULTIPLAYER_ENABLED", "").strip().lower() == "true"
 
-    def get_window(game: str | None = None) -> tuple[Session, str] | None:
+    def policy(game: str | None = None) -> tuple[str, tuple[Session, str] | None]:
         if not enabled():
-            return None
-        settings = store.get_platform_settings()  # Never admit against the 60s game-settings cache.
-        end = settings.get("multiplayer_ends_at")
-        key = settings.get("multiplayer_session_key")
-        if (exam_mode(settings) or (game is not None and not game_enabled(game, settings))
-                or type(end) is not int or end <= time.time()
-                or not isinstance(key, str) or not SESSION_ID.fullmatch(key)):
-            return None
-        sid = hashlib.sha256(key.encode()).hexdigest()[:32]
-        return Session(sid, end), key
+            return "disabled", None
+
+        def resolve(settings: dict) -> tuple[str, tuple[Session, str] | None]:
+            if exam_mode(settings):
+                return "exam", None
+            if game is not None and not game_enabled(game, settings):
+                return "disabled", None
+            mode = campus_mode(settings)
+            end = settings.get("multiplayer_ends_at")
+            key = settings.get("multiplayer_session_key")
+            if (mode == "closed" or type(end) is not int or end <= time.time()
+                    or not isinstance(key, str) or not SESSION_ID.fullmatch(key)):
+                return mode, None
+            sid = hashlib.sha256(key.encode()).hexdigest()[:32]
+            return mode, (Session(sid, end), key)
+
+        # Bypass the 60s game-settings cache. Only the first read per lease needs a write.
+        active = resolve(store.get_platform_settings())
+        if active == ("always", None):
+            settings = store.update_platform_settings(
+                lambda current: new_window("always", MAX_WINDOW_MINUTES)
+                if resolve(current) == ("always", None) else {}
+            )
+            active = resolve(settings)
+        return active
 
     def session_headers(response: Response, session: Session | None) -> None:
         response.headers["Cache-Control"] = "no-store"
@@ -62,13 +99,11 @@ def build_multiplayer_router(
         if session:
             response.headers["ETag"] = f'"{session.sid}"'
 
-    def public_status(response: Response) -> dict[str, Any]:
-        window = get_window()
+    def room_status(response: Response, *, instructor: bool = False) -> dict[str, Any]:
+        mode, window = policy()
         session_headers(response, window[0] if window else None)
-        if not window:
-            return {"open": False, "ends_at": 0}
-        session, _ = window
-        return {"open": True, "ends_at": session.ends_at}
+        data = {"open": window is not None, "ends_at": window[0].ends_at if window else 0}
+        return {**data, "mode": mode} if instructor else data
 
     def firebase_only(ident: dict) -> None:
         if ident.get("auth_mode") != "firebase":
@@ -76,31 +111,46 @@ def build_multiplayer_router(
 
     @router.get("/api/multiplayer/status")
     def status(response: Response):
-        return public_status(response)
+        return room_status(response)
+
+    @router.get("/api/admin/multiplayer/status")
+    def instructor_status(response: Response, admin: dict = Depends(resolve_admin)):
+        firebase_only(admin)
+        return room_status(response, instructor=True)
+
+    def open_window(response: Response, admin: dict, mode: str, minutes: int):
+        firebase_only(admin)
+
+        def update(current: dict) -> dict:
+            if not enabled() or exam_mode(current):
+                raise HTTPException(403, "Multiplayer is unavailable")
+            if mode == "always" and campus_mode(current) == "always":
+                return {}  # Already resumed; status will renew an expired lease.
+            return new_window(mode, minutes)
+
+        store.update_platform_settings(update)
+        invalidate_settings()
+        return room_status(response)
 
     @router.post("/api/admin/multiplayer/open")
     def open_class(req: OpenClass, response: Response, admin: dict = Depends(resolve_admin)):
-        firebase_only(admin)
-        if not enabled() or exam_mode(store.get_platform_settings()):
-            raise HTTPException(403, "Multiplayer is unavailable")
-        store.save_platform_settings({
-            "multiplayer_ends_at": int(time.time()) + 60 * req.minutes,
-            "multiplayer_session_key": secrets.token_hex(16),
-        })
-        invalidate_settings()
-        return public_status(response)
+        return open_window(response, admin, "scheduled", req.minutes)
+
+    @router.post("/api/admin/multiplayer/resume")
+    def resume_campus(response: Response, admin: dict = Depends(resolve_admin)):
+        return open_window(response, admin, "always", MAX_WINDOW_MINUTES)
 
     @router.post("/api/admin/multiplayer/close")
     def close_class(response: Response, admin: dict = Depends(resolve_admin)):
         firebase_only(admin)
-        store.save_platform_settings({"multiplayer_ends_at": 0, "multiplayer_session_key": ""})
+        store.save_platform_settings({"multiplayer_mode": "closed", "multiplayer_ends_at": 0, "multiplayer_session_key": ""})
         invalidate_settings()
-        return public_status(response)
+        return room_status(response)
 
     @router.post("/api/multiplayer/join")
     def join(response: Response, game: str, ident: dict = Depends(resolve_identity)):
         firebase_only(ident)
-        window = get_window(game)
+        _, window = policy(game)
         if not window:
             raise HTTPException(403, "Class or game is closed")
         if not GAME_ID.fullmatch(game) or not game_exists(game):
@@ -121,7 +171,7 @@ def build_multiplayer_router(
             })
         except Exception:
             raise HTTPException(503, "Multiplayer admission unavailable") from None
-        if get_window(game) != window or time.time() >= exp:
+        if policy(game)[1] != window or time.time() >= exp:
             raise HTTPException(403, "Admission window ended")
         session_headers(response, session)
         return {"ticket": ticket, "ends_at": session.ends_at}

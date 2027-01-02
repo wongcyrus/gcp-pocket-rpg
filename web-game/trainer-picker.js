@@ -1,90 +1,112 @@
-import { TRAINERS, matchTrainerColor, trainerSprite } from "./trainer-avatars.js";
+import { TRAINERS, TONES, PATTERNS, HAIRSTYLES, ACCESSORIES, STARTERS, describeTrainer, designId, matchTrainerStarter, trainerDesign } from "./trainer-avatars.js";
+import { showTrainerImage } from "./trainer-art.js";
+import { describeEdit, localStylistDraft } from "./trainer-stylist.js";
 
-export function mountTrainerPicker({ getTrainer, choose, reloadProfile, suggest, beforeOpen }) {
+export function mountTrainerPicker({ getTrainer, choose, getName, canRename, rename, nameSuggestions, reloadProfile, suggest, beforeOpen, onProfileChange }) {
   const el = (id) => document.getElementById(id);
   const dialog = el("trainer-dialog"), trigger = el("hud-trainer-pill");
-  const options = el("trainer-options"), message = el("trainer-description");
+  const base = el("trainer-base"), message = el("trainer-description"), direction = el("trainer-direction");
   const reply = el("trainer-reply"), ask = el("btn-trainer-suggest");
-  const manual = el("trainer-mode-manual"), gemma = el("trainer-mode-gemma");
+  const log = el("trainer-history"), history = [];
   const save = el("btn-trainer-save"), cancel = el("btn-trainer-cancel"), status = el("trainer-save-status");
-  const radios = new Map();
-  let revision = 0, asking = false;
+  const nameInput = el("trainer-name"), nameNote = el("trainer-name-status");
+  let naming = false, nameEdited = false, nameSession = 0;
+  let pending = null;
   let saved, review = null, saving = false, afterSave = null;
-
-  for (const { id, name } of TRAINERS) {
-    const label = document.createElement("label");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "trainer-look";
-    radio.value = id;
-    const preview = document.createElement("span");
-    preview.className = "trainer-preview";
-    const sheet = document.createElement("img");
-    sheet.src = trainerSprite(id);
-    sheet.alt = "";
-    preview.append(sheet);
-    label.append(radio, preview, document.createTextNode(name));
-    options.append(label);
-    radios.set(id, radio);
+  let draft = getTrainer(), reviewReady = false;
+  const jacket = el("trainer-jacket"), head = el("trainer-head"), tone = el("trainer-tone"), pattern = el("trainer-pattern"), hair = el("trainer-hair");
+  const gear = el("trainer-gear"), starter = el("trainer-starter");
+  for (const [control, values] of [[tone, TONES], [pattern, PATTERNS], [hair, HAIRSTYLES], [gear, ACCESSORIES]]) {
+    values.forEach((name, i) => control.add(new Option(name, String(i))));
   }
 
-  const selected = () => options.querySelector(":checked").value;
-  const updateBadge = () => { el("hud-trainer-sprite").src = trainerSprite(getTrainer()); };
-  const updateAsk = () => { ask.disabled = (gemma.checked && asking) || !message.value.trim(); };
-  const invalidate = () => { revision++; reply.textContent = ""; };
+  for (const { id, name } of TRAINERS) base.add(new Option(name, id));
+  for (const { name } of STARTERS) starter.add(new Option(name, name));
+  function faceDirection() { el("trainer-live-sprite").style.top = `${direction.selectedIndex * -100}%`; }
+  direction.addEventListener("change", faceDirection);
+
+  function setDraft(id) {
+    const d = trainerDesign(id);
+    if (!d) return;
+    draft = id;
+    starter.value = "";
+    base.value = d.base;
+    jacket.value = "#" + d.jacket; head.value = "#" + d.head;
+    tone.value = d.tone; pattern.value = d.pattern; hair.value = d.hair; gear.value = d.gear;
+    void showTrainerImage(el("trainer-live-sprite"), id);
+  }
+  function changeBase(id) {
+    const current = trainerDesign(draft), previous = trainerDesign(current.base), next = trainerDesign(id);
+    for (const key of ["jacket", "head", "hair", "tone", "pattern", "gear"]) {
+      if (current[key] !== previous[key]) next[key] = current[key];
+    }
+    setDraft(designId(next));
+  }
+  const updateAsk = () => { ask.disabled = !!pending || !message.value.trim(); };
+  function chatLine(parent, speaker, text) {
+    const line = document.createElement("p"), who = document.createElement("strong");
+    who.textContent = `${speaker}: `;
+    line.append(who, text);
+    parent.append(line);
+    log.scrollTop = log.scrollHeight;
+  }
+  function invalidate() {
+    if (pending) {
+      chatLine(pending, "Preview", "Kept your newer edit instead.");
+      pending = null;
+    }
+    reply.textContent = "";
+    updateAsk();
+    render();
+  }
+  function clearChat() {
+    pending = null;
+    history.length = 0;
+    log.replaceChildren();
+    message.value = "";
+    reply.textContent = "";
+    updateAsk();
+  }
   function render() {
-    const look = TRAINERS.find(({ id }) => id === (saved || review));
+    const look = describeTrainer(saved || review);
     const unavailable = saved === undefined;
-    trigger.title = saved ? "View your trainer" : "Choose your trainer";
+    trigger.title = saved ? "View your trainer" : "Create your trainer";
     trigger.setAttribute("aria-label", trigger.title);
-    el("trainer-title").textContent = saved ? "Your trainer" : review ? "Lock in this trainer?" : "Choose your trainer";
-    el("trainer-intro").textContent = unavailable ? "Your trainer profile is unavailable. Reopen to try again." :
+    el("trainer-title").textContent = saved ? "Your trainer" : review ? "Lock in this trainer?" : "Create your trainer";
+    el("trainer-intro").textContent = unavailable ? "Your look hasn't loaded. Reopen Trainer to try again." :
       saved ? "This is your permanent look on the map and in the campus room." :
       review ? "Once saved, this look cannot be changed, even on another device." :
-      "Preview any look before you commit. Your final choice is permanent for this account.";
+      "Design your look before you lock it in. You can change your name anytime.";
     el("trainer-creation").classList.toggle("hidden", unavailable || !!look);
-    el("trainer-nickname").classList.toggle("hidden", !saved);
+    el("trainer-nickname").disabled = !canRename() || saving || naming;
+    el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
     el("trainer-card").classList.toggle("hidden", !look);
     if (look) {
       el("trainer-card-name").textContent = look.name;
       el("trainer-card-look").textContent = look.look;
-      el("trainer-card-sprite").src = trainerSprite(look.id);
+      if (saved) void showTrainerImage(el("trainer-card-sprite"), look.id);
     }
     save.classList.toggle("hidden", unavailable || !!saved);
     save.textContent = review ? "Lock in trainer" : "Review trainer";
     cancel.textContent = saved || unavailable ? "Close" : review ? "Keep editing" : "Cancel";
-    save.disabled = cancel.disabled = saving;
-    updateBadge();
+    cancel.disabled = saving || naming;
+    save.disabled = !!pending || saving || naming || (!!review && !reviewReady);
+    void showTrainerImage(el("hud-trainer-sprite"), getTrainer());
   }
   function setProfile(id) {
+    if (id && pending) clearChat();
+    if (!nameEdited) nameInput.value = getName();
     saved = id;
     review = null;
     render();
-  }
-  function updateMode() {
-    invalidate();
-    message.value = "";
-    el("trainer-prompt-label").textContent = gemma.checked ? "Describe your trainer" : "Find a trainer by color (optional)";
-    el("trainer-help").textContent = gemma.checked
-      ? "Describe a style and Gemma will suggest a look on this device. Your description stays here."
-      : "Pick any look below, or match a color without AI.";
-    message.placeholder = gemma.checked ? "A blue cap for exploring campus" : "Blue, green, pink...";
-    ask.textContent = gemma.checked ? "Suggest a look" : "Match color";
-    updateAsk();
+    onProfileChange();
   }
   function setAiStatus(status) {
-    gemma.disabled = status !== "ready";
-    if (gemma.disabled && gemma.checked) {
-      manual.checked = true;
-      updateMode();
-    }
-    const note = status === "ready" ? "Gemma is ready on this device." :
-      status === "loading" || status === "checking" ? "Gemma is loading. Manual is available now." :
-      "Gemma isn't available. Use Manual to choose a trainer.";
+    const note = status === "ready" ? "Gemma is ready. Chat stays on this device." :
+      status === "loading" || status === "checking" ? "Gemma is loading. The built-in stylist can start now." :
+      "Using the built-in stylist on this device.";
     if (el("trainer-ai-status").textContent !== note) el("trainer-ai-status").textContent = note;
   }
-  manual.addEventListener("change", updateMode);
-  gemma.addEventListener("change", updateMode);
   render();
 
   function open(onSaved = null) {
@@ -92,84 +114,133 @@ export function mountTrainerPicker({ getTrainer, choose, reloadProfile, suggest,
     afterSave = onSaved;
     review = null;
     status.textContent = "";
-    manual.checked = true;
-    updateMode();
-    const current = radios.get(getTrainer());
-    current.checked = true;
+    nameNote.textContent = "";
+    nameEdited = false;
+    nameInput.value = getName();
+    el("trainer-name-suggestions").replaceChildren(...nameSuggestions().map(name => new Option(name, name)));
+    clearChat();
+    starter.value = "";
+    setDraft(getTrainer());
+    direction.selectedIndex = 0;
+    faceDirection();
     render();
     dialog.showModal();
-    (saved === null ? current : cancel).focus();
+    (canRename() ? nameInput : cancel).focus();
     if (saved === undefined) reloadProfile();
   }
   trigger.addEventListener("click", () => open());
-  dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
+  dialog.addEventListener("cancel", (event) => { if (saving || naming) event.preventDefault(); });
   dialog.addEventListener("close", () => {
-    invalidate();
-    message.value = "";
+    clearChat();
     afterSave = null;
   });
-  options.addEventListener("change", invalidate);
-  message.addEventListener("input", () => { invalidate(); updateAsk(); });
+  base.addEventListener("change", () => {
+    invalidate();
+    changeBase(base.value);
+  });
+  starter.addEventListener("change", () => {
+    const result = matchTrainerStarter(starter.value, draft);
+    if (!result) return;
+    invalidate();
+    setDraft(result.id);
+    starter.value = result.name;
+    reply.textContent = `Built-in ${result.name} starter. You can edit this preview.`;
+  });
+  for (const control of [jacket, head, tone, pattern, hair, gear]) control.addEventListener("input", () => {
+    invalidate();
+    setDraft(designId({ base: trainerDesign(draft).base, jacket: jacket.value.slice(1), head: head.value.slice(1),
+      tone: tone.value, pattern: pattern.value, hair: hair.value, gear: gear.value }));
+  });
+  message.addEventListener("input", updateAsk);
   el("trainer-stylist").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = message.value.trim();
-    const useGemma = gemma.checked && !gemma.disabled;
-    if (!text || (useGemma && asking)) return;
+    if (!text || pending || saved !== null || review || !dialog.open) return;
+    const before = draft, turn = document.createElement("div");
+    pending = turn;
+    log.append(turn);
+    if (log.childElementCount > 12) log.firstElementChild.remove();
+    chatLine(turn, "You", text);
     message.value = "";
-    const turn = ++revision;
-    if (useGemma) asking = true;
+    message.focus();
+    reply.textContent = "Designing your preview…";
+    render();
     updateAsk();
-    if (useGemma) reply.textContent = "Finding a look…";
+    let result;
     try {
-      let id, manualFallback = false;
-      if (useGemma) {
-        try {
-          const result = await suggest(text, selected());
-          id = result.id;
-          manualFallback = result.source !== "gemma4";
-        } catch {
-          id = matchTrainerColor(text);
-          manualFallback = true;
-        }
-      } else {
-        id = matchTrainerColor(text);
-      }
-      if (turn !== revision || !dialog.open) return;
-      if (manualFallback) {
-        manual.checked = true;
-        updateMode();
-      }
-      const match = TRAINERS.find((item) => item.id === id);
-      const notice = manualFallback ? "Gemma couldn't suggest a look. Switched to Manual. " : "";
-      if (match) {
-        radios.get(id).checked = true;
-        const who = gemma.checked ? "Gemma suggests" : "Local color match:";
-        reply.textContent = `${notice}${who} ${match.name} (${match.look}).`;
-      } else {
-        reply.textContent = `${notice}Try a color like green, or choose a look below.`;
-      }
-    } finally {
-      if (useGemma) asking = false;
-      updateAsk();
-    }
+      result = await suggest(text, before, history.slice());
+    } catch { /* Keep this turn usable if the model becomes unavailable. */ }
+    if (pending !== turn || !dialog.open || saved !== null || review) return;
+    if (!trainerDesign(result?.id)) result = localStylistDraft(text, before, history);
+    setDraft(result.id);
+    const response = [result.reply, describeEdit(before, draft)].filter(Boolean).join(" ");
+    chatLine(turn, result.source === "gemma4" ? "Gemma" : "Built-in stylist", response);
+    history.push({ request: text, before, id: draft, reply: response });
+    if (history.length > 12) history.shift();
+    pending = null;
+    reply.textContent = "";
+    updateAsk();
+    render();
   });
   cancel.addEventListener("click", () => {
     if (!review) return dialog.close();
     review = null;
     status.textContent = "";
     render();
-    radios.get(selected()).focus();
+    base.focus();
+  });
+  nameInput.addEventListener("input", () => {
+    nameEdited = true;
+    nameNote.textContent = "";
+    el("btn-save-name").disabled = !nameInput.value.trim() || nameInput.value.trim() === getName();
+  });
+  async function persistName() {
+    const value = nameInput.value.trim();
+    if (value === getName()) return true;
+    if (!value) { nameNote.textContent = "Enter a nickname to change your saved name."; nameInput.focus(); return false; }
+    if (naming || !canRename()) return false;
+    const session = nameSession;
+    naming = true;
+    nameNote.textContent = "Saving name…";
+    render();
+    try {
+      await rename(value);
+      if (session !== nameSession) return false;
+      nameEdited = false;
+      nameInput.value = getName();
+      nameNote.textContent = "Name saved to your trainer profile.";
+      return true;
+    } catch (error) {
+      if (session === nameSession) nameNote.textContent = error.message || "Could not save the name. Please try again.";
+      return false;
+    } finally {
+      if (session === nameSession) { naming = false; render(); }
+    }
+  }
+  el("trainer-name-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    await persistName();
+    if (dialog.open) nameInput.focus();
   });
   save.addEventListener("click", async () => {
-    if (saved !== null || saving) return;
+    if (saved !== null || saving || naming || pending) return;
     if (!review) {
       invalidate();
-      review = selected();
+      review = draft;
+      reviewReady = false;
       render();
       cancel.focus();
+      const wanted = review;
+      const ready = await showTrainerImage(el("trainer-card-sprite"), wanted);
+      if (review === wanted && dialog.open) {
+        reviewReady = ready;
+        save.disabled = naming || !ready;
+        if (!ready) status.textContent = "The preview could not load. Keep editing or reopen the creator to retry.";
+      }
       return;
     }
     const wanted = review;
+    if (nameInput.value.trim() !== getName() && !await persistName()) return;
     saving = true;
     status.textContent = "Saving your trainer…";
     render();
@@ -192,5 +263,5 @@ export function mountTrainerPicker({ getTrainer, choose, reloadProfile, suggest,
     }
   });
   return { open, isOpen: () => dialog.open, hasSaved: () => !!saved, setProfile, setAiStatus,
-    reset() { if (dialog.open) dialog.close(); setProfile(undefined); } };
+    reset() { nameSession++; naming = false; nameEdited = false; nameNote.textContent = ""; if (dialog.open) dialog.close(); setProfile(undefined); } };
 }

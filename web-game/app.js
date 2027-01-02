@@ -1,8 +1,10 @@
 import { createLocalAiManager } from "./local-ai.js";
 import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
+import { buildProjectSetup, projectFromReturnHash } from "./project-setup.js";
 import { CampusRoom, roomEndpoint } from "./campus-room.js";
 import { mountCampusChat } from "./campus-chat.js";
 import { TRAINERS, initialTrainerPreview, knownTrainer, trainerSprite } from "./trainer-avatars.js";
+import { trainerMapSprite } from "./trainer-art.js";
 import { mountTrainerPicker } from "./trainer-picker.js";
 import {
   getServiceInfo,
@@ -255,11 +257,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     idToken: sessionStorage.getItem("gcp_rpg_id_token") || "",
     refreshToken: sessionStorage.getItem("gcp_rpg_refresh_token") || "",
     trainerEmail: sessionStorage.getItem("gcp_rpg_trainer_email") || "",
+    trainerName: "",
     trainerAvatar: initialTrainerPreview(),
     graderServiceAccount: "",
+    setupPolicy: null,
     ownershipLabel: "",
     accountStatusLoaded: false,
     account: null,
+    connectProject: "",
     dex: [],
     dexProgression: null,
     sceneSpawns: [],
@@ -648,7 +653,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  let autoHunt = null;
+  let autoHunt = null, huntEnabled = false;
   function clearClickMove(huntStatus = "") {
     if (autoHunt) {
       autoHunt.controller.abort();
@@ -1186,8 +1191,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       chosenPool = shuffleInPlace([...rawPool]).slice(0, targetCount);
     }
 
-    if (preferred && !chosenPool.some((m) => m.task_id === preferred.task_id)) {
-      chosenPool = [preferred, ...chosenPool].slice(0, targetCount);
+    if (preferred) {
+      chosenPool = [preferred, ...chosenPool.filter(m => m.task_id !== preferred.task_id)].slice(0, targetCount);
     }
 
     // BFS from walkable origin so CloudMon never spawn inside unreachable voids or table legs
@@ -1760,8 +1765,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     return local.length > 16 ? `${local.slice(0, 15)}…` : local;
   }
 
-  function updateTrainerHudLabel(raw) {
-    const full = String(raw || "").trim();
+  function updateTrainerHudLabel() {
+    const full = state.trainerName || (isFirebaseAuthActive() ? state.trainerEmail : isLocalAuthActive() ? state.devUser : "");
     elHudTrainer.textContent = formatTrainerHandle(full);
     elHudTrainer.title = full;
   }
@@ -1774,13 +1779,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     } else {
       signOutBtn.classList.add("hidden");
     }
-    const trainerRaw =
-      isFirebaseAuthActive() && state.trainerEmail
-        ? state.trainerEmail
-        : isLocalAuthActive()
-          ? state.devUser
-          : "";
-    updateTrainerHudLabel(trainerRaw);
+    updateTrainerHudLabel();
 
     const devUserField = document.getElementById("field-dev-user");
     if (devUserField) {
@@ -1828,6 +1827,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           auth_mode: data.auth_mode || "firebase",
           api_key: data.api_key || "",
           auth_domain: data.auth_domain || "",
+          trainer_name_suggestions: Array.isArray(data.trainer_name_suggestions) ? data.trainer_name_suggestions : [],
           allow_self_signup: Boolean(data.allow_self_signup === true),
           exam_mode: Boolean(data.exam_mode === true),
           allow_student_reset: Boolean(data.allow_student_reset === true),
@@ -1920,6 +1920,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     state.accountStatusLoaded = false;
     state.account = null;
     state.graderServiceAccount = "";
+    state.setupPolicy = null;
     state.ownershipLabel = "";
     state.dex = [];
     state.marksByTask = {};
@@ -2013,28 +2014,40 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     onSpaceChange: () => campusChat.resetSpace(),
     onSocial: (profile, rejected) => {
       campusChat.setPolicy(profile, rejected);
-      document.getElementById("campus-nickname").textContent = profile?.name || "";
-      document.getElementById("campus-name-form").classList.toggle("hidden", !profile?.custom);
-      if (!profile?.custom) document.getElementById("campus-name").value = "";
-      document.getElementById("campus-name-status").textContent = rejected === "name" ? "Nickname not changed. Try a different nickname." :
-        !profile ? "Join a moderated room to receive a random nickname." :
-        profile.custom ? "Nearby classmates can see this name. Changes require Gemma approval." :
-        "Random nickname for this visit. Custom names require Gemma on this device and in the room.";
+      const reason = rejected !== "name" || !profile ? "" : profile.gemma ?
+        "The room didn't approve that name. " : "This room can only show suggested names or a random nickname. ";
+      document.getElementById("campus-name-status").textContent = !profile ? "" :
+        `${reason}Classmates see: ${profile.name}.`;
     },
     onChange: (phase, note, count) => {
       const busy = [...campusRoom.peers.values()].filter((p) => p.inLab).map((p) => p.name || "Classmate");
       document.getElementById("nearby-lab-status").textContent = busy.length ? `In a lab: ${busy.join(", ")}.` : "";
       campusChat.setOnline(phase === "online" && !!campusRoom.social);
-      document.getElementById("btn-campus-room").textContent =
-        phase === "solo" ? "Join room" : phase === "online" ? "Leave room" : "Cancel join";
-      document.getElementById("campus-room-status").textContent = {
-        solo: note, joining: "Joining…", retrying: "Reconnecting…", online: `${count} nearby`,
-      }[phase];
+      paintCampusEntrance();
     },
   }) : null;
   const campusChat = campusRoom && mountCampusChat((frame) => campusRoom.sendChat(frame), () => !isAnyModalOpen());
+  let nameVersion = 0;
+  function applyTrainerName(name) {
+    state.trainerName = typeof name === "string" ? name : "";
+    updateTrainerHudLabel();
+    campusRoom?.setTrainerName(state.trainerName);
+  }
   const trainerPicker = mountTrainerPicker({
     getTrainer: () => state.trainerAvatar,
+    getName: () => state.trainerName,
+    canRename: () => isLocalAuthActive() || (isFirebaseAuthActive() && !!state.idToken),
+    nameSuggestions: () => state.authConfig?.trainer_name_suggestions || [],
+    rename: async name => {
+      const session = authSession.signal;
+      const signal = AbortSignal.any([session, AbortSignal.timeout(15_000)]);
+      const result = await apiFetch("/api/trainer/name", {
+        method: "PUT", body: JSON.stringify({ name }), optional: true, signal,
+      });
+      if (result.name !== name) throw new Error("Could not confirm the saved name. Try again.");
+      nameVersion++;
+      applyTrainerName(result.name);
+    },
     choose: async (id) => {
       const session = authSession.signal;
       const signal = AbortSignal.any ? AbortSignal.any([session, AbortSignal.timeout(15_000)]) : session;
@@ -2046,7 +2059,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       return avatar;
     },
     reloadProfile: refreshAuthProfile,
-    suggest: (description, current) => localAi.suggestTrainer(description, current),
+    suggest: (description, current, history) => localAi.suggestTrainer(description, current, history),
     beforeOpen: () => {
       if (isAnyModalOpen()) return false;
       campusChat?.minimize();
@@ -2054,9 +2067,12 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       clearClickMove();
       return true;
     },
+    onProfileChange: syncCampusRoomHud,
   });
 
   function resetTrainerProfile() {
+    nameVersion++;
+    applyTrainerName("");
     state.trainerAvatar = initialTrainerPreview();
     trainerPicker.reset();
   }
@@ -2067,10 +2083,37 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function syncCampusRoomHud() {
-    if (!campusRoom) return;
-    const allowed = canJoinCampusRoom();
-    if (!allowed && campusRoom.session) campusRoom.leave();
-    document.getElementById("campus-room-hud").classList.toggle("hidden", !allowed);
+    campusRoom?.follow(canJoinCampusRoom() && trainerPicker.hasSaved());
+    paintCampusEntrance();
+  }
+
+  let mapBlocked = true;
+  function paintCampusEntrance() {
+    const online = campusRoom?.phase === "online";
+    const hasAccount = canJoinCampusRoom(), needsTrainer = hasAccount && !!campusRoom && !trainerPicker.hasSaved();
+    const note = online ? `Online · ${campusRoom.peers.size} nearby` :
+      isExamModeActive() ? "Campus is closed for the exam. Use CloudDex for your assigned labs." :
+      !hasAccount ? "Sign in with your class account to enter the shared campus." :
+      !campusRoom ? "Campus has not been configured on this host. Contact your instructor." :
+      needsTrainer ? "Create your trainer to appear automatically alongside nearby classmates." :
+      campusRoom.phase === "joining" ? "Connecting to campus…" : campusRoom.phase === "retrying" ? "Reconnecting to campus…" :
+      campusRoom.note || "Waiting for campus connection…";
+    const hud = document.getElementById("campus-room-hud");
+    hud.classList.toggle("hidden", !hasAccount || !campusRoom);
+    document.getElementById("campus-room-status").textContent = online ? note : "Waiting for campus";
+    const gate = document.getElementById("campus-gate");
+    document.getElementById("campus-gate-note").textContent = online ? "" : note;
+    const action = document.getElementById("campus-gate-action");
+    action.classList.toggle("hidden", !needsTrainer && !campusRoom?.replaced);
+    action.textContent = needsTrainer ? "Create trainer" : "Use this tab";
+    gate.classList.toggle("hidden", online);
+    for (const child of gate.parentElement.children) if (child !== gate) child.inert = !online;
+    if (!mapBlocked && !online) {
+      clearMovementKeys();
+      clearClickMove();
+      if (state.player.moving) placePlayer(state.player);
+    }
+    mapBlocked = !online;
   }
 
   const elHudZone = document.getElementById("hud-zone-label");
@@ -2087,7 +2130,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   // Modal helpers
   function isAnyModalOpen() {
     if (trainerPicker.isOpen()) return true;
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-arcade"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-arcade", "modal-champion"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -2144,7 +2187,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     modal.classList.remove("hidden");
     if (id === "modal-battle") campusRoom?.move();
     if (id === "modal-battle" || id === "modal-arcade") syncBgm();
-    const firstFocusable = modal.querySelector(
+    const firstFocusable = id === "modal-signin" ? document.getElementById("input-signin-email")
+      : id === "modal-connect" && !state.account
+      ? modal.querySelector("#btn-copy-tf:not([disabled]), #btn-open-cloudshell")
+      : modal.querySelector(
       "button:not([disabled]):not(.hidden), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])"
     );
     if (firstFocusable && typeof firstFocusable.focus === "function") {
@@ -2596,9 +2642,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   function updateQuestCard() {
     updateBuddyHud();
     const huntAvailable = canAutoHunt();
-    for (const id of ["btn-auto-hunt", "btn-dex-hunt"]) {
-      document.getElementById(id).classList.toggle("hidden", !huntAvailable);
-    }
+    for (const label of document.querySelectorAll(".hunt-toggle")) label.classList.toggle("hidden", !huntAvailable);
     if (!huntAvailable && autoHunt) clearClickMove();
     const questCard = document.getElementById("quest-card");
     const badge = document.getElementById("quest-step-badge");
@@ -2775,8 +2819,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   // Data Refresh
   async function refreshAccountStatus() {
     try {
-      const res = await apiFetch("/api/gcpaccount/status");
+      const res = await apiFetch("/api/gcpaccount/status", { cache: "no-store" });
       state.graderServiceAccount = res.grader_service_account || "";
+      state.setupPolicy = res.setup_policy || null;
       state.ownershipLabel = res.ownership_label?.["cloud-guardians-trainer"] || "";
       state.account = res.connected ? res.account : null;
       state.accountStatusLoaded = true;
@@ -2786,9 +2831,10 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
   }
 
-  function requestSceneSpawns(sceneId, signal) {
+  function requestSceneSpawns(sceneId, signal, taskId) {
     const apiScene = SCENES[sceneId]?.apiScene || sceneId;
-    return apiFetch(`/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(apiScene)}`, { signal, cache: "no-store" });
+    const target = taskId ? `&task_id=${encodeURIComponent(taskId)}` : "";
+    return apiFetch(`/api/overworld/spawns?game=${encodeURIComponent(state.gameId)}&scene=${encodeURIComponent(apiScene)}${target}`, { signal, cache: "no-store" });
   }
 
   let spawnRevision = 0;
@@ -2886,13 +2932,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     if (elBalls) elBalls.textContent = `${state.cloudBalls}`;
     // Keep HUD XP 100% server-authoritative (matches CloudDex Total Score in Firestore)
     elHudXp.textContent = `${state.totalMarks}`;
-    const trainerRaw =
-      isFirebaseAuthActive() && state.trainerEmail
-        ? state.trainerEmail
-        : isLocalAuthActive()
-          ? state.devUser
-          : "";
-    updateTrainerHudLabel(trainerRaw);
+    updateTrainerHudLabel();
     const sc = getScene();
     const dom = sc ? FLOOR_GCP_DOMAINS[sc.id] : null;
     const domainSuffix = dom ? ` · ${dom.domain}` : "";
@@ -2966,13 +3006,20 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     playSfx("champion");
   }
 
+  function projectChangeLocked() {
+    return !isLocalAuthActive() && state.account && !state.account.unlocked_for_change;
+  }
+
   function updateConnectUi() {
     const banner = document.getElementById("gcp-status-banner");
-    const tfPre = document.getElementById("tf-snippet");
-    const projInput = document.getElementById("input-project-id");
-    const regInput = document.getElementById("input-region");
-    const saInput = document.getElementById("input-impersonate-sa");
     const devInput = document.getElementById("input-dev-user");
+    const resetForm = document.getElementById("modal-connect").classList.contains("hidden") ||
+      (!isLocalAuthActive() && !state.idToken);
+    const locked = projectChangeLocked();
+    if (resetForm) {
+      state.connectProject = "";
+      document.getElementById("connect-setup").open = !state.account;
+    }
 
     devInput.value = state.devUser;
 
@@ -2983,102 +3030,79 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       btnConnectGcp.title = `Connected GCP Project: ${state.account.project_id}`;
       banner.className = "status-banner status-success";
       const verifiedTag = state.account.verified ? "Verified & Connected" : "Connected";
-      banner.textContent = `${verifiedTag} to ${state.account.project_id} (${state.account.region}) [${state.account.auth_mode}]`;
-      projInput.value = state.account.project_id;
-      regInput.value = state.account.region || defaultLabRegion();
-      saInput.value = state.account.impersonate_sa || "";
+      banner.textContent = `${verifiedTag} to ${state.account.project_id} (${state.account.region}).`;
     } else {
       btnConnectGcp.classList.add("btn-gcp-disconnected");
       btnConnectGcp.classList.remove("btn-gcp-connected");
       btnConnectLabel.textContent = "Connect GCP";
       btnConnectGcp.title = "Connect GCP Project";
       banner.className = "status-banner status-idle";
-      banner.textContent = "Not connected yet. Configure your target project below.";
-      const connectModal = document.getElementById("modal-connect");
-      if (!connectModal || connectModal.classList.contains("hidden")) {
-        projInput.value = "";
-        regInput.value = defaultLabRegion();
-        saInput.value = "";
-      }
+      banner.textContent = "Start here: copy your setup script, then open Cloud Shell.";
     }
     updateQuestCard();
+    showConnectNext(Boolean(locked && state.account.verified));
+    renderConnectAction();
     renderConnectSnippets();
   }
 
-  function renderConnectSnippets() {
-    const tfPre = document.getElementById("tf-snippet");
-    const tfAltPre = document.getElementById("tf-alt-snippet");
-    const cloudShellBtn = document.getElementById("btn-open-cloudshell");
-    const projInput = document.getElementById("input-project-id");
-    const saInput = document.getElementById("input-impersonate-sa");
-    if (!tfPre || !projInput || !saInput) return;
-
-    const rawPid = projInput.value.trim();
-    const isValidPid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(rawPid);
-    const pid = isValidPid ? rawPid : "your-student-project-id";
-    const graderSa = state.graderServiceAccount || "<grader-service-account-from-instructor>";
-    const impSa = /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(saInput.value.trim())
-      ? saInput.value.trim() : "";
-
-    if (cloudShellBtn) {
-      cloudShellBtn.href = isValidPid
-        ? `https://shell.cloud.google.com/?cloudshell_project=${encodeURIComponent(rawPid)}`
-        : "https://shell.cloud.google.com/";
-    }
-
-    const hosted = isFirebaseAuthActive();
-    const missingSetup = hosted && (!/^t[a-f0-9]{32}$/.test(state.ownershipLabel) || !state.graderServiceAccount);
-    document.getElementById("btn-copy-tf").disabled = missingSetup;
-    if (missingSetup) {
-      tfPre.textContent = "Sign in and load your project settings to see your own setup commands.";
-      if (tfAltPre) tfAltPre.textContent = tfPre.textContent;
-      return;
-    }
-    const labelCmd = hosted
-      ? `gcloud alpha projects update "${pid}" --update-labels=cloud-guardians-trainer=${state.ownershipLabel}\n`
-      : "";
-    const impCmd = impSa
-      ? `\n\ngcloud iam service-accounts add-iam-policy-binding "${impSa}" \\\n  --project="${pid}" \\\n  --member="serviceAccount:${graderSa}" \\\n  --role="roles/iam.serviceAccountTokenCreator"`
-      : "";
-
-    tfPre.textContent =
-`# Run in Google Cloud Shell (one-time setup for project: ${pid})
-${labelCmd}gcloud projects add-iam-policy-binding "${pid}" \\
-  --member="serviceAccount:${graderSa}" \\
-  --role="roles/editor"
-
-gcloud projects add-iam-policy-binding "${pid}" \\
-  --member="serviceAccount:${graderSa}" \\
-  --role="roles/resourcemanager.projectIamAdmin"${impCmd}`;
-
-    if (tfAltPre) {
-      const tfImpBlock = impSa
-        ? `\nresource "google_service_account_iam_member" "grader_token_creator" {\n  service_account_id = "projects/${pid}/serviceAccounts/${impSa}"\n  role               = "roles/iam.serviceAccountTokenCreator"\n  member             = "serviceAccount:${graderSa}"\n}`
-        : "";
-      tfAltPre.textContent =
-`${labelCmd}mkdir -p ~/pocket-rpg-onboarding && cd ~/pocket-rpg-onboarding
-cat <<'EOF' > main.tf
-terraform {
-  required_providers {
-    google = { source = "hashicorp/google", version = ">= 5.0.0" }
+  function showConnectNext(connected) {
+    const next = document.getElementById("btn-connect-next");
+    next.classList.toggle("hidden", !connected);
+    next.textContent = isActiveMissionPending() ? "Return to your lab" : isExamModeActive() ? "Choose an exam task" : "Find a lab";
+    document.getElementById("connect-setup").classList.toggle("hidden", connected);
   }
-}
-provider "google" {
-  project = "${pid}"
-}
-resource "google_project_iam_member" "grader_editor" {
-  project = "${pid}"
-  role    = "roles/editor"
-  member  = "serviceAccount:${graderSa}"
-}
-resource "google_project_iam_member" "grader_iam_admin" {
-  project = "${pid}"
-  role    = "roles/resourcemanager.projectIamAdmin"
-  member  = "serviceAccount:${graderSa}"
-}${tfImpBlock}
-EOF
-terraform init && terraform apply -auto-approve`;
+
+  function renderConnectAction() {
+    const save = document.getElementById("btn-save-gcp");
+    const project = state.connectProject;
+    const busy = save.form.getAttribute("aria-busy") === "true";
+    save.form.classList.toggle("hidden", !project);
+    save.disabled = !project || busy;
+    save.textContent = busy ? "Verifying GCP IAM..." : project ? `Verify & connect to ${project}` : "Verify & connect";
+  }
+
+  function renderConnectSnippets() {
+    const { script, error } = buildProjectSetup({
+      graderSa: state.graderServiceAccount,
+      ownerLabel: state.ownershipLabel,
+      local: isLocalAuthActive(),
+      policy: state.setupPolicy,
+    });
+    document.getElementById("grader-identity").textContent = state.graderServiceAccount ? `Grader: ${state.graderServiceAccount}` : "";
+    document.getElementById("btn-copy-tf").disabled = Boolean(error);
+    document.getElementById("setup-message").textContent = error || "";
+    document.getElementById("tf-snippet").textContent = script || "";
+  }
+
+  function openProjectReturn() {
+    if (!location.hash.startsWith("#connect-project=") || !state.accountStatusLoaded ||
+        (!isLocalAuthActive() && !state.idToken) || isActiveMissionPending()) return false;
+    const project = projectFromReturnHash(location.hash);
+    history.replaceState(history.state, "", location.pathname + location.search);
+    const banner = document.getElementById("gcp-status-banner");
+    showConnectNext(false);
+    openModal("modal-connect");
+    state.connectProject = "";
+    const locked = projectChangeLocked();
+    const setup = document.getElementById("connect-setup");
+    setup.open = !project && !locked;
+    setup.classList.toggle("hidden", Boolean(locked));
+    if (!project) {
+      banner.className = "status-banner status-warn";
+      banner.textContent = locked ? `Invalid return link. This trainer is still linked to ${state.account.project_id}.`
+        : "Invalid return link. Copy the entire game link from Cloud Shell into Chrome. If you no longer have the link, run the setup script again.";
+    } else if (locked && state.account.project_id !== project) {
+      banner.className = "status-banner status-warn";
+      banner.textContent = `This trainer is linked to ${state.account.project_id}, not ${project}. Nothing was changed. Contact your instructor to switch projects.`;
+    } else {
+      state.connectProject = project;
+      banner.className = "status-banner status-info";
+      banner.textContent = "Ready to verify grader access.";
     }
+    renderConnectAction();
+    const focus = state.connectProject ? document.getElementById("btn-save-gcp") : banner;
+    focus.focus();
+    return true;
   }
 
   // CloudMon Artwork / Sprite Renderer (real downloaded PNGs with SVG fallback)
@@ -3295,7 +3319,7 @@ terraform init && terraform apply -auto-approve`;
     if (nameEl) nameEl.textContent = buddy.name.toUpperCase();
     const btnThrow = document.getElementById("btn-throw-ball");
     if (btnThrow) {
-      btnThrow.textContent = `2. Use ${buddy.moveName}!`;
+      btnThrow.textContent = `Verify lab · ${buddy.moveName}`;
     }
   }
 
@@ -3354,7 +3378,7 @@ terraform init && terraform apply -auto-approve`;
     const svc = getMonPrimaryService(mon);
     const svcLabel = getServiceInfo(svc).label;
     const fallbackLine = getBuddyIntroLine(buddy, wildName, svcLabel);
-    setBattleStatus("idle", fallbackLine, "fallback");
+    setPartnerLine(fallbackLine, "fallback");
 
     localAi
       .narrateBattleEvent({
@@ -3374,7 +3398,7 @@ terraform init && terraform apply -auto-approve`;
         if (state.activeSession && state.activeSession.status !== "pending") return;
         if (res && res.text) {
           const line = res.text.startsWith(`${buddy.name}:`) ? res.text : `${buddy.name}: "${res.text.replace(/^"+|"+$/g, "")}"`;
-          setBattleStatus("idle", line, res.source);
+          setPartnerLine(line, res.source);
         }
       })
       .catch(() => {});
@@ -3666,7 +3690,7 @@ terraform init && terraform apply -auto-approve`;
     document.getElementById("battle-hp-fill").style.width = mon.caught ? "0%" : "100%";
     document.getElementById("battle-hp-text").textContent = mon.caught ? "SHIELD 0% — CAUGHT" : "SHIELD 100%";
     syncCombatFromSession(reusingActive);
-    document.getElementById("battle-report-hint").textContent = "Runs the live GCP grader against your project.";
+    document.getElementById("battle-report-hint").textContent = "Only a passing check on your Google Cloud resources earns lab marks.";
     document.getElementById("battle-diagnostic").classList.add("hidden");
 
     const svcWrap = document.getElementById("battle-services");
@@ -3696,7 +3720,7 @@ terraform init && terraform apply -auto-approve`;
     updateBattleXpUi();
     setBattleStatus(
       "idle",
-      `Quest: ${mon.name} — Complete the GCP task on the right, then activate a Deploy Token to catch ${getMonDisplayName(mon)}!`
+      `To catch ${getMonDisplayName(mon)}, prepare the lab and follow the Challenge Brief in Google Cloud Console.`
     );
 
     const btnThrow = document.getElementById("btn-throw-ball");
@@ -3734,21 +3758,23 @@ terraform init && terraform apply -auto-approve`;
     const pct = hintUsed ? "50%" : "100%";
     document.getElementById("battle-xp").textContent = `${xp} XP (${pct})`;
 
-    document.getElementById("btn-mode-challenge").classList.toggle("active", !hintUsed);
-    document.getElementById("btn-mode-guide").classList.toggle("active", hintUsed);
     document.getElementById("guide-lock-icon").textContent = hintUsed ? "🔓" : "🔒";
   }
 
-  function setBattleStatus(kind, msg, sourceBadge = null) {
+  function setBattleStatus(kind, msg) {
     const el = document.getElementById("battle-status-banner");
     el.className = `status-banner status-${kind}`;
     el.textContent = msg;
-    if (sourceBadge) {
-      const badge = document.createElement("span");
-      badge.className = "battle-ai-badge";
-      badge.textContent = sourceBadge === "gemma4" ? "✨ Gemma 4" : "⚡ GCP";
-      el.appendChild(badge);
-    }
+    document.getElementById("battle-partner-line").textContent = "";
+  }
+
+  function setPartnerLine(text, source) {
+    const line = document.getElementById("battle-partner-line");
+    line.textContent = text;
+    const badge = document.createElement("span");
+    badge.className = "battle-ai-badge";
+    badge.textContent = source === "gemma4" ? "✨ Gemma 4" : "Partner";
+    line.appendChild(badge);
   }
 
   function renderBattleWorkbench(mon) {
@@ -3880,6 +3906,8 @@ terraform init && terraform apply -auto-approve`;
 
   function updateGcpPipelineUi(sess) {
     updatePhaseEtaUi(state.activeMon, sess);
+    document.getElementById("btn-skip-mission").classList.toggle("hidden", sess?.status !== "ready");
+    document.getElementById("btn-lab-marks").classList.toggle("hidden", sess?.status !== "caught");
     const bar = document.getElementById("battle-gcp-pipeline");
     if (!bar) return;
     const steps = bar.querySelectorAll(".pipe-step");
@@ -3925,7 +3953,7 @@ terraform init && terraform apply -auto-approve`;
     });
   }
 
-  function triggerGemmaBattleCallout(kind, event, sess) {
+  function triggerGemmaBattleCallout(event, sess) {
     const mon = state.activeMon;
     if (!mon) return;
     const monName = getMonDisplayName(mon);
@@ -3956,11 +3984,12 @@ terraform init && terraform apply -auto-approve`;
         fallbackText,
       })
       .then((res) => {
-        if (state.activeMon !== mon) return;
+        if (state.activeMon !== mon || state.activeSession?.session_id !== sess?.session_id ||
+            state.activeSession?.status !== sess?.status) return;
         const modal = document.getElementById("modal-battle");
         if (!modal || modal.classList.contains("hidden")) return;
         if (res && res.text) {
-          setBattleStatus(kind, res.text, res.source);
+          setPartnerLine(res.text, res.source);
         }
       })
       .catch(() => {});
@@ -4358,7 +4387,7 @@ terraform init && terraform apply -auto-approve`;
       empty.innerHTML = `
         <p style="font-size:28px; margin:0 0 8px;">📋</p>
         <p><strong>No grader test output yet</strong></p>
-        <p style="font-size:12px;">Click <code>1. Prepare GCP Lab</code> and then attack with your partner's move (e.g. <code>2. Use Thunderbolt!</code>) to view the live pytest log here.</p>`;
+        <p style="font-size:12px;">Prepare the lab, complete the Challenge Brief in Cloud Console, then choose <strong>Verify lab</strong>. Your grader report will appear here.</p>`;
       pane.appendChild(empty);
       elContent.appendChild(pane);
       return;
@@ -4463,19 +4492,19 @@ terraform init && terraform apply -auto-approve`;
     }
 
     if (state.activeTab === "challenge") {
-      const md = brief.challenge_md || brief.challenge || "No challenge.md available.";
+      const md = brief.challenge_md || brief.challenge || "No challenge brief is available for this lab. Contact your instructor.";
       elContent.innerHTML = renderMarkdown(md);
     } else {
       if (brief.locked) {
         elContent.innerHTML = `
           <div style="text-align:center; padding: 28px 14px;">
             <p style="font-size: 28px; margin: 0 0 8px;">🔒</p>
-            <p><strong>Detailed Guide is Locked (Challenge Mode: 100% XP)</strong></p>
+            <p><strong>Use the walkthrough for this lab?</strong></p>
             <p style="color: #94a3b8; font-size: 12px;">
-              Unlocking <code>instruction.md</code> reduces this CloudMon's reward by 50% XP.
+              Reading the Challenge Brief is free. Unlocking this guide halves the available marks for this lab.
             </p>
             <button id="btn-inline-unlock" class="btn btn-warning" type="button">
-              Unlock Detailed Guide (-50% XP)
+              Unlock guide for half marks
             </button>
           </div>`;
         const inlineBtn = document.getElementById("btn-inline-unlock");
@@ -4597,7 +4626,7 @@ terraform init && terraform apply -auto-approve`;
         }
         setBattleStatus(
           "info",
-          `Session ${res.session_id}: Grader Worker is checking your GCP project...`
+          "Checking your Google Cloud resources. Your result will appear here."
         );
         startSessionStatusPolling(res.session_id);
       } else {
@@ -4679,7 +4708,7 @@ terraform init && terraform apply -auto-approve`;
 
     if (st === "setting_up") {
       btnThrow.disabled = true;
-      setBattleStatus("info", `⏳ Waiting for GCP Lab setup & ready check... (Session ${sess.session_id})`);
+      setBattleStatus("info", "Preparing your lab. Wait for it to be ready before making changes in Cloud Console.");
     } else if (st === "ready") {
       stopSessionStatusPolling();
       ballAnim.classList.add("hidden");
@@ -4692,10 +4721,10 @@ terraform init && terraform apply -auto-approve`;
         onDeployTokenDeflected("check", sess, { silent: fromResume });
         btnThrow.disabled = state.combat.buddyHp <= 0;
       } else {
-        setBattleStatus("success", `READY — Solve in GCP Console & Activate Deploy Token! (Session ${sess.session_id})`);
+        setBattleStatus("success", "Lab ready. Complete the Challenge Brief in Cloud Console, then choose Verify lab.");
         if (!fromResume) {
           playSfx("ready");
-          triggerGemmaBattleCallout("success", "setup_ready", sess);
+          triggerGemmaBattleCallout("setup_ready", sess);
         }
         btnThrow.disabled = false;
       }
@@ -4704,12 +4733,12 @@ terraform init && terraform apply -auto-approve`;
       ballAnim.classList.add("hidden");
       const buddy = getActiveBuddy();
       playAttackVfx(buddy);
-      setBattleStatus("info", `⚡ ${buddy.name} used ${buddy.moveName}! Verifying your GCP resources... (Session ${sess.session_id})`);
+      setBattleStatus("info", `${buddy.name} used ${buddy.moveName}! Checking your Google Cloud resources.`);
     } else if (st === "cleaning_up" || st === "cleaned_up") {
       if (!fromResume && prevStatus !== "cleaning_up" && prevStatus !== "cleaned_up") playSfx("cleanup");
       btnThrow.disabled = true;
       stopBattleVfx();
-      setBattleStatus("info", `🧹 Lab resources cleaned up — finalizing your mission result...`);
+      setBattleStatus("info", st === "cleaning_up" ? "Cleaning up temporary lab resources. No action needed." : "Cleanup finished. Waiting for your lab result.");
     } else if (st === "caught") {
       stopSessionStatusPolling();
       stopBattleVfx();
@@ -4942,7 +4971,7 @@ terraform init && terraform apply -auto-approve`;
       btnStart.disabled = true;
       setBattleStatus(
         "error",
-        `Trial #${state.combat.trials} failed! ${state.activeMon.name} hit ${buddy.name} for -25 HP. Fix in GCP Console & click "2. Use ${buddy.moveName}!" again!`
+        `Check ${state.combat.trials} didn't pass. Read Log & Flow, fix your resources in Cloud Console, then choose Verify lab to retry.`
       );
     } else {
       btnStart.disabled = false;
@@ -4958,7 +4987,7 @@ terraform init && terraform apply -auto-approve`;
       `Verification failed (${statusLabel}). Inspect the Pytest Report and fix the resource in GCP Console.`;
     const directReportUrl = (sess && sess.report_url) || null;
 
-    triggerGemmaBattleCallout("error", "attack_fail", sess);
+    triggerGemmaBattleCallout("attack_fail", sess);
 
     showBattleDiagnostic({
       phaseLabel: "Check Failed (Counter-Attacked!)",
@@ -5043,7 +5072,9 @@ terraform init && terraform apply -auto-approve`;
     const candyIcon = document.getElementById("battle-candy-icon");
     if (candyIcon) candyIcon.src = getServiceIconPath(svc);
     playSfx("gotcha");
-    triggerGemmaBattleCallout("success", "attack_pass", state.activeSession);
+    triggerGemmaBattleCallout("attack_pass", state.activeSession);
+    document.getElementById("btn-lab-marks").classList.remove("hidden");
+    document.getElementById("btn-skip-mission").classList.add("hidden");
 
     if (state.activeMon) {
       state.activeMon.caught = true;
@@ -5077,8 +5108,13 @@ terraform init && terraform apply -auto-approve`;
     if (state.dex.length > 0 && caughtNow >= state.dex.length) {
       const seenKey = `gcp_rpg_champion_shown_${state.trainerEmail || state.devUser || "trainer"}`;
       if (!sessionStorage.getItem(seenKey)) {
-        sessionStorage.setItem(seenKey, "1");
-        setTimeout(() => openChampionModal(), 1600);
+        const caughtMon = state.activeMon;
+        setTimeout(() => {
+          if (state.activeMon !== caughtMon || document.getElementById("modal-battle").classList.contains("hidden") ||
+              sessionStorage.getItem(seenKey)) return;
+          sessionStorage.setItem(seenKey, "1");
+          openChampionModal();
+        }, 1600);
       }
     }
   }
@@ -5241,7 +5277,7 @@ terraform init && terraform apply -auto-approve`;
     const total = state.dex.length;
     const caught = state.dex.filter((m) => m.caught).length;
     document.getElementById("dex-caught-count").textContent = `${caught} / ${total}`;
-    document.getElementById("dex-total-marks").textContent = `${state.totalMarks} XP`;
+    document.getElementById("dex-total-marks").textContent = String(state.totalMarks);
     document.getElementById("dex-progress-fill").style.width = `${total > 0 ? Math.round((caught / total) * 100) : 0}%`;
 
     const badgesBar = document.getElementById("dex-badges-bar");
@@ -5301,6 +5337,10 @@ terraform init && terraform apply -auto-approve`;
         const habitatBadge = HABITAT_FLOOR_BADGE[habitatSid] || "📍 1/F · Podium";
         const zName = (SCENES[habitatSid] && SCENES[habitatSid].name) || REALM_TO_ZONE[m.realm] || "1/F Podium · 一樓平台";
         const habitatPill = `<span class="dex-habitat-pill" title="Campus Habitat Floor">${escapeHtml(habitatBadge)}</span>`;
+        const huntable = huntEnabled && canAutoHunt() && !mapBlocked && !m.caught && !!m.task_id;
+        const travelAction = huntable
+          ? `<button class="btn btn-sm btn-primary" data-hunt-id="${escapeHtml(m.task_id)}" type="button">Run to this monster</button>`
+          : `<button class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(habitatSid)}" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(HABITAT_SHORT_FLOOR[habitatSid] || zName)}</button>`;
         const svcPills = (m.services || [])
           .map((s) => {
             const info = getServiceInfo(s);
@@ -5311,7 +5351,7 @@ terraform init && terraform apply -auto-approve`;
         if (isMystery) {
           const dexNum = m.dex_index != null ? `#${m.dex_index}` : "#?";
           return `
-            <div class="dex-card">
+            <div class="dex-card${huntable ? " dex-huntable" : ""}">
               <div class="dex-card-top">
                 <div class="dex-mystery-thumb" aria-hidden="true">?</div>
                 <div style="flex:1; min-width:0;">
@@ -5324,7 +5364,7 @@ terraform init && terraform apply -auto-approve`;
               <div class="dex-svc-row">${habitatPill}${svcPills}</div>
               <div class="dex-card-actions">
                 <span class="dex-card-meta">Undiscovered</span>
-                <button class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(habitatSid)}" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(HABITAT_SHORT_FLOOR[habitatSid] || zName)}</button>
+                ${travelAction}
               </div>
             </div>`;
         }
@@ -5341,7 +5381,7 @@ terraform init && terraform apply -auto-approve`;
         const etaIcon = maxWait >= 120 ? "🐢" : "⏱";
         const etaPill = `<span class="dex-eta-pill${etaCls}" title="Estimated setup / cleanup time">${etaIcon} Setup ~${formatEtaSeconds(setupSec)} · Clean ~${formatEtaSeconds(cleanupSec)}</span>`;
         return `
-          <div class="dex-card ${m.caught ? "is-caught" : ""}">
+          <div class="dex-card ${m.caught ? "is-caught" : huntable ? "dex-huntable" : ""}">
             <div class="dex-card-top">
               <img class="dex-mon-thumb" src="./assets/monsters/${spriteId}.png" alt="${escapeHtml(m.name)}" />
               <div style="flex:1; min-width:0;">
@@ -5367,7 +5407,7 @@ terraform init && terraform apply -auto-approve`;
                   ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="rematch" type="button">Rematch</button>`
                   : examActive
                     ? `<button class="btn btn-sm btn-primary" data-encounter-id="${escapeHtml(m.task_id)}" data-encounter-source="exam_dex" type="button">Encounter</button>`
-                    : `<button class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(habitatSid)}" data-travel-zone="${escapeHtml(zName)}" type="button">Explore ${escapeHtml(HABITAT_SHORT_FLOOR[habitatSid] || zName)}</button>`
+                    : travelAction
               }
             </div>
           </div>`;
@@ -5387,12 +5427,18 @@ terraform init && terraform apply -auto-approve`;
       });
     });
 
+    grid.querySelectorAll("[data-hunt-id]").forEach(btn => btn.addEventListener("click", () => {
+      const mon = state.dex.find(m => m.task_id === btn.dataset.huntId);
+      if (mapBlocked || !huntEnabled || !mon) return;
+      closeModal("modal-dex");
+      startAutoHunt(mon);
+    }));
     grid.querySelectorAll("[data-travel-zone]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const zName = btn.dataset.travelZone;
         const sid = btn.dataset.travelScene || null;
         closeModal("modal-dex");
-        if (zName || sid) teleportToZone(zName, sid);
+        if (!mapBlocked && (zName || sid)) teleportToZone(zName, sid);
       });
     });
   }
@@ -5581,7 +5627,7 @@ terraform init && terraform apply -auto-approve`;
       return `First connect your GCP Project in the top bar, then open an encounter, click "1. Prepare GCP Lab", and wait until status turns READY.`;
     }
     if (q.includes("cloudball") || q.includes("catch") || q.includes("throw") || q.includes("ball")) {
-      return `Spin blue CloudStops for +3 DeployTokens or collect glowing Cloud Supply Capsules on the floor! Once your lab is READY and fixed, click "3. Activate Deploy Token!".`;
+      return `Spin blue CloudStops for +3 Deploy Tokens or collect Cloud Supply Capsules on the floor. When your lab is ready, finish the task and choose Verify lab.`;
     }
     if (q.includes("armor") || q.includes("waf") || q.includes("ddos") || q.includes("ingress") || q.includes("cdn") || q.includes("dns")) {
       return `Cloud Armor sits on your External Application Load Balancer to block L3–L7 DDoS & OWASP attacks at Google's edge, while Cloud CDN caches static responses right beside users.`;
@@ -5961,7 +6007,7 @@ terraform init && terraform apply -auto-approve`;
 
   // Player Movement & Interaction
   function tryStep(dir) {
-    if (state.player.moving || state.encounterLocked || isAnyModalOpen()) return;
+    if (mapBlocked || state.player.moving || state.encounterLocked || isAnyModalOpen()) return;
 
     state.player.dir = dir;
     let nc = state.player.col;
@@ -6162,10 +6208,7 @@ terraform init && terraform apply -auto-approve`;
   }
 
   function updateHuntUi(message) {
-    const button = document.getElementById("btn-auto-hunt");
-    button.textContent = autoHunt ? "Stop hunt" : "Auto Hunt";
-    button.setAttribute("aria-pressed", String(Boolean(autoHunt)));
-    document.getElementById("hunt-status").textContent = message;
+    document.getElementById("hunt-status").textContent = message || (huntEnabled ? "Click a monster on the map, radar or in CloudDex." : "");
   }
 
   function huntBlockers() {
@@ -6177,8 +6220,9 @@ terraform init && terraform apply -auto-approve`;
     return findHuntRoute(sc, state.player, targets, huntBlockers(), (col, row) => isWalkableInScene(sc, col, row));
   }
 
-  async function startAutoHunt() {
-    if (autoHunt) return clearClickMove("Hunt stopped.");
+  async function startAutoHunt(mon, onMap = false) {
+    if (!huntEnabled || !mon?.task_id || mon.caught) return;
+    if (mapBlocked) return updateHuntUi("Waiting for the shared campus before hunting.");
     if (!canAutoHunt() || isAnyModalOpen() || state.encounterLocked) return;
     clearMovementKeys();
     clearClickMove();
@@ -6188,41 +6232,28 @@ terraform init && terraform apply -auto-approve`;
     updateTrailAction();
     const hunt = { controller: new AbortController(), target: null, steps: [] };
     autoHunt = hunt;
-    updateHuntUi("Scanning for an uncaught assignment monster…");
-    const scan = async (sid) => {
-      const { spawns } = await requestSceneSpawns(sid, hunt.controller.signal);
-      return (spawns || []).filter((m) => m.task_id && !m.caught && m.encounter_token);
-    };
+    updateHuntUi("Locating your selected monster…");
     try {
-      let sid = state.currentScene;
-      let spawns = await scan(sid);
+      const onFloor = onMap || getHabitatSceneForMon(mon) === getSceneHabitatGroup();
+      const sid = onFloor ? state.currentScene : getHabitatSceneForMon(mon);
+      const { spawns = [] } = await requestSceneSpawns(sid, hunt.controller.signal, mon.task_id);
       if (hunt !== autoHunt) return;
-      if (!spawns.length) return clearClickMove("No eligible assignment monsters right now.");
-      let preferred = spawns.find((m) => getHabitatSceneForMon(m) === getSceneHabitatGroup());
-      if (!preferred) {
-        const habitat = getHabitatSceneForMon(spawns[0]);
-        // A ticket belongs to its detector response; confirm the destination before travelling.
-        const there = (SCENES[habitat].apiScene || habitat) === (getScene().apiScene || sid) ? spawns : await scan(habitat);
-        if (hunt !== autoHunt) return;
-        preferred = there.find((m) => getHabitatSceneForMon(m) === habitat);
-        if (preferred) { sid = habitat; spawns = there; }
-        else preferred = spawns[0]; // The current detector offered a wandering visitor.
-      }
+      const preferred = spawns.find(m => m.task_id === mon.task_id && !m.caught && m.encounter_token);
+      if (!preferred) return clearClickMove("That monster isn't available here yet. Choose another target.");
       ++spawnRevision;
-      const tickets = new Map(spawns.map((m) => [m.task_id, m.encounter_token]));
       if (sid !== state.currentScene) {
         switchScene(sid, null, null, [preferred, ...spawns.filter((m) => m !== preferred)]);
       } else {
         state.sceneSpawns = spawns;
-        if (!state.mapEntities.some((e) => tickets.has(e.mon.task_id))) spawnMapEntities(preferred);
+        if (!state.mapEntities.some(e => e.mon.task_id === mon.task_id)) spawnMapEntities(preferred);
         updateNearbyRadar();
       }
-      const route = planHunt(state.mapEntities.filter((e) => tickets.has(e.mon.task_id) && !e.mon.caught));
+      const route = planHunt(state.mapEntities.filter(e => e.mon.task_id === mon.task_id && !e.mon.caught));
       if (!route) return clearClickMove("No clear route. Try Ignore interruptions or hunt again from another floor.");
-      Object.assign(hunt, route, { token: tickets.get(route.target.mon.task_id) });
+      Object.assign(hunt, route, { token: preferred.encounter_token });
       updateHuntUi(`Tracking ${getMonDisplayName(route.target.mon)} · ${state.currentZone}`);
     } catch {
-      if (autoHunt === hunt) clearClickMove("The detector is unavailable. Try Auto Hunt again.");
+      if (autoHunt === hunt) clearClickMove("The detector is unavailable. Select your monster to try again.");
     }
   }
 
@@ -6230,7 +6261,7 @@ terraform init && terraform apply -auto-approve`;
     const hunt = autoHunt;
     const { target } = hunt;
     if (!state.mapEntities.includes(target) || target.mon.caught || !canAutoHunt()) {
-      return clearClickMove("Target no longer available. Scan again.");
+      return clearClickMove("Target no longer available. Select another monster.");
     }
     const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
     if (distance(state.player, target) <= 1) {
@@ -6242,11 +6273,11 @@ terraform init && terraform apply -auto-approve`;
     if (!next || distance(state.player, next) !== 1 || distance(target, hunt.steps.at(-1)) > 1 ||
         huntBlockers().some((a) => distance(a, next) === 0 || (a.moving && a.targetCol === next.col && a.targetRow === next.row))) {
       const route = planHunt([target]);
-      if (!route) return clearClickMove("The route is blocked. Try Ignore interruptions or scan again.");
+      if (!route) return clearClickMove("The route is blocked. Try Ignore interruptions or choose another monster.");
       hunt.steps = route.steps;
     }
     tryStep(hunt.steps.shift().dir);
-    if (!state.player.moving && autoHunt === hunt) clearClickMove("The route changed. Scan again.");
+    if (!state.player.moving && autoHunt === hunt) clearClickMove("The route changed. Select your monster to try again.");
   }
 
   function updateNearbyRadar() {
@@ -6356,6 +6387,7 @@ terraform init && terraform apply -auto-approve`;
       btn.addEventListener("click", () => {
         const target = state.mapEntities.find((e) => e.mon.task_id === btn.dataset.radarId);
         if (!target) return;
+        if (huntEnabled && !target.mon.caught) return startAutoHunt(target.mon, true);
         clearClickMove();
         const p = state.player;
         const dist = Math.round(Math.hypot(target.col - p.col, target.row - p.row) * 10);
@@ -6406,7 +6438,7 @@ terraform init && terraform apply -auto-approve`;
     }
 
     // Handle held movement keys
-    if (!state.player.moving && !isAnyModalOpen()) {
+    if (!mapBlocked && !state.player.moving && !isAnyModalOpen()) {
       if (state.keys.has("up")) tryStep("up");
       else if (state.keys.has("down")) tryStep("down");
       else if (state.keys.has("left")) tryStep("left");
@@ -6431,7 +6463,7 @@ terraform init && terraform apply -auto-approve`;
     // Smooth interpolation (Espresso Turbo: 16px/frame [3 frames/tile]; Running Shoes: 12px/frame; Walk: 6px/frame)
     if (state.player.moving) {
       const turbo = isEspressoTurboActive();
-      const running = turbo || isPlayerRunning();
+      const running = turbo || !!autoHunt?.target || isPlayerRunning();
       const tx = state.player.targetCol * TILE_SIZE;
       const ty = state.player.targetRow * TILE_SIZE;
       const speed = turbo ? 16 : running ? 12 : 6;
@@ -8682,10 +8714,10 @@ terraform init && terraform apply -auto-approve`;
     drawCharacter(
       state.player.x,
       state.player.y,
-      trainerSprite(state.trainerAvatar),
+      trainerMapSprite(state.trainerAvatar),
       state.player.dir,
       state.player.moving ? state.player.stepFrame : 0,
-      "YOU"
+      state.trainerName || "YOU", true
     );
     if (state.konamiCrown) {
       const pcx = state.player.x + TILE_SIZE / 2;
@@ -9133,7 +9165,7 @@ terraform init && terraform apply -auto-approve`;
   function drawClassmate(col, row, dir, moving, avatar, name, inLab) {
     const overlap = Math.abs(col - state.player.col) < 0.5 && Math.abs(row - state.player.row) < 0.5;
     const x = col * TILE_SIZE + (overlap ? 14 : 0), y = row * TILE_SIZE - (overlap ? 9 : 0);
-    drawCharacter(x, y, trainerSprite(avatar), dir, moving && !inLab ? Math.floor(state.tick / 8) % 4 : 0, name || "CLASSMATE");
+    drawCharacter(x, y, trainerMapSprite(avatar), dir, moving && !inLab ? Math.floor(state.tick / 8) % 4 : 0, name || "CLASSMATE");
     if (inLab) {
       const cx = x + TILE_SIZE / 2;
       ctx.font = "bold 11px Inter, sans-serif";
@@ -9146,7 +9178,7 @@ terraform init && terraform apply -auto-approve`;
     }
   }
 
-  function drawCharacter(x, y, spritePath, dir, stepFrame, label) {
+  function drawCharacter(x, y, spritePath, dir, stepFrame, label, isPlayer = false) {
     const cx = x + TILE_SIZE / 2;
 
     // Shadow
@@ -9155,7 +9187,7 @@ terraform init && terraform apply -auto-approve`;
     ctx.ellipse(cx, y + TILE_SIZE - 5, 14, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const charImg = getImg(spritePath || "./assets/overworld/characters/player.png");
+    const charImg = spritePath instanceof HTMLCanvasElement ? spritePath : getImg(spritePath || "./assets/overworld/characters/player.png");
     if (charImg) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -9174,7 +9206,7 @@ terraform init && terraform apply -auto-approve`;
       const pw = Math.max(46, Math.ceil(ctx.measureText(label).width) + 12);
       ctx.fillStyle = "rgba(15,23,42,0.88)";
       ctx.fillRect(cx - pw / 2, y - 16, pw, 13);
-      ctx.fillStyle = label === "YOU" ? "#38bdf8" : "#fde047";
+      ctx.fillStyle = isPlayer ? "#38bdf8" : "#fde047";
       ctx.fillText(label, cx, y - 6);
     }
   }
@@ -9190,6 +9222,18 @@ terraform init && terraform apply -auto-approve`;
 
   // Event Wiring
   function bindEvents() {
+    for (const id of ["modal-signin", "modal-connect"]) {
+      document.getElementById(id).addEventListener("keydown", (event) => {
+        if (event.key !== "Tab") return;
+        const controls = [...event.currentTarget.querySelectorAll("button:enabled, input:enabled, a[href], summary, [tabindex='0']")]
+          .filter(el => el.checkVisibility());
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey ? event.target === first : event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      });
+    }
     const quietControls = document.querySelectorAll(".hunt-quiet");
     const syncQuiet = () => {
       for (const input of quietControls) input.checked = state.ignoreInterruptions;
@@ -9203,24 +9247,17 @@ terraform init && terraform apply -auto-approve`;
       if (input.checked && state.chattingNpc) closeNpcChat();
       syncQuiet();
     });
-    document.getElementById("btn-auto-hunt").addEventListener("click", startAutoHunt);
-    document.getElementById("btn-dex-hunt").addEventListener("click", () => {
-      closeModal("modal-dex");
-      document.getElementById("btn-auto-hunt").focus({ preventScroll: true });
-      startAutoHunt();
+    const hunts = document.querySelectorAll(".hunt-toggle input");
+    for (const checkbox of hunts) checkbox.addEventListener("change", () => {
+      huntEnabled = checkbox.checked;
+      for (const input of hunts) input.checked = huntEnabled;
+      if (!huntEnabled) clearClickMove();
+      updateHuntUi();
+      renderDexGrid();
     });
-    document.getElementById("campus-name-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const input = document.getElementById("campus-name");
-      if (campusRoom?.requestName(input.value.trim())) {
-        input.value = "";
-        document.getElementById("campus-name-status").textContent = "Checking nickname…";
-      }
-    });
-    if (campusRoom) document.getElementById("btn-campus-room").addEventListener("click", () => {
-      if (campusRoom.session) campusRoom.leave();
-      else if (trainerPicker.hasSaved()) campusRoom.join();
-      else trainerPicker.open(() => campusRoom.join());
+    document.getElementById("campus-gate-action").addEventListener("click", () => {
+      if (!trainerPicker.hasSaved()) trainerPicker.open();
+      else if (campusRoom?.replaced) campusRoom.join();
     });
     document.getElementById("campus-chat-dialog").addEventListener("focusin", () => {
       clearMovementKeys();
@@ -9230,7 +9267,7 @@ terraform init && terraform apply -auto-approve`;
       const chatInp = document.getElementById("input-npc-chat");
       if (chatInp && document.activeElement === chatInp) chatInp.blur();
       canvas.focus({ preventScroll: true });
-      if (state.encounterLocked || isAnyModalOpen()) return;
+      if (mapBlocked || state.encounterLocked || isAnyModalOpen()) return;
       const tile = canvasEventToTile(e);
       if (!tile) return;
       if (autoHunt) clearClickMove();
@@ -9262,6 +9299,7 @@ terraform init && terraform apply -auto-approve`;
         }
       }
       if (clickedMon) {
+        if (huntEnabled && !clickedMon.mon.caught) return startAutoHunt(clickedMon.mon, true);
         const playerDist = Math.abs(p.col - clickedMon.col) + Math.abs(p.row - clickedMon.row);
         if (playerDist <= 1) {
           clearClickMove();
@@ -9472,7 +9510,7 @@ terraform init && terraform apply -auto-approve`;
       }
     };
     const focusGameCanvas = () => {
-      if (isAnyModalOpen()) return;
+      if (mapBlocked || isAnyModalOpen()) return;
       const ae = document.activeElement;
       if (ae && ae !== canvas && ae !== document.body && typeof ae.blur === "function") {
         ae.blur();
@@ -9505,6 +9543,10 @@ terraform init && terraform apply -auto-approve`;
     window.addEventListener("keydown", (e) => {
       if (trainerPicker.isOpen() || e.target.closest?.("#campus-chat-dialog")) return;
       if (e.code === "Escape") {
+        if (!document.getElementById("modal-champion").classList.contains("hidden")) {
+          closeModal("modal-champion");
+          return;
+        }
         campusChat?.minimize();
         clearMovementKeys();
         clearClickMove();
@@ -9543,7 +9585,7 @@ terraform init && terraform apply -auto-approve`;
         return;
       }
 
-      if (isAnyModalOpen()) return;
+      if (mapBlocked || isAnyModalOpen()) return;
 
       // Classic Konami Code secret Easter egg listener (non-blocking, outside inputs/modals)
       if (!e.repeat && e.code) {
@@ -9737,11 +9779,19 @@ terraform init && terraform apply -auto-approve`;
     });
 
     // Connect GCP Form
+    document.getElementById("btn-connect-next").addEventListener("click", () => {
+      closeModal("modal-connect");
+      if (isActiveMissionPending()) document.getElementById("btn-quest-action").click();
+      else { renderDexGrid(); openModal("modal-dex"); }
+    });
     document.getElementById("form-connect-gcp").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const project_id = document.getElementById("input-project-id").value.trim();
-      const region = document.getElementById("input-region").value.trim() || defaultLabRegion();
-      const impersonate_sa = document.getElementById("input-impersonate-sa").value.trim() || null;
+      if (document.getElementById("btn-save-gcp").disabled) return;
+      const form = e.currentTarget;
+      const project_id = state.connectProject;
+      if (!project_id) return;
+      const binding = { project_id };
+      if (state.account?.project_id === project_id && state.account.region) binding.region = state.account.region;
       const devUserField = document.getElementById("field-dev-user");
       if (devUserField) devUserField.classList.toggle("hidden", !isLocalAuthActive());
       if (isLocalAuthActive()) {
@@ -9757,12 +9807,9 @@ terraform init && terraform apply -auto-approve`;
         else sessionStorage.removeItem("gcp_rpg_dev_user");
       }
 
-      const saveBtn = document.getElementById("btn-save-gcp");
       const banner = document.getElementById("gcp-status-banner");
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = "Verifying GCP IAM...";
-      }
+      form.setAttribute("aria-busy", "true");
+      renderConnectAction();
       if (banner) {
         banner.className = "status-banner status-warn";
         banner.textContent = `Testing live IAM access on ${project_id} with the Grader Service Account...`;
@@ -9771,35 +9818,25 @@ terraform init && terraform apply -auto-approve`;
       try {
         const res = await apiFetch("/api/gcpaccount", {
           method: "POST",
-          body: JSON.stringify({ project_id, region, impersonate_sa }),
+          body: JSON.stringify(binding),
         });
         state.account = res.account;
+        state.connectProject = "";
         state.accountStatusLoaded = true;
         updateConnectUi();
+        showConnectNext(true);
+        document.getElementById("btn-connect-next").focus();
         await refreshDexAndMarks();
-        showDialogue("GCP VERIFIED", `Verified IAM & connected to ${project_id} (${region})!`);
-        setTimeout(() => {
-          closeModal("modal-connect");
-          if (isExamModeActive()) {
-            renderDexGrid();
-            openModal("modal-dex");
-          }
-        }, 900);
       } catch (err) {
         if (banner) {
           banner.className = "status-banner status-error";
           banner.textContent = `Verification failed: ${err.message}`;
         }
       } finally {
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = "Verify & Connect Project";
-        }
+        form.removeAttribute("aria-busy");
+        renderConnectAction();
       }
     });
-
-    document.getElementById("input-project-id").addEventListener("input", renderConnectSnippets);
-    document.getElementById("input-impersonate-sa").addEventListener("input", renderConnectSnippets);
 
     document.getElementById("btn-copy-tf").addEventListener("click", async () => {
       const text = document.getElementById("tf-snippet").textContent;
@@ -9808,10 +9845,11 @@ terraform init && terraform apply -auto-approve`;
         await navigator.clipboard.writeText(text);
         btn.textContent = "Copied!";
       } catch {
-        btn.textContent = "Copy failed";
+        document.getElementById("tf-snippet").closest("details").open = true;
+        document.getElementById("setup-message").textContent = "Clipboard unavailable. Select and copy the setup script below.";
       }
       setTimeout(() => {
-        btn.textContent = "Copy Cloud Shell Commands";
+        btn.textContent = "Copy setup script";
       }, 1500);
     });
 
@@ -9900,14 +9938,13 @@ terraform init && terraform apply -auto-approve`;
       });
     });
 
-    document.getElementById("btn-mode-challenge").addEventListener("click", () => {
-      state.activeTab = "challenge";
-      renderBriefTab();
-    });
-    document.getElementById("btn-mode-guide").addEventListener("click", unlockDetailedGuide);
     document.getElementById("btn-start-setup").addEventListener("click", handleStartSetup);
     document.getElementById("btn-throw-ball").addEventListener("click", handleThrowDeployToken);
     document.getElementById("btn-skip-mission").addEventListener("click", handleSkipMission);
+    document.getElementById("btn-lab-marks").addEventListener("click", () => {
+      closeModal("modal-battle");
+      document.getElementById("btn-open-dex").click();
+    });
     const btnSwitchBuddy = document.getElementById("btn-switch-buddy");
     if (btnSwitchBuddy) btnSwitchBuddy.addEventListener("click", openBuddyPicker);
 
@@ -9993,7 +10030,11 @@ terraform init && terraform apply -auto-approve`;
         await bootstrapAuthenticatedSession({ showWelcome: true });
       } catch (err) {
         banner.className = "status-banner status-error";
-        banner.textContent = `${isSignup ? "Sign-up" : "Sign-in"} failed: ${err.message}`;
+        if (!isSignup && ["INVALID_LOGIN_CREDENTIALS", "EMAIL_NOT_FOUND", "INVALID_PASSWORD"].includes(err.message)) {
+          banner.textContent = "That trainer email and password did not match. Try again or contact your instructor.";
+        } else {
+          banner.textContent = `${isSignup ? "Sign-up" : "Sign-in"} failed: ${err.message}`;
+        }
       } finally {
         btn.disabled = false;
       }
@@ -10019,7 +10060,7 @@ terraform init && terraform apply -auto-approve`;
         });
         document.getElementById("input-reset-confirm").value = "";
         await refreshDexAndMarks();
-        showDialogue("SYSTEM", "Progress reset! All 26 CloudMon are wild again.");
+        showDialogue("SYSTEM", "Progress reset for this game.");
       } catch (err) {
         alert(`Reset failed: ${err.message}`);
       }
@@ -10143,13 +10184,14 @@ terraform init && terraform apply -auto-approve`;
 
   function selectGameWorld(newGameId) {
     clearClickMove();
-    if (campusRoom?.session) campusRoom.leave("World changed · solo");
+    campusRoom?.follow(false);
     if (state.buddyPickerForEncounter) closeModal("modal-buddy");
     if (!document.getElementById("modal-battle").classList.contains("hidden")) closeModal("modal-battle");
     clearTimeout(state.replacementTimer);
     state.replacementTimer = null;
     state.activeMon = state.activeEncounterToken = state.activeSession = state.activeBrief = null;
     state.gameId = newGameId;
+    syncCampusRoomHud();
     localStorage.setItem("gcp_rpg_game", newGameId);
     state.dex = [];
     state.sceneSpawns = [];
@@ -10178,8 +10220,10 @@ terraform init && terraform apply -auto-approve`;
   }
 
   async function refreshAuthProfile() {
+    const before = nameVersion;
     try {
       const me = await apiFetch("/api/auth/me", { cache: "no-store" });
+      if (before === nameVersion) applyTrainerName(me.trainer_name);
       if (knownTrainer(me.trainer_avatar)) {
         state.trainerAvatar = me.trainer_avatar;
         trainerPicker.setProfile(me.trainer_avatar);
@@ -10211,16 +10255,14 @@ terraform init && terraform apply -auto-approve`;
     if (showWelcome) {
       showDialogue("TRAINER AUTH", `Signed in as ${formatTrainerHandle(state.trainerEmail)}. Good luck!`);
     }
+    // Resume an existing lab before handling a setup link in a new tab.
+    if ((!state.accountStatusLoaded || state.account) && await restoreActiveMissionIfAny()) return;
+    if (openProjectReturn()) return;
     if (state.accountStatusLoaded && !state.account) {
       renderConnectSnippets();
       openModal("modal-connect");
-      const pidInput = document.getElementById("input-project-id");
-      if (pidInput) pidInput.focus();
       return;
     }
-    // Always hydrate any live in-progress GCP lab session from backend on load / F5 refresh
-    const resumed = await restoreActiveMissionIfAny();
-    if (resumed) return;
     if (isExamModeActive()) {
       renderDexGrid();
       openModal("modal-dex");
@@ -10248,6 +10290,7 @@ terraform init && terraform apply -auto-approve`;
     placePlayer(bootPos);
     buildOverworldMap();
     bindEvents();
+    window.addEventListener("hashchange", openProjectReturn);
     updateHud();
     updateWebAiBadge(localAi.getStatus());
     requestAnimationFrame(updateLoop);
@@ -10299,6 +10342,9 @@ terraform init && terraform apply -auto-approve`;
       return;
     }
     if (!isLocalAuthActive() && !state.idToken) {
+      if (projectFromReturnHash(location.hash)) {
+        document.getElementById("signin-status-banner").textContent = "Sign in with the trainer account you used for setup to finish connecting your lab.";
+      }
       openModal("modal-signin");
       hideLoadingScreen();
       return;
