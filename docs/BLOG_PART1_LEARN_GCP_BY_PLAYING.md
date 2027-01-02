@@ -211,9 +211,9 @@ Nobody wants to walk out of G/F Plaza and immediately hit a multi-service debugg
 
 Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-CloudMon assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`187+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
 
-> 🎬 **Guide 8 — *[Connecting Your Live GCP Project & Multi-Game Selector](https://youtu.be/tLG3oCDUfHY)***
+> 🎬 **Guide 8 — *[Connecting Your Live GCP Project & Multi-Game Selector](https://youtu.be/RHmRX9368Ok)***
 
-{% youtube tLG3oCDUfHY %}
+{% youtube RHmRX9368Ok %}
 
 ***
 
@@ -229,9 +229,9 @@ Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** 
 ![4-Trial Partner Battle and Live GCP Grading Loop diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part1_battle_loop_gcp.jpg)
 <figcaption>4-trial partner battle loop: pass to catch with a Deploy Token, or diagnose failures with Log & Flow + Gemma 4 at 0% XP penalty.</figcaption>
 
-> 🎬 **Guide 4 — *[Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1)](https://youtu.be/fReeuvxQnzE)***
+> 🎬 **Guide 4 — *[Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1)](https://youtu.be/utooyzorFMg)***
 
-{% youtube fReeuvxQnzE %}
+{% youtube utooyzorFMg %}
 
 ***
 

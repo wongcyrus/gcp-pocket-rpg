@@ -26,11 +26,11 @@
 | **1** | Trilingual HUD & On-Device Gemma 4 Trainer Stylist | https://youtu.be/q6LNSfmv45s |
 | **2** | Exploring 36 Floors, Campus Lifts & Quick Floor Chips | https://youtu.be/8Q-CUL0pjsc |
 | **3** | Online Shared Campus, Solo Mode & Nearby Private Chat | https://youtu.be/ThoAjW_-E30 |
-| **4** | Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1) | https://youtu.be/fReeuvxQnzE |
+| **4** | Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1) | https://youtu.be/utooyzorFMg |
 | **5** | 101 Trilingual Speak-Once GCP Concept Flashcards (Score Path 2) | https://youtu.be/R30sCEzN264 |
 | **6** | Voice-Only GCP Oral Defense with Vertex AI `gemini-decision-2` (Score Path 3) | https://youtu.be/8zFP8jTeKhc |
 | **7** | 16 Graded GCP Arcade Mini-Games & Hidden Campus Easter Eggs (Score Path 4) | https://youtu.be/P62e1iHpoZk |
-| **8** | Connecting Your Live GCP Project & Multi-Game Selector | https://youtu.be/tLG3oCDUfHY |
+| **8** | Connecting Your Live GCP Project & Multi-Game Selector | https://youtu.be/RHmRX9368Ok |
 
 </details>
 
