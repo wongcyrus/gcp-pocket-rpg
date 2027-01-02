@@ -8,12 +8,14 @@
 
 ![HKIIT Cloud Guardians Cover](./docs/images/cover_hkiit_cloud_guardians.jpg)
 
-### Watch the Full 6-Minute Showcase (English · 粵語 Cantonese · 國語 Mandarin)
+### Demos & Videos
 
-[![HKIIT Cloud Guardians Full Showcase (HKDI & IVE Lee Wai Lee Campus + Gemma 4 + ADK)](https://img.youtube.com/vi/lgXpJ5IzlJo/maxresdefault.jpg)](https://youtu.be/lgXpJ5IzlJo)
+[![HKIIT Cloud Guardians v2 | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://img.youtube.com/vi/RKWXOcW8fuY/maxresdefault.jpg)](https://youtu.be/RKWXOcW8fuY)
 
-- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 16 Graded GCP Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
-- **Live Battle & Cloud Workflows Grading (`00:44`–`03:00`):** [Watch Chapter 1 (`youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real Pub/Sub & Secret Manager encounters, Trial 1 live `404` failure decoded by on-device Gemma 4 (`0% XP` penalty), live GCP Console fix, Trial 2 pass + Deploy Token certification animation, full `Log & Flow` execution timeline, and auto-cleanup.
+- **Official v2 Master Promotion Video (`2:36`):** [HKIIT Cloud Guardians v2 | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY) — 36-floor HKDI & IVE (Lee Wai Lee) campus tour, trilingual UI, online shared campus, all 4 Firestore score paths, `/admin.html`, live Gemini Spend, and 7-sheet `.xlsx` gradebook.
+- **Full 6-Min Showcase (Multi-Language Audio — English / Cantonese / Mandarin):** [HKIIT Cloud Guardians: HKDI & IVE (Lee Wai Lee) Campus, Gemma 4 AI Tutor, 16 Graded GCP Arcade Mini-Games & Google ADK 6-Agent Lab Factory (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo) · [Chapter 1: Live Battle & Cloud Workflows Grading (`00:44`–`03:00`)](https://youtu.be/lgXpJ5IzlJo?t=44)
+- **Comic Explainer (Part 6 — Anti-Cheat & Voice Oral Defense):** [4-Layer Anti-Cheat & Vertex AI `gemini-decision-2` | Voice-Only GCP Oral Defense (`$0.000044/Call`) (`https://youtu.be/G6Sr8CUEHwk`)](https://youtu.be/G6Sr8CUEHwk)
+- **Comic Explainer (Part 7 — ADK Oral Question Bank Generator):** [6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + `$3.84` for 35 GCP Services (`https://youtu.be/279wiTcHBrU`)](https://youtu.be/279wiTcHBrU)
 
 Students earn real Firestore-backed marks across **4 verified score paths** on a **36-floor, 258-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**:
 1. **Live GCP CloudMon Labs (`marks`):** Solve practical Google Cloud tasks in a dedicated sandbox project verified live via `pytest` + Cloud Workflows (unmasked zero-`???` CloudDex, playable in any order).
