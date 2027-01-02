@@ -406,3 +406,136 @@ def test_api_concepts_speak_voice_only_progress_and_admin_exports(
     assert r_reset.status_code == 200
     r_prog_after = client.get("/api/concepts/progress", headers=student_headers)
     assert r_prog_after.json()["spoken_count"] == 0
+
+
+def test_server_side_101_concept_bank_ignores_spoofed_client_concept_text() -> None:
+    from src.platform_api.concept_bank import CONCEPT_BANK, get_authoritative_concept
+
+    assert len(CONCEPT_BANK) == 101
+    auth = get_authoritative_concept("cloudstarter-item-1", "en-US")
+    assert auth is not None
+    assert "cloud dns" in auth["title"].lower()
+    assert "anycast" in auth["concept_text"].lower()
+
+    store = MemoryStore()
+    app = create_app(store=store)
+    client = TestClient(app)
+    headers = {"X-Dev-User": "cheater@hkiit.edu.hk"}
+
+    # Attacker sends concept_text == transcript == "hello world foo bar baz" for a real 101 concept ID
+    r_spoof = client.post(
+        "/api/concepts/speak",
+        headers=headers,
+        json={
+            "concept_id": "cloudstarter-item-1",
+            "svc": "fake",
+            "title": "hello world",
+            "concept_text": "hello world foo bar baz qux",
+            "transcript": "hello world foo bar baz qux",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_spoof.status_code == 200
+    body = r_spoof.json()
+    assert body["passed"] is False
+    assert body["concept_mark"] == 0
+    assert body["score"] < 45
+
+    # Legitimate student reading the real Cloud DNS concept passes and stores authoritative svc/title
+    r_real = client.post(
+        "/api/concepts/speak",
+        headers={"X-Dev-User": "legit@hkiit.edu.hk"},
+        json={
+            "concept_id": "cloudstarter-item-1",
+            "svc": "spoofed_svc",
+            "title": "spoofed title",
+            "concept_text": "completely ignored client text",
+            "transcript": "Cloud DNS serves authoritative DNS records from global anycast edge locations with 100% SLA availability",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_real.status_code == 200
+    assert r_real.json()["passed"] is True
+    saved = store.get_concept_completion("legit@hkiit.edu.hk", "cloudstarter-item-1")
+    assert saved is not None
+    assert saved["svc"] == "dns"
+    assert saved["title"] == auth["title"]
+
+
+def test_concept_speech_audio_hash_anti_sharing_and_multimodal_block() -> None:
+    import base64
+
+    store = MemoryStore()
+    app = create_app(store=store)
+    client = TestClient(app)
+
+    raw_audio = b"CONCEPT_AUDIO_CLIP_" * 140
+    audio_b64 = base64.b64encode(raw_audio).decode("ascii")
+
+    r1 = client.post(
+        "/api/concepts/speak",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "concept_id": "cloudstarter-item-1",
+            "svc": "dns",
+            "title": "Cloud DNS Anycast Routing",
+            "concept_text": "ignored",
+            "transcript": "Cloud DNS serves authoritative DNS records from global anycast edge locations with 100% SLA availability",
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["audio_sha256"] is not None
+
+    # Another student submitting the same audio clip -> 409 Conflict
+    r2 = client.post(
+        "/api/concepts/speak",
+        headers={"X-Dev-User": "student2@hkiit.edu.hk"},
+        json={
+            "concept_id": "cloudstarter-item-1",
+            "svc": "dns",
+            "title": "Cloud DNS Anycast Routing",
+            "concept_text": "ignored",
+            "transcript": "Cloud DNS serves authoritative DNS records from global anycast edge locations with 100% SLA availability",
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r2.status_code == 409
+
+    # Verify multimodal audio block sent to gemini-decision-2 concept grader
+    captured: dict = {}
+
+    def _fake_post(url: str, headers: dict, json: dict, timeout: float) -> dict:
+        captured["payload"] = json
+        return {
+            "answers": {"concept_understood": {"noul": 0.9}},
+            "usage": {"total_input_tokens": 250, "total_output_tokens": 0, "total_tokens": 250},
+        }
+
+    res = call_vertex_gemini_decision_concept_grader(
+        concept_id="cloudstarter-item-1",
+        svc="dns",
+        title="Cloud DNS Anycast Routing",
+        concept_text="Cloud DNS serves authoritative DNS records from global anycast edge locations.",
+        transcript="Cloud DNS provides global anycast DNS routing.",
+        language="en-US",
+        http_post=_fake_post,
+        audio_b64=audio_b64,
+        audio_mime="audio/webm",
+    )
+    assert res is not None and res["passed"] is True
+    assert isinstance(captured["payload"]["input"], list)
+    assert captured["payload"]["input"][1] == {
+        "type": "audio",
+        "data": audio_b64,
+        "mime_type": "audio/webm",
+    }
+

@@ -296,6 +296,8 @@ def call_vertex_gemini_decision_concept_grader(
     backing_store: Any | None = None,
     model_id: str | None = None,
     http_post: Callable[..., Any] | None = None,
+    audio_b64: str | None = None,
+    audio_mime: str = "audio/webm",
 ) -> dict[str, Any] | None:
     """Stage 2 (~$0.000035): Vertex AI Decisions API (`gemini-decision-2`, 0 output tokens) single `noul` check."""
     active_model = (model_id or get_active_oral_gemini_model()).strip() or DEFAULT_ORAL_GEMINI_MODEL
@@ -333,6 +335,14 @@ def call_vertex_gemini_decision_concept_grader(
         f"Concept Summary: {clean_text}\n"
         f"Student spoken speech ({clean_lang}): {clean_transcript}"
     )
+    decision_input: Any = (
+        [
+            {"type": "text", "text": input_text},
+            {"type": "audio", "data": audio_b64, "mime_type": audio_mime},
+        ]
+        if audio_b64
+        else input_text
+    )
 
     try:
         resp_dict: dict[str, Any] | None = None
@@ -341,7 +351,7 @@ def call_vertex_gemini_decision_concept_grader(
                 f"https://aiplatform.googleapis.com/v1beta1/projects/"
                 f"{project_id or 'test-project'}/locations/{location}/decisions"
             )
-            payload = {"model": active_model, "input": input_text, "questions": questions}
+            payload = {"model": active_model, "input": decision_input, "questions": questions}
             http_resp = http_post(
                 url,
                 headers={"Content-Type": "application/json"},
@@ -372,7 +382,7 @@ def call_vertex_gemini_decision_concept_grader(
                 if hasattr(client, "decisions"):
                     sdk_resp = client.decisions.create(
                         model=active_model,
-                        input=input_text,
+                        input=decision_input,
                         questions=questions,
                     )
                     if hasattr(sdk_resp, "model_dump"):
@@ -400,7 +410,7 @@ def call_vertex_gemini_decision_concept_grader(
                     f"https://aiplatform.googleapis.com/v1beta1/projects/{project_id}"
                     f"/locations/{location}/decisions"
                 )
-                payload = {"model": active_model, "input": input_text, "questions": questions}
+                payload = {"model": active_model, "input": decision_input, "questions": questions}
                 http_resp = httpx.post(
                     url,
                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
@@ -462,6 +472,9 @@ def call_vertex_gemini_decision_concept_grader(
         return None
 
 
+call_vertex_gemini_decision_concept_check = call_vertex_gemini_decision_concept_grader
+
+
 def grade_concept_speech(
     *,
     concept_id: str,
@@ -472,6 +485,8 @@ def grade_concept_speech(
     language: str = "en-US",
     backing_store: Any | None = None,
     decision_grader: Callable[..., dict[str, Any] | None] | None = None,
+    audio_b64: str | None = None,
+    audio_mime: str = "audio/webm",
 ) -> dict[str, Any]:
     """2-Stage Voice-Only Concept Speech Grader:
     - Stage 1 ($0.00, 0 ms): Deterministic NFKC read-aloud token coverage (>= 45% or >= 5 distinct tokens + anchor).
@@ -515,25 +530,51 @@ def grade_concept_speech(
     # Stage 2: Vertex AI Decisions API `gemini-decision-2` `noul` check
     gemini_usage: dict[str, Any] | None = None
     if decision_grader is not None:
-        decision_res = decision_grader(
-            concept_id=clean_id,
-            svc=clean_svc,
-            title=clean_title,
-            concept_text=clean_text,
-            transcript=raw_transcript,
-            language=clean_lang,
-            backing_store=backing_store,
-        )
+        try:
+            decision_res = decision_grader(
+                concept_id=clean_id,
+                svc=clean_svc,
+                title=clean_title,
+                concept_text=clean_text,
+                transcript=raw_transcript,
+                language=clean_lang,
+                backing_store=backing_store,
+                audio_b64=audio_b64,
+                audio_mime=audio_mime,
+            )
+        except TypeError:
+            decision_res = decision_grader(
+                concept_id=clean_id,
+                svc=clean_svc,
+                title=clean_title,
+                concept_text=clean_text,
+                transcript=raw_transcript,
+                language=clean_lang,
+                backing_store=backing_store,
+            )
     else:
-        decision_res = call_vertex_gemini_decision_concept_grader(
-            concept_id=clean_id,
-            svc=clean_svc,
-            title=clean_title,
-            concept_text=clean_text,
-            transcript=raw_transcript,
-            language=clean_lang,
-            backing_store=backing_store,
-        )
+        try:
+            decision_res = call_vertex_gemini_decision_concept_grader(
+                concept_id=clean_id,
+                svc=clean_svc,
+                title=clean_title,
+                concept_text=clean_text,
+                transcript=raw_transcript,
+                language=clean_lang,
+                backing_store=backing_store,
+                audio_b64=audio_b64,
+                audio_mime=audio_mime,
+            )
+        except TypeError:
+            decision_res = call_vertex_gemini_decision_concept_grader(
+                concept_id=clean_id,
+                svc=clean_svc,
+                title=clean_title,
+                concept_text=clean_text,
+                transcript=raw_transcript,
+                language=clean_lang,
+                backing_store=backing_store,
+            )
 
     if isinstance(decision_res, dict):
         if isinstance(decision_res.get("gemini_usage"), dict):

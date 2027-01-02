@@ -469,6 +469,7 @@ export function createMiniGamesManager({
   onOpenModal,
   onCloseModal,
   onReward,
+  onArcadeStart = null,
   onArcadeComplete = null,
   onGoToRoom,
   playSfx = () => {},
@@ -481,6 +482,7 @@ export function createMiniGamesManager({
   let activeCleanup = null;
   let activeGameId = null;
   let activeStationLabel = null;
+  let activeRunTokenPromise = null;
   const GRADED_GCP_GAMES = MINIGAMES_CATALOG.filter((g) => g.category === "gcp");
 
   function loadStats() {
@@ -542,6 +544,7 @@ export function createMiniGamesManager({
     activeCleanup = null;
     activeGameId = null;
     activeStationLabel = null;
+    activeRunTokenPromise = null;
   }
 
   function getModalElements() {
@@ -558,6 +561,7 @@ export function createMiniGamesManager({
   }
 
   function recordFinish(gameMeta, score, takeawayText, extraMetrics = "") {
+    const runTokenPromise = activeRunTokenPromise;
     teardownActiveGame();
     const cleanScore = Math.max(0, Math.round(score));
     const rank = computeRank(gameMeta, cleanScore);
@@ -605,16 +609,21 @@ export function createMiniGamesManager({
       });
     }
     if (isGradedGcp && typeof onArcadeComplete === "function") {
-      try {
-        onArcadeComplete({
-          game_id: gameMeta.id,
-          score: cleanScore,
-          rank,
-          passed,
+      Promise.resolve(runTokenPromise)
+        .catch(() => null)
+        .then((runToken) => {
+          try {
+            onArcadeComplete({
+              game_id: gameMeta.id,
+              score: cleanScore,
+              rank,
+              passed,
+              ...(runToken ? { run_token: runToken } : {}),
+            });
+          } catch {
+            // Ignore network/callback errors so result card always renders
+          }
         });
-      } catch {
-        // Ignore network/callback errors so result card always renders
-      }
     }
 
     const { playView, subtitle } = getModalElements();
@@ -779,6 +788,11 @@ export function createMiniGamesManager({
     teardownActiveGame();
     activeGameId = gameMeta.id;
     activeStationLabel = stationCtx && stationCtx.label ? stationCtx.label : null;
+    if (gameMeta.category === "gcp" && typeof onArcadeStart === "function") {
+      activeRunTokenPromise = Promise.resolve()
+        .then(() => onArcadeStart({ game_id: gameMeta.id }))
+        .catch(() => null);
+    }
 
     const els = getModalElements();
     if (!els.modal || !els.hubView || !els.playView) return;

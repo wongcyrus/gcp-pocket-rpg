@@ -1410,11 +1410,24 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   const miniGames = createMiniGamesManager({
     onOpenModal: (id) => openModal(id),
     onCloseModal: (id) => closeModal(id),
-    onArcadeComplete: async ({ game_id, score, rank }) => {
+    onArcadeStart: async ({ game_id }) => {
       try {
+        const res = await apiFetch("/api/arcade/start", {
+          method: "POST",
+          body: JSON.stringify({ game_id }),
+        });
+        return res?.run_token || null;
+      } catch {
+        return null;
+      }
+    },
+    onArcadeComplete: async ({ game_id, score, rank, run_token }) => {
+      try {
+        const payload = { game_id, score, rank };
+        if (run_token) payload.run_token = run_token;
         const res = await apiFetch("/api/arcade/complete", {
           method: "POST",
-          body: JSON.stringify({ game_id, score, rank }),
+          body: JSON.stringify(payload),
         });
         if (res && res.game_id) {
           miniGames.syncServerProgress({

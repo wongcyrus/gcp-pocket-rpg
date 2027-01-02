@@ -213,3 +213,112 @@ def test_arcade_complete_rejects_extra_fields_and_invalid_rank() -> None:
         json={"game_id": "vpc_firewall", "score": 900, "rank": "SS"},
     )
     assert r_rank.status_code == 422
+
+
+def test_arcade_signed_run_token_duration_and_single_use_replay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import time
+
+    store = MemoryStore()
+    app = create_app(store=store)
+    client = TestClient(app)
+    headers = {"X-Dev-User": "runner1@hkiit.edu.hk"}
+
+    # 1. Start a real-time arcade game (min_duration_sec == 15)
+    t0 = 1_750_000_000.0
+    monkeypatch.setattr("src.platform_api.routes.arcade.time.time", lambda: t0)
+    r_start = client.post("/api/arcade/start", headers=headers, json={"game_id": "vpc_firewall"})
+    assert r_start.status_code == 200
+    start_body = r_start.json()
+    run_token = start_body["run_token"]
+    assert start_body["min_duration_sec"] == 15
+    assert start_body["nonce"]
+
+    # 2. Completing too quickly (3s < 15s) -> 400 Bad Request
+    monkeypatch.setattr("src.platform_api.routes.arcade.time.time", lambda: t0 + 3.0)
+    r_fast = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "vpc_firewall", "score": 1200, "rank": "S", "run_token": run_token},
+    )
+    assert r_fast.status_code == 400
+    assert "too quickly" in r_fast.json()["detail"].lower()
+
+    # 3. Completing after >= 15s succeeds -> 200
+    monkeypatch.setattr("src.platform_api.routes.arcade.time.time", lambda: t0 + 16.0)
+    r_ok = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "vpc_firewall", "score": 1200, "rank": "S", "run_token": run_token},
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["passed"] is True
+
+    # 4. Replaying the exact same single-use run_token -> 409 Conflict
+    r_replay = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "vpc_firewall", "score": 1500, "rank": "S", "run_token": run_token},
+    )
+    assert r_replay.status_code == 409
+    assert "already been used" in r_replay.json()["detail"].lower()
+
+    # 5. Parallel session protection: starting game B supersedes game A's active run token -> 409
+    monkeypatch.setattr("src.platform_api.routes.arcade.time.time", lambda: t0 + 20.0)
+    r_a = client.post("/api/arcade/start", headers=headers, json={"game_id": "iam_inspector"})
+    assert r_a.status_code == 200 and r_a.json()["min_duration_sec"] == 10
+    tok_a = r_a.json()["run_token"]
+
+    r_b = client.post("/api/arcade/start", headers=headers, json={"game_id": "bq_optimizer"})
+    assert r_b.status_code == 200
+    tok_b = r_b.json()["run_token"]
+
+    monkeypatch.setattr("src.platform_api.routes.arcade.time.time", lambda: t0 + 35.0)
+    r_superseded = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "iam_inspector", "score": 800, "rank": "A", "run_token": tok_a},
+    )
+    assert r_superseded.status_code == 409
+
+    # Active game B completes cleanly
+    r_b_ok = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "bq_optimizer", "score": 900, "rank": "A", "run_token": tok_b},
+    )
+    assert r_b_ok.status_code == 200
+
+    # 6. Tampered signature or wrong user rejected with 400
+    r_tampered = client.post(
+        "/api/arcade/complete",
+        headers=headers,
+        json={"game_id": "bq_optimizer", "score": 900, "rank": "A", "run_token": tok_b + "tamper"},
+    )
+    assert r_tampered.status_code == 400
+
+    # 7. Non-local (production firebase) auth strictly requires run_token
+    from fastapi import FastAPI
+    from src.platform_api.routes.arcade import build_arcade_router
+
+    prod_app = FastAPI()
+    prod_app.include_router(
+        build_arcade_router(
+            backing_store=store,
+            resolve_user_identity=lambda: {
+                "uid": "prod-student",
+                "email": "prod@hkiit.edu.hk",
+                "auth_mode": "firebase",
+                "is_admin": False,
+            },
+        )
+    )
+    prod_client = TestClient(prod_app)
+    r_missing = prod_client.post(
+        "/api/arcade/complete",
+        json={"game_id": "vpc_firewall", "score": 1000, "rank": "S"},
+    )
+    assert r_missing.status_code == 400
+    assert "missing arcade run_token" in r_missing.json()["detail"].lower()
+

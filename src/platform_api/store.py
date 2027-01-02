@@ -58,6 +58,9 @@ class MemoryStore:
     quiz_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
     concept_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
     arcade_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    arcade_runs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    arcade_used_nonces: set[str] = field(default_factory=set)
+    voice_hashes: dict[str, dict[str, Any]] = field(default_factory=dict)
     gemini_usage: list[dict[str, Any]] = field(default_factory=list)
     gemini_pricing_cache: dict[str, Any] = field(default_factory=dict)
 
@@ -410,6 +413,46 @@ class MemoryStore:
 
     def list_all_arcade_completions(self) -> list[dict[str, Any]]:
         return [dict(v) for v in self.arcade_completions.values()]
+
+    def save_arcade_run(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.arcade_runs[user_id] = payload
+        return dict(payload)
+
+    def get_arcade_run(self, user_id: str) -> dict[str, Any] | None:
+        rec = self.arcade_runs.get(user_id)
+        return dict(rec) if rec is not None else None
+
+    def is_arcade_nonce_used(self, nonce: str) -> bool:
+        return str(nonce or "") in self.arcade_used_nonces
+
+    def consume_arcade_nonce(self, user_id: str, nonce: str) -> bool:
+        clean = str(nonce or "").strip()
+        if not clean or clean in self.arcade_used_nonces:
+            return False
+        self.arcade_used_nonces.add(clean)
+        active = self.arcade_runs.get(user_id)
+        if active and active.get("nonce") == clean:
+            self.arcade_runs.pop(user_id, None)
+        return True
+
+    def get_voice_hash(self, audio_hash: str) -> dict[str, Any] | None:
+        rec = self.voice_hashes.get(str(audio_hash or "").strip().lower())
+        return dict(rec) if rec is not None else None
+
+    def save_voice_hash(self, audio_hash: str, data: dict[str, Any]) -> dict[str, Any]:
+        clean = str(audio_hash or "").strip().lower()
+        existing = self.voice_hashes.get(clean) or {}
+        now = _utc_now()
+        payload = {
+            **existing,
+            **data,
+            "audio_sha256": clean,
+            "created_at": existing.get("created_at") or now,
+            "updated_at": now,
+        }
+        self.voice_hashes[clean] = payload
+        return dict(payload)
 
     def reset_trainer_profile(self, user_id: str) -> None:
         with self._profile_lock:
@@ -1028,6 +1071,61 @@ class FirestoreStore:
 
     def list_all_arcade_completions(self) -> list[dict[str, Any]]:
         return [d.to_dict() or {} for d in self.db.collection("arcade_completions").stream()]
+
+    def save_arcade_run(self, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        payload = {**data, "user_id": user_id, "updated_at": _utc_now()}
+        self.db.collection("arcade_runs").document(user_id).set(payload, merge=False)
+        return payload
+
+    def get_arcade_run(self, user_id: str) -> dict[str, Any] | None:
+        snap = self.db.collection("arcade_runs").document(user_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def is_arcade_nonce_used(self, nonce: str) -> bool:
+        clean = str(nonce or "").strip()
+        if not clean:
+            return False
+        return bool(self.db.collection("arcade_used_nonces").document(clean).get().exists)
+
+    def consume_arcade_nonce(self, user_id: str, nonce: str) -> bool:
+        from google.cloud import firestore
+
+        clean = str(nonce or "").strip()
+        if not clean:
+            return False
+        nonce_ref = self.db.collection("arcade_used_nonces").document(clean)
+        run_ref = self.db.collection("arcade_runs").document(user_id)
+        transaction = self.db.transaction()
+
+        @firestore.transactional
+        def _txn_consume(txn: Any) -> bool:
+            if nonce_ref.get(transaction=txn).exists:
+                return False
+            txn.set(nonce_ref, {"nonce": clean, "user_id": user_id, "used_at": _utc_now()})
+            run_snap = run_ref.get(transaction=txn)
+            if run_snap.exists and (run_snap.to_dict() or {}).get("nonce") == clean:
+                txn.delete(run_ref)
+            return True
+
+        return bool(_txn_consume(transaction))
+
+    def get_voice_hash(self, audio_hash: str) -> dict[str, Any] | None:
+        clean = str(audio_hash or "").strip().lower()
+        if not clean:
+            return None
+        snap = self.db.collection("voice_hashes").document(clean).get()
+        return snap.to_dict() if snap.exists else None
+
+    def save_voice_hash(self, audio_hash: str, data: dict[str, Any]) -> dict[str, Any]:
+        clean = str(audio_hash or "").strip().lower()
+        now = _utc_now()
+        payload = {
+            **data,
+            "audio_sha256": clean,
+            "updated_at": now,
+        }
+        self.db.collection("voice_hashes").document(clean).set(payload, merge=True)
+        return payload
 
     def reset_trainer_profile(self, user_id: str) -> None:
         from google.cloud import firestore

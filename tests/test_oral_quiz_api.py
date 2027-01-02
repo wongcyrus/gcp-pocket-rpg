@@ -1234,6 +1234,194 @@ def test_gemini_decision_2_eight_case_matrix_unit(monkeypatch: pytest.MonkeyPatc
     assert r8["gemini_usage"]["model"] == "gemini-3.1-flash-lite"
 
 
+# ===========================================================================
+# 4-Layer Anti-Cheat Hardening Tests (Voice SHA-256 + Audio Block + $0.05/day)
+# ===========================================================================
+
+
+def test_voice_hash_anti_sharing_and_cross_quiz_reuse_return_409(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+    import hashlib
+
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setattr("src.platform_api.oral_bank.ORAL_RATE_LIMIT_COOLDOWN_SEC", 0)
+    store = MemoryStore()
+    app = create_app(store=store)
+    client = TestClient(app)
+
+    raw_audio = b"WEBM_FAKE_VOICE_STREAM_" * 150  # 3450 bytes (within 2KB..2MB)
+    audio_b64 = base64.b64encode(raw_audio).decode("ascii")
+    expected_sha256 = hashlib.sha256(raw_audio).hexdigest()
+
+    spoken_1 = (
+        "We should attach a Cloud Armor security policy to the Global External Load Balancer "
+        "to block SQLi and DDoS traffic at the edge."
+    )
+    # 1. Student A submits live recording on quiz-gf-1 -> 200 & SHA-256 saved
+    r1 = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "studentA@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": spoken_1,
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["audio_sha256"] == expected_sha256
+    vh = store.get_voice_hash(expected_sha256)
+    assert vh is not None
+    assert vh["user_id"] == "studentA@hkiit.edu.hk"
+    assert vh["target_id"] == "quiz-gf-1"
+    comp = store.get_quiz_completion("studentA@hkiit.edu.hk", "quiz-gf-1")
+    assert comp is not None and comp["audio_sha256"] == expected_sha256
+
+    # 2. Student B replays exact same audio recording -> 409 Conflict + shared_audio_hash audit log
+    r_cross = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "studentB@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": spoken_1,
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r_cross.status_code == 409
+    assert "another account" in r_cross.json()["detail"].lower()
+    audits = store.list_admin_audit()
+    assert any(a.get("action") == "shared_audio_hash" and a.get("audio_sha256") == expected_sha256 for a in audits)
+
+    # 3. Student A reuses exact same audio recording on a DIFFERENT quiz (quiz-gf-2) -> 409 Conflict
+    r_reuse = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "studentA@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-2",
+            "transcript": "Enable Cloud CDN on a Load Balancer to cache static assets at global edge PoPs.",
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r_reuse.status_code == 409
+    assert "reused audio" in r_reuse.json()["detail"].lower()
+
+    # 4. Invalid audio MIME or too-small audio rejected with 400
+    r_bad_mime = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "studentA@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-2",
+            "transcript": "Enable Cloud CDN on a Load Balancer to cache static assets at global edge PoPs.",
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": audio_b64,
+            "audio_mime": "application/octet-stream",
+        },
+    )
+    assert r_bad_mime.status_code == 400
+
+    r_too_small = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "studentA@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-2",
+            "transcript": "Enable Cloud CDN on a Load Balancer to cache static assets at global edge PoPs.",
+            "language": "en-US",
+            "input_mode": "voice",
+            "audio_b64": base64.b64encode(b"tiny").decode("ascii"),
+            "audio_mime": "audio/webm",
+        },
+    )
+    assert r_too_small.status_code == 400
+
+
+def test_gemini_decision_oral_grader_attaches_real_audio_block() -> None:
+    import base64
+
+    q1 = get_oral_quiz_by_id("quiz-gf-1")
+    assert q1 is not None
+    raw_audio = b"OPUS_AUDIO_BYTES_" * 160
+    audio_b64 = base64.b64encode(raw_audio).decode("ascii")
+    captured: dict = {}
+
+    def _fake_post(url: str, headers: dict, json: dict, timeout: float) -> dict:
+        captured["payload"] = json
+        return {
+            "answers": {
+                "cloud_armor": {"type": "choice", "choice": "met", "confidence": 0.95},
+                "edge_lb_enforcement": {"type": "choice", "choice": "met", "confidence": 0.92},
+            },
+            "usage": {"total_input_tokens": 500, "total_output_tokens": 0, "total_tokens": 500},
+        }
+
+    res = call_vertex_gemini_decision_oral_grader(
+        q1,
+        "Attach Cloud Armor at the network edge.",
+        language="en-US",
+        http_post=_fake_post,
+        audio_b64=audio_b64,
+        audio_mime="audio/webm",
+    )
+    assert res is not None and res["passed"] is True
+    inp = captured["payload"]["input"]
+    assert isinstance(inp, list) and len(inp) == 2
+    assert inp[0]["type"] == "text"
+    assert inp[1] == {"type": "audio", "data": audio_b64, "mime_type": "audio/webm"}
+
+
+def test_per_student_daily_gemini_cost_circuit_breaker_triggers_429(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_MODE", "local")
+    monkeypatch.setenv("ALLOW_INSECURE_LOCAL_AUTH", "1")
+    monkeypatch.setenv("ORAL_MAX_DAILY_COST_USD", "0.05")
+    monkeypatch.setattr("src.platform_api.oral_bank.ORAL_RATE_LIMIT_COOLDOWN_SEC", 0)
+    store = MemoryStore()
+    app = create_app(store=store)
+    client = TestClient(app)
+
+    uid = "budget-student@hkiit.edu.hk"
+    # Record $0.05 in Gemini usage within the last 24h
+    store.record_gemini_usage(
+        uid,
+        {
+            "email": uid,
+            "model": "gemini-decision-2",
+            "total_tokens": 500_000,
+            "estimated_cost_usd": 0.05,
+        },
+    )
+
+    with pytest.raises(OralRateLimitExceededError) as exc_info:
+        check_and_consume_oral_rate_limit(store, uid)
+    assert "daily ai grading budget" in str(exc_info.value).lower()
+
+    resp = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": uid},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": "Use Cloud Armor security policy at the Load Balancer edge.",
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert resp.status_code == 429
+    assert "daily ai grading budget" in resp.json()["detail"].lower()
+
+
+
 
 
 

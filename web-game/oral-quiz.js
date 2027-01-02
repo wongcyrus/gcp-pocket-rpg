@@ -27,6 +27,174 @@ export function getSpeechRecognitionCtor(win = globalThis) {
   return win?.SpeechRecognition || win?.webkitSpeechRecognition || null;
 }
 
+function createLiveAudioRecorder(windowRef = globalThis) {
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let chunks = [];
+  let stopPromise = null;
+  let lastAudio = null;
+
+  function pickMimeType(Ctor) {
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/ogg;codecs=opus",
+      "audio/ogg",
+      "audio/mp4",
+    ];
+    if (typeof Ctor?.isTypeSupported !== "function") return "audio/webm";
+    for (const cand of candidates) {
+      try {
+        if (Ctor.isTypeSupported(cand)) return cand;
+      } catch {
+        // ignore
+      }
+    }
+    return "audio/webm";
+  }
+
+  function cleanupStream() {
+    const st = mediaStream;
+    mediaStream = null;
+    if (st && typeof st.getTracks === "function") {
+      for (const tr of st.getTracks()) {
+        try {
+          tr.stop();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve) => {
+      try {
+        const FileReaderCtor = windowRef?.FileReader || globalThis.FileReader;
+        if (typeof FileReaderCtor === "function") {
+          const reader = new FileReaderCtor();
+          reader.onloadend = () => {
+            const res = String(reader.result || "");
+            const idx = res.indexOf(",");
+            resolve(idx >= 0 ? res.slice(idx + 1) : res);
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+          return;
+        }
+        if (typeof blob?.arrayBuffer === "function") {
+          blob
+            .arrayBuffer()
+            .then((buf) => {
+              const bytes = new Uint8Array(buf);
+              let bin = "";
+              for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+              const btoaFn = windowRef?.btoa || globalThis.btoa;
+              resolve(typeof btoaFn === "function" ? btoaFn(bin) : null);
+            })
+            .catch(() => resolve(null));
+          return;
+        }
+        resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function start() {
+    const MediaRecorderCtor = windowRef?.MediaRecorder;
+    const getUserMedia = windowRef?.navigator?.mediaDevices?.getUserMedia;
+    if (typeof MediaRecorderCtor !== "function" || typeof getUserMedia !== "function") {
+      return;
+    }
+    stop();
+    chunks = [];
+    lastAudio = null;
+    stopPromise = null;
+    Promise.resolve()
+      .then(() => getUserMedia.call(windowRef.navigator.mediaDevices, { audio: true }))
+      .then((stream) => {
+        mediaStream = stream;
+        const chosenMime = pickMimeType(MediaRecorderCtor);
+        const rec = new MediaRecorderCtor(stream, chosenMime ? { mimeType: chosenMime } : undefined);
+        mediaRecorder = rec;
+        rec.ondataavailable = (ev) => {
+          if (ev?.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        rec.start(250);
+      })
+      .catch(() => {
+        cleanupStream();
+      });
+  }
+
+  function stop() {
+    const rec = mediaRecorder;
+    mediaRecorder = null;
+    if (!rec) {
+      cleanupStream();
+      return stopPromise || Promise.resolve(lastAudio);
+    }
+    stopPromise = new Promise((resolve) => {
+      const finish = async () => {
+        cleanupStream();
+        try {
+          const rawMime = String(rec.mimeType || "audio/webm");
+          const baseMime = rawMime.split(";")[0].trim().toLowerCase() || "audio/webm";
+          const BlobCtor = windowRef?.Blob || globalThis.Blob;
+          if (typeof BlobCtor !== "function" || chunks.length === 0) {
+            resolve(lastAudio);
+            return;
+          }
+          const blob = new BlobCtor(chunks, { type: baseMime });
+          if (blob.size < 2000 || blob.size > 2000000) {
+            resolve(lastAudio);
+            return;
+          }
+          const b64 = await blobToBase64(blob);
+          if (b64) {
+            lastAudio = { audio_b64: b64, audio_mime: baseMime };
+          }
+          resolve(lastAudio);
+        } catch {
+          resolve(lastAudio);
+        }
+      };
+      rec.onstop = () => {
+        void finish();
+      };
+      try {
+        if (rec.state !== "inactive") rec.stop();
+        else void finish();
+      } catch {
+        void finish();
+      }
+    });
+    return stopPromise;
+  }
+
+  function clear() {
+    stop();
+    chunks = [];
+    lastAudio = null;
+    stopPromise = null;
+  }
+
+  async function getAudioPayload() {
+    if (stopPromise) {
+      try {
+        await stopPromise;
+      } catch {
+        // ignore
+      }
+    }
+    return lastAudio;
+  }
+
+  return { start, stop, clear, getAudioPayload };
+}
+
 export function isMeaningfulVoiceTranscript(value) {
   if (typeof value !== "string") return false;
   const norm = value.normalize("NFKC").trim();
@@ -93,6 +261,7 @@ export function createOralQuizController({
   let submitting = false;
   let speechSegments = [];
   let mounted = false;
+  const audioRecorder = createLiveAudioRecorder(windowRef);
 
   function stopVoiceCapture() {
     listening = false;
@@ -106,6 +275,7 @@ export function createOralQuizController({
         // ignore
       }
     }
+    audioRecorder.stop();
     syncVoiceUi();
   }
 
@@ -190,6 +360,7 @@ export function createOralQuizController({
     stopVoiceCapture();
     speechSegments = spokenTranscript ? [spokenTranscript] : [];
     listening = true;
+    audioRecorder.start();
     setVoiceStatus(`🎙️ Listening (${selectedLang})... Speak your GCP architecture explanation aloud!`, "listening");
     syncVoiceUi();
 
@@ -315,15 +486,18 @@ export function createOralQuizController({
     }
 
     try {
+      const audioPayload = await audioRecorder.getAudioPayload();
+      const submitBody = {
+        quiz_id: activeQuizMeta.id,
+        slot_id: activeQuizMeta.slot_id || activeQuizMeta.id,
+        transcript: spokenTranscript,
+        language: selectedLang,
+        input_mode: "voice",
+        ...(audioPayload || {}),
+      };
       const res = await apiFetch("/api/oral-quiz/submit", {
         method: "POST",
-        body: JSON.stringify({
-          quiz_id: activeQuizMeta.id,
-          slot_id: activeQuizMeta.slot_id || activeQuizMeta.id,
-          transcript: spokenTranscript,
-          language: selectedLang,
-          input_mode: "voice",
-        }),
+        body: JSON.stringify(submitBody),
       });
 
       renderConceptsChecklist(res.concepts || []);
@@ -413,6 +587,7 @@ export function createOralQuizController({
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         stopVoiceCapture();
+        audioRecorder.clear();
         setSpokenTranscript("");
         setVoiceStatus("Transcript cleared. Click 🎤 to speak your explanation aloud.", "idle");
       });
@@ -466,6 +641,7 @@ export function createOralQuizController({
     if (!sc || !prop) return;
     ensureMountedDomListeners();
     stopVoiceCapture();
+    audioRecorder.clear();
     setSpokenTranscript("");
     activeQuizMeta = null;
     try {
@@ -617,6 +793,7 @@ export function createConceptSpeechController({
   let submitting = false;
   let speechSegments = [];
   let mounted = false;
+  const conceptAudioRecorder = createLiveAudioRecorder(windowRef);
 
   function stopVoiceCapture() {
     listening = false;
@@ -630,6 +807,7 @@ export function createConceptSpeechController({
         // ignore
       }
     }
+    conceptAudioRecorder.stop();
     syncVoiceUi();
   }
 
@@ -710,6 +888,7 @@ export function createConceptSpeechController({
     stopVoiceCapture();
     speechSegments = spokenTranscript ? [spokenTranscript] : [];
     listening = true;
+    conceptAudioRecorder.start();
     setVoiceStatus(`🎙️ Listening (${selectedLang})... Read aloud or explain this GCP concept!`, "listening");
     syncVoiceUi();
 
@@ -802,17 +981,20 @@ export function createConceptSpeechController({
     }
 
     try {
+      const audioPayload = await conceptAudioRecorder.getAudioPayload();
+      const conceptBody = {
+        concept_id: activeConcept.id,
+        svc: activeConcept.svc || "gcp",
+        title: activeConcept.conceptTitle || activeConcept.title || activeConcept.id,
+        concept_text: getLocalizedConceptText(activeConcept, displayLang),
+        transcript: spokenTranscript,
+        language: selectedLang,
+        input_mode: "voice",
+        ...(audioPayload || {}),
+      };
       const res = await apiFetch("/api/concepts/speak", {
         method: "POST",
-        body: JSON.stringify({
-          concept_id: activeConcept.id,
-          svc: activeConcept.svc || "gcp",
-          title: activeConcept.conceptTitle || activeConcept.title || activeConcept.id,
-          concept_text: getLocalizedConceptText(activeConcept, displayLang),
-          transcript: spokenTranscript,
-          language: selectedLang,
-          input_mode: "voice",
-        }),
+        body: JSON.stringify(conceptBody),
       });
 
       const statusPill = documentRef?.getElementById?.("concept-speak-status-pill");
@@ -905,6 +1087,7 @@ export function createConceptSpeechController({
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         stopVoiceCapture();
+        conceptAudioRecorder.clear();
         setSpokenTranscript("");
         setVoiceStatus("Transcript cleared. Click 🎤 to read or explain this concept aloud.", "idle");
       });
@@ -958,6 +1141,7 @@ export function createConceptSpeechController({
     if (!concept || !concept.id) return;
     ensureMountedDomListeners();
     stopVoiceCapture();
+    conceptAudioRecorder.clear();
     setSpokenTranscript("");
     activeConcept = concept;
     activePickup = pickup || null;

@@ -17,6 +17,9 @@ Architecture:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import base64
+import binascii
+import hashlib
 import json
 import logging
 import os
@@ -50,10 +53,123 @@ ORAL_RATE_LIMIT_PER_MIN = int(os.getenv("ORAL_RATE_LIMIT_PER_MIN", "10") or 10)
 ORAL_RATE_LIMIT_PER_HOUR = int(os.getenv("ORAL_RATE_LIMIT_PER_HOUR", "120") or 120)
 ORAL_RATE_LIMIT_PER_DAY = int(os.getenv("ORAL_RATE_LIMIT_PER_DAY", "300") or 300)
 ORAL_RATE_LIMIT_GLOBAL_PER_MIN = int(os.getenv("ORAL_RATE_LIMIT_GLOBAL_PER_MIN", "300") or 300)
+ORAL_MAX_DAILY_COST_USD = float(os.getenv("ORAL_MAX_DAILY_COST_USD", "0.05") or 0.05)
 ORAL_GEMINI_MAX_OUTPUT_TOKENS = 512
 ORAL_GEMINI_TIMEOUT_MS = 15_000
 
+ORAL_ALLOWED_AUDIO_MIMES: frozenset[str] = frozenset(
+    {"audio/webm", "audio/ogg", "audio/wav", "audio/mp4", "audio/mpeg"}
+)
+ORAL_AUDIO_MIN_BYTES = 2_000
+ORAL_AUDIO_MAX_BYTES = 2_000_000
+
 _GLOBAL_MINUTE_BUCKETS: dict[int, int] = {}
+
+
+class VoiceHashConflictError(Exception):
+    """Raised when a submitted voice recording SHA-256 hash matches another account or another item."""
+
+    def __init__(self, message: str, *, reason: str = "duplicate_audio") -> None:
+        super().__init__(message)
+        self.message = message
+        self.reason = reason
+
+
+def decode_and_validate_audio(
+    audio_b64: str | None, audio_mime: str = "audio/webm"
+) -> tuple[str, str, str, int] | None:
+    """Decode base64 audio, validate MIME and byte bounds (2 KB – 2 MB), and compute SHA-256.
+
+    Returns `(audio_sha256, clean_b64, normalized_mime, byte_len)` or `None` when `audio_b64` is empty.
+    """
+    if audio_b64 is None:
+        return None
+    raw_b64 = str(audio_b64).strip()
+    if not raw_b64:
+        return None
+
+    base_mime = str(audio_mime or "audio/webm").split(";", 1)[0].strip().lower()
+    if base_mime not in ORAL_ALLOWED_AUDIO_MIMES:
+        raise ValueError(
+            f"Unsupported audio_mime '{audio_mime}'. Allowed: {', '.join(sorted(ORAL_ALLOWED_AUDIO_MIMES))}."
+        )
+
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        raw_b64 = raw_b64.split(",", 1)[1].strip()
+    try:
+        audio_bytes = base64.b64decode(raw_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Invalid base64 audio payload.") from exc
+
+    byte_len = len(audio_bytes)
+    if byte_len < ORAL_AUDIO_MIN_BYTES or byte_len > ORAL_AUDIO_MAX_BYTES:
+        raise ValueError(
+            f"Audio recording size ({byte_len} bytes) must be between {ORAL_AUDIO_MIN_BYTES} and {ORAL_AUDIO_MAX_BYTES} bytes."
+        )
+
+    audio_sha256 = hashlib.sha256(audio_bytes).hexdigest()
+    clean_b64 = base64.b64encode(audio_bytes).decode("ascii")
+    return audio_sha256, clean_b64, base_mime, byte_len
+
+
+def check_and_register_voice_hash(
+    backing_store: Any,
+    *,
+    audio_sha256: str,
+    user_id: str,
+    email: str,
+    target_id: str,
+    kind: str,
+    byte_len: int,
+) -> None:
+    """Enforce SHA-256 voice recording anti-sharing & anti-reuse across accounts and items."""
+    if not audio_sha256 or not hasattr(backing_store, "get_voice_hash"):
+        return
+    existing = backing_store.get_voice_hash(audio_sha256)
+    if isinstance(existing, dict):
+        owner_uid = str(existing.get("user_id") or "")
+        prev_target = str(existing.get("target_id") or "")
+        if owner_uid and owner_uid != user_id:
+            if hasattr(backing_store, "append_admin_audit"):
+                try:
+                    backing_store.append_admin_audit(
+                        {
+                            "action": "shared_audio_hash",
+                            "audio_sha256": audio_sha256,
+                            "user_id": user_id,
+                            "email": email,
+                            "original_user_id": owner_uid,
+                            "original_email": str(existing.get("email") or ""),
+                            "target_id": target_id,
+                            "original_target_id": prev_target,
+                            "kind": kind,
+                            "bytes": byte_len,
+                        }
+                    )
+                except Exception as exc:
+                    logger.warning("Failed to append shared_audio_hash audit entry: %s", exc)
+            raise VoiceHashConflictError(
+                "Duplicate audio recording detected from another account. "
+                "Please record your own voice explanation live.",
+                reason="shared_audio_hash",
+            )
+        if owner_uid == user_id and prev_target and prev_target != target_id:
+            raise VoiceHashConflictError(
+                "Reused audio recording detected. Please speak a fresh answer for this item.",
+                reason="reused_audio_hash",
+            )
+
+    if hasattr(backing_store, "save_voice_hash"):
+        backing_store.save_voice_hash(
+            audio_sha256,
+            {
+                "user_id": user_id,
+                "email": email,
+                "target_id": target_id,
+                "kind": kind,
+                "bytes": byte_len,
+            },
+        )
 
 
 class OralRateLimitExceededError(Exception):
@@ -87,6 +203,43 @@ def check_and_consume_oral_rate_limit(
             f"Please wait {retry_sec}s before trying again.",
             retry_after_seconds=retry_sec,
         )
+
+    # 1b. Per-student rolling 24-hour Gemini spend circuit breaker
+    max_daily_cost = float(os.getenv("ORAL_MAX_DAILY_COST_USD", str(ORAL_MAX_DAILY_COST_USD)) or ORAL_MAX_DAILY_COST_USD)
+    if max_daily_cost > 0 and hasattr(backing_store, "list_gemini_usage"):
+        try:
+            usage_rows = backing_store.list_gemini_usage(user_id=user_id) or []
+        except Exception:
+            usage_rows = []
+        daily_cost_usd = 0.0
+        for row in usage_rows:
+            if not isinstance(row, dict):
+                continue
+            raw_cost = row.get("estimated_cost_usd")
+            if raw_cost is None:
+                continue
+            try:
+                cost_val = float(raw_cost)
+            except (TypeError, ValueError):
+                continue
+            if cost_val <= 0:
+                continue
+            rec_at = str(row.get("recorded_at") or "").strip()
+            if rec_at:
+                try:
+                    rec_dt = datetime.fromisoformat(rec_at.replace("Z", "+00:00"))
+                    if rec_dt.tzinfo is None:
+                        rec_dt = rec_dt.replace(tzinfo=timezone.utc)
+                    if (now - rec_dt.timestamp()) >= 86400.0:
+                        continue
+                except Exception:
+                    pass
+            daily_cost_usd += cost_val
+        if daily_cost_usd >= max_daily_cost:
+            raise OralRateLimitExceededError(
+                "Daily AI grading budget reached for your account. Please try again tomorrow.",
+                retry_after_seconds=3600,
+            )
 
     # 2. Per-user cooldown, per-minute, per-hour, and per-day windows
     state = (
@@ -2032,6 +2185,8 @@ def call_vertex_gemini_decision_oral_grader(
     backing_store: Any | None = None,
     model_id: str | None = None,
     http_post: Callable[..., Any] | None = None,
+    audio_b64: str | None = None,
+    audio_mime: str = "audio/webm",
 ) -> dict[str, Any] | None:
     """Invoke Vertex AI Decisions API (`gemini-decision-2` — 0 output tokens, single prefill pass).
 
@@ -2056,6 +2211,14 @@ def call_vertex_gemini_decision_oral_grader(
     if not questions:
         return None
     input_text = f"Question: {quiz['question']}\nStudent spoken answer ({clean_lang}): {clean_transcript}"
+    decision_input: Any = (
+        [
+            {"type": "text", "text": input_text},
+            {"type": "audio", "data": audio_b64, "mime_type": audio_mime},
+        ]
+        if audio_b64
+        else input_text
+    )
 
     try:
         resp_dict: dict[str, Any] | None = None
@@ -2064,7 +2227,7 @@ def call_vertex_gemini_decision_oral_grader(
                 f"https://aiplatform.googleapis.com/v1beta1/projects/"
                 f"{project_id or 'test-project'}/locations/{location}/decisions"
             )
-            payload = {"model": active_model, "input": input_text, "questions": questions}
+            payload = {"model": active_model, "input": decision_input, "questions": questions}
             http_resp = http_post(
                 url,
                 headers={"Content-Type": "application/json"},
@@ -2095,7 +2258,7 @@ def call_vertex_gemini_decision_oral_grader(
                 if hasattr(client, "decisions"):
                     sdk_resp = client.decisions.create(
                         model=active_model,
-                        input=input_text,
+                        input=decision_input,
                         questions=questions,
                     )
                     if hasattr(sdk_resp, "model_dump"):
@@ -2125,7 +2288,7 @@ def call_vertex_gemini_decision_oral_grader(
                     f"https://aiplatform.googleapis.com/v1beta1/projects/{project_id}"
                     f"/locations/{location}/decisions"
                 )
-                payload = {"model": active_model, "input": input_text, "questions": questions}
+                payload = {"model": active_model, "input": decision_input, "questions": questions}
                 http_resp = httpx.post(
                     url,
                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
@@ -2405,6 +2568,8 @@ def grade_oral_explanation(
     *,
     gemini_grader: Callable[[dict[str, Any], str, str], dict[str, Any] | None] | None = None,
     backing_store: Any | None = None,
+    audio_b64: str | None = None,
+    audio_mime: str = "audio/webm",
 ) -> dict[str, Any]:
     """2-Stage Server-Side Grader:
     - Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic NFKC rubric; returns immediately if 100/100 with no contradiction.
@@ -2435,10 +2600,20 @@ def grade_oral_explanation(
             if active_model.lower().startswith("gemini-decision"):
                 try:
                     decision_res = call_vertex_gemini_decision_oral_grader(
-                        quiz, raw, language, backing_store=backing_store
+                        quiz,
+                        raw,
+                        language,
+                        backing_store=backing_store,
+                        audio_b64=audio_b64,
+                        audio_mime=audio_mime,
                     )
                 except TypeError:
-                    decision_res = call_vertex_gemini_decision_oral_grader(quiz, raw, language)
+                    try:
+                        decision_res = call_vertex_gemini_decision_oral_grader(
+                            quiz, raw, language, backing_store=backing_store
+                        )
+                    except TypeError:
+                        decision_res = call_vertex_gemini_decision_oral_grader(quiz, raw, language)
                 if isinstance(decision_res, dict):
                     if isinstance(decision_res.get("gemini_usage"), dict):
                         gemini_usage = dict(decision_res["gemini_usage"])
