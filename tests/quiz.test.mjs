@@ -10,6 +10,7 @@ import { getSceneSolidTileKeys } from "../web-game/room-furniture.js";
 import {
   ORAL_LANGUAGES,
   blockManualTextEntry,
+  createConceptSpeechController,
   isMeaningfulVoiceTranscript,
 } from "../web-game/oral-quiz.js";
 
@@ -148,4 +149,45 @@ test("CloudDex modal has scrollable mon/concepts/oral panels without nested max-
   const conceptsGridMatch = stylesCss.match(/\.dex-concepts-grid\s*\{[^}]*\}/s);
   assert.ok(conceptsGridMatch, ".dex-concepts-grid rule must exist");
   assert.doesNotMatch(conceptsGridMatch[0], /max-height:/);
+});
+
+test("Voice-Only Speak-Once Concept modal & Admin Console Concepts Spoken are properly wired", async () => {
+  const indexHtml = fs.readFileSync(path.join(__dirname, "../web-game/index.html"), "utf8");
+  const adminHtml = fs.readFileSync(path.join(__dirname, "../web-game/admin.html"), "utf8");
+  assert.match(indexHtml, /id="modal-concept-speak"/);
+  assert.match(indexHtml, /id="concept-speak-transcript"[^>]*readonly/s);
+  assert.match(indexHtml, /id="btn-concept-speak-mic"/);
+  assert.match(indexHtml, /id="btn-concept-speak-submit"/);
+  assert.match(adminHtml, /id="kpi-concepts-spoken"/);
+  assert.match(adminJs, /kpi-concepts-spoken/);
+  assert.match(adminJs, /Concepts Spoken/);
+  assert.match(adminJs, /concepts_spoken_count/);
+
+  const state = { spokenConcepts: {}, collectedItems: {}, bonusXp: 0 };
+  let hudUpdated = 0;
+  const ctrl = createConceptSpeechController({
+    apiFetch: async (url) => {
+      if (url === "/api/concepts/progress") {
+        return {
+          user_id: "u1",
+          spoken_count: 1,
+          total_concepts: 101,
+          spoken_concepts: { "c-run-01": { passed: true, concept_mark: 1 } },
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+    playSfx: () => {},
+    openModal: () => {},
+    state,
+    updateHud: () => {
+      hudUpdated += 1;
+    },
+    documentRef: null,
+    windowRef: {},
+  });
+  await ctrl.syncProgressFromServer();
+  assert.equal(state.spokenConcepts["c-run-01"], true);
+  assert.equal(state.collectedItems["c-run-01"], true);
+  assert.ok(hudUpdated >= 1);
 });

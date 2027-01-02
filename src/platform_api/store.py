@@ -56,6 +56,7 @@ class MemoryStore:
     admin_audit_logs: list[dict[str, Any]] = field(default_factory=list)
     trial_logs: list[dict[str, Any]] = field(default_factory=list)
     quiz_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concept_completions: dict[str, dict[str, Any]] = field(default_factory=dict)
     gemini_usage: list[dict[str, Any]] = field(default_factory=list)
     gemini_pricing_cache: dict[str, Any] = field(default_factory=dict)
 
@@ -301,6 +302,9 @@ class MemoryStore:
             quiz_keys = [k for k, v in self.quiz_completions.items() if v.get("user_id") == user_id]
             for k in quiz_keys:
                 del self.quiz_completions[k]
+            concept_keys = [k for k, v in self.concept_completions.items() if v.get("user_id") == user_id]
+            for k in concept_keys:
+                del self.concept_completions[k]
         return len(to_delete)
 
     def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
@@ -346,6 +350,34 @@ class MemoryStore:
 
     def list_all_quiz_completions(self) -> list[dict[str, Any]]:
         return [dict(v) for v in self.quiz_completions.values()]
+
+    def get_concept_completion(self, user_id: str, concept_id: str) -> dict[str, Any] | None:
+        rec = self.concept_completions.get(f"{user_id}#{concept_id}")
+        return dict(rec) if rec is not None else None
+
+    def save_concept_completion(
+        self, user_id: str, concept_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        key = f"{user_id}#{concept_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "concept_id": concept_id,
+            "updated_at": _utc_now(),
+        }
+        self.concept_completions[key] = payload
+        return dict(payload)
+
+    def list_concept_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for v in self.concept_completions.values():
+            if v.get("user_id") != user_id or not v.get("concept_id"):
+                continue
+            out[str(v["concept_id"])] = dict(v)
+        return out
+
+    def list_all_concept_completions(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.concept_completions.values()]
 
     def reset_trainer_profile(self, user_id: str) -> None:
         with self._profile_lock:
@@ -856,6 +888,8 @@ class FirestoreStore:
             self.reset_trainer_profile(user_id)
             for qdoc in self.db.collection("quiz_completions").where("user_id", "==", user_id).stream():
                 qdoc.reference.delete()
+            for cdoc in self.db.collection("concept_completions").where("user_id", "==", user_id).stream():
+                cdoc.reference.delete()
         return count
 
     def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
@@ -898,6 +932,37 @@ class FirestoreStore:
 
     def list_all_quiz_completions(self) -> list[dict[str, Any]]:
         return [d.to_dict() or {} for d in self.db.collection("quiz_completions").stream()]
+
+    def get_concept_completion(self, user_id: str, concept_id: str) -> dict[str, Any] | None:
+        key = f"{user_id}__{concept_id}"
+        snap = self.db.collection("concept_completions").document(key).get()
+        return snap.to_dict() if snap.exists else None
+
+    def save_concept_completion(
+        self, user_id: str, concept_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        key = f"{user_id}__{concept_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "concept_id": concept_id,
+            "updated_at": _utc_now(),
+        }
+        self.db.collection("concept_completions").document(key).set(payload, merge=True)
+        return payload
+
+    def list_concept_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+        docs = self.db.collection("concept_completions").where("user_id", "==", user_id).stream()
+        out: dict[str, dict[str, Any]] = {}
+        for d in docs:
+            rec = d.to_dict() or {}
+            cid = str(rec.get("concept_id") or "").strip()
+            if cid:
+                out[cid] = rec
+        return out
+
+    def list_all_concept_completions(self) -> list[dict[str, Any]]:
+        return [d.to_dict() or {} for d in self.db.collection("concept_completions").stream()]
 
     def reset_trainer_profile(self, user_id: str) -> None:
         from google.cloud import firestore

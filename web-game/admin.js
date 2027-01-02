@@ -243,6 +243,8 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("kpi-caught").textContent = String(c.total_caught_marks || 0);
     const oralKpi = document.getElementById("kpi-oral-passed");
     if (oralKpi) oralKpi.textContent = String(c.total_oral_passed || 0);
+    const conceptsKpi = document.getElementById("kpi-concepts-spoken");
+    if (conceptsKpi) conceptsKpi.textContent = String(c.total_concepts_spoken || 0);
     const spendKpi = document.getElementById("kpi-gemini-spend");
     if (spendKpi) spendKpi.textContent = `$${Number(c.total_gemini_cost_usd || 0).toFixed(4)}`;
     const spendMeta = document.getElementById("kpi-gemini-meta");
@@ -359,7 +361,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 
     thead.innerHTML = `<tr>
       <th>Rank</th><th>Trainer</th><th>Game</th><th>Level &amp; Rank</th><th>Caught</th>
-      <th>Base XP</th><th>Time Bonus</th><th>Final Score</th><th>Oral Quizzes</th><th>Avg Task Rank</th><th>Trials (P/F)</th><th>Hints</th><th>Flags</th>
+      <th>Base XP</th><th>Time Bonus</th><th>Final Score</th><th>Oral Quizzes</th><th>Concepts Spoken</th><th>Avg Task Rank</th><th>Trials (P/F)</th><th>Hints</th><th>Flags</th>
     </tr>`;
     tbody.innerHTML = rows.length
       ? rows
@@ -379,6 +381,10 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
             const oralTxt = oralCnt > 0
               ? `<span class="pill pill-green">🎤 ${oralCnt}/24</span>${r.oral_avg_score !== "" && r.oral_avg_score != null ? ` <span class="mono muted-text">(${escapeHtml(r.oral_avg_score)}%)</span>` : ""}`
               : '<span class="muted-text">0/24</span>';
+            const conceptsCnt = Number(r.concepts_spoken_count || 0);
+            const conceptsTxt = conceptsCnt > 0
+              ? `<span class="pill pill-green">📘 ${conceptsCnt}/101</span>`
+              : '<span class="muted-text">0/101</span>';
             const avgRankTxt = r.avg_task_rank !== "" && r.avg_task_rank != null
               ? `#${escapeHtml(r.avg_task_rank)}${Number(r.first_to_complete_count || 0) > 0 ? ` <span class="pill pill-amber">${escapeHtml(r.first_to_complete_count)}&times;1st</span>` : ""}`
               : '<span class="muted-text">-</span>';
@@ -400,6 +406,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
               <td class="mono">+${escapeHtml(r.time_bonus_marks || 0)}</td>
               <td class="mono"><strong>${escapeHtml(r.final_ranked_score || 0)}</strong></td>
               <td class="mono">${oralTxt}</td>
+              <td class="mono">${conceptsTxt}</td>
               <td class="mono">${avgRankTxt}</td>
               <td class="mono">${trialsHtml}</td>
               <td class="mono">${escapeHtml(r.hints_used)}</td>
@@ -407,7 +414,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
             </tr>`;
           })
           .join("")
-      : '<tr><td colspan="13" class="muted-text">No grade records match the current filter.</td></tr>';
+      : '<tr><td colspan="14" class="muted-text">No grade records match the current filter.</td></tr>';
     renderPager(
       "grades-pager",
       pageInfo,
@@ -485,7 +492,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const rows = getFilteredGradeRows();
     const cols = state.gradesDetailed
       ? ["trainer_email", "user_id", "gcp_project_id", "game", "task_id", "difficulty", "passed", "task_completion_rank", "task_total_passers", "mark", "full_marks", "task_time_bonus", "task_final_score", "hint_used", "trials_used", "solve_duration_sec", "anomaly_flags", "completed_at", "report_object"]
-      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "oral_passed_count", "oral_avg_score", "gemini_calls", "gemini_tokens", "gemini_cost_usd", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
+      : ["game_rank", "trainer_email", "user_id", "game", "player_level", "trainer_rank", "gcp_project_id", "historical_projects", "caught_count", "total_tasks", "completion_pct", "xp_earned", "max_xp", "time_bonus_marks", "final_ranked_score", "first_to_complete_count", "avg_task_rank", "score_pct", "first_try_aces", "total_trials", "passed_trials", "failed_trials", "pass_rate_pct", "hints_used", "oral_passed_count", "oral_avg_score", "concepts_spoken_count", "concepts_marks", "gemini_calls", "gemini_tokens", "gemini_cost_usd", "avg_solve_sec", "anomaly_count", "anomaly_flags", "first_completed_at", "last_completed_at"];
     const lines = [cols.join(",")];
     for (const r of rows) {
       lines.push(cols.map((c) => csvSafe(r[c])).join(","));

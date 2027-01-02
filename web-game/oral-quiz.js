@@ -541,3 +541,412 @@ export function createOralQuizController({
     syncProgressFromServer,
   };
 }
+
+export function createConceptSpeechController({
+  apiFetch,
+  playSfx,
+  openModal,
+  state,
+  updateHud,
+  onConceptSpoken,
+  documentRef = globalThis.document,
+  windowRef = globalThis,
+}) {
+  let activeConcept = null;
+  let activePickup = null;
+  let spokenTranscript = "";
+  let selectedLang = (() => {
+    try {
+      return localStorage.getItem("gcp_rpg_oral_lang") || "zh-HK";
+    } catch {
+      return "zh-HK";
+    }
+  })();
+  let recognition = null;
+  let listening = false;
+  let submitting = false;
+  let speechSegments = [];
+  let mounted = false;
+
+  function stopVoiceCapture() {
+    listening = false;
+    const rec = recognition;
+    recognition = null;
+    if (rec) {
+      rec.onresult = rec.onerror = rec.onend = null;
+      try {
+        (rec.stop || rec.abort)?.call(rec);
+      } catch {
+        // ignore
+      }
+    }
+    syncVoiceUi();
+  }
+
+  function setSpokenTranscript(text) {
+    spokenTranscript = String(text || "").replace(/\s+/g, " ").trim();
+    const transEl = documentRef?.getElementById?.("concept-speak-transcript");
+    if (transEl) {
+      if ("value" in transEl) transEl.value = spokenTranscript;
+      else transEl.textContent = spokenTranscript;
+    }
+    syncVoiceUi();
+  }
+
+  function setVoiceStatus(msg, tone = "idle") {
+    const statusEl = documentRef?.getElementById?.("concept-speak-voice-status");
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.dataset.tone = tone;
+  }
+
+  function syncVoiceUi() {
+    const micBtn = documentRef?.getElementById?.("btn-concept-speak-mic");
+    const submitBtn = documentRef?.getElementById?.("btn-concept-speak-submit");
+    const clearBtn = documentRef?.getElementById?.("btn-concept-speak-clear");
+    const langPills = documentRef?.querySelectorAll?.("[data-concept-lang]") || [];
+
+    langPills.forEach((btn) => {
+      const active = btn.dataset.conceptLang === selectedLang;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.disabled = listening || submitting;
+    });
+    if (micBtn) {
+      micBtn.disabled = submitting;
+      micBtn.classList.toggle("is-listening", listening);
+      micBtn.textContent = listening
+        ? "🔴 Stop Speaking (Listening...)"
+        : "🎤 Read / Speak Aloud Once to Earn Mark";
+    }
+    const readyToSend = isMeaningfulVoiceTranscript(spokenTranscript);
+    if (submitBtn) {
+      submitBtn.disabled = listening || submitting || !readyToSend || !activeConcept;
+    }
+    if (clearBtn) {
+      clearBtn.disabled = listening || submitting || !spokenTranscript;
+    }
+  }
+
+  function startVoiceCapture() {
+    if (submitting) return;
+    const SpeechCtor = getSpeechRecognitionCtor(windowRef);
+    if (!SpeechCtor) {
+      setVoiceStatus(
+        "⚠️ Browser SpeechRecognition is unavailable. Please use Google Chrome or Microsoft Edge with a microphone.",
+        "error"
+      );
+      return;
+    }
+    stopVoiceCapture();
+    speechSegments = spokenTranscript ? [spokenTranscript] : [];
+    listening = true;
+    setVoiceStatus(`🎙️ Listening (${selectedLang})... Read aloud or explain this GCP concept!`, "listening");
+    syncVoiceUi();
+
+    const startInstance = () => {
+      if (!listening) return;
+      let rec;
+      try {
+        rec = new SpeechCtor();
+      } catch {
+        stopVoiceCapture();
+        setVoiceStatus("⚠️ Could not initialize microphone speech recognition.", "error");
+        return;
+      }
+      recognition = rec;
+      rec.lang = selectedLang;
+      rec.continuous = true;
+      rec.interimResults = true;
+      let latestSessionText = "";
+
+      rec.onresult = (event) => {
+        if (recognition !== rec) return;
+        const parts = [];
+        for (let i = 0; i < event.results.length; i++) {
+          const piece = String(event.results[i]?.[0]?.transcript || "").trim();
+          if (piece) parts.push(piece);
+        }
+        latestSessionText = parts.join(" ").trim();
+        const combined = [...speechSegments, latestSessionText].filter(Boolean).join(" ").trim();
+        setSpokenTranscript(combined);
+      };
+
+      rec.onerror = (event) => {
+        if (recognition !== rec) return;
+        if (event?.error === "no-speech") return;
+        stopVoiceCapture();
+        const denied = event?.error === "not-allowed" || event?.error === "service-not-allowed";
+        setVoiceStatus(
+          denied
+            ? "⚠️ Microphone permission denied. Allow microphone access in browser settings to speak."
+            : `⚠️ Speech recognition error (${event?.error || "audio"}). Click 🎤 to try again.`,
+          "error"
+        );
+      };
+
+      rec.onend = () => {
+        if (recognition !== rec) return;
+        if (latestSessionText) {
+          speechSegments.push(latestSessionText);
+          latestSessionText = "";
+        }
+        recognition = null;
+        if (listening) {
+          setTimeout(() => {
+            if (listening) startInstance();
+          }, 180);
+        } else {
+          setVoiceStatus(
+            isMeaningfulVoiceTranscript(spokenTranscript)
+              ? "✓ Speech captured! Click 'Submit Spoken Concept (+1 Real Mark)' below."
+              : "🎤 Read the concept aloud or explain it in 粵語 / English / 普通話.",
+            isMeaningfulVoiceTranscript(spokenTranscript) ? "ready" : "idle"
+          );
+          syncVoiceUi();
+        }
+      };
+
+      try {
+        rec.start();
+      } catch {
+        stopVoiceCapture();
+        setVoiceStatus("⚠️ Microphone could not start. Check browser microphone permissions.", "error");
+      }
+    };
+
+    startInstance();
+  }
+
+  async function submitConceptSpeech() {
+    if (submitting || listening || !activeConcept) return;
+    if (!isMeaningfulVoiceTranscript(spokenTranscript)) {
+      setVoiceStatus("⚠️ Please click 🎤 and read or explain this GCP concept aloud first.", "error");
+      return;
+    }
+    submitting = true;
+    syncVoiceUi();
+    const fbEl = documentRef?.getElementById?.("concept-speak-feedback");
+    if (fbEl) {
+      fbEl.classList.remove("hidden");
+      fbEl.textContent = "🔒 Verifying spoken GCP concept on server...";
+    }
+
+    try {
+      const res = await apiFetch("/api/concepts/speak", {
+        method: "POST",
+        body: JSON.stringify({
+          concept_id: activeConcept.id,
+          svc: activeConcept.svc || "gcp",
+          title: activeConcept.conceptTitle || activeConcept.title || activeConcept.id,
+          concept_text: activeConcept.concept || "",
+          transcript: spokenTranscript,
+          language: selectedLang,
+          input_mode: "voice",
+        }),
+      });
+
+      const statusPill = documentRef?.getElementById?.("concept-speak-status-pill");
+      const rewardBadge = documentRef?.getElementById?.("concept-speak-reward-badge");
+
+      if (res.passed) {
+        playSfx?.("score");
+        if (!state.spokenConcepts) state.spokenConcepts = {};
+        state.spokenConcepts[activeConcept.id] = true;
+        if (!state.collectedItems) state.collectedItems = {};
+        state.collectedItems[activeConcept.id] = true;
+        if (activePickup?.id) {
+          state.collectedItems[activePickup.id] = true;
+        }
+        if (res.first_clear) {
+          state.bonusXp = Number(state.bonusXp || 0) + Number(res.xp_awarded || 5);
+        }
+        try {
+          localStorage.setItem("gcp_rpg_spoken_concepts", JSON.stringify(state.spokenConcepts));
+          localStorage.setItem("gcp_rpg_collected_items", JSON.stringify(state.collectedItems));
+          localStorage.setItem("gcp_rpg_bonus_xp", String(state.bonusXp || 0));
+        } catch {
+          // ignore storage errors
+        }
+        updateHud?.();
+        onConceptSpoken?.(activeConcept, activePickup, res);
+        if (statusPill) {
+          statusPill.textContent = `✓ Spoken & Marked (${res.score}%)`;
+          statusPill.classList.remove("hidden");
+        }
+        if (rewardBadge) {
+          rewardBadge.textContent = res.first_clear
+            ? "🎉 ✓ Spoken & Marked · +1 Real Mark · +5 Bonus XP!"
+            : `✓ Spoken & Marked (Best: ${res.best_score || res.score}%)`;
+        }
+        setVoiceStatus("🎉 Concept Verified! +1 Real Mark & +5 Bonus XP awarded.", "ready");
+      } else {
+        playSfx?.("error");
+        setVoiceStatus(
+          `Coverage: ${res.score}%. Read more of the concept aloud or explain it clearly and try again!`,
+          "error"
+        );
+      }
+
+      if (fbEl) {
+        const graderLabel =
+          res.grader_mode === "gemini-decision-2"
+            ? "🎯 Gemini Decision 2"
+            : "⚡ Read-Aloud Fast-Pass ($0.00)";
+        fbEl.textContent = `[${graderLabel} · ${res.score}%] ${res.feedback || ""}`;
+        fbEl.classList.remove("hidden");
+      }
+    } catch (err) {
+      playSfx?.("error");
+      const msg = String(err?.message || "Concept speech verification failed.");
+      setVoiceStatus(`⚠️ ${msg}`, "error");
+      if (fbEl) {
+        fbEl.textContent = `⚠️ ${msg}`;
+        fbEl.classList.remove("hidden");
+      }
+    } finally {
+      submitting = false;
+      syncVoiceUi();
+    }
+  }
+
+  function ensureMountedDomListeners() {
+    if (mounted || !documentRef) return;
+    mounted = true;
+
+    const transEl = documentRef.getElementById("concept-speak-transcript");
+    if (transEl) {
+      blockManualTextEntry(transEl, () => {
+        setVoiceStatus(
+          "🔒 Typing & Copy-Paste are disabled! Click 🎤 Read / Speak Aloud Once to Earn Mark.",
+          "error"
+        );
+      });
+    }
+
+    const micBtn = documentRef.getElementById("btn-concept-speak-mic");
+    if (micBtn) {
+      micBtn.addEventListener("click", () => {
+        if (listening) stopVoiceCapture();
+        else startVoiceCapture();
+      });
+    }
+
+    const clearBtn = documentRef.getElementById("btn-concept-speak-clear");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        stopVoiceCapture();
+        setSpokenTranscript("");
+        setVoiceStatus("Transcript cleared. Click 🎤 to read or explain this concept aloud.", "idle");
+      });
+    }
+
+    const submitBtn = documentRef.getElementById("btn-concept-speak-submit");
+    if (submitBtn) {
+      submitBtn.addEventListener("click", () => {
+        void submitConceptSpeech();
+      });
+    }
+
+    const langWrap = documentRef.getElementById("concept-speak-lang-bar");
+    if (langWrap) {
+      langWrap.innerHTML = ORAL_LANGUAGES.map(
+        (l) =>
+          `<button type="button" class="btn btn-sm oral-lang-pill${l.id === selectedLang ? " active" : ""}" data-concept-lang="${l.id}" aria-pressed="${l.id === selectedLang}">${l.label}</button>`
+      ).join("");
+      langWrap.querySelectorAll("[data-concept-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (listening || submitting) return;
+          selectedLang = btn.dataset.conceptLang || "zh-HK";
+          try {
+            localStorage.setItem("gcp_rpg_oral_lang", selectedLang);
+          } catch {
+            // ignore
+          }
+          stopVoiceCapture();
+          setSpokenTranscript("");
+          setVoiceStatus(`Switched voice language to ${selectedLang}. Click 🎤 to speak!`, "idle");
+          syncVoiceUi();
+        });
+      });
+    }
+  }
+
+  function openConceptModal(concept, pickup = null) {
+    if (!concept || !concept.id) return;
+    ensureMountedDomListeners();
+    stopVoiceCapture();
+    setSpokenTranscript("");
+    activeConcept = concept;
+    activePickup = pickup || null;
+
+    const alreadySpoken = Boolean(state.spokenConcepts?.[concept.id]);
+    const iconEl = documentRef?.getElementById?.("concept-speak-icon");
+    const domEl = documentRef?.getElementById?.("concept-speak-domain");
+    const titleEl = documentRef?.getElementById?.("concept-speak-title");
+    const summaryEl = documentRef?.getElementById?.("concept-speak-summary");
+    const rewardBadge = documentRef?.getElementById?.("concept-speak-reward-badge");
+    const statusPill = documentRef?.getElementById?.("concept-speak-status-pill");
+    const fbEl = documentRef?.getElementById?.("concept-speak-feedback");
+
+    if (iconEl) iconEl.src = `./assets/gcp-icons/${concept.svc || "gcp-cloud"}.svg`;
+    if (domEl) domEl.textContent = `${concept.domain || "GCP Concept"} · 📘 Speak-Once Flashcard`;
+    if (titleEl) titleEl.textContent = concept.conceptTitle || concept.title || concept.id;
+    if (summaryEl) summaryEl.textContent = concept.concept || "";
+    if (rewardBadge) {
+      rewardBadge.textContent = alreadySpoken
+        ? "✓ Spoken & Marked · +1 Real Mark · +5 Bonus XP"
+        : "+1 Real Mark · +5 Bonus XP (Speak Aloud Once)";
+    }
+    if (statusPill) {
+      statusPill.textContent = "✓ Spoken & Marked";
+      statusPill.classList.toggle("hidden", !alreadySpoken);
+    }
+    if (fbEl) {
+      fbEl.textContent = alreadySpoken
+        ? "✓ You have already spoken and earned the real mark for this GCP concept!"
+        : "";
+      fbEl.classList.toggle("hidden", !alreadySpoken);
+    }
+    setVoiceStatus(
+      alreadySpoken
+        ? "✓ Already Spoken & Marked! You can still practice reading it aloud anytime."
+        : "🔒 Voice-Only Mode (No typing or paste). Read this GCP concept aloud or explain it in 粵語 / English / 普通話!",
+      alreadySpoken ? "ready" : "idle"
+    );
+    syncVoiceUi();
+    playSfx?.("click");
+    openModal?.("modal-concept-speak");
+  }
+
+  async function syncProgressFromServer() {
+    try {
+      const data = await apiFetch("/api/concepts/progress");
+      const spokenMap = data?.spoken_concepts || {};
+      const nextSpoken = {};
+      for (const [cid, rec] of Object.entries(spokenMap)) {
+        if (rec?.passed) {
+          nextSpoken[cid] = true;
+          if (!state.collectedItems) state.collectedItems = {};
+          state.collectedItems[cid] = true;
+        }
+      }
+      state.spokenConcepts = nextSpoken;
+      try {
+        localStorage.setItem("gcp_rpg_spoken_concepts", JSON.stringify(state.spokenConcepts));
+        localStorage.setItem("gcp_rpg_collected_items", JSON.stringify(state.collectedItems || {}));
+      } catch {
+        // ignore
+      }
+      updateHud?.();
+    } catch {
+      // ignore offline or unauthenticated state
+    }
+  }
+
+  return {
+    openConceptModal,
+    stopVoiceCapture,
+    syncProgressFromServer,
+  };
+}

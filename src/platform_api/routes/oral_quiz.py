@@ -7,6 +7,13 @@ from typing import Any, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.platform_api.concept_speech import (
+    CONCEPT_MARK_AWARD,
+    CONCEPT_XP_AWARD,
+    TOTAL_GCP_CONCEPTS,
+    grade_concept_speech,
+    validate_concept_id,
+)
 from src.platform_api.oral_bank import (
     ORAL_MAX_TRANSCRIPT_CHARS,
     ORAL_QUIZ_BANK,
@@ -24,6 +31,17 @@ class OralQuizSubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     quiz_id: str = Field(min_length=1, max_length=80)
     slot_id: str | None = Field(default=None, max_length=80)
+    transcript: str = Field(min_length=1, max_length=ORAL_MAX_TRANSCRIPT_CHARS)
+    language: Literal["en-US", "zh-HK", "zh-TW", "zh-CN"] = Field(default="en-US")
+    input_mode: str = Field(default="voice", max_length=24)
+
+
+class ConceptSpeakRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    concept_id: str = Field(min_length=1, max_length=80)
+    svc: str = Field(default="gcp", min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=200)
+    concept_text: str = Field(min_length=1, max_length=1500)
     transcript: str = Field(min_length=1, max_length=ORAL_MAX_TRANSCRIPT_CHARS)
     language: Literal["en-US", "zh-HK", "zh-TW", "zh-CN"] = Field(default="en-US")
     input_mode: str = Field(default="voice", max_length=24)
@@ -261,6 +279,136 @@ def build_oral_quiz_router(
             "best_score": best_score,
             "xp_awarded": xp_awarded,
             "balls_awarded": balls_awarded,
+            "rate_limit": rate_limit_info,
+        }
+
+    @router.get("/api/concepts/progress")
+    def get_concepts_progress(
+        identity: dict[str, Any] = Depends(resolve_user_identity),
+    ) -> dict[str, Any]:
+        user_id = str(identity.get("uid") or "")
+        completions = (
+            backing_store.list_concept_completions(user_id)
+            if hasattr(backing_store, "list_concept_completions")
+            else {}
+        )
+        spoken_passed = [
+            cid for cid, rec in completions.items() if isinstance(rec, dict) and rec.get("passed")
+        ]
+        return {
+            "user_id": user_id,
+            "spoken_count": len(spoken_passed),
+            "total_concepts": TOTAL_GCP_CONCEPTS,
+            "spoken_concepts": completions,
+        }
+
+    @router.post("/api/concepts/speak")
+    def submit_concept_speech(
+        req: ConceptSpeakRequest,
+        response: Response,
+        identity: dict[str, Any] = Depends(resolve_user_identity),
+    ) -> dict[str, Any]:
+        if str(req.input_mode or "").strip().lower() != "voice":
+            raise HTTPException(
+                status_code=400,
+                detail="Voice explanation is required (text typing/pasting is disabled).",
+            )
+        try:
+            safe_concept_id = validate_concept_id(req.concept_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        user_id = str(identity.get("uid") or "")
+        email = str(identity.get("email") or user_id)
+
+        try:
+            rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
+        except OralRateLimitExceededError as rl_exc:
+            response.headers["Retry-After"] = str(rl_exc.retry_after_seconds)
+            raise HTTPException(
+                status_code=429,
+                detail=rl_exc.message,
+                headers={"Retry-After": str(rl_exc.retry_after_seconds)},
+            ) from rl_exc
+
+        try:
+            graded = grade_concept_speech(
+                concept_id=safe_concept_id,
+                svc=req.svc,
+                title=req.title,
+                concept_text=req.concept_text,
+                transcript=req.transcript,
+                language=req.language,
+                backing_store=backing_store,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        existing = (
+            backing_store.get_concept_completion(user_id, safe_concept_id)
+            if hasattr(backing_store, "get_concept_completion")
+            else None
+        )
+        already_passed = bool(existing and existing.get("passed"))
+        first_clear = bool(graded["passed"] and not already_passed)
+        concept_mark = CONCEPT_MARK_AWARD if (already_passed or graded["passed"]) else 0
+        mark_awarded = CONCEPT_MARK_AWARD if first_clear else 0
+        xp_awarded = CONCEPT_XP_AWARD if first_clear else 0
+        prev_best = int((existing or {}).get("best_score") or 0)
+        best_score = max(prev_best, int(graded["score"]))
+        now_iso = datetime.now(timezone.utc).isoformat()
+        gemini_usage = graded.get("gemini_usage") if isinstance(graded.get("gemini_usage"), dict) else None
+
+        if gemini_usage is not None and hasattr(backing_store, "record_gemini_usage"):
+            backing_store.record_gemini_usage(
+                user_id,
+                {
+                    "email": email,
+                    "concept_id": safe_concept_id,
+                    "svc": req.svc.strip()[:64],
+                    "language": req.language,
+                    "grader_mode": str(graded.get("grader_mode") or "gemini-decision-2"),
+                    **gemini_usage,
+                    "recorded_at": now_iso,
+                },
+            )
+            if invalidate_grades_cache is not None:
+                invalidate_grades_cache()
+
+        if hasattr(backing_store, "save_concept_completion") and (graded["passed"] or existing is None):
+            rec_payload = {
+                "concept_id": safe_concept_id,
+                "svc": req.svc.strip()[:64],
+                "title": req.title.strip()[:200],
+                "email": email,
+                "passed": bool(already_passed or graded["passed"]),
+                "concept_mark": concept_mark,
+                "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
+                "best_score": best_score,
+                "last_score": int(graded["score"]),
+                "transcript": str(req.transcript).strip()[:ORAL_MAX_TRANSCRIPT_CHARS],
+                "language": req.language,
+                "input_mode": "voice",
+                "grader_mode": str(graded.get("grader_mode") or "read-aloud-rubric"),
+                "gemini_model": str(gemini_usage.get("model") or "") if gemini_usage else str((existing or {}).get("gemini_model") or ""),
+                "gemini_tokens": int(gemini_usage.get("total_tokens") or 0) if gemini_usage else int((existing or {}).get("gemini_tokens") or 0),
+                "gemini_cost_usd": float(gemini_usage.get("estimated_cost_usd") or 0.0) if gemini_usage else float((existing or {}).get("gemini_cost_usd") or 0.0),
+                "feedback": str(graded.get("feedback") or ""),
+                "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
+            }
+            backing_store.save_concept_completion(user_id, safe_concept_id, rec_payload)
+            if invalidate_grades_cache is not None:
+                invalidate_grades_cache()
+
+        return {
+            **graded,
+            "concept_id": safe_concept_id,
+            "first_clear": first_clear,
+            "spoken": bool(already_passed or graded["passed"]),
+            "concept_mark": concept_mark,
+            "mark_awarded": mark_awarded,
+            "xp_awarded": xp_awarded,
+            "best_score": best_score,
             "rate_limit": rate_limit_info,
         }
 

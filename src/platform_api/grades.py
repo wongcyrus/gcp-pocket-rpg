@@ -39,6 +39,8 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
     "hints_used",
     "oral_passed_count",
     "oral_avg_score",
+    "concepts_spoken_count",
+    "concepts_marks",
     "gemini_calls",
     "gemini_tokens",
     "gemini_cost_usd",
@@ -70,6 +72,28 @@ ORAL_MARK_COLUMNS: tuple[str, ...] = (
     "gemini_tokens",
     "gemini_cost_usd",
     "question_prompt",
+    "transcript",
+    "feedback",
+)
+
+CONCEPT_MARK_COLUMNS: tuple[str, ...] = (
+    "completed_at",
+    "trainer_email",
+    "user_id",
+    "gcp_project_id",
+    "concept_id",
+    "svc",
+    "title",
+    "passed",
+    "concept_mark",
+    "xp_awarded",
+    "best_score",
+    "last_score",
+    "language",
+    "grader_mode",
+    "gemini_model",
+    "gemini_tokens",
+    "gemini_cost_usd",
     "transcript",
     "feedback",
 )
@@ -283,6 +307,7 @@ def _aggregate_row(
     max_xp: int,
     trial_logs_list: list[dict[str, Any]] | None = None,
     oral_completions_list: list[dict[str, Any]] | None = None,
+    concept_completions_list: list[dict[str, Any]] | None = None,
     gemini_usage_list: list[dict[str, Any]] | None = None,
     task_ranks: dict[tuple[str, str, str], tuple[int, int]] | None = None,
     time_bonus_weight: float = 0.25,
@@ -382,6 +407,11 @@ def _aggregate_row(
     oral_scores = [int(o.get("best_score") or o.get("last_score") or 0) for o in oral_list]
     oral_avg_score: Any = round(sum(oral_scores) / len(oral_scores), 1) if oral_scores else ""
 
+    concept_list = list(concept_completions_list or [])
+    concept_passed = [c for c in concept_list if c.get("passed")]
+    concepts_spoken_count = len(concept_passed)
+    concepts_marks = sum(int(c.get("concept_mark") or 1) for c in concept_passed)
+
     gem_list = list(gemini_usage_list or [])
     gemini_calls = len(gem_list)
     gemini_tokens = sum(int(g.get("total_tokens") or 0) for g in gem_list)
@@ -414,6 +444,8 @@ def _aggregate_row(
         "hints_used": hints_count,
         "oral_passed_count": oral_passed_count,
         "oral_avg_score": oral_avg_score,
+        "concepts_spoken_count": concepts_spoken_count,
+        "concepts_marks": concepts_marks,
         "gemini_calls": gemini_calls,
         "gemini_tokens": gemini_tokens,
         "gemini_cost_usd": gemini_cost_usd,
@@ -434,6 +466,7 @@ def build_grade_rows(
     project_history: list[dict[str, Any]],
     trial_logs: list[dict[str, Any]] | None = None,
     quiz_completions: list[dict[str, Any]] | None = None,
+    concept_completions: list[dict[str, Any]] | None = None,
     gemini_usage: list[dict[str, Any]] | None = None,
     catalog: dict[str, dict[str, dict[str, Any]]] | None = None,
     game_filter: str = "",
@@ -484,6 +517,12 @@ def build_grade_rows(
         if uid:
             oral_by_uid.setdefault(uid, []).append(qc)
 
+    concept_by_uid: dict[str, list[dict[str, Any]]] = {}
+    for cc in concept_completions or []:
+        uid = str(cc.get("user_id") or "").strip()
+        if uid:
+            concept_by_uid.setdefault(uid, []).append(cc)
+
     gemini_by_uid: dict[str, list[dict[str, Any]]] = {}
     for gu in gemini_usage or []:
         uid = str(gu.get("user_id") or "").strip()
@@ -502,6 +541,8 @@ def build_grade_rows(
     for uid, _g in trials_by_uid_game:
         all_uids.add(uid)
     for uid in oral_by_uid:
+        all_uids.add(uid)
+    for uid in concept_by_uid:
         all_uids.add(uid)
     for uid in gemini_by_uid:
         all_uids.add(uid)
@@ -645,6 +686,7 @@ def build_grade_rows(
                 max_xp=max_xp,
                 trial_logs_list=user_trials,
                 oral_completions_list=oral_by_uid.get(uid, []),
+                concept_completions_list=concept_by_uid.get(uid, []),
                 gemini_usage_list=gemini_by_uid.get(uid, []),
                 task_ranks=task_ranks,
                 time_bonus_weight=safe_weight,
@@ -656,6 +698,7 @@ def build_grade_rows(
                 or row["total_trials"] > 0
                 or row["hints_used"] > 0
                 or row["oral_passed_count"] > 0
+                or row["concepts_spoken_count"] > 0
                 or row["gemini_calls"] > 0
                 or current_proj
             ):
@@ -697,6 +740,7 @@ def build_grade_rows(
                         max_xp=max_xp,
                         trial_logs_list=g_trials,
                         oral_completions_list=oral_by_uid.get(uid, []),
+                        concept_completions_list=concept_by_uid.get(uid, []),
                         gemini_usage_list=gemini_by_uid.get(uid, []),
                         task_ranks=task_ranks,
                         time_bonus_weight=safe_weight,
@@ -1363,21 +1407,107 @@ def format_oral_marks_csv(rows: list[dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+def build_concept_mark_rows(
+    *,
+    users_by_uid: dict[str, dict[str, Any]],
+    accounts: list[dict[str, Any]],
+    concept_completions: list[dict[str, Any]],
+    search_filter: str = "",
+    passed_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Build chronologically sorted rows of student GCP Concept Speak-Once completions."""
+    acct_by_uid = {
+        str(a.get("user_id") or a.get("_doc_id") or "").strip(): a
+        for a in accounts
+        if str(a.get("user_id") or a.get("_doc_id") or "").strip()
+    }
+    s_filter = search_filter.strip().lower()
+    rows: list[dict[str, Any]] = []
+    for cc in concept_completions or []:
+        uid = str(cc.get("user_id") or "").strip()
+        if not uid:
+            continue
+        passed = bool(cc.get("passed"))
+        if passed_only and not passed:
+            continue
+        prof = users_by_uid.get(uid) or {}
+        acct = acct_by_uid.get(uid) or {}
+        email = (
+            str(cc.get("email") or prof.get("email") or acct.get("email") or "").strip().lower()
+            or "(unknown)"
+        )
+        proj = str(acct.get("project_id") or "")
+        cid = str(cc.get("concept_id") or "")
+        svc = str(cc.get("svc") or "")
+        title = str(cc.get("title") or cid)
+        transcript = str(cc.get("transcript") or "")
+        feedback = str(cc.get("feedback") or "")
+        grader_mode = str(cc.get("grader_mode") or "read-aloud-rubric")
+        lang = str(cc.get("language") or "en-US")
+        if s_filter:
+            haystack = " ".join((email, uid, proj, cid, svc, title, transcript, grader_mode)).lower()
+            if s_filter not in haystack:
+                continue
+        rows.append(
+            {
+                "completed_at": str(cc.get("completed_at") or cc.get("updated_at") or ""),
+                "trainer_email": email,
+                "user_id": uid,
+                "gcp_project_id": proj,
+                "concept_id": cid,
+                "svc": svc,
+                "title": title,
+                "passed": passed,
+                "concept_mark": int(cc.get("concept_mark") or (1 if passed else 0)),
+                "xp_awarded": int(cc.get("xp_awarded") or (5 if passed else 0)),
+                "best_score": int(cc.get("best_score") or cc.get("last_score") or 0),
+                "last_score": int(cc.get("last_score") or cc.get("best_score") or 0),
+                "language": lang,
+                "grader_mode": grader_mode,
+                "gemini_model": str(cc.get("gemini_model") or ""),
+                "gemini_tokens": int(cc.get("gemini_tokens") or 0),
+                "gemini_cost_usd": round(float(cc.get("gemini_cost_usd") or 0.0), 8),
+                "transcript": transcript,
+                "feedback": feedback,
+            }
+        )
+    rows.sort(key=lambda r: (str(r.get("completed_at") or ""), r.get("trainer_email") or ""), reverse=True)
+    return rows
+
+
+def format_concept_marks_csv(rows: list[dict[str, Any]]) -> str:
+    """Serialize GCP Concept Speak-Once mark rows to spreadsheet-safe UTF-8 CSV."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(CONCEPT_MARK_COLUMNS), extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: csv_safe_cell(row.get(k, "")) for k in CONCEPT_MARK_COLUMNS})
+    return buf.getvalue()
+
+
+def format_concept_marks_xlsx(concept_rows: list[dict[str, Any]]) -> bytes:
+    """Create a single-sheet Excel workbook of GCP Concept Speak-Once marks."""
+    return build_xlsx_workbook([("GCP Concepts Spoken", CONCEPT_MARK_COLUMNS, concept_rows)])
+
+
 def format_gradebook_xlsx(
     *,
     summary_rows: list[dict[str, Any]],
     detailed_rows: list[dict[str, Any]],
     trial_rows: list[dict[str, Any]],
     oral_rows: list[dict[str, Any]] | None = None,
+    concept_rows: list[dict[str, Any]] | None = None,
     gemini_spend_rows: list[dict[str, Any]] | None = None,
 ) -> bytes:
-    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, Oral Defense Marks, Gemini Spend, and All Trials."""
+    """Create a multi-sheet Excel workbook: Final Grades, Per-Task Marks, Oral Defense Marks, GCP Concepts Spoken, Gemini Spend, and All Trials."""
     sheets: list[tuple[str, Sequence[str], list[dict[str, Any]]]] = [
         ("Final Grades", SUMMARY_COLUMNS, summary_rows),
         ("Per-Task Marks", DETAILED_COLUMNS, detailed_rows),
     ]
     if oral_rows:
         sheets.append(("Oral Defense Marks", ORAL_MARK_COLUMNS, list(oral_rows)))
+    if concept_rows:
+        sheets.append(("GCP Concepts Spoken", CONCEPT_MARK_COLUMNS, list(concept_rows)))
     if gemini_spend_rows:
         sheets.append(("Gemini Spend", GEMINI_SPEND_COLUMNS, list(gemini_spend_rows)))
     sheets.append(("All Trials & Forensics", TRIAL_COLUMNS, trial_rows))

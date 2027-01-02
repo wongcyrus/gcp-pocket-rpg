@@ -8,10 +8,13 @@ from pydantic import BaseModel, Field
 
 from src.grader_worker.app import validate_safe_id
 from src.platform_api.grades import (
+    build_concept_mark_rows,
     build_gemini_spend_rows,
     build_grade_rows,
     build_oral_mark_rows,
     build_trial_rows,
+    format_concept_marks_csv,
+    format_concept_marks_xlsx,
     format_gemini_spend_csv,
     format_gemini_spend_xlsx,
     format_gradebook_xlsx,
@@ -97,6 +100,8 @@ def build_admin_router(
         failed_trials = sum(1 for t in check_trials if not t.get("passed"))
         oral_completions = snap.get("quiz_completions") or []
         oral_passed_total = sum(1 for qc in oral_completions if qc.get("passed"))
+        concept_completions = snap.get("concept_completions") or []
+        total_concepts_spoken = sum(1 for cc in concept_completions if cc.get("passed"))
         gemini_usage = snap.get("gemini_usage") or []
         total_gemini_calls = len(gemini_usage)
         total_gemini_tokens = sum(int(g.get("total_tokens") or 0) for g in gemini_usage)
@@ -109,6 +114,7 @@ def build_admin_router(
             | {str(m.get("user_id") or "") for m in snap["marks"] if m.get("user_id")}
             | {str(t.get("user_id") or "") for t in (snap.get("trial_logs") or []) if t.get("user_id")}
             | {str(qc.get("user_id") or "") for qc in oral_completions if qc.get("user_id")}
+            | {str(cc.get("user_id") or "") for cc in concept_completions if cc.get("user_id")}
             | {str(gu.get("user_id") or "") for gu in gemini_usage if gu.get("user_id")}
         )
         return {
@@ -119,6 +125,7 @@ def build_admin_router(
                 "active_locks": len(snap["active_locks"]),
                 "total_caught_marks": caught_marks,
                 "total_oral_passed": oral_passed_total,
+                "total_concepts_spoken": total_concepts_spoken,
                 "total_gemini_calls": total_gemini_calls,
                 "total_gemini_tokens": total_gemini_tokens,
                 "total_gemini_cost_usd": total_gemini_cost_usd,
@@ -158,6 +165,7 @@ def build_admin_router(
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
             quiz_completions=snap.get("quiz_completions") or [],
+            concept_completions=snap.get("concept_completions") or [],
             gemini_usage=snap.get("gemini_usage") or [],
             catalog=snap["catalog"],
             game_filter=game.strip(),
@@ -196,6 +204,7 @@ def build_admin_router(
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
                     quiz_completions=snap.get("quiz_completions") or [],
+                    concept_completions=snap.get("concept_completions") or [],
                     gemini_usage=snap.get("gemini_usage") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
@@ -217,6 +226,7 @@ def build_admin_router(
                     project_history=snap["project_history"],
                     trial_logs=snap.get("trial_logs") or [],
                     quiz_completions=snap.get("quiz_completions") or [],
+                    concept_completions=snap.get("concept_completions") or [],
                     gemini_usage=snap.get("gemini_usage") or [],
                     catalog=snap["catalog"],
                     game_filter=game.strip(),
@@ -249,6 +259,12 @@ def build_admin_router(
                 quiz_completions=snap.get("quiz_completions") or [],
                 search_filter=email.strip(),
             )
+            concept_rows = build_concept_mark_rows(
+                users_by_uid=snap["users_by_uid"],
+                accounts=snap["accounts"],
+                concept_completions=snap.get("concept_completions") or [],
+                search_filter=email.strip(),
+            )
             gemini_spend_rows = build_gemini_spend_rows(
                 users_by_uid=snap["users_by_uid"],
                 accounts=snap["accounts"],
@@ -260,6 +276,7 @@ def build_admin_router(
                 detailed_rows=detailed_rows,
                 trial_rows=trial_rows,
                 oral_rows=oral_rows,
+                concept_rows=concept_rows,
                 gemini_spend_rows=gemini_spend_rows,
             )
             fname = f"gcp_rpg_gradebook_{'overall' if overall else (game.strip() or 'all')}.xlsx"
@@ -421,6 +438,7 @@ def build_admin_router(
             project_history=snap["project_history"],
             trial_logs=snap.get("trial_logs") or [],
             quiz_completions=snap.get("quiz_completions") or [],
+            concept_completions=snap.get("concept_completions") or [],
             gemini_usage=snap.get("gemini_usage") or [],
             catalog=snap["catalog"],
             overall=True,
@@ -455,6 +473,8 @@ def build_admin_router(
                     "hints_used": row["hints_used"],
                     "oral_passed_count": row.get("oral_passed_count", 0),
                     "oral_avg_score": row.get("oral_avg_score", ""),
+                    "concepts_spoken_count": row.get("concepts_spoken_count", 0),
+                    "concepts_marks": row.get("concepts_marks", 0),
                     "gemini_calls": row.get("gemini_calls", 0),
                     "gemini_tokens": row.get("gemini_tokens", 0),
                     "gemini_cost_usd": row.get("gemini_cost_usd", 0.0),
@@ -503,6 +523,44 @@ def build_admin_router(
             "count": len(rows),
             "oral_bank_epoch": current_epoch,
             "passed_count": sum(1 for r in rows if r.get("passed")),
+            "rows": rows,
+        }
+
+    @router.get("/api/admin/concept-marks")
+    def admin_list_concept_marks(
+        search: str = "",
+        passed_only: bool = False,
+        refresh: bool = False,
+        format: str = "json",
+        _admin: dict[str, Any] = Depends(resolve_admin_user),
+    ) -> Any:
+        snap = get_admin_raw_snapshot(force=refresh)
+        rows = build_concept_mark_rows(
+            users_by_uid=snap["users_by_uid"],
+            accounts=snap["accounts"],
+            concept_completions=snap.get("concept_completions") or [],
+            search_filter=search,
+            passed_only=passed_only,
+        )
+        fmt_low = format.strip().lower()
+        if fmt_low == "csv":
+            csv_body = format_concept_marks_csv(rows)
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_concept_marks.csv"'},
+            )
+        if fmt_low == "xlsx":
+            xlsx_bytes = format_concept_marks_xlsx(rows)
+            return Response(
+                content=xlsx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": 'attachment; filename="gcp_rpg_concept_marks.xlsx"'},
+            )
+        return {
+            "count": len(rows),
+            "passed_count": sum(1 for r in rows if r.get("passed")),
+            "total_marks": sum(int(r.get("concept_mark") or 0) for r in rows if r.get("passed")),
             "rows": rows,
         }
 

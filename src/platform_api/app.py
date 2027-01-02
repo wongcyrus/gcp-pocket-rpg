@@ -1665,6 +1665,7 @@ def create_app(
             "active_locks": backing_store.list_all_active_locks() if hasattr(backing_store, "list_all_active_locks") else [],
             "trial_logs": backing_store.list_all_trial_logs() if hasattr(backing_store, "list_all_trial_logs") else [],
             "quiz_completions": backing_store.list_all_quiz_completions() if hasattr(backing_store, "list_all_quiz_completions") else [],
+            "concept_completions": backing_store.list_all_concept_completions() if hasattr(backing_store, "list_all_concept_completions") else [],
             "gemini_usage": backing_store.list_gemini_usage() if hasattr(backing_store, "list_gemini_usage") else [],
             "catalog": _build_pack_catalog_for_grades(),
         }

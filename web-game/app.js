@@ -55,7 +55,7 @@ import {
 } from "./gcp-world-data.js";
 import { createSoundEngine } from "./sound-engine.js";
 import { createMiniGamesManager } from "./minigames.js";
-import { createOralQuizController } from "./oral-quiz.js";
+import { createOralQuizController, createConceptSpeechController } from "./oral-quiz.js";
 import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from "./utils.js";
 
 (() => {
@@ -280,6 +280,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     collectedItems: (() => {
       try {
         return JSON.parse(localStorage.getItem("gcp_rpg_collected_items") || "{}");
+      } catch {
+        return {};
+      }
+    })(),
+    spokenConcepts: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("gcp_rpg_spoken_concepts") || "{}");
       } catch {
         return {};
       }
@@ -740,7 +747,14 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function collectItemPickup(item) {
-    if (!item || !item.id || state.collectedItems[item.id]) return false;
+    if (!item || !item.id) return false;
+    const concept = getPickupGcpConcept(item, state.currentScene);
+    if (concept) {
+      // Voice-Only Speak-Once: never silently award concept credit without reading/speaking aloud
+      openConceptSpeakModal(concept, item);
+      return true;
+    }
+    if (state.collectedItems[item.id]) return false;
     const wasScouting = Boolean(state.buddyTrail);
     const previousLevel = state.scout.level;
     state.buddyTrail = null;
@@ -768,23 +782,19 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     updateHud();
     playSfx(item.kind === "cloud_balls" ? "token" : item.kind === "coffee" ? "espresso" : "unlock");
-    const concept = getPickupGcpConcept(item, state.currentScene);
-    const conceptIcon = concept && concept.svc ? `./assets/gcp-icons/${concept.svc}.svg` : "./assets/gcp-icons/gcp-cloud.svg";
     const rewardSummary =
       item.kind === "cloud_balls"
         ? `+${amt} DeployTokens`
         : item.kind === "coffee"
           ? `+${amt} Espresso Bonus XP`
           : `+${amt} Bonus XP`;
-    const body = concept
-      ? `📦 ${concept.conceptTitle} (${rewardSummary}) — ${concept.concept}`
-      : `Picked up ${item.label || rewardSummary} (${rewardSummary})${item.note ? ` — ${item.note}` : ""}`;
+    const body = `Picked up ${item.label || rewardSummary} (${rewardSummary})${item.note ? ` — ${item.note}` : ""}`;
     const leveledUp = state.fieldBuddy && state.scout.level > previousLevel;
     if (state.fieldBuddy && wasScouting && !leveledUp) cheerForBuddy();
     const title = leveledUp
       ? `Scout Lv.${state.scout.level}! Trails now show ${state.scout.range} steps`
-      : wasScouting && state.fieldBuddy ? `${state.fieldBuddy.name} found a card!` : "GCP CONCEPT UNLOCKED!";
-    showDialogue(title, body, conceptIcon);
+      : wasScouting && state.fieldBuddy ? `${state.fieldBuddy.name} found a card!` : "SUPPLY COLLECTED!";
+    showDialogue(title, body, "./assets/gcp-icons/gcp-cloud.svg");
     return true;
   }
 
@@ -820,6 +830,31 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const sc = getScene();
     if (!sc || !prop) return;
     void getOralQuizController().openQuizForProp(sc, prop);
+  }
+
+  let conceptSpeechController = null;
+  function getConceptSpeechController() {
+    if (!conceptSpeechController) {
+      conceptSpeechController = createConceptSpeechController({
+        apiFetch,
+        playSfx,
+        openModal,
+        state,
+        updateHud,
+        onConceptSpoken: () => {
+          state.buddyTrail = null;
+          if (!document.getElementById("modal-dex")?.classList.contains("hidden")) {
+            renderDexConceptsPanel();
+          }
+        },
+      });
+    }
+    return conceptSpeechController;
+  }
+
+  function openConceptSpeakModal(concept, pickup = null) {
+    if (!concept) return;
+    getConceptSpeechController().openConceptModal(concept, pickup);
   }
 
   function getActiveNpcs() {
@@ -2085,7 +2120,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   // Modal helpers
   function isAnyModalOpen() {
     if (trainerPicker.isOpen()) return true;
-    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-arcade", "modal-champion"].some((id) => {
+    return ["modal-battle", "modal-connect", "modal-dex", "modal-signin", "modal-story", "modal-buddy", "modal-lift", "modal-tour3d", "modal-gcp-quiz", "modal-concept-speak", "modal-arcade", "modal-champion"].some((id) => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -2173,6 +2208,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     if (id === "modal-battle") stopSessionStatusPolling();
     if (id === "modal-gcp-quiz") oralQuizController?.stopVoiceCapture?.();
+    if (id === "modal-concept-speak") conceptSpeechController?.stopVoiceCapture?.();
     if (id === "modal-battle" || id === "modal-buddy") campusRoom?.move();
     if (id === "modal-battle" || id === "modal-arcade") syncBgm();
     if (id === "modal-tour3d") {
@@ -2847,6 +2883,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         spawnMapEntities();
       }
       void getOralQuizController().syncProgressFromServer();
+      void getConceptSpeechController().syncProgressFromServer();
       updateHud();
       updateNearbyRadar();
       renderDexGrid();
@@ -2898,8 +2935,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     const conceptsCountEl = document.getElementById("dex-concepts-count");
     if (conceptsCountEl) {
-      const unlocked = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.collectedItems[c.id])).length;
-      conceptsCountEl.textContent = `${unlocked} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
+      const spoken = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.spokenConcepts[c.id])).length;
+      conceptsCountEl.textContent = `${spoken} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
     }
 
     const oralCountEl = document.getElementById("dex-oral-count");
@@ -5105,7 +5142,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
   function renderDexConceptsPanel() {
     const countEl = document.getElementById("dex-concepts-count");
-    const unlockedCount = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.collectedItems[c.id])).length;
+    const unlockedCount = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.spokenConcepts[c.id])).length;
     if (countEl) countEl.textContent = `${unlockedCount} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
 
     const loreStripEl = document.getElementById("dex-lore-strip");
@@ -5173,7 +5210,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const svcs = Array.from(svcCounts.keys()).sort();
     filtersEl.innerHTML = [
       `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">All (${ALL_GCP_CONCEPT_CATALOG.length})</button>`,
-      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">Unlocked (${unlockedCount})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">Spoken &amp; Marked (${unlockedCount})</button>`,
       ...svcs.map(
         (s) =>
           `<button type="button" class="concept-filter-pill${state.dexConceptFilter === s ? " active" : ""}" data-concept-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
@@ -5187,16 +5224,16 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     });
 
     const filtered = ALL_GCP_CONCEPT_CATALOG.filter((c) => {
-      if (state.dexConceptFilter === "__unlocked__") return Boolean(state.collectedItems[c.id]);
+      if (state.dexConceptFilter === "__unlocked__") return Boolean(state.spokenConcepts[c.id]);
       if (state.dexConceptFilter !== "all") return c.svc === state.dexConceptFilter;
       return true;
     });
-    // Sort unlocked cards first so collected knowledge shines at the top
-    filtered.sort((a, b) => Number(Boolean(state.collectedItems[b.id])) - Number(Boolean(state.collectedItems[a.id])));
+    // Sort spoken & marked cards first so earned marks shine at the top
+    filtered.sort((a, b) => Number(Boolean(state.spokenConcepts[b.id])) - Number(Boolean(state.spokenConcepts[a.id])));
 
     gridEl.innerHTML = filtered
       .map((c) => {
-        const unlocked = Boolean(state.collectedItems[c.id]);
+        const spoken = Boolean(state.spokenConcepts[c.id]);
         const sc = SCENES[c.sceneId];
         const floorHint = sc ? sc.name : c.sceneId;
         const targetInfo = getConceptCampusTarget(c, SCENES);
@@ -5204,8 +5241,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         const conceptAction = conceptHuntEnabled
           ? `<button type="button" class="btn btn-sm btn-primary" data-concept-run="${escapeHtml(c.id)}">🏃 Run to ${escapeHtml(goLabel)}</button>`
           : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(c.sceneId)}" data-travel-zone="${escapeHtml(floorHint)}">Explore ${escapeHtml((targetInfo && targetInfo.floorCode) || goLabel)}</button>`;
-        if (unlocked) {
-          return `<div class="concept-card">
+        if (spoken) {
+          return `<div class="concept-card is-solved">
             <div class="concept-card-head">
               <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(c.svc)}.svg" alt="" />
               <div>
@@ -5215,7 +5252,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             </div>
             <div class="concept-card-body">${escapeHtml(c.concept)}</div>
             <div class="dex-card-actions">
-              <span class="dex-card-meta">✓ Unlocked · 📍 ${escapeHtml(goLabel)}</span>
+              <span class="dex-card-meta">✓ Spoken &amp; Marked · +1 Real Mark · 📍 ${escapeHtml(goLabel)}</span>
               ${conceptAction}
             </div>
           </div>`;
@@ -5224,11 +5261,11 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           <div class="concept-card-head">
             <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(c.svc)}.svg" alt="" />
             <div>
-              <div class="concept-card-title">🔒 Locked GCP Concept</div>
+              <div class="concept-card-title">🎤 ${escapeHtml(c.conceptTitle)}</div>
               <div class="concept-card-domain">${escapeHtml(c.domain)}</div>
             </div>
           </div>
-          <div class="concept-card-body">Explore <strong>${escapeHtml(floorHint)}</strong> and collect the glowing Cloud Supply Capsule to unlock!</div>
+          <div class="concept-card-body">Run to <strong>${escapeHtml(floorHint)}</strong> and speak this GCP concept aloud once to earn <strong>+1 Real Mark &amp; +5 XP</strong>!</div>
           <div class="dex-card-actions">
             <span class="dex-card-meta">📍 ${escapeHtml(goLabel)}</span>
             ${conceptAction}
@@ -6496,16 +6533,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     if (route.steps.length === 0) {
       faceToward(state.player, targetInfo.col, targetInfo.row);
-      if (targetInfo.pickup && !state.collectedItems[targetInfo.pickup.id]) {
-        collectItemPickup(targetInfo.pickup);
-      } else {
-        playSfx("unlock");
-        showDialogue(
-          `📘 ${targetInfo.concept.conceptTitle}`,
-          `${targetInfo.concept.domain} — ${targetInfo.concept.concept}`,
-          `./assets/gcp-icons/${targetInfo.concept.svc || "gcp-cloud"}.svg`
-        );
-      }
+      openConceptSpeakModal(targetInfo.concept, targetInfo.pickup || null);
       return;
     }
     autoHunt = {
@@ -6625,15 +6653,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         } else if (hunt.kind === "oral_kiosk" && target.prop) {
           openGcpQuizModal(target.prop);
         } else if (hunt.kind === "concept") {
-          if (target.pickup && !state.collectedItems[target.pickup.id]) {
-            collectItemPickup(target.pickup);
-          } else if (target.concept) {
-            playSfx("unlock");
-            showDialogue(
-              `📘 ${target.concept.conceptTitle}`,
-              `${target.concept.domain} — ${target.concept.concept}`,
-              `./assets/gcp-icons/${target.concept.svc || "gcp-cloud"}.svg`
-            );
+          if (target.concept) {
+            openConceptSpeakModal(target.concept, target.pickup || null);
           }
         } else if (hunt.kind === "lore_egg" && target.egg) {
           if (!state.collectedLoreEggs[target.egg.id]) {
@@ -9974,6 +9995,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         closeModal("modal-lift");
         closeModal("modal-tour3d");
         closeModal("modal-gcp-quiz");
+        closeModal("modal-concept-speak");
         miniGames.closeArcade();
         focusGameCanvas();
         return;
