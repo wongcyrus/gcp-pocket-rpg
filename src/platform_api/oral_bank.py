@@ -1885,17 +1885,31 @@ def _extract_gemini_usage(
 
 
 def build_oral_gemini_config(system_prompt: str) -> Any:
-    """Build deterministic, tightly token-capped GenerateContentConfig with thinking_budget=0."""
+    """Build deterministic, enum-constrained GenerateContentConfig with thinking_level='MINIMAL' (Gemini 3.x)."""
+    from typing import Literal
     from google.genai import types
+    from pydantic import BaseModel, Field
+
+    class _ConceptDecision(BaseModel):
+        id: str = Field(description="Approved concept ID from the rubric")
+        verdict: Literal["met", "missing", "contradicted"]
+        evidence: str = Field(
+            default="",
+            description="Short verbatim substring copied literally from the transcript (<=40 chars), or empty string if missing",
+        )
+
+    class _OralDecisionResponse(BaseModel):
+        concepts: list[_ConceptDecision]
 
     kwargs: dict[str, Any] = {
         "system_instruction": system_prompt,
         "temperature": 0.0,
         "max_output_tokens": ORAL_GEMINI_MAX_OUTPUT_TOKENS,
         "response_mime_type": "application/json",
+        "response_schema": _OralDecisionResponse,
     }
     if hasattr(types, "ThinkingConfig"):
-        kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="MINIMAL")
     return types.GenerateContentConfig(**kwargs)
 
 

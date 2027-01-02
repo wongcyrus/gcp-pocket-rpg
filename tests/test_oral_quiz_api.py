@@ -778,14 +778,16 @@ def test_api_protection_transcript_cap_daily_rate_limit_and_gemini_token_setting
     assert exc_info.value.retry_after_seconds >= 1
     assert "Daily" in exc_info.value.message
 
-    # 5. Gemini GenerateContentConfig has temperature=0.0, max_output_tokens=512, thinking_budget=0
+    # 5. Gemini GenerateContentConfig has temperature=0.0, max_output_tokens=512, thinking_level='MINIMAL', response_schema
     assert ORAL_GEMINI_MAX_OUTPUT_TOKENS == 512
     cfg = build_oral_gemini_config("System prompt test")
     assert cfg.temperature == 0.0
     assert cfg.max_output_tokens == 512
     assert cfg.response_mime_type == "application/json"
+    assert cfg.response_schema is not None
     if getattr(cfg, "thinking_config", None) is not None:
-        assert cfg.thinking_config.thinking_budget == 0
+        tl = getattr(cfg.thinking_config, "thinking_level", None)
+        assert tl is not None and "MINIMAL" in str(tl).upper()
 
     # 6. Decision-only Gemini JSON (no prose feedback) synthesizes server trilingual feedback cleanly
     q1 = get_oral_quiz_by_id("quiz-gf-1")
