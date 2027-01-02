@@ -102,6 +102,10 @@ When students open **Create your trainer** (`#trainer-dialog`, accessible anytim
 ![On-Device Gemma 4 E2B Multi-Turn Trainer Stylist with native apply_trainer_look tool calling and GCP-styled name chips](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_14_trainer_stylist_gemma4.png)
 <figcaption>Inside the Trainer Workshop (#trainer-dialog): style-first multi-turn Gemma 4 chat invoking native apply_trainer_look tool calls (12 hairstyles/hats, 11 accessories, 9 patterns) followed by 5 clickable 100% GCP-styled name chips (🎲 Regenerate) underneath.</figcaption>
 
+> 🎬 **Guide 1 — *[Trilingual HUD & On-Device Gemma 4 Trainer Stylist](https://youtu.be/q6LNSfmv45s)***
+
+{% youtube q6LNSfmv45s %}
+
 ### Why Native `preface.tools` Beats Raw JSON Prompting
 
 Prompting a small 2B-parameter model to emit raw JSON across multiple turns often degrades on turn 2 or 3 (markdown fences, trailing prose, or forgotten fields). Instead, `web-game/local-ai-worker.js` declares `APPLY_TRAINER_LOOK_TOOL` directly inside LiteRT-LM's native **`preface.tools`** when creating the persistent **`stylistConv`** conversation:
@@ -166,6 +170,10 @@ We replaced all 24 campus micro-quiz kiosks (`quiz-gf-1` through `quiz-9f-2`) wi
 
 ![Voice-Only Oral Architecture Defense — 100% Server-Side 3-Tier Grading with gemini-decision-2 & gemini-3.1-flash-lite Failover](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part6_hybrid_oral_defense_gcp.jpg?v=2)
 <figcaption>End-to-end Voice-Only Oral Defense architecture: zero answer keys in client JS, SpeechRecognition + MediaRecorder audio capture (zh-HK / en-US / zh-TW), SHA-256 voice hash anti-sharing (409 Conflict), and 100% server-side 3-tier grading (Stage 1 $0 NFKC rubric → Stage 2a Vertex AI Decisions API gemini-decision-2 → Stage 2b gemini-3.1-flash-lite Preview failover).</figcaption>
+
+> 🎬 **Guide 6 — *[Voice-Only GCP Oral Defense with Vertex AI gemini-decision-2 (Score Path 3)](https://youtu.be/8zFP8jTeKhc)***
+
+{% youtube 8zFP8jTeKhc %}
 
 ### Security Rule #1: Zero Question Banks or Answer Keys in Client JS
 
@@ -276,6 +284,10 @@ flowchart TD
 | **Layer 2** | **Client-Spoofed `concept_text`** (sending `concept_text = transcript = "hello world"` to `/api/concepts/speak`) | `src/platform_api/concept_bank.py` loads all **101 authoritative trilingual concepts** (`en-US`, `zh-HK`, `zh-CN`, `zh-TW`) from `concept_bank_data.json`. `POST /api/concepts/speak` overrides client `svc`, `title`, and localized `concept_text` from the server catalog whenever `concept_id` is in the bank. | Server-only `concept_bank_data.json` → client-supplied `concept_text` is ignored; only authentic spoken matches pass into **`concept_completions`**. |
 | **Layer 3** | **Scripted / Instant Arcade Submissions** (`curl`ing `POST /api/arcade/complete` with `rank: "S"` in 0 seconds) | `src/platform_api/routes/arcade.py` requires `POST /api/arcade/start` to mint an **HMAC-SHA256 signed `run_token`** with a single-use `nonce` (1 active run per user). `POST /api/arcade/complete` verifies signature, `user_id`/`game_id` scope, single-use nonce, and minimum realistic play duration (`15s` real-time arcade / `10s` puzzles). | **`arcade_runs`**, **`arcade_used_nonces`** → **`409 Conflict`** on replay or parallel-session supersession; **`400 Bad Request`** under `10s–15s` minimum duration. |
 | **Layer 4** | **Classroom Vertex AI Quota Drain** (automated loops spamming oral grading endpoints) | `check_and_consume_oral_rate_limit()` enforces a **5-tier classroom rate limit** (`5s` cooldown, `10/min`, `120/hr`, `300/day` per user, `300/min` global) **plus** a rolling 24h **Per-Student Daily Gemini Spend Circuit Breaker** (`ORAL_MAX_DAILY_COST_USD = 0.05`). | **`gemini_usage`**, **`rate_limits`** → **`429 Too Many Requests`** once rolling 24h student spend reaches `>= $0.05/day`. |
+
+> 🎬 **Guide 5 — *[101 Trilingual Speak-Once GCP Concept Flashcards (Score Path 2)](https://youtu.be/R30sCEzN264)***
+
+{% youtube R30sCEzN264 %}
 
 ### Unit & Live E2E Verification (`277` Unit Tests · `8/8` Oral E2E · `17/17` Anti-Cheat E2E)
 

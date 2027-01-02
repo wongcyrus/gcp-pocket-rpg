@@ -17,6 +17,22 @@
 - **Comic Explainer (Part 6 — Anti-Cheat & Voice Oral Defense):** [4-Layer Anti-Cheat & Vertex AI `gemini-decision-2` | Voice-Only GCP Oral Defense (`$0.000044/Call`) (`https://youtu.be/G6Sr8CUEHwk`)](https://youtu.be/G6Sr8CUEHwk)
 - **Comic Explainer (Part 7 — ADK Oral Question Bank Generator):** [6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + `$3.84` for 35 GCP Services (`https://youtu.be/279wiTcHBrU`)](https://youtu.be/279wiTcHBrU)
 
+<details>
+<summary>🎬 All 8 Feature Walkthrough Guides</summary>
+
+| # | Feature Walkthrough Guide | YouTube Link |
+| :-: | :--- | :--- |
+| **1** | Trilingual HUD & On-Device Gemma 4 Trainer Stylist | https://youtu.be/q6LNSfmv45s |
+| **2** | Exploring 36 Floors, Campus Lifts & Quick Floor Chips | https://youtu.be/8Q-CUL0pjsc |
+| **3** | Online Shared Campus, Solo Mode & Nearby Private Chat | https://youtu.be/SSlqYhZHqhY |
+| **4** | Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1) | https://youtu.be/fReeuvxQnzE |
+| **5** | 101 Trilingual Speak-Once GCP Concept Flashcards (Score Path 2) | https://youtu.be/R30sCEzN264 |
+| **6** | Voice-Only GCP Oral Defense with Vertex AI `gemini-decision-2` (Score Path 3) | https://youtu.be/8zFP8jTeKhc |
+| **7** | 16 Graded GCP Arcade Mini-Games & Hidden Campus Easter Eggs (Score Path 4) | https://youtu.be/P62e1iHpoZk |
+| **8** | Connecting Your Live GCP Project & Multi-Game Selector | https://youtu.be/tLG3oCDUfHY |
+
+</details>
+
 Students earn real Firestore-backed marks across **4 verified score paths** on a **36-floor, 258-room HKDI & IVE (Lee Wai Lee) / HKIIT campus**:
 1. **Live GCP CloudMon Labs (`marks`):** Solve practical Google Cloud tasks in a dedicated sandbox project verified live via `pytest` + Cloud Workflows (unmasked zero-`???` CloudDex, playable in any order).
 2. **101 Speak-Once GCP Concepts (`concept_completions`):** Hunt architecture flashcards across 36 floors and speak each concept aloud once (validated against a server-only 101 concept catalog).

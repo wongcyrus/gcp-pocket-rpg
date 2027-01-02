@@ -77,6 +77,10 @@ Imagine asking a class to meet outside **LW332, the Cloud Innovation Centre**, b
 ![On-Device Gemma 4 E2B Multi-Turn Trainer Stylist with native apply_trainer_look tool calling and GCP-styled name chips](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_14_trainer_stylist_gemma4.png)
 <figcaption>Inside the Trainer Workshop (#trainer-dialog): style-first multi-turn Gemma 4 chat invoking native apply_trainer_look tool calls (12 hairstyles/hats, 11 accessories, 9 patterns) followed by 5 clickable GCP-styled name chips (🎲 Regenerate) underneath.</figcaption>
 
+> 🎬 **Guide 1 — *[Trilingual HUD & On-Device Gemma 4 Trainer Stylist](https://youtu.be/q6LNSfmv45s)***
+
+{% youtube q6LNSfmv45s %}
+
 Once saved, classmates in the corridor see one another's custom 31-byte sprite recipes (`base.jacket.head.tone.pattern.hair.gear`) and GCP nicknames walking live, while students inside LW332 meet separately. To find an assigned monster, open the unmasked zero-`???` **CloudDex** (every CloudMon is visible and playable in any order with zero tier locks), check **Run to selected monster**, and click **`🏃 Run to ...`** (the same auto-run + **Ignore interruptions** flow also powers **📘 GCP Concepts** and **🕹️ Cloud Arcade** stations). The trainer runs there; the student still has to complete the lab.
 
 Suppose two students want to compare what *public access prevention* and *uniform bucket-level access* do. When they walk near or touch each other in the same room, the contextual **`Private chat`** control appears automatically. One creates an invite code and shows it to their partner in person. The partner enters it and chooses **Request chat**; the creator still has to accept. A third student standing next to them sees neither the code nor the conversation. There is no public chat channel or saved transcript.
@@ -84,6 +88,10 @@ Suppose two students want to compare what *public access prevention* and *unifor
 Now each student switches to Cloud Console. The game keeps its connection while the tab can send heartbeats; a disconnect **does not end the lab**. When they return and submit, the grader checks the actual bucket in **their own project**. The conversation helped them reason about the task; it didn't give either student a catch or a mark. For a formal assessment, the instructor can use Exam Mode instead.
 
 The [online campus guide](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/ONLINE_CAMPUS_DESIGN.md) has the exact controls, invite lifetime and reconnect behavior.
+
+> 🎬 **Guide 3 — *[Online Shared Campus, Solo Mode & Nearby Private Chat](https://youtu.be/SSlqYhZHqhY)***
+
+{% youtube SSlqYhZHqhY %}
 
 ***
 
@@ -108,6 +116,10 @@ Earlier prototypes used six flat inland RPG maps (`50×38` tiles). We rebuilt th
 
 > [!TIP]
 > Browse all 36 architectural floor blueprints and the 13-floor Official Source-vs-Game Overlay Atlas in [`docs/campus-maps/README.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/campus-maps/README.md).
+
+> 🎬 **Guide 2 — *[Exploring 36 Floors, Campus Lifts & Quick Floor Chips](https://youtu.be/8Q-CUL0pjsc)***
+
+{% youtube 8Q-CUL0pjsc %}
 
 ***
 
@@ -167,6 +179,10 @@ Walk up to arcade cabinets across **38 walk-up stations**—or open the **🕹�
     - **⚡ Cloud CDN Cache Dash (`2/F Deck` & `8/F LW897`)** (manage a 3-slot edge cache across 20 festival requests using a 5-request lookahead preview `1–3` to maximize cache-hit streaks)
 - **3 Hidden Non-Graded Campus Fun Easter Eggs:** **🏀 Rooftop Hoops (`1/F C112` & `9/F`, `rooftop_hoops`)**, **🏊 Pool Swim Sprint (`1/F D114`, `swim_sprint`)**, and **🍱 Canteen Rush (`canteen_rush`)** — lighthearted campus breaks that never affect Firestore grades!
 
+> 🎬 **Guide 7 — *[16 Graded GCP Arcade Mini-Games & Hidden Campus Easter Eggs (Score Path 4)](https://youtu.be/P62e1iHpoZk)***
+
+{% youtube P62e1iHpoZk %}
+
 ***
 
 ## 6 Cloud Guardian Power Tiers (Weaker Near Spawn, Stronger Across Higher Floors)
@@ -187,6 +203,10 @@ Nobody wants to walk out of G/F Plaza and immediately hit a multi-service debugg
 
 Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** in CloudDex, and completing every task unlocks the printable **GCP Cloud Champion Certificate**. Because task-to-CloudMon assignments live in a decoupled `game_manifest.json` inside each task pack (not hardcoded in the game), our private curriculum pack already scales to **`187+` live-verified GCP tasks**—and instructors can offer multiple numbered packs (`game01`, `game02`, `game03`, …) right from the HUD **`GAME`** switcher without ever breaking existing students' CloudDex progress.
 
+> 🎬 **Guide 8 — *[Connecting Your Live GCP Project & Multi-Game Selector](https://youtu.be/tLG3oCDUfHY)***
+
+{% youtube tLG3oCDUfHY %}
+
 ***
 
 ## The 4-Trial Partner Battle & Capture Loop
@@ -200,6 +220,10 @@ Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** 
 
 ![4-Trial Partner Battle and Live GCP Grading Loop diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part1_battle_loop_gcp.jpg)
 <figcaption>4-trial partner battle loop: pass to catch with a Deploy Token, or diagnose failures with Log & Flow + Gemma 4 at 0% XP penalty.</figcaption>
+
+> 🎬 **Guide 4 — *[Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1)](https://youtu.be/fReeuvxQnzE)***
+
+{% youtube fReeuvxQnzE %}
 
 ***
 
