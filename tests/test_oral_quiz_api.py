@@ -13,14 +13,19 @@ from src.platform_api.oral_bank import (
     ADK_ORAL_QUIZ_BANK,
     DEFAULT_ORAL_GEMINI_LOCATION,
     DEFAULT_ORAL_GEMINI_MODEL,
+    ORAL_DECISION_CONFIDENCE_THRESHOLD,
+    ORAL_GEMINI_FALLBACK_MODEL,
     ORAL_GEMINI_MAX_OUTPUT_TOKENS,
     ORAL_MAX_TRANSCRIPT_CHARS,
     ORAL_QUIZ_BANK,
     ORAL_RATE_LIMIT_PER_DAY,
     ORAL_RATE_LIMIT_PER_MIN,
     OralRateLimitExceededError,
+    _extract_decision_usage,
     _extract_gemini_usage,
+    build_oral_decision_questions,
     build_oral_gemini_config,
+    call_vertex_gemini_decision_oral_grader,
     check_and_consume_oral_rate_limit,
     clear_gemini_price_cache,
     estimate_gemini_cost_usd,
@@ -457,9 +462,10 @@ def test_non_25_gemini_model_default_and_usage_metadata_cost_calculation(
     monkeypatch.delenv("ORAL_GEMINI_CACHE_READ_RATE_PER_1M", raising=False)
 
     assert "2.5" not in DEFAULT_ORAL_GEMINI_MODEL
-    assert DEFAULT_ORAL_GEMINI_MODEL == "gemini-3.1-flash-lite"
+    assert DEFAULT_ORAL_GEMINI_MODEL == "gemini-decision-2"
+    assert ORAL_GEMINI_FALLBACK_MODEL == "gemini-3.1-flash-lite"
     assert DEFAULT_ORAL_GEMINI_LOCATION == "global"
-    assert get_active_oral_gemini_model() == "gemini-3.1-flash-lite"
+    assert get_active_oral_gemini_model() == "gemini-decision-2"
     assert get_active_oral_gemini_location() == "global"
 
     # 1. Live Cloud Billing Catalog SKU parser (excludes batch/flex/priority/tuned/image SKUs)
@@ -574,33 +580,31 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
 ) -> None:
     client, store = client_and_store
 
-    # Patch Stage 2 Vertex Gemini grader to return deterministic usage_metadata cost
-    test_rates = {"input_per_1m": 0.25, "output_per_1m": 1.50, "cache_read_per_1m": 0.012}
+    # Patch Stage 2 Vertex Gemini Decision grader to return deterministic 0-output-token usage cost
+    test_rates = {"input_per_1m": 0.10, "output_per_1m": 0.0, "cache_read_per_1m": 0.0}
 
-    def fake_vertex_grader(quiz, transcript, language="en-US", **_kwargs):
+    def fake_decision_grader(quiz, transcript, language="en-US", **_kwargs):
         return {
             "quiz_id": quiz["id"],
             "score": 100,
             "passed": True,
+            "_decision_validated": True,
             "concepts": [
-                {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor"},
-                {
-                    "id": "edge_lb_enforcement",
-                    "verdict": "met",
-                    "evidence": "stop bad web requests before they ever reach our app servers",
-                },
+                {"id": "cloud_armor", "verdict": "met", "confidence": 0.96, "evidence": ""},
+                {"id": "edge_lb_enforcement", "verdict": "met", "confidence": 0.97, "evidence": ""},
             ],
-            "feedback": "Good explanation of Cloud Armor blocking attacks upstream.",
+            "feedback": "Full marks (100/100)! You clearly articulated both the target GCP service and architectural rationale.",
+            "reference_answer": quiz["reference_answer"],
             "gemini_usage": {
-                "model": "gemini-3.1-flash-lite",
+                "model": "gemini-decision-2",
                 "location": "global",
-                "input_tokens": 500,
-                "output_tokens": 150,
+                "input_tokens": 411,
+                "output_tokens": 0,
                 "thoughts_tokens": 0,
                 "cache_read_tokens": 0,
-                "total_tokens": 650,
+                "total_tokens": 411,
                 "estimated_cost_usd": estimate_gemini_cost_usd(
-                    "gemini-3.1-flash-lite", 500, 150, rates=test_rates
+                    "gemini-decision-2", 411, 0, rates=test_rates
                 ),
                 "pricing_source": "cloud-billing-api",
                 "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
@@ -608,11 +612,11 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
         }
 
     monkeypatch.setattr(
-        "src.platform_api.oral_bank.call_vertex_gemini_oral_grader",
-        fake_vertex_grader,
+        "src.platform_api.oral_bank.call_vertex_gemini_decision_oral_grader",
+        fake_decision_grader,
     )
 
-    # 1. Paraphrased voice answer triggers Stage 2 Gemini grader & persists usage ledger
+    # 1. Paraphrased voice answer triggers Stage 2 Gemini Decision grader & persists usage ledger
     r_sub = client.post(
         "/api/oral-quiz/submit",
         headers={"X-Dev-User": "spend-student@hkiit.edu.hk"},
@@ -626,8 +630,9 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
     assert r_sub.status_code == 200
     body = r_sub.json()
     assert body["grader_mode"] == "gemini-cloud-function"
-    assert body["gemini_usage"]["model"] == "gemini-3.1-flash-lite"
-    assert body["gemini_usage"]["total_tokens"] == 650
+    assert body["gemini_usage"]["model"] == "gemini-decision-2"
+    assert body["gemini_usage"]["output_tokens"] == 0
+    assert body["gemini_usage"]["total_tokens"] == 411
 
     # 2. Record a second higher-spend student directly via store.record_gemini_usage
     store.record_gemini_usage(
@@ -636,15 +641,15 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
             "email": "heavy-student@hkiit.edu.hk",
             "quiz_id": "quiz-gf-2",
             "slot_id": "quiz-gf-2",
-            "model": "gemini-3.1-flash-lite",
+            "model": "gemini-decision-2",
             "location": "global",
             "input_tokens": 2000,
-            "output_tokens": 600,
+            "output_tokens": 0,
             "thoughts_tokens": 0,
             "cache_read_tokens": 0,
-            "total_tokens": 2600,
+            "total_tokens": 2000,
             "estimated_cost_usd": estimate_gemini_cost_usd(
-                "gemini-3.1-flash-lite", 2000, 600, rates=test_rates
+                "gemini-decision-2", 2000, 0, rates=test_rates
             ),
             "pricing_source": "cloud-billing-api",
             "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
@@ -656,17 +661,17 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
     assert r_ov.status_code == 200
     counts = r_ov.json()["counts"]
     assert counts["total_gemini_calls"] == 2
-    assert counts["total_gemini_tokens"] == 3250
+    assert counts["total_gemini_tokens"] == 2411
     assert counts["total_gemini_cost_usd"] > 0
-    assert counts["active_gemini_model"] == "gemini-3.1-flash-lite"
+    assert counts["active_gemini_model"] == "gemini-decision-2"
 
     # 4. GET /api/admin/gemini-spend JSON sorted by highest USD spend
     r_spend = client.get("/api/admin/gemini-spend?refresh=true", headers={"X-Dev-User": "admin-local"})
     assert r_spend.status_code == 200
     spend_body = r_spend.json()
     assert spend_body["total_calls"] == 2
-    assert spend_body["total_tokens"] == 3250
-    assert spend_body["active_model"] == "gemini-3.1-flash-lite"
+    assert spend_body["total_tokens"] == 2411
+    assert spend_body["active_model"] == "gemini-decision-2"
     assert len(spend_body["rows"]) == 2
     assert spend_body["rows"][0]["user_id"] == "heavy-student@hkiit.edu.hk"
     assert spend_body["rows"][1]["user_id"] == "spend-student@hkiit.edu.hk"
@@ -694,9 +699,9 @@ def test_gemini_usage_persistence_and_admin_spend_endpoints(
     assert r_grades.status_code == 200
     s_row = next(r for r in r_grades.json()["rows"] if r["user_id"] == "spend-student@hkiit.edu.hk")
     assert s_row["gemini_calls"] == 1
-    assert s_row["gemini_tokens"] == 650
+    assert s_row["gemini_tokens"] == 411
     assert s_row["gemini_cost_usd"] == pytest.approx(
-        estimate_gemini_cost_usd("gemini-3.1-flash-lite", 500, 150, rates=test_rates), abs=1e-8
+        estimate_gemini_cost_usd("gemini-decision-2", 411, 0, rates=test_rates), abs=1e-8
     )
 
     r_gb_xlsx = client.get(
@@ -808,6 +813,188 @@ def test_api_protection_transcript_cap_daily_rate_limit_and_gemini_token_setting
     assert decision_only_res["score"] == 100
     assert decision_only_res["grader_mode"] == "gemini-cloud-function"
     assert "100/100" in decision_only_res["feedback"]
+
+
+def test_gemini_decision_2_sku_pricing_grader_safety_block_and_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_gemini_price_cache()
+    monkeypatch.delenv("ORAL_GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_LOCATION", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_INPUT_RATE_PER_1M", raising=False)
+    monkeypatch.delenv("ORAL_GEMINI_OUTPUT_RATE_PER_1M", raising=False)
+
+    # 1. Live Cloud Billing Catalog SKU matching for gemini-decision-2 ($0.10/1M input, $0.00 output)
+    decision_skus = [
+        {
+            "description": "Gemini Decision 2 Global Multimodal Input Priority",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 180}}]}}],
+        },
+        {
+            "description": "Gemini Decision 2 Regional Multimodal Input",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 110}}]}}],
+        },
+        {
+            "description": "Gemini Decision 2 Global Multimodal Input",
+            "pricingInfo": [{"pricingExpression": {"tieredRates": [{"unitPrice": {"units": "0", "nanos": 100}}]}}],
+        },
+    ]
+    parsed_global = parse_live_gemini_skus(decision_skus, "gemini-decision-2", "global")
+    assert parsed_global == {"input_per_1m": 0.1, "output_per_1m": 0.0, "cache_read_per_1m": 0.0}
+    parsed_regional = parse_live_gemini_skus(decision_skus, "gemini-decision-2", "asia-east2")
+    assert parsed_regional == {"input_per_1m": 0.11, "output_per_1m": 0.0, "cache_read_per_1m": 0.0}
+
+    monkeypatch.setattr(
+        "src.platform_api.oral_bank.fetch_live_gemini_rates",
+        lambda model_id, location="global": {
+            "input_per_1m": 0.1,
+            "output_per_1m": 0.0,
+            "cache_read_per_1m": 0.0,
+            "model": model_id,
+            "location": location,
+            "pricing_source": "cloud-billing-api",
+            "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
+        },
+    )
+
+    q1 = get_oral_quiz_by_id("quiz-gf-1")
+    assert q1 is not None
+    questions = build_oral_decision_questions(q1)
+    assert set(questions.keys()) == {"cloud_armor", "edge_lb_enforcement"}
+    assert questions["cloud_armor"]["type"] == "choice"
+    assert set(questions["cloud_armor"]["criteria"].keys()) == {"met", "missing", "contradicted"}
+
+    # 2. Mocked Decisions API response: 0 output tokens, high confidence met -> 100/100 + trilingual feedback
+    captured_requests: list[dict] = []
+
+    def fake_http_post_pass(url, *, headers, json, timeout):
+        captured_requests.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        assert "X-Goog-User-Project" not in headers
+        assert url.endswith("/locations/global/decisions")
+        return {
+            "answers": {
+                "cloud_armor": {
+                    "type": "choice",
+                    "choice": "met",
+                    "confidence": 0.96,
+                    "probabilities": {"met": 0.96, "missing": 0.03, "contradicted": 0.01},
+                },
+                "edge_lb_enforcement": {
+                    "type": "choice",
+                    "choice": "met",
+                    "confidence": 0.97,
+                    "probabilities": {"met": 0.97, "missing": 0.02, "contradicted": 0.01},
+                },
+            },
+            "usage": {
+                "total_input_tokens": 411,
+                "total_output_tokens": 0,
+                "total_tokens": 411,
+            },
+        }
+
+    res_pass = call_vertex_gemini_decision_oral_grader(
+        q1,
+        "Use Cloud Armor to stop bad web requests before they ever reach our app servers.",
+        language="zh-HK",
+        http_post=fake_http_post_pass,
+    )
+    assert res_pass is not None
+    assert res_pass["_decision_validated"] is True
+    assert res_pass["passed"] is True
+    assert res_pass["score"] == 100
+    assert "滿分通過（100/100）" in res_pass["feedback"]
+    assert res_pass["gemini_usage"]["model"] == "gemini-decision-2"
+    assert res_pass["gemini_usage"]["input_tokens"] == 411
+    assert res_pass["gemini_usage"]["output_tokens"] == 0
+    assert res_pass["gemini_usage"]["total_tokens"] == 411
+    assert res_pass["gemini_usage"]["estimated_cost_usd"] == pytest.approx(0.0000411, abs=1e-9)
+
+    # 3. Low confidence (< 0.55) does NOT award credit
+    def fake_http_post_low_conf(_url, **_kw):
+        return {
+            "answers": {
+                "cloud_armor": {
+                    "type": "choice",
+                    "choice": "met",
+                    "confidence": 0.90,
+                    "probabilities": {"met": 0.90, "missing": 0.08, "contradicted": 0.02},
+                },
+                "edge_lb_enforcement": {
+                    "type": "choice",
+                    "choice": "met",
+                    "confidence": ORAL_DECISION_CONFIDENCE_THRESHOLD - 0.1,
+                    "probabilities": {"met": 0.45, "missing": 0.45, "contradicted": 0.10},
+                },
+            },
+            "usage": {"total_input_tokens": 400, "total_output_tokens": 0, "total_tokens": 400},
+        }
+
+    res_partial = call_vertex_gemini_decision_oral_grader(
+        q1, "Use Cloud Armor to protect our app.", language="en-US", http_post=fake_http_post_low_conf
+    )
+    assert res_partial is not None
+    assert res_partial["score"] == 60
+    assert res_partial["passed"] is True
+
+    # 4. Safety block (`prompt_feedback.block_reason`) returns validation_failed (triggers fallback)
+    def fake_http_post_blocked(_url, **_kw):
+        return {
+            "prompt_feedback": {"block_reason": "SAFETY"},
+            "answers": {},
+            "usage": {"total_input_tokens": 350, "total_output_tokens": 0, "total_tokens": 350},
+        }
+
+    res_blocked = call_vertex_gemini_decision_oral_grader(
+        q1, "Use Cloud Armor to protect our app.", language="en-US", http_post=fake_http_post_blocked
+    )
+    assert res_blocked is not None
+    assert res_blocked.get("_validation_failed") is True
+    assert res_blocked["gemini_usage"]["total_tokens"] == 350
+
+    # 5. Automatic fallback chain: gemini-decision-2 fails -> gemini-3.1-flash-lite succeeds
+    fallback_models_called: list[str] = []
+
+    monkeypatch.setattr(
+        "src.platform_api.oral_bank.call_vertex_gemini_decision_oral_grader",
+        lambda *_a, **_kw: None,
+    )
+
+    def fake_flash_lite_fallback(quiz, transcript, language="en-US", *, backing_store=None, model_id=None):
+        fallback_models_called.append(str(model_id or ""))
+        return {
+            "concepts": [
+                {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor"},
+                {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "stop bad web requests"},
+            ],
+            "gemini_usage": {
+                "model": model_id or ORAL_GEMINI_FALLBACK_MODEL,
+                "location": "global",
+                "input_tokens": 500,
+                "output_tokens": 120,
+                "thoughts_tokens": 0,
+                "cache_read_tokens": 0,
+                "total_tokens": 620,
+                "estimated_cost_usd": 0.000305,
+                "pricing_source": "cloud-billing-api",
+                "pricing_fetched_at": "2027-01-02T00:00:00+00:00",
+            },
+        }
+
+    monkeypatch.setattr(
+        "src.platform_api.oral_bank.call_vertex_gemini_oral_grader",
+        fake_flash_lite_fallback,
+    )
+    fb_res = grade_oral_explanation(
+        q1,
+        "Use Cloud Armor to stop bad web requests before they ever reach our app servers.",
+        language="en-US",
+    )
+    assert fallback_models_called == [ORAL_GEMINI_FALLBACK_MODEL]
+    assert fb_res["grader_mode"] == "gemini-cloud-function"
+    assert fb_res["score"] == 100
+    assert fb_res["gemini_usage"]["model"] == "gemini-3.1-flash-lite"
+
 
 
 

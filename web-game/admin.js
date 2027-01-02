@@ -27,7 +27,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     oralPage: 1,
     oralPageSize: 50,
     geminiSpendRows: [],
-    geminiSpendMeta: { total_calls: 0, total_tokens: 0, total_cost_usd: 0, active_model: "gemini-3.1-flash-lite" },
+    geminiSpendMeta: { total_calls: 0, total_tokens: 0, total_cost_usd: 0, active_model: "gemini-decision-2" },
     trialsRows: [],
     trialsPage: 1,
     trialsPageSize: 50,
@@ -540,7 +540,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
         total_calls: Number(spendData.total_calls || 0),
         total_tokens: Number(spendData.total_tokens || 0),
         total_cost_usd: Number(spendData.total_cost_usd || 0),
-        active_model: String(spendData.active_model || "gemini-3.1-flash-lite"),
+        active_model: String(spendData.active_model || "gemini-decision-2"),
         pricing_source: String(spendData.pricing_source || "cloud-billing-api"),
         pricing_fetched_at: String(spendData.pricing_fetched_at || ""),
       };
@@ -555,7 +555,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     const m = state.geminiSpendMeta || {};
     if (summaryEl) {
       const srcLabel = m.pricing_source || "cloud-billing-api";
-      summaryEl.textContent = `Model: ${m.active_model || "gemini-3.1-flash-lite"} · Pricing: ${srcLabel} · ${Number(m.total_calls || 0)} calls · ${Number(m.total_tokens || 0).toLocaleString()} tokens · $${Number(m.total_cost_usd || 0).toFixed(4)} USD`;
+      summaryEl.textContent = `Model: ${m.active_model || "gemini-decision-2"} · Pricing: ${srcLabel} · ${Number(m.total_calls || 0)} calls · ${Number(m.total_tokens || 0).toLocaleString()} tokens · $${Number(m.total_cost_usd || 0).toFixed(4)} USD`;
     }
     if (!tbody) return;
     const q = (document.getElementById("filter-oral-search")?.value || "").trim().toLowerCase();
@@ -619,14 +619,19 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     tbody.innerHTML = rows.length
       ? rows
           .map((r) => {
+            const modelName = String(r.gemini_model || "");
+            const isDecisionModel =
+              r.grader_mode === "gemini-decision-2" || modelName.startsWith("gemini-decision");
             const graderBadge =
               r.grader_mode === "server-rubric"
                 ? '<span class="pill pill-green">⚡ Server Rubric</span>'
-                : r.grader_mode === "gemini-cloud-function"
-                  ? '<span class="pill pill-amber">☁️ Server Gemini CF</span>'
-                  : r.grader_mode === "gemma4-local"
-                    ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
-                    : `<span class="pill pill-muted">${escapeHtml(r.grader_mode || "server-rubric")}</span>`;
+                : isDecisionModel
+                  ? `<span class="pill pill-amber">🎯 ${escapeHtml(modelName || "gemini-decision-2")}</span>`
+                  : r.grader_mode === "gemini-cloud-function"
+                    ? '<span class="pill pill-amber">☁️ Server Gemini CF</span>'
+                    : r.grader_mode === "gemma4-local"
+                      ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
+                      : `<span class="pill pill-muted">${escapeHtml(r.grader_mode || "server-rubric")}</span>`;
             const costBadge =
               Number(r.gemini_cost_usd || 0) > 0 || Number(r.gemini_tokens || 0) > 0
                 ? `<div style="margin-top:3px;"><span class="pill pill-amber" title="${escapeHtml(r.gemini_model || "gemini")}">💸 $${Number(r.gemini_cost_usd || 0).toFixed(5)} &middot; ${Number(r.gemini_tokens || 0)} tok</span></div>`
