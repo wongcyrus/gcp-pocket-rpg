@@ -514,10 +514,12 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   // --- Tab 1A: Oral Defense Marks ---
   async function loadOralMarks(refresh = false) {
     const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
+    const epochVal = (document.getElementById("filter-oral-epoch")?.value || "").trim();
     const qs = new URLSearchParams({
       passed_only: String(passedOnly),
       refresh: String(refresh),
     });
+    if (epochVal) qs.set("epoch", epochVal);
     const data = await apiFetch(`/api/admin/oral-marks?${qs.toString()}`);
     state.oralRows = Array.isArray(data.rows) ? data.rows : [];
     state.oralPage = 1;
@@ -531,9 +533,11 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
       return (
         String(r.trainer_email || "").toLowerCase().includes(q) ||
         String(r.user_id || "").toLowerCase().includes(q) ||
+        String(r.slot_id || "").toLowerCase().includes(q) ||
         String(r.quiz_id || "").toLowerCase().includes(q) ||
         String(r.title || "").toLowerCase().includes(q) ||
         String(r.svc || "").toLowerCase().includes(q) ||
+        String(r.question_prompt || "").toLowerCase().includes(q) ||
         String(r.transcript || "").toLowerCase().includes(q)
       );
     });
@@ -560,13 +564,17 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
               r.grader_mode === "gemma4-local"
                 ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
                 : '<span class="pill pill-amber">☁️ Server Gemini CF</span>';
+            const roundBadge = `<span class="pill pill-muted">R${escapeHtml(r.oral_bank_epoch || 1)}</span>`;
+            const promptHtml = r.question_prompt
+              ? `<div class="muted-text" style="font-size:11px;margin-bottom:3px;"><strong>Q:</strong> ${escapeHtml(r.question_prompt)}</div>`
+              : "";
             return `<tr>
-              <td class="mono muted-text">${escapeHtml(String(r.completed_at || "").slice(0, 19).replace("T", " "))}</td>
+              <td class="mono muted-text">${escapeHtml(String(r.completed_at || "").slice(0, 19).replace("T", " "))}<div>${roundBadge}</div></td>
               <td><div>${escapeHtml(r.trainer_email)}</div><div class="mono muted-text">${escapeHtml(r.gcp_project_id || r.user_id)}</div></td>
-              <td><div><strong>${escapeHtml(r.title)}</strong></div><div class="mono muted-text">${escapeHtml(r.quiz_id)} &middot; ${escapeHtml(r.svc)}</div></td>
+              <td><div><strong>${escapeHtml(r.title)}</strong></div><div class="mono muted-text">${escapeHtml(r.slot_id || r.quiz_id)} &rarr; ${escapeHtml(r.quiz_id)} (v${escapeHtml(r.question_version || 1)}) &middot; ${escapeHtml(r.svc)}</div></td>
               <td>${r.passed ? '<span class="pill pill-green">Passed</span>' : '<span class="pill pill-red">Retry</span>'} <strong class="mono">${escapeHtml(r.best_score)}/100</strong></td>
               <td><div class="mono">${escapeHtml(r.language)}</div>${graderBadge}</td>
-              <td><div>“${escapeHtml(r.transcript)}”</div><div class="muted-text" style="font-size:11.5px;margin-top:3px;">${escapeHtml(r.feedback)}</div></td>
+              <td>${promptHtml}<div>“${escapeHtml(r.transcript)}”</div><div class="muted-text" style="font-size:11.5px;margin-top:3px;">${escapeHtml(r.feedback)}</div></td>
             </tr>`;
           })
           .join("")
@@ -589,7 +597,9 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   async function exportOralXlsx() {
     const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
     const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const epochVal = (document.getElementById("filter-oral-epoch")?.value || "").trim();
     const qs = new URLSearchParams({ search, passed_only: String(passedOnly), format: "xlsx" });
+    if (epochVal) qs.set("epoch", epochVal);
     try {
       const blob = await apiFetchBlob(`/api/admin/oral-marks?${qs.toString()}`);
       triggerDownload("gcp_rpg_oral_marks.xlsx", blob, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -602,7 +612,9 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
   async function exportOralCsv() {
     const passedOnly = document.getElementById("filter-oral-passed")?.checked || false;
     const search = (document.getElementById("filter-oral-search")?.value || "").trim();
+    const epochVal = (document.getElementById("filter-oral-epoch")?.value || "").trim();
     const qs = new URLSearchParams({ search, passed_only: String(passedOnly), format: "csv" });
+    if (epochVal) qs.set("epoch", epochVal);
     const res = await fetch(`${API_BASE}/api/admin/oral-marks?${qs.toString()}`, {
       headers: buildAuthHeaders(),
     });
@@ -914,6 +926,8 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("cfg-exam-mode").checked = Boolean(cfg.exam_mode);
     document.getElementById("cfg-allow-reset").checked = Boolean(cfg.allow_student_reset);
     document.getElementById("cfg-submissions-paused").checked = Boolean(cfg.submissions_paused);
+    const epochEl = document.getElementById("cfg-oral-epoch");
+    if (epochEl) epochEl.value = String(cfg.oral_bank_epoch || 1);
     document.getElementById("cfg-updated-at").textContent = cfg.updated_at
       ? `Last saved: ${String(cfg.updated_at).slice(0, 19).replace("T", " ")} UTC`
       : "Using environment defaults";
@@ -929,12 +943,14 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
         title: row.querySelector(".cfg-game-title").value.trim(),
       };
     });
+    const epochRaw = Number(document.getElementById("cfg-oral-epoch")?.value || 1);
     const payload = {
       games: gamesPayload,
       default_game: document.getElementById("cfg-default-game").value || null,
       exam_mode: document.getElementById("cfg-exam-mode").checked,
       allow_student_reset: document.getElementById("cfg-allow-reset").checked,
       submissions_paused: document.getElementById("cfg-submissions-paused").checked,
+      oral_bank_epoch: Number.isFinite(epochRaw) && epochRaw >= 1 ? Math.floor(epochRaw) : 1,
     };
     const btn = document.getElementById("btn-save-config");
     btn.disabled = true;
@@ -1213,6 +1229,7 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
     document.getElementById("btn-export-trials-csv").addEventListener("click", exportTrialsCsv);
     document.getElementById("btn-export-trials-json").addEventListener("click", exportTrialsJson);
 
+    document.getElementById("filter-oral-epoch")?.addEventListener("change", () => loadOralMarks(false));
     document.getElementById("filter-oral-search")?.addEventListener("input", () => {
       state.oralPage = 1;
       renderOralMarksTable();

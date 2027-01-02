@@ -158,7 +158,13 @@
       <section id="tab-oral" class="panel hidden">
         <div class="toolbar">
           <div class="toolbar-group">
-            <input id="filter-oral-search" type="search" placeholder="Search trainer, quiz ID, service, or spoken transcript..." />
+            <select id="filter-oral-epoch" aria-label="Filter Oral Marks by Round">
+              <option value="">All Rounds (Epochs)</option>
+              <option value="1">Round 1 (Epoch 1)</option>
+              <option value="2">Round 2 (Epoch 2)</option>
+              <option value="3">Round 3 (Epoch 3)</option>
+            </select>
+            <input id="filter-oral-search" type="search" placeholder="Search trainer, slot/quiz ID, service, or spoken transcript..." />
             <label class="checkbox-pill">
               <input id="filter-oral-passed" type="checkbox" />
               <span>Passed Only</span>
@@ -176,10 +182,10 @@
               <tr>
                 <th>Time (UTC)</th>
                 <th>Trainer</th>
-                <th>Quiz / Service</th>
+                <th>Slot / Quiz &amp; Version</th>
                 <th>Score</th>
                 <th>Lang &amp; Grader</th>
-                <th>Spoken Transcript &amp; Feedback</th>
+                <th>Spoken Transcript &amp; Question Snapshot</th>
               </tr>
             </thead>
             <tbody id="oral-tbody"></tbody>
@@ -280,6 +286,14 @@
               </div>
               <input id="cfg-submissions-paused" type="checkbox" />
             </label>
+
+            <div class="field" style="margin-top:10px;">
+              <label for="cfg-oral-epoch">Oral Question Bank Round (Epoch) — Renew / Rotate Kiosk Questions</label>
+              <small class="muted-text" style="display:block; margin-bottom:6px;">
+                Round 1 uses the default kiosk questions; bumping to Round 2+ rotates kiosks to the 35-service ADK question bank for a fresh exam round while archiving all prior round transcripts in the Excel Mark Report.
+              </small>
+              <input id="cfg-oral-epoch" type="number" min="1" max="999" value="1" />
+            </div>
 
             <div class="save-bar">
               <span id="cfg-updated-at" class="muted-text"></span>

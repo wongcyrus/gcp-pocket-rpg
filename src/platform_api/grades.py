@@ -48,10 +48,13 @@ SUMMARY_COLUMNS: tuple[str, ...] = (
 
 ORAL_MARK_COLUMNS: tuple[str, ...] = (
     "completed_at",
+    "oral_bank_epoch",
     "trainer_email",
     "user_id",
     "gcp_project_id",
+    "slot_id",
     "quiz_id",
+    "question_version",
     "title",
     "domain",
     "svc",
@@ -60,6 +63,7 @@ ORAL_MARK_COLUMNS: tuple[str, ...] = (
     "last_score",
     "language",
     "grader_mode",
+    "question_prompt",
     "transcript",
     "feedback",
 )
@@ -1122,6 +1126,7 @@ def build_oral_mark_rows(
     quiz_completions: list[dict[str, Any]],
     search_filter: str = "",
     passed_only: bool = False,
+    epoch_filter: int | None = None,
 ) -> list[dict[str, Any]]:
     """Build chronologically sorted rows of student Oral Defense submissions for the Teacher Mark Report."""
     acct_by_uid = {
@@ -1130,10 +1135,14 @@ def build_oral_mark_rows(
         if str(a.get("user_id") or a.get("_doc_id") or "").strip()
     }
     s_filter = search_filter.strip().lower()
+    safe_epoch = int(epoch_filter) if epoch_filter is not None and int(epoch_filter) > 0 else None
     rows: list[dict[str, Any]] = []
     for qc in quiz_completions or []:
         uid = str(qc.get("user_id") or "").strip()
         if not uid:
+            continue
+        rec_epoch = max(1, int(qc.get("oral_bank_epoch") or 1))
+        if safe_epoch is not None and rec_epoch != safe_epoch:
             continue
         passed = bool(qc.get("passed"))
         if passed_only and not passed:
@@ -1146,6 +1155,9 @@ def build_oral_mark_rows(
         )
         proj = str(acct.get("project_id") or "")
         qid = str(qc.get("quiz_id") or "")
+        slot_id = str(qc.get("slot_id") or qid)
+        q_ver = max(1, int(qc.get("question_version") or 1))
+        q_prompt = str(qc.get("question_prompt") or "")
         title = str(qc.get("title") or qid)
         domain = str(qc.get("domain") or "")
         svc = str(qc.get("svc") or "")
@@ -1154,16 +1166,21 @@ def build_oral_mark_rows(
         grader_mode = str(qc.get("grader_mode") or "gemini-cloud-function")
         lang = str(qc.get("language") or "en-US")
         if s_filter:
-            haystack = " ".join((email, uid, proj, qid, title, domain, svc, transcript, grader_mode)).lower()
+            haystack = " ".join(
+                (email, uid, proj, slot_id, qid, title, domain, svc, q_prompt, transcript, grader_mode)
+            ).lower()
             if s_filter not in haystack:
                 continue
         rows.append(
             {
                 "completed_at": str(qc.get("completed_at") or qc.get("updated_at") or ""),
+                "oral_bank_epoch": rec_epoch,
                 "trainer_email": email,
                 "user_id": uid,
                 "gcp_project_id": proj,
+                "slot_id": slot_id,
                 "quiz_id": qid,
+                "question_version": q_ver,
                 "title": title,
                 "domain": domain,
                 "svc": svc,
@@ -1172,6 +1189,7 @@ def build_oral_mark_rows(
                 "last_score": int(qc.get("last_score") or qc.get("best_score") or 0),
                 "language": lang,
                 "grader_mode": grader_mode,
+                "question_prompt": q_prompt,
                 "transcript": transcript,
                 "feedback": feedback,
             }

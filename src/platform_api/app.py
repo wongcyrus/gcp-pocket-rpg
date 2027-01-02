@@ -2877,6 +2877,7 @@ def create_app(
             backing_store=backing_store,
             resolve_user_identity=_resolve_user_identity,
             invalidate_grades_cache=_invalidate_grades_cache,
+            get_runtime_settings=_get_runtime_settings,
         )
     )
     app.include_router(build_multiplayer_router(

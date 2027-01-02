@@ -316,6 +316,7 @@ export function createOralQuizController({
         method: "POST",
         body: JSON.stringify({
           quiz_id: activeQuizMeta.id,
+          slot_id: activeQuizMeta.slot_id || activeQuizMeta.id,
           transcript: spokenTranscript,
           language: selectedLang,
           input_mode: "voice",
@@ -330,7 +331,9 @@ export function createOralQuizController({
 
       if (res.passed) {
         playSfx?.("score");
+        const slotKey = res.slot_id || activeQuizMeta.slot_id || activeQuizMeta.id;
         state.solvedQuizzes[activeQuizMeta.id] = true;
+        state.solvedQuizzes[slotKey] = true;
         if (res.first_clear) {
           state.bonusXp += Number(res.xp_awarded || activeQuizMeta.xp_reward || 25);
           state.cloudBalls += Number(res.balls_awarded || activeQuizMeta.ball_reward || 2);
@@ -486,9 +489,11 @@ export function createOralQuizController({
       if (!quiz) throw new Error("Empty quiz response");
       activeQuizMeta = quiz;
       state.activeQuiz = quiz;
-      const alreadySolved = Boolean(data.solved || state.solvedQuizzes[quiz.id]);
+      const slotKey = quiz.slot_id || quiz.id;
+      const alreadySolved = Boolean(data.solved || state.solvedQuizzes[slotKey] || state.solvedQuizzes[quiz.id]);
       if (alreadySolved) {
         state.solvedQuizzes[quiz.id] = true;
+        state.solvedQuizzes[slotKey] = true;
       }
 
       if (iconEl) iconEl.src = `./assets/gcp-icons/${quiz.svc || "gcp-cloud"}.svg`;
@@ -519,13 +524,31 @@ export function createOralQuizController({
   async function syncProgressFromServer() {
     try {
       const data = await apiFetch("/api/oral-quiz/progress");
+      const serverEpoch = Number(data?.oral_bank_epoch || 1);
+      let prevEpoch = 1;
+      try {
+        prevEpoch = Number(localStorage.getItem("gcp_rpg_oral_bank_epoch") || "1");
+      } catch {
+        prevEpoch = 1;
+      }
+      if (serverEpoch > prevEpoch) {
+        state.solvedQuizzes = {};
+        try {
+          localStorage.setItem("gcp_rpg_oral_bank_epoch", String(serverEpoch));
+        } catch {
+          // ignore
+        }
+      }
       const solvedMap = data?.solved_quizzes || {};
       for (const [qid, rec] of Object.entries(solvedMap)) {
         if (rec?.passed) {
           state.solvedQuizzes[qid] = true;
+          if (rec.slot_id) state.solvedQuizzes[rec.slot_id] = true;
+          if (rec.quiz_id) state.solvedQuizzes[rec.quiz_id] = true;
         }
       }
       try {
+        localStorage.setItem("gcp_rpg_oral_bank_epoch", String(serverEpoch));
         localStorage.setItem("gcp_rpg_solved_quizzes", JSON.stringify(state.solvedQuizzes));
       } catch {
         // ignore

@@ -1147,6 +1147,7 @@ def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str
                 continue
             normalized_item = {
                 "id": qid,
+                "version": int(item.get("version") or 1),
                 "scene_id": str(item.get("scene_id") or "cloudstarter"),
                 "domain": str(item.get("domain") or "GCP Architecture"),
                 "svc": str(item.get("svc") or item.get("serviceId") or item.get("service_id") or "gcp-cloud"),
@@ -1196,8 +1197,19 @@ def get_oral_quiz_by_id(quiz_id: str) -> dict[str, Any] | None:
     return ORAL_QUIZ_BY_ID.get(str(quiz_id or "").strip())
 
 
-def get_oral_quiz_for_prop(scene_id: str, col: int = 0, row: int = 0) -> dict[str, Any]:
-    """Deterministic server-side kiosk resolution matching `(scene_id, col, row)`."""
+def get_oral_quiz_for_prop(
+    scene_id: str,
+    col: int = 0,
+    row: int = 0,
+    *,
+    oral_bank_epoch: int = 1,
+) -> dict[str, Any]:
+    """Deterministic server-side kiosk resolution matching `(scene_id, col, row)`.
+
+    - Ensures stable `slot_id` (e.g., `quiz-gf-1`) so kiosk completion markers stay consistent.
+    - When `oral_bank_epoch > 1`, rotates the kiosk slot to the matching service's ADK-generated
+      oral question (if available) while preserving `slot_id`!
+    """
     sid = str(scene_id or "cloudstarter").strip()
     pool = [q for q in ORAL_QUIZ_BANK if q["scene_id"] == sid]
     if not pool:
@@ -1212,10 +1224,33 @@ def get_oral_quiz_for_prop(scene_id: str, col: int = 0, row: int = 0) -> dict[st
         else:
             pool = list(ORAL_QUIZ_BANK)
     idx = abs(int(round(col)) * 31 + int(round(row)) * 17) % len(pool)
-    return pool[idx]
+    base_kiosk = pool[idx]
+    slot_id = str(base_kiosk["id"])
+    safe_epoch = max(1, int(oral_bank_epoch or 1))
+    if safe_epoch > 1 and ADK_ORAL_QUIZ_BANK:
+        svc_candidates = [q for q in ADK_ORAL_QUIZ_BANK if q["svc"] == base_kiosk["svc"]]
+        if svc_candidates:
+            chosen = svc_candidates[(safe_epoch - 2) % len(svc_candidates)]
+            return {
+                **chosen,
+                "slot_id": slot_id,
+                "scene_id": base_kiosk["scene_id"],
+                "domain": base_kiosk["domain"],
+                "version": int(chosen.get("version") or safe_epoch),
+            }
+    return {
+        **base_kiosk,
+        "slot_id": slot_id,
+        "version": int(base_kiosk.get("version") or 1),
+    }
 
 
-def get_oral_quiz_for_service(svc: str, scene_id: str = "cloudstarter") -> dict[str, Any]:
+def get_oral_quiz_for_service(
+    svc: str,
+    scene_id: str = "cloudstarter",
+    *,
+    oral_bank_epoch: int = 1,
+) -> dict[str, Any]:
     """Resolve an oral defense question across all 35 GCP services (ADK bank + campus kiosks)."""
     clean_svc = re.sub(r"[^a-z0-9-]", "", str(svc or "").lower())
     service_aliases = {
@@ -1242,19 +1277,33 @@ def get_oral_quiz_for_service(svc: str, scene_id: str = "cloudstarter") -> dict[
         "cloudworkflows": "workflows",
     }
     target_svc = service_aliases.get(clean_svc, clean_svc)
-    for q in ADK_ORAL_QUIZ_BANK:
-        if q["svc"] == target_svc:
-            return q
+    slot_id = f"svc:{target_svc}"
+    safe_epoch = max(1, int(oral_bank_epoch or 1))
+    svc_adk = [q for q in ADK_ORAL_QUIZ_BANK if q["svc"] == target_svc]
+    if svc_adk:
+        chosen = svc_adk[(safe_epoch - 1) % len(svc_adk)]
+        return {
+            **chosen,
+            "slot_id": slot_id,
+            "version": int(chosen.get("version") or safe_epoch),
+        }
     for q in ORAL_QUIZ_BANK:
         if q["svc"] == target_svc:
-            return q
-    return get_oral_quiz_for_prop(scene_id, 0, 0)
+            return {
+                **q,
+                "slot_id": slot_id,
+                "version": int(q.get("version") or 1),
+            }
+    return get_oral_quiz_for_prop(scene_id, 0, 0, oral_bank_epoch=safe_epoch)
 
 
-def public_oral_quiz_view(quiz: dict[str, Any]) -> dict[str, Any]:
+def public_oral_quiz_view(quiz: dict[str, Any], *, oral_bank_epoch: int = 1) -> dict[str, Any]:
     """Return ONLY public prompt fields — NEVER leak keywords, options, correctIdx, or reference_answer."""
     out: dict[str, Any] = {
         "id": quiz["id"],
+        "slot_id": str(quiz.get("slot_id") or quiz["id"]),
+        "version": int(quiz.get("version") or 1),
+        "oral_bank_epoch": max(1, int(oral_bank_epoch or 1)),
         "scene_id": quiz["scene_id"],
         "domain": quiz["domain"],
         "svc": quiz["svc"],

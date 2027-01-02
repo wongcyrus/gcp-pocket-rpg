@@ -301,22 +301,46 @@ class MemoryStore:
                 del self.quiz_completions[k]
         return len(to_delete)
 
-    def get_quiz_completion(self, user_id: str, quiz_id: str) -> dict[str, Any] | None:
-        rec = self.quiz_completions.get(f"{user_id}#{quiz_id}")
+    def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
+        safe_epoch = max(1, int(epoch or 1))
+        if safe_epoch > 1:
+            rec = self.quiz_completions.get(f"{user_id}#e{safe_epoch}#{quiz_id}")
+            return dict(rec) if rec is not None else None
+        rec = self.quiz_completions.get(f"{user_id}#{quiz_id}") or self.quiz_completions.get(
+            f"{user_id}#e1#{quiz_id}"
+        )
         return dict(rec) if rec is not None else None
 
-    def save_quiz_completion(self, user_id: str, quiz_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        key = f"{user_id}#{quiz_id}"
-        payload = {**data, "user_id": user_id, "quiz_id": quiz_id, "updated_at": _utc_now()}
+    def save_quiz_completion(
+        self, user_id: str, quiz_id: str, data: dict[str, Any], *, epoch: int | None = None
+    ) -> dict[str, Any]:
+        safe_epoch = max(1, int(epoch if epoch is not None else (data.get("oral_bank_epoch") or 1)))
+        key = f"{user_id}#{quiz_id}" if safe_epoch == 1 else f"{user_id}#e{safe_epoch}#{quiz_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "quiz_id": quiz_id,
+            "oral_bank_epoch": safe_epoch,
+            "updated_at": _utc_now(),
+        }
         self.quiz_completions[key] = payload
         return dict(payload)
 
-    def list_quiz_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
-        return {
-            str(v["quiz_id"]): dict(v)
-            for v in self.quiz_completions.values()
-            if v.get("user_id") == user_id and v.get("quiz_id")
-        }
+    def list_quiz_completions(self, user_id: str, *, epoch: int | None = None) -> dict[str, dict[str, Any]]:
+        safe_epoch = int(epoch) if epoch is not None and int(epoch) > 0 else None
+        out: dict[str, dict[str, Any]] = {}
+        for v in self.quiz_completions.values():
+            if v.get("user_id") != user_id or not v.get("quiz_id"):
+                continue
+            rec_epoch = max(1, int(v.get("oral_bank_epoch") or 1))
+            if safe_epoch is not None and rec_epoch != safe_epoch:
+                continue
+            qid = str(v["quiz_id"])
+            out[qid] = dict(v)
+            slot_id = str(v.get("slot_id") or "").strip()
+            if slot_id and slot_id not in out:
+                out[slot_id] = dict(v)
+        return out
 
     def list_all_quiz_completions(self) -> list[dict[str, Any]]:
         return [dict(v) for v in self.quiz_completions.values()]
@@ -803,25 +827,42 @@ class FirestoreStore:
                 qdoc.reference.delete()
         return count
 
-    def get_quiz_completion(self, user_id: str, quiz_id: str) -> dict[str, Any] | None:
-        key = f"{user_id}__{quiz_id}"
+    def get_quiz_completion(self, user_id: str, quiz_id: str, *, epoch: int = 1) -> dict[str, Any] | None:
+        safe_epoch = max(1, int(epoch or 1))
+        key = f"{user_id}__{quiz_id}" if safe_epoch == 1 else f"{user_id}__e{safe_epoch}__{quiz_id}"
         snap = self.db.collection("quiz_completions").document(key).get()
         return snap.to_dict() if snap.exists else None
 
-    def save_quiz_completion(self, user_id: str, quiz_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        key = f"{user_id}__{quiz_id}"
-        payload = {**data, "user_id": user_id, "quiz_id": quiz_id, "updated_at": _utc_now()}
+    def save_quiz_completion(
+        self, user_id: str, quiz_id: str, data: dict[str, Any], *, epoch: int | None = None
+    ) -> dict[str, Any]:
+        safe_epoch = max(1, int(epoch if epoch is not None else (data.get("oral_bank_epoch") or 1)))
+        key = f"{user_id}__{quiz_id}" if safe_epoch == 1 else f"{user_id}__e{safe_epoch}__{quiz_id}"
+        payload = {
+            **data,
+            "user_id": user_id,
+            "quiz_id": quiz_id,
+            "oral_bank_epoch": safe_epoch,
+            "updated_at": _utc_now(),
+        }
         self.db.collection("quiz_completions").document(key).set(payload, merge=True)
         return payload
 
-    def list_quiz_completions(self, user_id: str) -> dict[str, dict[str, Any]]:
+    def list_quiz_completions(self, user_id: str, *, epoch: int | None = None) -> dict[str, dict[str, Any]]:
+        safe_epoch = int(epoch) if epoch is not None and int(epoch) > 0 else None
         docs = self.db.collection("quiz_completions").where("user_id", "==", user_id).stream()
         out: dict[str, dict[str, Any]] = {}
         for d in docs:
             rec = d.to_dict() or {}
+            rec_epoch = max(1, int(rec.get("oral_bank_epoch") or 1))
+            if safe_epoch is not None and rec_epoch != safe_epoch:
+                continue
             qid = str(rec.get("quiz_id") or "").strip()
             if qid:
                 out[qid] = rec
+            slot_id = str(rec.get("slot_id") or "").strip()
+            if slot_id and slot_id not in out:
+                out[slot_id] = rec
         return out
 
     def list_all_quiz_completions(self) -> list[dict[str, Any]]:

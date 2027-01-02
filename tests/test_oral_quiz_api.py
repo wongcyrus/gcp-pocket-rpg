@@ -266,3 +266,74 @@ def test_all_35_gcp_services_covered_in_adk_oral_bank() -> None:
         assert "reference_answer" not in pub
         assert set(pub.get("prompts", {}).keys()) >= {"en-US", "zh-HK", "zh-TW"}
 
+
+def test_oral_bank_epoch_renewal_archives_prior_round_and_rotates_kiosks(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+
+    # 1. Round 1 (default epoch=1): student solves a kiosk on cloudstarter
+    r_get1 = client.get(
+        "/api/oral-quiz?scene_id=cloudstarter&col=10&row=10",
+        headers={"X-Dev-User": "epoch-student@hkiit.edu.hk"},
+    )
+    assert r_get1.status_code == 200
+    q1 = r_get1.json()["quiz"]
+    assert r_get1.json()["oral_bank_epoch"] == 1
+    slot_id = q1["slot_id"]
+
+    # Pass Round 1 using the matching reference concepts via gemma4-local or server rubric
+    full_q1 = get_oral_quiz_by_id(q1["id"])
+    assert full_q1 is not None
+    r_sub1 = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "epoch-student@hkiit.edu.hk"},
+        json={
+            "quiz_id": q1["id"],
+            "slot_id": slot_id,
+            "transcript": full_q1["reference_answer"],
+            "language": "en-US",
+            "input_mode": "voice",
+            "grader_mode": "gemini-cloud-function",
+        },
+    )
+    assert r_sub1.status_code == 200
+    assert r_sub1.json()["passed"] is True
+    assert r_sub1.json()["oral_bank_epoch"] == 1
+
+    # 2. Instructor bumps oral_bank_epoch to 2 in /api/admin/config
+    r_cfg = client.put(
+        "/api/admin/config",
+        headers={"X-Dev-User": "admin-local"},
+        json={"oral_bank_epoch": 2},
+    )
+    assert r_cfg.status_code == 200
+    assert r_cfg.json()["oral_bank_epoch"] == 2
+
+    # 3. Same kiosk now serves the rotated ADK question as fresh (solved=False) for Round 2
+    r_get2 = client.get(
+        "/api/oral-quiz?scene_id=cloudstarter&col=10&row=10",
+        headers={"X-Dev-User": "epoch-student@hkiit.edu.hk"},
+    )
+    assert r_get2.status_code == 200
+    body2 = r_get2.json()
+    assert body2["oral_bank_epoch"] == 2
+    assert body2["solved"] is False
+    assert body2["quiz"]["slot_id"] == slot_id
+    assert body2["quiz"]["id"] != q1["id"]
+
+    # 4. Teacher Admin Mark Report still preserves Round 1 snapshot (with question_prompt) and filters by epoch
+    r_marks_all = client.get("/api/admin/oral-marks", headers={"X-Dev-User": "admin-local"})
+    assert r_marks_all.status_code == 200
+    assert r_marks_all.json()["oral_bank_epoch"] == 2
+    r1_rows = [r for r in r_marks_all.json()["rows"] if r["user_id"] == "epoch-student@hkiit.edu.hk"]
+    assert len(r1_rows) == 1
+    assert r1_rows[0]["oral_bank_epoch"] == 1
+    assert r1_rows[0]["slot_id"] == slot_id
+    assert r1_rows[0]["question_prompt"] != ""
+
+    r_marks_e2 = client.get("/api/admin/oral-marks?epoch=2", headers={"X-Dev-User": "admin-local"})
+    assert r_marks_e2.status_code == 200
+    assert all(r["oral_bank_epoch"] == 2 for r in r_marks_e2.json()["rows"])
+
+

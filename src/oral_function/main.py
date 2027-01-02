@@ -43,19 +43,33 @@ def handle_oral_function_request(
     """Pure HTTP handler for Cloud Functions Gen 2 (`oral_grader_http`)."""
     backing_store = store or _get_store()
     headers = {"Content-Type": "application/json"}
+    settings = (
+        backing_store.get_platform_settings()
+        if hasattr(backing_store, "get_platform_settings")
+        else {}
+    ) or {}
+    epoch = max(1, int(settings.get("oral_bank_epoch") or 1))
 
     if method == "GET" and path.endswith("/progress"):
-        completions = (
-            backing_store.list_quiz_completions(user_id)
-            if hasattr(backing_store, "list_quiz_completions")
-            else {}
-        )
+        if hasattr(backing_store, "list_quiz_completions"):
+            try:
+                completions = backing_store.list_quiz_completions(user_id, epoch=epoch)
+            except TypeError:
+                completions = backing_store.list_quiz_completions(user_id)
+        else:
+            completions = {}
+        unique_passed = {
+            str(v.get("slot_id") or v.get("quiz_id") or k)
+            for k, v in completions.items()
+            if isinstance(v, dict) and v.get("passed")
+        }
         return (
             200,
             {
                 "user_id": user_id,
+                "oral_bank_epoch": epoch,
                 "total_available": len(ORAL_QUIZ_BANK),
-                "solved_count": sum(1 for v in completions.values() if v.get("passed")),
+                "solved_count": len(unique_passed),
                 "solved_quizzes": completions,
             },
             headers,
@@ -71,24 +85,34 @@ def handle_oral_function_request(
             quiz = get_oral_quiz_by_id(quiz_id)
             if quiz is None:
                 return 404, {"detail": f"Unknown quiz_id: {quiz_id}"}, headers
+            quiz = {**quiz, "slot_id": str(quiz.get("slot_id") or quiz["id"])}
         elif service:
-            quiz = get_oral_quiz_for_service(service, scene_id=scene_id)
+            quiz = get_oral_quiz_for_service(service, scene_id=scene_id, oral_bank_epoch=epoch)
         else:
-            quiz = get_oral_quiz_for_prop(scene_id, col, row)
+            quiz = get_oral_quiz_for_prop(scene_id, col, row, oral_bank_epoch=epoch)
 
-        completion = (
-            backing_store.get_quiz_completion(user_id, quiz["id"])
-            if hasattr(backing_store, "get_quiz_completion")
-            else None
-        )
+        slot_id = str(quiz.get("slot_id") or quiz["id"])
+        completion = None
+        if hasattr(backing_store, "get_quiz_completion"):
+            try:
+                completion = backing_store.get_quiz_completion(user_id, slot_id, epoch=epoch)
+            except TypeError:
+                completion = backing_store.get_quiz_completion(user_id, slot_id)
+            if completion is None and quiz["id"] != slot_id:
+                try:
+                    completion = backing_store.get_quiz_completion(user_id, quiz["id"], epoch=epoch)
+                except TypeError:
+                    completion = backing_store.get_quiz_completion(user_id, quiz["id"])
+
         solved = bool(completion and completion.get("passed"))
         best_score = int((completion or {}).get("best_score") or 0)
         return (
             200,
             {
-                "quiz": public_oral_quiz_view(quiz),
+                "quiz": public_oral_quiz_view(quiz, oral_bank_epoch=epoch),
                 "solved": solved,
                 "best_score": best_score,
+                "oral_bank_epoch": epoch,
                 "reference_answer": quiz["reference_answer"] if solved else None,
             },
             headers,
@@ -104,6 +128,7 @@ def handle_oral_function_request(
                 headers,
             )
         quiz_id = str(payload.get("quiz_id") or "").strip()
+        slot_id_in = str(payload.get("slot_id") or "").strip()
         transcript = str(payload.get("transcript") or "")
         language = str(payload.get("language") or "en-US").strip()
         grader_mode = str(payload.get("grader_mode") or "auto").strip()
@@ -112,6 +137,7 @@ def handle_oral_function_request(
         quiz = get_oral_quiz_by_id(quiz_id)
         if quiz is None:
             return 404, {"detail": f"Unknown quiz_id: {quiz_id}"}, headers
+        slot_id = slot_id_in or str(quiz.get("slot_id") or quiz["id"])
 
         using_local_gemma = (
             grader_mode == "gemma4-local" and isinstance(gemma_assessment, dict)
@@ -134,11 +160,18 @@ def handle_oral_function_request(
         except ValueError as exc:
             return 400, {"detail": str(exc)}, headers
 
-        existing = (
-            backing_store.get_quiz_completion(user_id, quiz["id"])
-            if hasattr(backing_store, "get_quiz_completion")
-            else None
-        )
+        existing = None
+        if hasattr(backing_store, "get_quiz_completion"):
+            try:
+                existing = backing_store.get_quiz_completion(user_id, slot_id, epoch=epoch)
+            except TypeError:
+                existing = backing_store.get_quiz_completion(user_id, slot_id)
+            if existing is None and quiz["id"] != slot_id:
+                try:
+                    existing = backing_store.get_quiz_completion(user_id, quiz["id"], epoch=epoch)
+                except TypeError:
+                    existing = backing_store.get_quiz_completion(user_id, quiz["id"])
+
         already_passed = bool(existing and existing.get("passed"))
         first_clear = bool(graded["passed"] and not already_passed)
         xp_awarded = int(quiz.get("xp_reward", 25)) if first_clear else 0
@@ -146,36 +179,46 @@ def handle_oral_function_request(
         prev_best = int((existing or {}).get("best_score") or 0)
         best_score = max(prev_best, int(graded["score"]))
         now_iso = datetime.now(timezone.utc).isoformat()
+        prompts = quiz.get("prompts") if isinstance(quiz.get("prompts"), dict) else {}
+        question_prompt_snap = str(prompts.get(language) or quiz.get("question") or "").strip()[:1000]
+        question_ver = int(quiz.get("version") or 1)
 
         if hasattr(backing_store, "save_quiz_completion") and (graded["passed"] or existing is None):
-            backing_store.save_quiz_completion(
-                user_id,
-                quiz["id"],
-                {
-                    "quiz_id": quiz["id"],
-                    "title": quiz["title"],
-                    "domain": quiz["domain"],
-                    "svc": quiz["svc"],
-                    "scene_id": quiz["scene_id"],
-                    "email": email or user_id,
-                    "passed": bool(already_passed or graded["passed"]),
-                    "best_score": best_score,
-                    "last_score": int(graded["score"]),
-                    "transcript": transcript.strip()[:2000],
-                    "language": language,
-                    "input_mode": "voice",
-                    "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
-                    "feedback": str(graded.get("feedback") or ""),
-                    "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
-                    "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),
-                    "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
-                },
-            )
+            rec_payload = {
+                "quiz_id": quiz["id"],
+                "slot_id": slot_id,
+                "question_version": question_ver,
+                "oral_bank_epoch": epoch,
+                "question_prompt": question_prompt_snap,
+                "title": quiz["title"],
+                "domain": quiz["domain"],
+                "svc": quiz["svc"],
+                "scene_id": quiz["scene_id"],
+                "email": email or user_id,
+                "passed": bool(already_passed or graded["passed"]),
+                "best_score": best_score,
+                "last_score": int(graded["score"]),
+                "transcript": transcript.strip()[:2000],
+                "language": language,
+                "input_mode": "voice",
+                "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                "feedback": str(graded.get("feedback") or ""),
+                "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
+                "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),
+                "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
+            }
+            try:
+                backing_store.save_quiz_completion(user_id, slot_id, rec_payload, epoch=epoch)
+            except TypeError:
+                backing_store.save_quiz_completion(user_id, slot_id, rec_payload)
 
         return (
             200,
             {
                 **graded,
+                "slot_id": slot_id,
+                "question_version": question_ver,
+                "oral_bank_epoch": epoch,
                 "first_clear": first_clear,
                 "solved": bool(already_passed or graded["passed"]),
                 "best_score": best_score,

@@ -34,6 +34,7 @@ class AdminConfigUpdateRequest(BaseModel):
     exam_mode: bool | None = None
     allow_student_reset: bool | None = None
     submissions_paused: bool | None = None
+    oral_bank_epoch: int | None = Field(default=None, ge=1, le=999)
 
 
 class AdminResetStudentMarksRequest(BaseModel):
@@ -287,6 +288,7 @@ def build_admin_router(
             "exam_mode": effective_exam_mode(),
             "allow_student_reset": effective_student_reset_allowed(),
             "submissions_paused": effective_submissions_paused(),
+            "oral_bank_epoch": max(1, int(settings.get("oral_bank_epoch") or 1)),
             "updated_at": settings.get("updated_at"),
         }
 
@@ -343,6 +345,12 @@ def build_admin_router(
         if req.submissions_paused is not None:
             next_settings["submissions_paused"] = bool(req.submissions_paused)
             diff["submissions_paused"] = bool(req.submissions_paused)
+
+        if req.oral_bank_epoch is not None:
+            safe_epoch = max(1, int(req.oral_bank_epoch))
+            next_settings["oral_bank_epoch"] = safe_epoch
+            diff["oral_bank_epoch"] = safe_epoch
+            invalidate_grades_cache()
 
         if req.exam_mode is not None:
             def exam_patch(latest: dict) -> dict:
@@ -431,17 +439,21 @@ def build_admin_router(
     def admin_list_oral_marks(
         search: str = "",
         passed_only: bool = False,
+        epoch: int | None = None,
         refresh: bool = False,
         format: str = "json",
         _admin: dict[str, Any] = Depends(resolve_admin_user),
     ) -> Any:
         snap = get_admin_raw_snapshot(force=refresh)
+        settings = get_runtime_settings() or {}
+        current_epoch = max(1, int(settings.get("oral_bank_epoch") or 1))
         rows = build_oral_mark_rows(
             users_by_uid=snap["users_by_uid"],
             accounts=snap["accounts"],
             quiz_completions=snap.get("quiz_completions") or [],
             search_filter=search,
             passed_only=passed_only,
+            epoch_filter=epoch,
         )
         fmt_low = format.strip().lower()
         if fmt_low == "csv":
@@ -460,6 +472,7 @@ def build_admin_router(
             )
         return {
             "count": len(rows),
+            "oral_bank_epoch": current_epoch,
             "passed_count": sum(1 for r in rows if r.get("passed")),
             "rows": rows,
         }

@@ -22,6 +22,7 @@ from src.platform_api.oral_bank import (
 class OralQuizSubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     quiz_id: str = Field(min_length=1, max_length=80)
+    slot_id: str | None = Field(default=None, max_length=80)
     transcript: str = Field(min_length=1, max_length=6000)
     language: str = Field(default="en-US", max_length=32)
     input_mode: str = Field(default="voice", max_length=24)
@@ -29,11 +30,47 @@ class OralQuizSubmitRequest(BaseModel):
     gemma_assessment: dict[str, Any] | None = None
 
 
+def _resolve_oral_bank_epoch(backing_store: Any, get_runtime_settings: Callable[..., dict[str, Any]] | None = None) -> int:
+    try:
+        if get_runtime_settings is not None:
+            settings = get_runtime_settings() or {}
+        elif hasattr(backing_store, "get_platform_settings"):
+            settings = backing_store.get_platform_settings() or {}
+        else:
+            settings = {}
+        return max(1, int(settings.get("oral_bank_epoch") or 1))
+    except Exception:
+        return 1
+
+
+def _find_quiz_completion_for_epoch(
+    backing_store: Any,
+    user_id: str,
+    *,
+    quiz_id: str,
+    slot_id: str,
+    epoch: int,
+) -> dict[str, Any] | None:
+    if not hasattr(backing_store, "get_quiz_completion"):
+        return None
+    try:
+        rec = backing_store.get_quiz_completion(user_id, slot_id, epoch=epoch)
+    except TypeError:
+        rec = backing_store.get_quiz_completion(user_id, slot_id)
+    if rec is None and quiz_id != slot_id:
+        try:
+            rec = backing_store.get_quiz_completion(user_id, quiz_id, epoch=epoch)
+        except TypeError:
+            rec = backing_store.get_quiz_completion(user_id, quiz_id)
+    return rec
+
+
 def build_oral_quiz_router(
     *,
     backing_store: Any,
     resolve_user_identity: Callable[..., dict[str, Any]],
     invalidate_grades_cache: Callable[[], None] | None = None,
+    get_runtime_settings: Callable[..., dict[str, Any]] | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -47,27 +84,33 @@ def build_oral_quiz_router(
         identity: dict[str, Any] = Depends(resolve_user_identity),
     ) -> dict[str, Any]:
         user_id = str(identity.get("uid") or "")
+        epoch = _resolve_oral_bank_epoch(backing_store, get_runtime_settings)
         quiz: dict[str, Any] | None = None
         if quiz_id:
             quiz = get_oral_quiz_by_id(quiz_id)
             if quiz is None:
                 raise HTTPException(status_code=404, detail=f"Unknown quiz_id: {quiz_id}")
+            quiz = {**quiz, "slot_id": str(quiz.get("slot_id") or quiz["id"])}
         elif service:
-            quiz = get_oral_quiz_for_service(service, scene_id=scene_id)
+            quiz = get_oral_quiz_for_service(service, scene_id=scene_id, oral_bank_epoch=epoch)
         else:
-            quiz = get_oral_quiz_for_prop(scene_id, col, row)
+            quiz = get_oral_quiz_for_prop(scene_id, col, row, oral_bank_epoch=epoch)
 
-        completion = (
-            backing_store.get_quiz_completion(user_id, quiz["id"])
-            if hasattr(backing_store, "get_quiz_completion")
-            else None
+        slot_id = str(quiz.get("slot_id") or quiz["id"])
+        completion = _find_quiz_completion_for_epoch(
+            backing_store,
+            user_id,
+            quiz_id=quiz["id"],
+            slot_id=slot_id,
+            epoch=epoch,
         )
         solved = bool(completion and completion.get("passed"))
         best_score = int((completion or {}).get("best_score") or 0)
         return {
-            "quiz": public_oral_quiz_view(quiz),
+            "quiz": public_oral_quiz_view(quiz, oral_bank_epoch=epoch),
             "solved": solved,
             "best_score": best_score,
+            "oral_bank_epoch": epoch,
             "reference_answer": quiz["reference_answer"] if solved else None,
         }
 
@@ -76,15 +119,24 @@ def build_oral_quiz_router(
         identity: dict[str, Any] = Depends(resolve_user_identity),
     ) -> dict[str, Any]:
         user_id = str(identity.get("uid") or "")
-        completions = (
-            backing_store.list_quiz_completions(user_id)
-            if hasattr(backing_store, "list_quiz_completions")
-            else {}
-        )
+        epoch = _resolve_oral_bank_epoch(backing_store, get_runtime_settings)
+        if hasattr(backing_store, "list_quiz_completions"):
+            try:
+                completions = backing_store.list_quiz_completions(user_id, epoch=epoch)
+            except TypeError:
+                completions = backing_store.list_quiz_completions(user_id)
+        else:
+            completions = {}
+        unique_passed = {
+            str(v.get("slot_id") or v.get("quiz_id") or k)
+            for k, v in completions.items()
+            if isinstance(v, dict) and v.get("passed")
+        }
         return {
             "user_id": user_id,
+            "oral_bank_epoch": epoch,
             "total_available": len(ORAL_QUIZ_BANK),
-            "solved_count": sum(1 for v in completions.values() if v.get("passed")),
+            "solved_count": len(unique_passed),
             "solved_quizzes": completions,
         }
 
@@ -103,9 +155,11 @@ def build_oral_quiz_router(
 
         user_id = str(identity.get("uid") or "")
         email = str(identity.get("email") or user_id)
+        epoch = _resolve_oral_bank_epoch(backing_store, get_runtime_settings)
         quiz = get_oral_quiz_by_id(req.quiz_id)
         if quiz is None:
             raise HTTPException(status_code=404, detail=f"Unknown quiz_id: {req.quiz_id}")
+        slot_id = str(req.slot_id or quiz.get("slot_id") or quiz["id"]).strip()
 
         # If Gemma 4 Local assessment is NOT provided, enforce strong server-side Gemini rate limit!
         using_local_gemma = (
@@ -133,10 +187,12 @@ def build_oral_quiz_router(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        existing = (
-            backing_store.get_quiz_completion(user_id, quiz["id"])
-            if hasattr(backing_store, "get_quiz_completion")
-            else None
+        existing = _find_quiz_completion_for_epoch(
+            backing_store,
+            user_id,
+            quiz_id=quiz["id"],
+            slot_id=slot_id,
+            epoch=epoch,
         )
         already_passed = bool(existing and existing.get("passed"))
         first_clear = bool(graded["passed"] and not already_passed)
@@ -145,36 +201,46 @@ def build_oral_quiz_router(
         prev_best = int((existing or {}).get("best_score") or 0)
         best_score = max(prev_best, int(graded["score"]))
         now_iso = datetime.now(timezone.utc).isoformat()
+        prompts = quiz.get("prompts") if isinstance(quiz.get("prompts"), dict) else {}
+        question_prompt_snap = str(prompts.get(req.language) or quiz.get("question") or "").strip()[:1000]
+        question_ver = int(quiz.get("version") or 1)
 
         if hasattr(backing_store, "save_quiz_completion") and (graded["passed"] or existing is None):
-            backing_store.save_quiz_completion(
-                user_id,
-                quiz["id"],
-                {
-                    "quiz_id": quiz["id"],
-                    "title": quiz["title"],
-                    "domain": quiz["domain"],
-                    "svc": quiz["svc"],
-                    "scene_id": quiz["scene_id"],
-                    "email": email,
-                    "passed": bool(already_passed or graded["passed"]),
-                    "best_score": best_score,
-                    "last_score": int(graded["score"]),
-                    "transcript": str(req.transcript).strip()[:2000],
-                    "language": req.language,
-                    "input_mode": "voice",
-                    "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
-                    "feedback": str(graded.get("feedback") or ""),
-                    "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
-                    "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),
-                    "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
-                },
-            )
+            rec_payload = {
+                "quiz_id": quiz["id"],
+                "slot_id": slot_id,
+                "question_version": question_ver,
+                "oral_bank_epoch": epoch,
+                "question_prompt": question_prompt_snap,
+                "title": quiz["title"],
+                "domain": quiz["domain"],
+                "svc": quiz["svc"],
+                "scene_id": quiz["scene_id"],
+                "email": email,
+                "passed": bool(already_passed or graded["passed"]),
+                "best_score": best_score,
+                "last_score": int(graded["score"]),
+                "transcript": str(req.transcript).strip()[:2000],
+                "language": req.language,
+                "input_mode": "voice",
+                "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                "feedback": str(graded.get("feedback") or ""),
+                "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
+                "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),
+                "completed_at": (existing or {}).get("completed_at") or (now_iso if graded["passed"] else ""),
+            }
+            try:
+                backing_store.save_quiz_completion(user_id, slot_id, rec_payload, epoch=epoch)
+            except TypeError:
+                backing_store.save_quiz_completion(user_id, slot_id, rec_payload)
             if invalidate_grades_cache is not None:
                 invalidate_grades_cache()
 
         return {
             **graded,
+            "slot_id": slot_id,
+            "question_version": question_ver,
+            "oral_bank_epoch": epoch,
             "first_clear": first_clear,
             "solved": bool(already_passed or graded["passed"]),
             "best_score": best_score,
