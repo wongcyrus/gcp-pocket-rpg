@@ -86,6 +86,7 @@ $PythonExe = @(
     (Join-Path (Split-Path $RepoRoot -Parent) "gcp-game-rule-builder\.venv\Scripts\python.exe")
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $PythonExe) { $PythonExe = "python" }
+$GcloudCmd = if (Get-Command gcloud.cmd -ErrorAction SilentlyContinue) { "gcloud.cmd" } else { "gcloud" }
 
 if (-not $SkipBuild) {
     $BuildCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("pocket-rpg-" + [Guid]::NewGuid().ToString("N") + ".json")
@@ -95,7 +96,7 @@ if (-not $SkipBuild) {
         if ($EnableMultiplayer) { $CfgArgs += "--multiplayer" }
         & $PythonExe (Join-Path $PSScriptRoot "cloudbuild_config.py") @CfgArgs
         if ($LASTEXITCODE -ne 0) { throw "Failed to generate Cloud Build config" }
-        gcloud builds submit "$RepoRoot" --project="$HostProjectId" --region="$Region" --default-buckets-behavior=regional-user-owned-bucket --config="$BuildCfg"
+        & $GcloudCmd builds submit "$RepoRoot" --project="$HostProjectId" --region="$Region" --default-buckets-behavior=regional-user-owned-bucket --config="$BuildCfg"
         if ($LASTEXITCODE -ne 0) { throw "Cloud Build did not pass; images were not released." }
     }
     finally {
@@ -145,7 +146,7 @@ if ($PacksDir -and (Test-Path (Join-Path $PacksDir "sample"))) {
     finally {
         $ZipArchive.Dispose()
     }
-    gcloud storage cp "$ZipFile" "gs://${HostProjectId}-pocket-packs/sample.zip" --project="$HostProjectId"
+    & $GcloudCmd storage cp "$ZipFile" "gs://${HostProjectId}-pocket-packs/sample.zip" --project="$HostProjectId"
     if ($LASTEXITCODE -ne 0) { throw "gcloud storage cp sample.zip failed" }
     Remove-Item -Path $ZipStage, $ZipFile -Recurse -Force -ErrorAction SilentlyContinue
 }
