@@ -79,6 +79,7 @@ $HostProjectId = (terraform -chdir="$TfDir" output -raw host_project_id).Trim()
 if ($LASTEXITCODE -ne 0 -or $HostProjectId -notmatch '^[a-z][a-z0-9-]{4,28}[a-z0-9]$') {
     throw "Expected an initialized host_project_id in the selected Terraform workspace."
 }
+$env:GOOGLE_CLOUD_QUOTA_PROJECT = $HostProjectId
 
 $ArBase = "$Region-docker.pkg.dev/$HostProjectId/$ArtifactRegistryRepo"
 $PythonExe = @(
