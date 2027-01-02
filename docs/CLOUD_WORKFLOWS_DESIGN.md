@@ -10,8 +10,6 @@ This is the **assessment path**, not the multiplayer server. The [online campus]
 
 ![Durable Cloud Workflows Grader State Machine](./images/workflows_state_machine_gcp.jpg)
 
-> **Live Demo Video (`00:44`–`03:00`):** [Watch the end-to-end Cloud Workflows grading loop on YouTube (`https://youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) — real GCP lab setup, Trial 1 `404` failure decoded by on-device Gemma 4, Trial 2 pass, guaranteed cleanup, and live player-visible `Execution Flow`.
-
 ---
 
 ## Why Cloud Workflows Is the Key Architectural Choice

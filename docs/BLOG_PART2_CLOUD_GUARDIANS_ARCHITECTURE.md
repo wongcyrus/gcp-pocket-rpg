@@ -9,9 +9,11 @@ tags: googlecloud, gcp, terraform, gde
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-{% youtube lgXpJ5IzlJo %}
+> 🎬 **Watch the Official Promotion Video — *[HKIIT Cloud Guardians | 36-Floor GCP RPG, Voice Oral Defense & 4-Layer Anti-Cheat](https://youtu.be/RKWXOcW8fuY)***
 
-> 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 15 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
+{% youtube RKWXOcW8fuY %}
+
+> 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, **4 real Firestore DB score paths** (live GCP CloudMon labs with zero `???` masking, 101 speak-once GCP concepts, Voice-Only Oral Defense, and 16 graded GCP mini-games) + 3 hidden campus Easter eggs & 8 lore scrolls, 5 on-device Gemma 4 E2B WebGPU UX capabilities, `Solo mode` ↔ `Join campus` with contextual nearby `Private chat`, Trilingual UI switcher (`EN` | `繁體` | `简体`), and classroom Exam Mode.
@@ -82,9 +84,6 @@ Key production-hardening choices in `src/grader_worker/app.py` and `src/workflow
 
 ![Live Complete 11-Step Execution Flow](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/live_06_battle_caught_flow.png)
 <figcaption>Live Cloud Workflows execution timeline (sess-d9be91f10f14): Prepare Lab (14.9s) → Readiness Check (2.5s) → Trial 1 (✗ 73.3s) → Waiting (Trial 2) → Trial 2 (✓ 3.1s) → Cleanup (✓ 11.0s) → Caught!</figcaption>
-
-> [!TIP]
-> **Watch it live (`00:44`–`03:00`):** [HKIIT Cloud Guardians Full Showcase — Chapter 1: Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (`https://youtu.be/lgXpJ5IzlJo?t=44`)](https://youtu.be/lgXpJ5IzlJo?t=44) shows the real Trial 1 `404` failure, Gemma 4 log decoding, live GCP Console fix, Trial 2 pass, cleanup, and the full sanitized `Log & Flow` timeline end to end.
 
 ***
 
