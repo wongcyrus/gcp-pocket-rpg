@@ -5159,56 +5159,30 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
 
     const loreStripEl = document.getElementById("dex-lore-strip");
     if (loreStripEl) {
-      const eggsFound = CAMPUS_LORE_EGGS.filter((e) => Boolean(state.collectedLoreEggs[e.id])).length;
-      loreStripEl.innerHTML = `
-        <div class="dex-lore-strip-head">
-          <span>${escapeHtml(tUi("dex.lore_header", uiLang, { found: eggsFound, total: CAMPUS_LORE_EGGS.length }))}</span>
-          <span style="font-weight:600;color:#cbd5e1;font-size:11px;">${escapeHtml(tUi("dex.lore_sub", uiLang))}</span>
-        </div>
-        <div class="dex-lore-grid">
-          ${CAMPUS_LORE_EGGS.map((egg) => {
-            const found = Boolean(state.collectedLoreEggs[egg.id]);
-            const sc = SCENES[egg.sceneId];
-            const floorName = sc ? sc.name : egg.sceneId;
-            const floorShort = HABITAT_SHORT_FLOOR[egg.sceneId] || (sc && sc.floorCode) || egg.sceneId;
-            const eggRm = sc ? getRoomAt(egg.col, egg.row, sc) : null;
-            const eggLocLabel = eggRm && eggRm.code ? `${eggRm.code} (${floorShort})` : floorShort;
-            const loreAction = conceptHuntEnabled
-              ? `<button type="button" class="btn btn-sm btn-primary" data-lore-run="${escapeHtml(egg.id)}">${escapeHtml(tUi("dex.run_to", uiLang, { target: eggLocLabel }))}</button>`
-              : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(egg.sceneId)}" data-travel-zone="${escapeHtml(floorName)}">${escapeHtml(tUi("dex.explore", uiLang, { target: floorShort }))}</button>`;
-            if (found) {
+      const discoveredEggs = CAMPUS_LORE_EGGS.filter((e) => Boolean(state.collectedLoreEggs[e.id]));
+      const discoveredGridHtml = discoveredEggs.length
+        ? `<div class="dex-lore-grid">
+            ${discoveredEggs.map((egg) => {
+              const sc = SCENES[egg.sceneId];
+              const floorShort = HABITAT_SHORT_FLOOR[egg.sceneId] || (sc && sc.floorCode) || egg.sceneId;
+              const eggRm = sc ? getRoomAt(egg.col, egg.row, sc) : null;
+              const eggLocLabel = eggRm && eggRm.code ? `${eggRm.code} (${floorShort})` : floorShort;
               return `<div class="lore-egg-card">
                 <div class="lore-egg-title">${escapeHtml(egg.icon || "📜")} ${escapeHtml(egg.titleZh || egg.title)}</div>
                 <div class="lore-egg-body">${escapeHtml(egg.summary)}</div>
                 <div class="lore-egg-tiein">☁️ ${escapeHtml(egg.gcpTieIn || "")}</div>
-                <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span>${loreAction}</div>
+                <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span></div>
               </div>`;
-            }
-            return `<div class="lore-egg-card is-locked">
-              <div class="lore-egg-title">${escapeHtml(tUi("dex.lore_locked_title", uiLang))}</div>
-              <div class="lore-egg-body">${escapeHtml(tUi("dex.lore_locked_body", uiLang, { floor: floorName }))}</div>
-              <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span>${loreAction}</div>
-            </div>`;
-          }).join("")}
+            }).join("")}
+          </div>`
+        : "";
+      loreStripEl.innerHTML = `
+        <div class="dex-lore-strip-head"${discoveredEggs.length ? "" : ' style="margin-bottom:0;"'}>
+          <span>${escapeHtml(tUi("dex.lore_header", uiLang, { found: discoveredEggs.length, total: CAMPUS_LORE_EGGS.length }))}</span>
+          <span style="font-weight:600;color:#cbd5e1;font-size:11px;">${escapeHtml(tUi("dex.lore_hint", uiLang))}</span>
         </div>
+        ${discoveredGridHtml}
       `;
-      loreStripEl.querySelectorAll("[data-lore-run]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const egg = CAMPUS_LORE_EGGS.find((e) => e.id === btn.dataset.loreRun);
-          if (!egg) return;
-          playSfx("click");
-          closeModal("modal-dex");
-          startAutoLoreEgg(egg);
-        });
-      });
-      loreStripEl.querySelectorAll("[data-travel-scene]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const zName = btn.dataset.travelZone;
-          const sid = btn.dataset.travelScene || null;
-          closeModal("modal-dex");
-          if (!mapBlocked && (zName || sid)) teleportToZone(zName, sid);
-        });
-      });
     }
 
     const filtersEl = document.getElementById("dex-concepts-filters");

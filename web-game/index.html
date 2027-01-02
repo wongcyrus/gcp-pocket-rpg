@@ -70,11 +70,11 @@
             <span class="stat-value" id="hud-trainer" data-i18n="hud.not_signed_in">Not signed in</span>
             <span aria-hidden="true">▾</span>
           </button>
-          <div id="ui-lang-switcher" class="hud-lang-switcher" role="group" data-i18n-title="hud.lang_title" data-i18n-aria="hud.lang_aria" title="Switch Game &amp; Voice Language (English / Cantonese / Mandarin)" aria-label="Interface Language">
+          <div id="ui-lang-switcher" class="hud-lang-switcher" role="group" data-i18n-title="hud.lang_title" data-i18n-aria="hud.lang_aria" title="Switch Display Language (English / Traditional / Simplified)" aria-label="Display Language">
             <span class="hud-lang-globe" aria-hidden="true">🌐</span>
-            <button type="button" class="hud-lang-btn active" data-ui-lang="en-US" aria-pressed="true">EN</button>
-            <button type="button" class="hud-lang-btn" data-ui-lang="zh-HK" aria-pressed="false">粵</button>
-            <button type="button" class="hud-lang-btn" data-ui-lang="zh-TW" aria-pressed="false">國</button>
+            <button type="button" class="hud-lang-btn active" data-ui-lang="en-US" aria-pressed="true" title="English">EN</button>
+            <button type="button" class="hud-lang-btn" data-ui-lang="zh-HK" aria-pressed="false" title="繁體中文（粵語）">繁體</button>
+            <button type="button" class="hud-lang-btn" data-ui-lang="zh-CN" aria-pressed="false" title="简体中文（普通话）">简体</button>
           </div>
         </div>
       </div>
@@ -942,10 +942,13 @@
 
         <div class="oral-voice-panel">
           <div class="oral-voice-toolbar">
-            <div id="gcp-quiz-lang-bar" class="oral-lang-bar" role="group" aria-label="Voice Recognition Language">
-              <button type="button" class="btn btn-sm oral-lang-pill active" data-oral-lang="zh-HK" aria-pressed="true">🎤 粵語 (Cantonese)</button>
-              <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="en-US" aria-pressed="false">🎤 English</button>
-              <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="zh-TW" aria-pressed="false">🎤 普通話 (Mandarin)</button>
+            <div class="oral-lang-group">
+              <span class="oral-lang-label" data-i18n="oral.voice_lang_label">Voice input language:</span>
+              <div id="gcp-quiz-lang-bar" class="oral-lang-bar" role="group" aria-label="Voice Input Language">
+                <button type="button" class="btn btn-sm oral-lang-pill active" data-oral-lang="zh-HK" aria-pressed="true">🎤 粵語 (繁體)</button>
+                <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="en-US" aria-pressed="false">🎤 English</button>
+                <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="zh-CN" aria-pressed="false">🎤 普通话 (简体)</button>
+              </div>
             </div>
             <button id="btn-gcp-quiz-mic" class="btn btn-primary oral-mic-btn" type="button" data-i18n="oral.mic_start">
               🎤 Click to Speak Explanation Aloud
@@ -1004,10 +1007,13 @@
 
         <div class="oral-voice-panel">
           <div class="oral-voice-toolbar">
-            <div id="concept-speak-lang-bar" class="oral-lang-bar" role="group" aria-label="Voice Recognition Language">
-              <button type="button" class="btn btn-sm oral-lang-pill active" data-concept-lang="zh-HK" aria-pressed="true">🎤 粵語 (Cantonese)</button>
-              <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="en-US" aria-pressed="false">🎤 English</button>
-              <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="zh-TW" aria-pressed="false">🎤 普通話 (Mandarin)</button>
+            <div class="oral-lang-group">
+              <span class="oral-lang-label" data-i18n="oral.voice_lang_label">Voice input language:</span>
+              <div id="concept-speak-lang-bar" class="oral-lang-bar" role="group" aria-label="Voice Input Language">
+                <button type="button" class="btn btn-sm oral-lang-pill active" data-concept-lang="zh-HK" aria-pressed="true">🎤 粵語 (繁體)</button>
+                <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="en-US" aria-pressed="false">🎤 English</button>
+                <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="zh-CN" aria-pressed="false">🎤 普通话 (简体)</button>
+              </div>
             </div>
             <button id="btn-concept-speak-mic" class="btn btn-primary oral-mic-btn" type="button" data-i18n="concept.mic_start">
               🎤 Read / Speak Aloud Once to Earn Mark

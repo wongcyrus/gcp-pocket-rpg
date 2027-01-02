@@ -9,12 +9,18 @@
 //     Stage 1 Deterministic Fast-Pass + Stage 2 Scale-to-Zero Gemini CF.
 // ===========================================================================
 
-import { setUiLanguage, t, UI_LANG_EVENT } from "./ui-i18n.js";
+import {
+  getUiLanguage,
+  normalizeVoiceLanguage,
+  ORAL_LANG_STORAGE_KEY,
+  t,
+  UI_LANG_EVENT,
+} from "./ui-i18n.js";
 
 export const ORAL_LANGUAGES = Object.freeze([
-  Object.freeze({ id: "zh-HK", label: "🎤 粵語 (Cantonese)", speechLang: "zh-HK" }),
+  Object.freeze({ id: "zh-HK", label: "🎤 粵語 (繁體)", speechLang: "zh-HK" }),
   Object.freeze({ id: "en-US", label: "🎤 English", speechLang: "en-US" }),
-  Object.freeze({ id: "zh-TW", label: "🎤 普通話 (Mandarin)", speechLang: "zh-TW" }),
+  Object.freeze({ id: "zh-CN", label: "🎤 普通话 (简体)", speechLang: "zh-CN" }),
 ]);
 
 export function getSpeechRecognitionCtor(win = globalThis) {
@@ -68,9 +74,18 @@ export function createOralQuizController({
   let spokenTranscript = "";
   let selectedLang = (() => {
     try {
-      return localStorage.getItem("gcp_rpg_oral_lang") || "zh-HK";
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      return normalizeVoiceLanguage(storage?.getItem?.(ORAL_LANG_STORAGE_KEY) || "zh-HK");
     } catch {
       return "zh-HK";
+    }
+  })();
+  let displayLang = (() => {
+    try {
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      return getUiLanguage(storage);
+    } catch {
+      return "en-US";
     }
   })();
   let recognition = null;
@@ -113,7 +128,7 @@ export function createOralQuizController({
 
   function getGraderModeBadgeText() {
     return (
-      t("oral.grader_pill", selectedLang) ||
+      t("oral.grader_pill", displayLang) ||
       "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)"
     );
   }
@@ -121,8 +136,10 @@ export function createOralQuizController({
   function renderActiveQuestionText() {
     const qEl = documentRef?.getElementById?.("gcp-quiz-question");
     if (!qEl || !activeQuizMeta) return;
+    const prompts = activeQuizMeta.prompts || null;
     const localized =
-      (activeQuizMeta.prompts && activeQuizMeta.prompts[selectedLang]) ||
+      (prompts && prompts[displayLang]) ||
+      (displayLang === "zh-CN" && prompts && prompts["zh-TW"]) ||
       activeQuizMeta.question ||
       "";
     qEl.textContent = localized;
@@ -148,8 +165,8 @@ export function createOralQuizController({
       micBtn.disabled = submitting;
       micBtn.classList.toggle("is-listening", listening);
       micBtn.textContent = listening
-        ? t("oral.mic_stop", selectedLang)
-        : t("oral.mic_start", selectedLang);
+        ? t("oral.mic_stop", displayLang)
+        : t("oral.mic_start", displayLang);
     }
     const readyToSend = isMeaningfulVoiceTranscript(spokenTranscript);
     if (submitBtn) {
@@ -413,12 +430,18 @@ export function createOralQuizController({
       langWrap.querySelectorAll("[data-oral-lang]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (listening || submitting) return;
-          selectedLang = btn.dataset.oralLang || "zh-HK";
-          setUiLanguage(selectedLang, { windowRef, documentRef });
+          // Strictly decoupled: Voice Input Language ONLY updates speech recognition & submission lang,
+          // NEVER Display Language (`gcp_rpg_ui_lang`).
+          selectedLang = normalizeVoiceLanguage(btn.dataset.oralLang || "zh-HK");
+          try {
+            const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+            storage?.setItem?.(ORAL_LANG_STORAGE_KEY, selectedLang);
+          } catch {
+            // ignore storage errors
+          }
           stopVoiceCapture();
           setSpokenTranscript("");
-          renderActiveQuestionText();
-          setVoiceStatus(t("oral.voice_status_idle", selectedLang), "idle");
+          setVoiceStatus(t("oral.voice_status_idle", displayLang), "idle");
           syncVoiceUi();
         });
       });
@@ -426,9 +449,9 @@ export function createOralQuizController({
 
     if (typeof windowRef?.addEventListener === "function") {
       windowRef.addEventListener(UI_LANG_EVENT, (ev) => {
-        const nextLang = ev?.detail?.lang;
-        if (!nextLang || nextLang === selectedLang || listening || submitting) return;
-        selectedLang = nextLang;
+        const nextDisplayLang = ev?.detail?.lang;
+        if (!nextDisplayLang || nextDisplayLang === displayLang) return;
+        displayLang = nextDisplayLang;
         renderActiveQuestionText();
         syncVoiceUi();
       });
@@ -441,6 +464,12 @@ export function createOralQuizController({
     stopVoiceCapture();
     setSpokenTranscript("");
     activeQuizMeta = null;
+    try {
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      displayLang = getUiLanguage(storage);
+    } catch {
+      // keep current displayLang
+    }
 
     const iconEl = documentRef?.getElementById?.("gcp-quiz-icon");
     const domEl = documentRef?.getElementById?.("gcp-quiz-domain");
@@ -458,10 +487,7 @@ export function createOralQuizController({
       expEl.classList.add("hidden");
     }
     renderConceptsChecklist([]);
-    setVoiceStatus(
-      "🔒 Voice-Only Mode (No typing or copy-paste). Choose 粵語 / English / 普通話 and click 🎤 to speak!",
-      "idle"
-    );
+    setVoiceStatus(t("oral.voice_status_idle", displayLang), "idle");
     syncVoiceUi();
     playSfx?.("click");
     openModal?.("modal-gcp-quiz");
@@ -568,9 +594,18 @@ export function createConceptSpeechController({
   let spokenTranscript = "";
   let selectedLang = (() => {
     try {
-      return localStorage.getItem("gcp_rpg_oral_lang") || "zh-HK";
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      return normalizeVoiceLanguage(storage?.getItem?.(ORAL_LANG_STORAGE_KEY) || "zh-HK");
     } catch {
       return "zh-HK";
+    }
+  })();
+  let displayLang = (() => {
+    try {
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      return getUiLanguage(storage);
+    } catch {
+      return "en-US";
     }
   })();
   let recognition = null;
@@ -611,10 +646,11 @@ export function createConceptSpeechController({
     statusEl.dataset.tone = tone;
   }
 
-  function getLocalizedConceptText(concept = activeConcept, lang = selectedLang) {
+  function getLocalizedConceptText(concept = activeConcept, lang = displayLang) {
     if (!concept) return "";
     return (
       (concept.summaries && concept.summaries[lang]) ||
+      (lang === "zh-CN" && concept.summaries && concept.summaries["zh-TW"]) ||
       concept.concept ||
       concept.summary ||
       ""
@@ -626,7 +662,7 @@ export function createConceptSpeechController({
       documentRef?.getElementById?.("concept-speak-summary") ||
       documentRef?.getElementById?.("concept-speak-text");
     if (!textEl || !activeConcept) return;
-    textEl.textContent = getLocalizedConceptText(activeConcept, selectedLang);
+    textEl.textContent = getLocalizedConceptText(activeConcept, displayLang);
   }
 
   function syncVoiceUi() {
@@ -645,8 +681,8 @@ export function createConceptSpeechController({
       micBtn.disabled = submitting;
       micBtn.classList.toggle("is-listening", listening);
       micBtn.textContent = listening
-        ? t("concept.mic_stop", selectedLang)
-        : t("concept.mic_start", selectedLang);
+        ? t("concept.mic_stop", displayLang)
+        : t("concept.mic_start", displayLang);
     }
     const readyToSend = isMeaningfulVoiceTranscript(spokenTranscript);
     if (submitBtn) {
@@ -768,7 +804,7 @@ export function createConceptSpeechController({
           concept_id: activeConcept.id,
           svc: activeConcept.svc || "gcp",
           title: activeConcept.conceptTitle || activeConcept.title || activeConcept.id,
-          concept_text: getLocalizedConceptText(activeConcept, selectedLang),
+          concept_text: getLocalizedConceptText(activeConcept, displayLang),
           transcript: spokenTranscript,
           language: selectedLang,
           input_mode: "voice",
@@ -886,12 +922,18 @@ export function createConceptSpeechController({
       langWrap.querySelectorAll("[data-concept-lang]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (listening || submitting) return;
-          selectedLang = btn.dataset.conceptLang || "zh-HK";
-          setUiLanguage(selectedLang, { windowRef, documentRef });
+          // Strictly decoupled: Voice Input Language ONLY updates speech recognition & submission lang,
+          // NEVER Display Language (`gcp_rpg_ui_lang`).
+          selectedLang = normalizeVoiceLanguage(btn.dataset.conceptLang || "zh-HK");
+          try {
+            const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+            storage?.setItem?.(ORAL_LANG_STORAGE_KEY, selectedLang);
+          } catch {
+            // ignore storage errors
+          }
           stopVoiceCapture();
           setSpokenTranscript("");
-          renderActiveConceptText();
-          setVoiceStatus(t("concept.voice_status_idle", selectedLang), "idle");
+          setVoiceStatus(t("concept.voice_status_idle", displayLang), "idle");
           syncVoiceUi();
         });
       });
@@ -899,9 +941,9 @@ export function createConceptSpeechController({
 
     if (typeof windowRef?.addEventListener === "function") {
       windowRef.addEventListener(UI_LANG_EVENT, (ev) => {
-        const nextLang = ev?.detail?.lang;
-        if (!nextLang || nextLang === selectedLang || listening || submitting) return;
-        selectedLang = nextLang;
+        const nextDisplayLang = ev?.detail?.lang;
+        if (!nextDisplayLang || nextDisplayLang === displayLang) return;
+        displayLang = nextDisplayLang;
         renderActiveConceptText();
         syncVoiceUi();
       });
@@ -915,6 +957,12 @@ export function createConceptSpeechController({
     setSpokenTranscript("");
     activeConcept = concept;
     activePickup = pickup || null;
+    try {
+      const storage = windowRef?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      displayLang = getUiLanguage(storage);
+    } catch {
+      // keep current displayLang
+    }
 
     const alreadySpoken = Boolean(state.spokenConcepts?.[concept.id]);
     const iconEl = documentRef?.getElementById?.("concept-speak-icon");
@@ -930,23 +978,23 @@ export function createConceptSpeechController({
     renderActiveConceptText();
     if (rewardBadge) {
       rewardBadge.textContent = alreadySpoken
-        ? t("concept.reward_badge_done", selectedLang)
-        : t("concept.reward_badge", selectedLang);
+        ? t("concept.reward_badge_done", displayLang)
+        : t("concept.reward_badge", displayLang);
     }
     if (statusPill) {
-      statusPill.textContent = t("concept.status_pill", selectedLang);
+      statusPill.textContent = t("concept.status_pill", displayLang);
       statusPill.classList.toggle("hidden", !alreadySpoken);
     }
     if (fbEl) {
       fbEl.textContent = alreadySpoken
-        ? t("concept.already_spoken_fb", selectedLang)
+        ? t("concept.already_spoken_fb", displayLang)
         : "";
       fbEl.classList.toggle("hidden", !alreadySpoken);
     }
     setVoiceStatus(
       alreadySpoken
-        ? t("concept.voice_status_done", selectedLang)
-        : t("concept.voice_status_idle", selectedLang),
+        ? t("concept.voice_status_done", displayLang)
+        : t("concept.voice_status_idle", displayLang),
       alreadySpoken ? "ready" : "idle"
     );
     syncVoiceUi();

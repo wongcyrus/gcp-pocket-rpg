@@ -269,7 +269,11 @@ def _build_concept_feedback(*, title: str, passed: bool, score: int, language: s
         if passed:
             return f"已驗證口語朗讀／講解「{title}」（{score}%）！獲得 +1 實分同 +5 XP。"
         return f"請大聲朗讀或用廣東話／英文清楚講解「{title}」嘅核心概念再試一次（目前 {score}%）。"
-    if language in {"zh-TW", "zh-CN"}:
+    if language == "zh-CN":
+        if passed:
+            return f"已验证口语朗读／说明「{title}」（{score}%）！获得 +1 实分与 +5 XP。"
+        return f"请大声朗读或用普通话／英文清楚说明「{title}」的核心概念再试一次（目前 {score}%）。"
+    if language == "zh-TW":
         if passed:
             return f"已驗證口語朗讀／說明「{title}」（{score}%）！獲得 +1 實分與 +5 XP。"
         return f"請大聲朗讀或用中文／英文清楚說明「{title}」的核心概念再試一次（目前 {score}%）。"

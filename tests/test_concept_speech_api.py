@@ -86,6 +86,23 @@ def test_stage1_cjk_cantonese_and_mandarin_read_aloud_fast_pass() -> None:
     assert res_hk["grader_mode"] == "read-aloud-rubric"
     assert res_hk["gemini_usage"] is None
 
+    zh_cn_text = "单一 Anycast IP 会通过 Google 全球网络，将 HTTP(S) 流量自动路由至最近且健康的区域后端。"
+    res_cn = grade_concept_speech(
+        concept_id="cloudstarter-item-2",
+        svc="loadbalancing",
+        title="Global External Application Load Balancer",
+        concept_text=zh_cn_text,
+        transcript="单一 Anycast IP 会通过 Google 全球网络将 HTTP 流量自动路由至最近且健康的区域后端",
+        language="zh-CN",
+    )
+    assert res_cn["passed"] is True
+    assert res_cn["grader_mode"] == "read-aloud-rubric"
+    assert res_cn["gemini_usage"] is None
+    assert "已验证" in res_cn["feedback"] and "实分" in res_cn["feedback"]
+    assert "驗證" not in res_cn["feedback"] and "實分" not in res_cn["feedback"]
+    assert "已驗證" in res_hk["feedback"] and "實分" in res_hk["feedback"]
+    assert "验证" not in res_hk["feedback"] and "实分" not in res_hk["feedback"]
+
     zh_tw_text = "單一 Anycast IP 會透過 Google 全球網路，將 HTTP(S) 流量自動路由至最近且健康的區域後端。"
     res_tw = grade_concept_speech(
         concept_id="cloudstarter-item-2",

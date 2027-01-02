@@ -1684,9 +1684,13 @@ html, body {
 }
 
 .concept-card.is-locked {
-  opacity: 0.62;
-  border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.3);
+  opacity: 1;
+  border-color: rgba(148, 163, 184, 0.42);
+}
+
+.concept-card.is-solved {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.1), rgba(15, 23, 42, 0.88));
 }
 
 .oral-kiosk-card {
@@ -1787,9 +1791,17 @@ html, body {
 
 .gcp-quiz-reward-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   margin-bottom: 10px;
+}
+
+.gcp-quiz-reward-row .badge {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
 }
 
 .gcp-quiz-solved-pill {
@@ -1861,6 +1873,10 @@ html, body {
   border: 1px solid rgba(167, 139, 250, 0.65);
   color: #ddd6fe;
   font-size: 10.5px;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
 }
 
 .oral-quiz-hint {
@@ -1940,6 +1956,19 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.oral-lang-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oral-lang-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
 }
 
 .oral-lang-bar {

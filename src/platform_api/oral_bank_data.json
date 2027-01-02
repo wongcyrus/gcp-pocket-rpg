@@ -17,7 +17,8 @@
       "prompts": {
         "en-US": "Your Cloud Run service runs a CPU-intensive image inference model and suffers severe latency spikes when 80 concurrent requests share one container. How should you configure concurrency and minimum instances?",
         "zh-HK": "你嘅 Cloud Run service 行緊一個好食 CPU 嘅影像推理模型，當 80 個 request 同時入同一個 container 就會好慢。你點樣設定 concurrency 同埋 min-instances 嚟解決呢個問題？",
-        "zh-TW": "您的 Cloud Run 服務執行高 CPU 負載的影像推論模型，當 80 個請求同時進入同一個容器時會出現嚴重延遲。您應該如何設定並行數與最小執行個體數？"
+        "zh-TW": "您的 Cloud Run 服務執行高 CPU 負載的影像推論模型，當 80 個請求同時進入同一個容器時會出現嚴重延遲。您應該如何設定並行數與最小執行個體數？",
+        "zh-CN": "您的 Cloud Run 服务执行高 CPU 负载的影像推论模型，当 80 个请求同时进入同一个容器时会出现严重延迟。您应该如何设置并发数与最小实例数？"
       },
       "concepts": [
         {
@@ -90,7 +91,8 @@
       "prompts": {
         "en-US": "Your security team banned downloadable Service Account JSON keys across GKE pods and GitHub Actions pipelines. How should workloads authenticate to Google Cloud APIs using short-lived credentials?",
         "zh-HK": "你哋嘅 security team 禁止喺 GKE pod 同埋 GitHub Actions 下載 Service Account JSON key。你應該點樣用 Workload Identity 令工作負載安全攞到短期憑證？",
-        "zh-TW": "您的資安團隊禁止在 GKE Pod 與 GitHub Actions 中下載服務帳戶 JSON 金鑰。您應該如何設定無金鑰驗證以取得短期憑證？"
+        "zh-TW": "您的資安團隊禁止在 GKE Pod 與 GitHub Actions 中下載服務帳戶 JSON 金鑰。您應該如何設定無金鑰驗證以取得短期憑證？",
+        "zh-CN": "您的安全团队禁止在 GKE Pod 与 GitHub Actions 中下载服务账号 JSON 密钥。您应该如何设置无密钥验证以取得短期凭证？"
       },
       "concepts": [
         {
@@ -163,7 +165,8 @@
       "prompts": {
         "en-US": "Your production Cloud SQL database must survive a full zone outage automatically and also recover from an accidental table drop 10 minutes ago. How do Regional HA and point-in-time recovery (PITR) work together?",
         "zh-HK": "你嘅 production Cloud SQL 資料庫要喺成個 zone 故障嗰陣自動 failover，同時要可以還原 10 分鐘前唔小心刪除咗嘅 table。Regional HA 同埋時間點還原 (PITR) 點樣配合使用？",
-        "zh-TW": "您的正式環境 Cloud SQL 資料庫必須在單一可用區故障時自動容錯移轉，並能還原 10 分鐘前誤刪的資料表。區域高可用性 (Regional HA) 與時間點還原 (PITR) 如何搭配運作？"
+        "zh-TW": "您的正式環境 Cloud SQL 資料庫必須在單一可用區故障時自動容錯移轉，並能還原 10 分鐘前誤刪的資料表。區域高可用性 (Regional HA) 與時間點還原 (PITR) 如何搭配運作？",
+        "zh-CN": "您的生产环境 Cloud SQL 数据库必须在单一可用区故障时自动故障转移，并能还原 10 分钟前误删的数据表。区域高可用性 (Regional HA) 与时间点还原 (PITR) 如何搭配运作？"
       },
       "concepts": [
         {
@@ -236,7 +239,7 @@
         "en-US": "Your networking team enforces a zero-VPC-peering policy due to overlapping RFC 1918 ranges, and you must deploy Apigee X to front microservices in a private Shared VPC. How do you architect both northbound client ingress and southbound backend connectivity using Private Service Connect?",
         "zh-HK": "你哋嘅網絡團隊因為 IP 重疊而嚴格禁止 VPC Peering，但你又要部署 Apigee X 去連接 Shared VPC 入面嘅 microservices。你會點樣用 Private Service Connect 搞掂 northbound client ingress 同埋 southbound backend 連線？",
         "zh-TW": "由於 IP 網段衝突，你們的網路團隊全面禁止 VPC Peering，但你必須部署 Apigee X 來作為私有 Shared VPC 內微服務的門面。你會怎麼利用 Private Service Connect 來規劃北向（northbound）客戶端進入與南向（southbound）後端連線架構？",
-        "zh-CN": ""
+        "zh-CN": "由于 IP 网段冲突，你们的网络团队全面禁止 VPC Peering，但你必须部署 Apigee X 来作为私有 Shared VPC 内微服务的门面。你会怎么利用 Private Service Connect 来规划北向（northbound）客户端进入与南向（southbound）后端连线架构？"
       },
       "concepts": [
         {
@@ -325,7 +328,7 @@
         "en-US": "How would you architect Artifact Registry to shield CI/CD builds from Docker Hub rate limits and upstream tampering, while ensuring release tags cannot be overwritten before GKE deployment?",
         "zh-HK": "如果想防止 CI/CD build 嗰陣撞到 Docker Hub 嘅 rate limit 同埋 upstream 改動風險，仲要確保 release tag 喺 deploy 去 GKE 之前唔會畀人 overwrite，你喺 Artifact Registry 入面會點樣設計？",
         "zh-TW": "為了保護 CI/CD 建置流程不受 Docker Hub 速率限制與上游竄改影響，同時確保發布標籤在部署至 GKE 前不會被覆寫，你會如何在 Artifact Registry 中進行架構設計？",
-        "zh-CN": ""
+        "zh-CN": "为了保护 CI/CD 建置流程不受 Docker Hub 速率限制与上游窜改影响，同时确保发布标签在部署至 GKE 前不会被覆写，你会如何在 Artifact Registry 中进行架构设计？"
       },
       "concepts": [
         {
@@ -420,7 +423,7 @@
         "en-US": "Your microservices stream millions of events per minute into Pub/Sub for sub-second BigQuery dashboards requiring strict exactly-once deduplication. How would you architect this pipeline to minimize cost and query degradation compared to legacy tabledata.insertAll streaming inserts?",
         "zh-HK": "你嘅 microservices 每分鐘要 stream 幾百萬個 events 落 Pub/Sub，仲要支援 sub-second BigQuery dashboard 同埋 strict exactly-once deduplication。比起舊嘅 tabledata.insertAll，你會點樣設計呢個 pipeline 去壓低 cost 同避免 query degradation？",
         "zh-TW": "您的微服務每分鐘向 Pub/Sub 串流數百萬個事件，且需要提供亞秒級延遲的 BigQuery 儀表板與嚴格的 exactly-once 去重保證。相較於舊版的 tabledata.insertAll，您會如何架構此管線以降低成本並避免查詢效能退化？",
-        "zh-CN": ""
+        "zh-CN": "您的微服务每分钟向 Pub/Sub 流式数百万个事件，且需要提供亚秒级延迟的 BigQuery 仪表板与严格的 exactly-once 去重保证。相较于旧版的 tabledata.insertAll，您会如何架构此流水线以降低成本并避免查询效能退化？"
       },
       "concepts": [
         {
@@ -515,7 +518,7 @@
         "en-US": "Your e-commerce site behind an External Application Load Balancer faces credential stuffing and Layer 7 query floods, but enterprise users share corporate NAT IPs. How do you design, safely test, and enforce Cloud Armor rate limiting, WAF rules, and Adaptive Protection without dropping legitimate traffic?",
         "zh-HK": "你嘅電商網站喺 Global External Application Load Balancer 後面，正面對 credential stuffing 同埋 Layer 7 query flood，但好多企業客都 share 緊 corporate NAT IP。你點樣設計同安全測試 Cloud Armor 嘅 rate limiting、WAF rules 同 Adaptive Protection，確保唔會 drop 錯真正用戶嘅 traffic？",
         "zh-TW": "您的電商網站部署在 Global External Application Load Balancer 後方，目前正面臨憑證填充攻擊與 Layer 7 查詢洪泛，同時有大量企業用戶共用 corporate NAT IP。您會如何設計、安全測試並套用 Cloud Armor 的速率限制、WAF 規則與 Adaptive Protection，以避免誤阻正常流量？",
-        "zh-CN": ""
+        "zh-CN": "您的电商网站部署在 Global External Application Load Balancer 后方，目前正面临凭证填充攻击与 Layer 7 查询洪泛，同时有大量企业用户共享 corporate NAT IP。您会如何设计、安全测试并套用 Cloud Armor 的速率限制、WAF 规则与 Adaptive Protection，以避免误阻正常流量？"
       },
       "concepts": [
         {
@@ -611,7 +614,7 @@
         "en-US": "You serve private video chunks from Cloud Storage through an External Application Load Balancer with Cloud CDN. How would you design subscriber authorization and cache keys to protect the content while keeping edge cache hit ratios high?",
         "zh-HK": "如果我哋用 External Application Load Balancer 配 Cloud CDN 來發佈 Cloud Storage 入面嘅付費影片 chunk，你會點樣設計訂閱者授權同埋 cache key，既可以保護你嘅 content，又唔使犧牲 edge cache hit ratio 呢？",
         "zh-TW": "如果你的架構是透過 External Application Load Balancer 搭配 Cloud CDN 提供 Cloud Storage 內的付費影片切片，你會如何設計訂閱者授權與 cache key，在保護內容安全的同時，還能維持高水準的 edge 快取命中率？",
-        "zh-CN": ""
+        "zh-CN": "如果你的架构是通过 External Application Load Balancer 搭配 Cloud CDN 提供 Cloud Storage 内的付费影片切片，你会如何设计订阅者授权与 cache key，在保护内容安全的同时，还能维持高水准的 edge 缓存命中率？"
       },
       "concepts": [
         {
@@ -705,7 +708,7 @@
         "en-US": "Your enterprise needs Cloud Build to deploy to a private GKE cluster and query internal on-prem services without crossing the public internet. How do you design the worker pool networking, routing, and IAM service accounts to satisfy these security constraints?",
         "zh-HK": "你嘅公司需要用 Cloud Build deploy 去 private GKE cluster 同埋 access 地面 on-prem 服務，全程唔可以經 public internet。你會點樣設計 worker pool 嘅 networking、routing 同 IAM service accounts 嚟滿足呢啲安全要求？",
         "zh-TW": "貴公司需要使用 Cloud Build 部署至 private GKE 叢集並存取地端內部服務，且連線完全不能經過公開網際網路。您會如何規劃 worker pool 的網路、路由架構與 IAM service accounts 來達成這些安全性限制？",
-        "zh-CN": ""
+        "zh-CN": "贵公司需要使用 Cloud Build 部署至 private GKE 集群并访问本地内部服务，且连线完全不能经过公开网际网络。您会如何规划 worker pool 的网络、路由架构与 IAM service accounts 来达成这些安全性限制？"
       },
       "concepts": [
         {
@@ -798,9 +801,9 @@
       "title": "Compute Engine Regional MIG Rolling Updates, Graceful Drain, and Autohealing Isolation",
       "prompts": {
         "en-US": "In a Regional MIG behind a Cloud Load Balancer, how do you configure rolling updates and connection draining to prevent dropped requests during deployments, and how do you isolate autohealing so high CPU spikes do not trigger cascade reboot loops?",
-        "zh-HK": "喺 Cloud Load Balancer 後面嘅 Regional MIG 做 deployment 嗰陣，你嘅 rolling update 同埋 connection draining 應該點樣設定先唔會 drop request？另外，點樣 isolate autohealing 先唔會因爲 high CPU spike 搞到出現連鎖 reboot loop？",
+        "zh-HK": "喺 Cloud Load Balancer 後面嘅 Regional MIG 做 deployment 嗰陣，你嘅 rolling update 同埋 connection draining 應該點樣設定先唔會 drop request？另外，點樣 isolate autohealing 先唔會因為 high CPU spike 搞到出現連鎖 reboot loop？",
         "zh-TW": "在掛載於 Cloud Load Balancer 後方的 Regional MIG 部署新版本時，你該怎麼設定滾動更新與連線清空（connection draining）以防請求中斷？此外，該怎麼獨立隔離自動修復（autohealing）以避免短暫 CPU 尖峰觸發連續重啟循環？",
-        "zh-CN": ""
+        "zh-CN": "在挂载于 Cloud Load Balancer 后方的 Regional MIG 部署新版本时，你该怎么设置滚动更新与连线清空（connection draining）以防请求中断？此外，该怎么独立隔离自动修复（autohealing）以避免短暂 CPU 尖峰触发连续重启循环？"
       },
       "concepts": [
         {
@@ -889,7 +892,7 @@
         "en-US": "Your Cloud Composer pipelines hit morning batch spikes causing queued DAG tasks and worker OOM crashes, yet waste resources off-peak. How would you architect autoscaling, isolate memory-heavy workloads, and enforce private, least-privilege connectivity?",
         "zh-HK": "你嘅 Cloud Composer 喺朝早 batch spike 嗰陣成日爆 OOM 同埋塞死 DAG tasks，但平時又浪費 resources。你會點樣設定 autoscaling、隔離高 memory 工作，同埋砌返個 private 又行 least-privilege 嘅連線？",
         "zh-TW": "你們的 Cloud Composer 在早晨批次高峰時常發生 DAG 任務排隊與 worker OOM 當機，離峰時又浪費資源。你會怎麼規劃自動調整規模機制、隔離高記憶體負載，並落實私有且最小權限的網路連線？",
-        "zh-CN": ""
+        "zh-CN": "你们的 Cloud Composer 在早晨批次高峰时常发生 DAG 任务排队与 worker OOM 当机，离峰时又浪费资源。你会怎么规划自动调整规模机制、隔离高内存负载，并落实私有且最小权限的网络连线？"
       },
       "concepts": [
         {
@@ -984,7 +987,7 @@
         "en-US": "Your platform engineers need to administer private-only GKE control planes and internal VPC workloads without managing bastion hosts. Why can't standard Cloud Shell directly reach private VPC IPs, how do you handle environment persistence, and when should you migrate to Cloud Workstations?",
         "zh-HK": "你嘅 platform engineers 想要管 private-only GKE control plane 同埋內部 VPC workload，但唔想維護 bastion host。點解 standard Cloud Shell 唔可以直接 reach 到 private IP？入面嘅環境要點樣做 persistence，同埋幾時先至應該轉用 Cloud Workstations 呢？",
         "zh-TW": "貴團隊的平台工程師需要管理純私有的 GKE 控制平面與內部 VPC 工作負載，同時不想維護跳板機。為什麼標準 Cloud Shell 無法直接連線私有 VPC IP？您該如何設計環境持久化，又在什麼情況下應切換至 Cloud Workstations？",
-        "zh-CN": ""
+        "zh-CN": "贵团队的平台工程师需要管理纯私有的 GKE 控制平面与内部 VPC 工作负载，同时不想维护跳板机。为什么标准 Cloud Shell 无法直接连线私有 VPC IP？您该如何设计环境持久化，又在什么情况下应切换至 Cloud Workstations？"
       },
       "concepts": [
         {
@@ -1077,7 +1080,7 @@
         "en-US": "Your streaming Dataflow pipeline from Pub/Sub shows growing system lag, uneven worker CPU, and flat throughput despite autoscaling. Without simply adding more workers, how do you diagnose the hot-key bottleneck and redesign state management and key distribution using Streaming Engine?",
         "zh-HK": "你嘅 Dataflow streaming pipeline 由 Pub/Sub 讀取資料嗰陣，發現 system lag 不斷飆升同埋 worker CPU 負載好唔平均。如果唔使靠就咁加 VM，你會點樣搵出 hot key bottleneck，並利用 Streaming Engine 重新設計 state management 同 key distribution？",
         "zh-TW": "當你的 Dataflow 串流管線從 Pub/Sub 讀取資料時，即使自動擴縮，系統延遲仍持續攀升且 worker CPU 負載極不平均。在不單純增加 worker 的情況下，你會怎麼診斷熱鍵瓶頸，並搭配 Streaming Engine 重新設計狀態管理與 key 分布？",
-        "zh-CN": ""
+        "zh-CN": "当你的 Dataflow 流式流水线从 Pub/Sub 读取数据时，即使自动扩缩，系统延迟仍持续攀升且 worker CPU 负载极不平均。在不单纯增加 worker 的情况下，你会怎么诊断热键瓶颈，并搭配 Streaming Engine 重新设计状态管理与 key 分布？"
       },
       "concepts": [
         {
@@ -1173,7 +1176,7 @@
         "en-US": "Your nightly Spark ETL jobs run on an idle-heavy persistent Dataproc cluster, causing budget overruns. How would you redesign this batch architecture to eliminate idle compute costs and safely use Spot VMs without losing intermediate shuffle data during worker preemption or downscaling?",
         "zh-HK": "你嘅 nightly Spark ETL jobs 喺長期開住嘅 Dataproc cluster 上面行，平時 idle 浪費咗好多 budget。你會點樣重新設計呢個 batch 架構去慳返 idle 運算費用，同埋安全噉用 Spot VMs，確保 worker 被 preemption 或者 downscale 嗰陣唔會冇咗 intermediate shuffle data？",
         "zh-TW": "你們每晚執行的 Spark ETL 作業目前跑在全天候運行的 Dataproc 叢集上，白天閒置時間過長導致預算嚴重超支。你會如何重新架構這個批次處理流程以消除閒置運算成本，並安全地採用 Spot VM，避免在 worker 被先占搶占或縮容時遺失中繼 shuffle 資料？",
-        "zh-CN": ""
+        "zh-CN": "你们每晚执行的 Spark ETL 作业目前跑在全天候运行的 Dataproc 集群上，白天闲置时间过长导致预算严重超支。你会如何重新架构这个批次处理流程以消除闲置运算成本，并安全地采用 Spot VM，避免在 worker 被先占抢占或缩容时遗失中继 shuffle 数据？"
       },
       "concepts": [
         {
@@ -1266,7 +1269,7 @@
         "en-US": "Your VPC connects to an on-premises datacenter over Cloud Interconnect or Cloud VPN without self-managed BIND or Unbound proxies. How do you configure bidirectional Cloud DNS resolution, which IP ranges are used for inbound versus outbound DNS traffic, and what Cloud Router BGP and firewall rules are required?",
         "zh-HK": "你嘅 VPC 經 Cloud Interconnect 連駁 on-premises 機房，唔使自己起 BIND 或 Unbound VM。你會點樣設定 Cloud DNS 做雙向解析？inbound 同埋 outbound 分別用邊個 IP range，Cloud Router BGP 同防火牆又要做乜嘢設定？",
         "zh-TW": "當 VPC 透過 Cloud Interconnect 或 Cloud VPN 連線到地端機房，且不架設自管的 BIND 或 Unbound Proxy 時，您會如何設定 Cloud DNS 達成雙向解析？雙向流量分別使用哪些 IP 網段，以及 Cloud Router BGP 和防火牆需要哪些設定？",
-        "zh-CN": ""
+        "zh-CN": "当 VPC 通过 Cloud Interconnect 或 Cloud VPN 连线到本地机房，且不架设自管的 BIND 或 Unbound Proxy 时，您会如何设置 Cloud DNS 达成双向解析？双向流量分别使用哪些 IP 网段，以及 Cloud Router BGP 和防火墙需要哪些设置？"
       },
       "concepts": [
         {
@@ -1359,7 +1362,7 @@
         "en-US": "How would you design an Eventarc trigger to route Cloud Storage object upload events to a private Cloud Run service with least-privilege IAM, and how would you prevent duplicate processing from retries?",
         "zh-HK": "如果想起個 Eventarc trigger 將 Cloud Storage 嘅 object upload event 射去 private Cloud Run，你會點樣用 least-privilege IAM 去 setup，同埋點樣防止 retry 嗰陣撞到重複處理？",
         "zh-TW": "如果要設計一個 Eventarc trigger 將 Cloud Storage 的檔案上傳事件轉發給 private Cloud Run 服務，你會如何設定最小權限 IAM，並避免重試造成重複處理？",
-        "zh-CN": ""
+        "zh-CN": "如果要设计一个 Eventarc trigger 将 Cloud Storage 的文件上传事件转发给 private Cloud Run 服务，你会如何设置最小权限 IAM，并避免重试造成重复处理？"
       },
       "concepts": [
         {
@@ -1450,7 +1453,7 @@
         "en-US": "Your tournament leaderboard receives thousands of score increments per second on a single document, causing ABORTED contention errors. Explain why transactions or Datastore mode won't fix this, and how you would redesign schema and indexing to scale writes while keeping reads fast.",
         "zh-HK": "你嘅電競 tournament leaderboard 每秒收到幾千次評分更新，全部打落同一個 Firestore document 度搞到狂出 ABORTED contention error。點解用 transactions 或者轉去 Datastore mode 都搞唔掂？同埋你會點樣重新設計 schema 同 index 去頂住呢啲 writes，同時令 reads 依然夠快？",
         "zh-TW": "您的電競錦標賽排行榜每秒有數千次分數更新寫入單一文件，導致頻繁出現 ABORTED 衝突錯誤。請說明為什麼使用 Transaction 或切換到 Datastore 模式無法解決這個問題，以及您會如何重新設計 Schema 與索引架構來擴展寫入吞吐量並兼顧讀取效能？",
-        "zh-CN": ""
+        "zh-CN": "您的电竞锦标赛排行榜每秒有数千次分数更新写入单一文件，导致频繁出现 ABORTED 冲突错误。请说明为什么使用 Transaction 或切换到 Datastore 模式无法解决这个问题，以及您会如何重新设计 Schema 与索引架构来扩展写入吞吐量并兼顾读取效能？"
       },
       "concepts": [
         {
@@ -1544,7 +1547,7 @@
         "en-US": "Your team needs to serve a fine-tuned Gemma 2 model on Vertex AI for a real-time conversational agent under fluctuating traffic and a strict budget. How would you architect the model deployment, select GPU hardware, and configure autoscaling?",
         "zh-HK": "你嘅 team 要喺 Vertex AI 上面 host 一個 fine-tuned 嘅 Gemma 2 做 real-time chatbot。面對流量大起大跌同埋好緊嘅 budget，你會點樣設計成個 model deployment 架構、揀邊隻 GPU，同埋點樣 setup 啱用嘅 autoscaling？",
         "zh-TW": "團隊需要在 Vertex AI 上部署微調後的 Gemma 2 模型來支援即時對話機器人，面對流量波動與嚴格預算，你會如何設計模型部署架構、挑選 GPU 硬體，並設定合適的自動擴縮機制？",
-        "zh-CN": ""
+        "zh-CN": "团队需要在 Vertex AI 上部署微调后的 Gemma 2 模型来支援即时对话机器人，面对流量波动与严格预算，你会如何设计模型部署架构、挑选 GPU 硬件，并设置合适的自动扩缩机制？"
       },
       "concepts": [
         {
@@ -1636,7 +1639,7 @@
         "en-US": "During GKE node pool auto-upgrades, your latency-sensitive services hit connection resets and HTTP 502 errors despite multi-zone replicas. How do you configure GKE node pool upgrade strategies, PodDisruptionBudgets, and container-native load balancing lifecycle settings to ensure zero-downtime upgrades?",
         "zh-HK": "喺 GKE node pool auto-upgrade 嗰陣，你嘅 latency-sensitive 服務就算有 multi-zone replicas 都仲係遇到 connection reset 同埋 HTTP 502 error。你會點樣設定 node pool upgrade strategy、PodDisruptionBudget 同埋 container-native load balancing 嘅 lifecycle settings 嚟做到 zero downtime？",
         "zh-TW": "在 GKE node pool 自動升級期間，即使服務已跨多個可用區部署，對延遲敏感的微服務仍然出現連線重設與 HTTP 502 錯誤。你會如何配置 GKE node pool 升級策略、PodDisruptionBudget 以及 container-native 負載平衡生命週期設定，以達成零停機升級？",
-        "zh-CN": ""
+        "zh-CN": "在 GKE node pool 自动升级期间，即使服务已跨多个可用区部署，对延迟敏感的微服务仍然出现连线重置与 HTTP 502 错误。你会如何配置 GKE node pool 升级策略、PodDisruptionBudget 以及 container-native 负载均衡生命周期设置，以达成零停机升级？"
       },
       "concepts": [
         {
@@ -1729,7 +1732,7 @@
         "en-US": "Your Cloud Function (2nd gen) processes payment events from Pub/Sub via Eventarc, but a downstream gateway outage triggered duplicate debits and a retry storm. How would you configure retries, dead-lettering, concurrency, and idempotency to protect the gateway and isolate poison pills?",
         "zh-HK": "你嘅 Cloud Function (2nd gen) 經 Eventarc 處理 Pub/Sub payment event 嗰陣，下游 payment gateway 冧咗搞到有 duplicate debits 同埋 retry storm。你會點樣設定 retry policy、dead-letter topic、concurrency 同埋 idempotency，去保護個 gateway 兼隔離 poison pills？",
         "zh-TW": "當您的 Cloud Function（第 2 代）透過 Eventarc 處理來自 Pub/Sub 的付款事件時，下游閘道故障導致重複扣款與重試風暴。您會如何配置重試機制、死信主題、並行度與冪等性，以保護該閘道並隔離無效毒丸事件？",
-        "zh-CN": ""
+        "zh-CN": "当您的 Cloud Function（第 2 代）通过 Eventarc 处理来自 Pub/Sub 的付款事件时，下游闸道故障导致重复扣款与重试风暴。您会如何配置重试机制、死信主题、并发度与幂等性，以保护该闸道并隔离无效毒丸事件？"
       },
       "concepts": [
         {
@@ -1823,7 +1826,7 @@
         "en-US": "When encrypting multi-gigabyte datasets with Cloud KMS, why must you use envelope encryption instead of direct Encrypt API calls, and how does automated KEK rotation affect existing ciphertexts? Also specify the least-privilege IAM role the application needs on the key.",
         "zh-HK": "當你要用 Cloud KMS 加密幾 GB 咁大嘅 dataset 嗰陣，點解一定要用 envelope encryption 而唔可以直接 call Encrypt API？同埋 KEK 做 automated rotation 之後，舊有嘅 ciphertext 會點樣處理？最後 application 入面需要邊個 least-privilege IAM role 呢？",
         "zh-TW": "當要使用 Cloud KMS 加密數 GB 的大型資料集時，為什麼必須採用信封加密（envelope encryption）而非直接呼叫 Encrypt API？此外，自動金鑰輪替對既有的密文有何影響？應用程式又需要哪一個最小權限的 IAM 角色？",
-        "zh-CN": ""
+        "zh-CN": "当要使用 Cloud KMS 加密数 GB 的大型数据集时，为什么必须采用信封加密（envelope encryption）而非直接呼叫 Encrypt API？此外，自动密钥轮替对既有的密文有何影响？应用程式又需要哪一个最小权限的 IAM 角色？"
       },
       "concepts": [
         {
@@ -1914,7 +1917,7 @@
         "en-US": "A financial client requires TLS termination, Layer 7 inspection, and WAF protection to stay strictly inside europe-west3 for EU data residency. Why does a Global External Application Load Balancer fail this requirement, and how would you architect a Google-managed regional L7 solution?",
         "zh-HK": "如果一間金融客戶要求 TLS termination、Layer 7 inspection 同埋 WAF protection 必須完全留喺 europe-west3 入面以符合 data residency，點解 Global External Application Load Balancer 滿足唔到？你又會點樣設計一個全 managed 嘅 regional L7 架構？",
         "zh-TW": "某金融客戶因應歐盟資料落地規範，要求 TLS 終止、Layer 7 檢查與 WAF 防護必須嚴格留在 europe-west3 區域內。請問為什麼 Global External Application Load Balancer 無法滿足此要求？你會如何設計一套 Google 代管的區域型 L7 架構？",
-        "zh-CN": ""
+        "zh-CN": "某金融客户因应欧盟数据落地规范，要求 TLS 终止、Layer 7 检查与 WAF 防护必须严格留在 europe-west3 区域内。请问为什么 Global External Application Load Balancer 无法满足此要求？你会如何设计一套 Google 代管的区域型 L7 架构？"
       },
       "concepts": [
         {
@@ -2008,7 +2011,7 @@
         "en-US": "Your microservices span dozens of isolated Google Cloud projects, and ops needs unified dashboards and alerts without broad IAM access to production workloads while custom metrics are hitting quota limits from customer ID labels. How would you design the multi-project monitoring topology and fix the high-cardinality metric problem?",
         "zh-HK": "你嘅 microservices 分散喺幾十個獨立嘅 Google Cloud projects 入面，ops 團隊需要睇統一嘅 dashboard 同 alert，但唔可以畀太闊嘅 IAM permissions 去掂 production。同埋自訂 metrics 因為加咗 customer ID 搞到爆晒 quota，你會點樣設計 multi-project monitoring 同解決 high cardinality 嘅問題？",
         "zh-TW": "當微服務分散在數十個隔離的 Google Cloud 專案中，維運團隊需要集中監控儀表板與告警，同時避免授予過大的生產環境 IAM 權限；此外自訂指標也因放入客戶 ID 標籤而觸碰配額上限。請問你會如何規劃跨專案監控架構並解決高基數指標問題？",
-        "zh-CN": ""
+        "zh-CN": "当微服务分散在数十个隔离的 Google Cloud 项目中，运维团队需要集中监控仪表板与告警，同时避免授予过大的生产环境 IAM 权限；此外自定义指标也因放入客户 ID 标签而触碰配额上限。请问你会如何规划跨项目监控架构并解决高基数指标问题？"
       },
       "concepts": [
         {
@@ -2101,7 +2104,7 @@
         "en-US": "Your enterprise runs hundreds of Google Cloud projects with high log volumes. How do you centralize long-term audit log retention with SQL analytics while cutting Cloud Logging ingestion costs by 40% without losing critical application errors?",
         "zh-HK": "你哋公司有幾百個 Google Cloud project，log 流量好大。你會點樣將 audit log 集中做長期 retention 同埋用 SQL 做分析，同時 cut 走 40% 嘅 Cloud Logging ingestion 費用，又唔會冇咗關鍵嘅 application error 呢？",
         "zh-TW": "貴公司擁有數百個 Google Cloud 專案且日誌量龐大。您會如何集中保存長期稽核日誌並使用 SQL 分析，同時在不遺失關鍵應用程式錯誤的前提下，降低 40% 的 Cloud Logging 擷取費用？",
-        "zh-CN": ""
+        "zh-CN": "贵公司拥有数百个 Google Cloud 项目且日志量庞大。您会如何集中保存长期审计日志并使用 SQL 分析，同时在不遗失关键应用程式错误的前提下，降低 40% 的 Cloud Logging 摄取费用？"
       },
       "concepts": [
         {
@@ -2199,7 +2202,7 @@
         "en-US": "Your private GKE nodes hit intermittent outbound SYN drops and timeouts during peak HTTP bursts to an external SaaS API via Cloud NAT. How do you verify port exhaustion and fix the egress bottleneck without wasting your external IPv4 pool?",
         "zh-HK": "你嘅 private GKE nodes 喺高峰期經 Cloud NAT 叫 external SaaS API 嗰陣成日撞到 outbound SYN drops 同埋 timeouts。你點樣確認係咪 port exhaustion，同埋點樣唔使嘥晒啲 external IPv4 嚟搞掂個 egress bottleneck？",
         "zh-TW": "當您的 private GKE 節點在流量高峰期經由 Cloud NAT 發送 HTTP 請求至外部 SaaS API 時，經常遇到 outbound SYN 封包丟失與連線逾時。您會如何確認這是 port exhaustion，並在不浪費外部 IPv4 位址的前提下解決這個 egress 瓶頸？",
-        "zh-CN": ""
+        "zh-CN": "当您的 private GKE 节点在流量高峰期经由 Cloud NAT 发送 HTTP 请求至外部 SaaS API 时，经常遇到 outbound SYN 封包丢失与连线逾时。您会如何确认这是 port exhaustion，并在不浪费外部 IPv4 位址的前提下解决这个 egress 瓶颈？"
       },
       "concepts": [
         {
@@ -2296,7 +2299,7 @@
         "en-US": "You need to trigger a private Cloud Run financial settlement microservice on a recurring schedule using Cloud Scheduler. How would you configure authentication, bounded retry settings, and delivery guarantees to handle failures safely without duplicate settlements?",
         "zh-HK": "如果你要用 Cloud Scheduler 定時 trigger 一個 private 嘅 Cloud Run 結算 microservice，你會點樣 setup 佢嘅 authentication、retry policy 同埋 delivery guarantee，確保就算 job retry 嗰陣都唔會出 duplicate settlement 呀？",
         "zh-TW": "如果您需要使用 Cloud Scheduler 定期觸發內部的 Cloud Run 財務結算微服務，您會如何設定身分驗證、有限重試機制與傳遞保證，以確保在發生失敗時能夠安全復原且不會產生重複結算？",
-        "zh-CN": ""
+        "zh-CN": "如果您需要使用 Cloud Scheduler 定期触发内部的 Cloud Run 财务结算微服务，您会如何设置身份验证、有限重试机制与传递保证，以确保在发生失败时能够安全回滚且不会产生重复结算？"
       },
       "concepts": [
         {
@@ -2388,7 +2391,7 @@
         "en-US": "In a retail inventory pipeline on Cloud Pub/Sub, updates per SKU must stay strictly ordered, yet a poison-pill payload for one SKU must not stall other SKUs indefinitely. How would you configure publishing, subscription dead-lettering, and subscriber error handling to preserve per-SKU ordering while mitigating head-of-line blocking?",
         "zh-HK": "喺零售庫存系統入面用 Cloud Pub/Sub 處理更新，每個 SKU 嘅 message 都要嚴格跟順序，但如果有個 poison-pill payload，又唔可以 kick 住其他 SKU。你會點樣設定 publishing、dead-letter topic 同埋 subscriber 嘅 error handling，嚟保證順序之餘又解決到 head-of-line blocking？",
         "zh-TW": "在零售庫存系統中使用 Cloud Pub/Sub 處理更新時，每個 SKU 必須保持嚴格順序，但單一 SKU 的損毀訊息不能無限期卡住其他 SKU。你會怎麼設定發布端、訂閱的 dead-letter topic 以及 subscriber 的錯誤處理，來確保排序並避免 head-of-line blocking？",
-        "zh-CN": ""
+        "zh-CN": "在零售库存系统中使用 Cloud Pub/Sub 处理更新时，每个 SKU 必须保持严格顺序，但单一 SKU 的损毁讯息不能无限期卡住其他 SKU。你会怎么设置发布端、订阅的 dead-letter topic 以及 subscriber 的错误处理，来确保排序并避免 head-of-line blocking？"
       },
       "concepts": [
         {
@@ -2480,7 +2483,7 @@
         "en-US": "Your organization requires automated 30-day rotation for database credentials in Secret Manager with zero downtime. How do you architect the rotation pipeline and manage version transitions without dropping in-flight traffic?",
         "zh-HK": "你嘅系統要喺 Secret Manager 每 30 日自動輪換 database 密碼而且唔可以停機。你會點樣設計 Pub/Sub 觸發嘅 pipeline，同埋點樣處理新舊 version 寬限期，等 client 唔使 restart 都可以順利用到新 credential？",
         "zh-TW": "如果公司的資料庫密碼存放在 Secret Manager，要求每 30 天自動輪換且完全不中斷服務，你會怎麼設計原生管線與版本生命週期？應用程式又該怎麼在不重啟的情況下取得新憑證？",
-        "zh-CN": ""
+        "zh-CN": "如果公司的数据库密码存放在 Secret Manager，要求每 30 天自动轮换且完全不中断服务，你会怎么设计原生流水线与版本生命周期？应用程式又该怎么在不重启的情况下取得新凭证？"
       },
       "concepts": [
         {
@@ -2572,7 +2575,7 @@
         "en-US": "During flash sales, your Cloud Spanner Orders table hits severe write-latency spikes and Orders-to-OrderItems joins consume excessive split resources. How would you redesign the primary keys and parent-child table layout to eliminate the write hotspot and keep joins fast?",
         "zh-HK": "喺限時搶購嗰陣，你嘅 Cloud Spanner Orders table 出現好嚴重嘅 write-latency spikes，同埋 Orders join OrderItems 仲食咗好多 split 資源。你會點樣重新設計 primary key 同埋 parent-child table 架構，去搞掂呢個 write hotspot 並保持高速 join？",
         "zh-TW": "在快閃促銷期間，你的 Cloud Spanner Orders 資料表出現嚴重的寫入延遲飆升，而且 Orders 與 OrderItems 進行 join 時耗費了過多 split 資源。你會如何重新設計主鍵與主從資料表配置，以消除寫入熱點並維持高效查詢？",
-        "zh-CN": ""
+        "zh-CN": "在快闪促销期间，你的 Cloud Spanner Orders 数据表出现严重的写入延迟飙升，而且 Orders 与 OrderItems 进行 join 时耗费了过多 split 资源。你会如何重新设计主键与主从数据表配置，以消除写入热点并维持高效查询？"
       },
       "concepts": [
         {
@@ -2664,7 +2667,7 @@
         "en-US": "Your financial platform needs strict WORM compliance for audit logs in Cloud Storage while guarding against accidental deletions. How would you architect native immutability with Bucket Lock, and how do Retention Policies, Object Versioning, and Soft Delete interact?",
         "zh-HK": "你嘅金融平台需要將 Cloud Storage 入面嘅 audit logs 做嚴格嘅 WORM 合規，同埋防範勒索軟件或者意外刪除。你會點樣利用 Bucket Lock 設計 immutability 架構，而 Retention Policy、Object Versioning 同埋 Soft Delete 之間又係點樣配合？",
         "zh-TW": "您的金融平台需要將 Cloud Storage 中的稽核日誌達成嚴格的 WORM 合規，同時防範意外刪除與勒索軟體。您會如何使用 Bucket Lock 設計原生不可變性架構，而 Retention Policy、Object Versioning 與 Soft Delete 之間又是如何互相搭配？",
-        "zh-CN": ""
+        "zh-CN": "您的金融平台需要将 Cloud Storage 中的审计日志达成严格的 WORM 合规，同时防范意外删除与勒索软件。您会如何使用 Bucket Lock 设计原生不可变性架构，而 Retention Policy、Object Versioning 与 Soft Delete 之间又是如何互相搭配？"
       },
       "concepts": [
         {
@@ -2758,7 +2761,7 @@
         "en-US": "Your Terraform pipeline applied google_project_iam_binding for Pub/Sub Publisher, and existing automation plus Google-managed service agents immediately lost publish access. Why did that happen, and how should you refactor the Terraform IAM design while maintaining least privilege?",
         "zh-HK": "你嘅 Terraform pipeline apply 咗 google_project_iam_binding 畀 Pub/Sub Publisher role 之後，原本嘅 automation 同埋 Google-managed service agent 即刻冇咗 publish 權限。點解會搞成咁？你又會點樣重構 Terraform IAM 設計，同時 keep 住 least privilege 原則？",
         "zh-TW": "當你的 Terraform 管線針對 Pub/Sub Publisher 角色套用 google_project_iam_binding 後，現有的自動化工具與 Google 代管的 service agent 立即失去發布權限。為什麼會發生這種情況？你會如何重構 Terraform IAM 設計，同時遵循最小權限原則？",
-        "zh-CN": ""
+        "zh-CN": "当你的 Terraform 流水线针对 Pub/Sub Publisher 角色套用 google_project_iam_binding 后，现有的自动化工具与 Google 代管的 service agent 立即失去发布权限。为什么会发生这种情况？你会如何重构 Terraform IAM 设计，同时遵循最小权限原则？"
       },
       "concepts": [
         {
@@ -2846,7 +2849,7 @@
         "en-US": "Your microservices span Cloud Run, GKE, and asynchronous Pub/Sub, resulting in broken traces and high Cloud Trace ingestion bills. How would you establish end-to-end OpenTelemetry context propagation across HTTP and Pub/Sub, control ingestion costs via client or Collector sampling, and secure trace export with least-privilege IAM?",
         "zh-HK": "你嘅 microservices 橫跨 Cloud Run、GKE 同埋非同步嘅 Pub/Sub 入面，搞到 trace 成日斷開仲使咗好多 Cloud Trace 費用。你會點樣用 OpenTelemetry 搞掂跨 HTTP 同 Pub/Sub 嘅 context propagation，用 sampling 壓低成本，同埋用最小權限做好 IAM 驗證？",
         "zh-TW": "當你的微服務架構橫跨 Cloud Run、GKE 與非同步 Pub/Sub，導致追蹤鏈路中斷且 Cloud Trace 寫入費用高昂時，你會怎麼運用 OpenTelemetry 建立跨 HTTP 與 Pub/Sub 的端到端 context propagation、藉由取樣降低成本，並以最小權限配置 IAM 驗證？",
-        "zh-CN": ""
+        "zh-CN": "当你的微服务架构横跨 Cloud Run、GKE 与异步 Pub/Sub，导致追踪链路中断且 Cloud Trace 写入费用高昂时，你会怎么运用 OpenTelemetry 建立跨 HTTP 与 Pub/Sub 的端到端 context propagation、借由取样降低成本，并以最小权限配置 IAM 验证？"
       },
       "concepts": [
         {
@@ -2940,7 +2943,7 @@
         "en-US": "How would you architect a Vertex AI Vector Search index for sub-10ms retrieval across multiple isolated consumer VPCs while supporting continuous real-time vector ingestion without batch rebuild downtime?",
         "zh-HK": "如果想喺多個獨立嘅 consumer VPC 之間做到 sub-10ms 嘅 Vertex AI Vector Search 檢索，同埋要支援即時 vector ingestion 而唔使做 batch rebuild 停機，你嘅架構會點樣設計？",
         "zh-TW": "如果要讓多個獨立的 consumer VPC 都能以低於 10 毫秒的延遲查詢 Vertex AI Vector Search，同時支援即時向量資料寫入且無須因批次重建而停機，你會如何設計整體架構？",
-        "zh-CN": ""
+        "zh-CN": "如果要让多个独立的 consumer VPC 都能以低于 10 毫秒的延迟查询 Vertex AI Vector Search，同时支援即时向量数据写入且无需因批次重建而停机，你会如何设计整体架构？"
       },
       "concepts": [
         {
@@ -3033,7 +3036,7 @@
         "en-US": "VPC A and VPC B both use 10.0.0.0/16 and cannot be renumbered, but VPC B needs private access to a service in VPC A. Why does VPC Network Peering fail here, and how would you connect them securely using Private Service Connect?",
         "zh-HK": "你嘅 VPC A 同埋 VPC B 都係用緊 10.0.0.0/16 又改唔到 IP，但 VPC B 需要 private access 到 VPC A 入面嘅 internal service。點解呢個情況用唔到 VPC Network Peering？你又會點樣用 Private Service Connect 安全咁駁埋佢哋？",
         "zh-TW": "如果 VPC A 和 VPC B 都使用 10.0.0.0/16 且無法更改網段，但 VPC B 需要私密存取 VPC A 的內部服務，為什麼此時無法使用 VPC Network Peering？您會怎麼利用 Private Service Connect 安全地連線？",
-        "zh-CN": ""
+        "zh-CN": "如果 VPC A 和 VPC B 都使用 10.0.0.0/16 且无法更改网段，但 VPC B 需要私密访问 VPC A 的内部服务，为什么此时无法使用 VPC Network Peering？您会怎么利用 Private Service Connect 安全地连线？"
       },
       "concepts": [
         {
@@ -3124,7 +3127,7 @@
         "en-US": "Your Cloud Workflows engine needs to pause for hours during third-party fraud checks or manual approvals without burning step quotas or hitting timeouts. How do you wait for external completion events, and how do you handle large order payloads safely?",
         "zh-HK": "你嘅 Cloud Workflows 訂單系統需要暫停幾粒鐘等第三方欺詐審查或者人工批核，同時唔想浪費 step quotas 或者超時。你會點樣等外部 completion events，同埋點樣喺 steps 之間安全傳遞咁大嘅 order payloads 呢？",
         "zh-TW": "您的 Cloud Workflows 訂單處理引擎需要暫停數小時等待第三方詐欺審查或人工核准，且不能消耗步數配額或發生逾時。您會如何等待外部完成事件，並在步驟之間安全傳遞大型訂單資料？",
-        "zh-CN": ""
+        "zh-CN": "您的 Cloud Workflows 订单处理引擎需要暂停数小时等待第三方诈欺审查或人工审批，且不能消耗步数配额或发生逾时。您会如何等待外部完成事件，并在步骤之间安全传递大型订单数据？"
       },
       "concepts": [
         {

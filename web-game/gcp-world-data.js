@@ -484,10 +484,12 @@ export const ALL_GCP_CONCEPT_CATALOG = Object.freeze(
   CONCEPT_ENTRIES.map(([id, sceneId, svc, conceptTitle, concept]) => {
     const floorDom = FLOOR_GCP_DOMAINS[sceneId];
     const localized = CONCEPT_SUMMARIES_I18N[id] || null;
+    const zhCn = (localized && (localized["zh-CN"] || localized["zh-TW"])) || concept;
     const summaries = Object.freeze({
       "en-US": concept,
       "zh-HK": (localized && localized["zh-HK"]) || concept,
-      "zh-TW": (localized && localized["zh-TW"]) || concept,
+      "zh-CN": zhCn,
+      "zh-TW": zhCn,
     });
     return Object.freeze({
       id,
@@ -518,6 +520,7 @@ export function getPickupGcpConcept(pickup, sceneId = "cloudstarter") {
     summaries: Object.freeze({
       "en-US": fallbackText,
       "zh-HK": fallbackText,
+      "zh-CN": fallbackText,
       "zh-TW": fallbackText,
     }),
     domain: dom.domain,

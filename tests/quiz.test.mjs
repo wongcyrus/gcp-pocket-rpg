@@ -19,6 +19,12 @@ import {
   createConceptSpeechController,
   isMeaningfulVoiceTranscript,
 } from "../web-game/oral-quiz.js";
+import {
+  ORAL_LANG_STORAGE_KEY,
+  UI_LANG_EVENT,
+  UI_LANG_STORAGE_KEY,
+  setUiLanguage,
+} from "../web-game/ui-i18n.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const oralQuizJs = fs.readFileSync(path.join(__dirname, "../web-game/oral-quiz.js"), "utf8");
@@ -155,6 +161,20 @@ test("CloudDex modal has scrollable mon/concepts/oral panels without nested max-
   const conceptsGridMatch = stylesCss.match(/\.dex-concepts-grid\s*\{[^}]*\}/s);
   assert.ok(conceptsGridMatch, ".dex-concepts-grid rule must exist");
   assert.doesNotMatch(conceptsGridMatch[0], /max-height:/);
+
+  // 1. Oral / Concept modal badge rows wrap cleanly with zero overflow
+  assert.match(stylesCss, /\.gcp-quiz-reward-row\s*\{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(stylesCss, /\.oral-grader-pill\s*\{[^}]*max-width:\s*100%;[^}]*white-space:\s*normal;/s);
+
+  // 2. Active unspoken concept cards must NOT be dimmed with low opacity
+  const lockedCardMatch = stylesCss.match(/\.concept-card\.is-locked\s*\{[^}]*\}/s);
+  assert.ok(lockedCardMatch, ".concept-card.is-locked rule must exist");
+  assert.doesNotMatch(lockedCardMatch[0], /opacity:\s*0\./);
+
+  // 3. Undiscovered Easter Eggs must NOT be spoiled with locked cards or data-lore-run buttons
+  const appJs = fs.readFileSync(path.join(__dirname, "../web-game/app.js"), "utf8");
+  assert.doesNotMatch(appJs, /data-lore-run=/);
+  assert.doesNotMatch(appJs, /lore-egg-card is-locked/);
 });
 
 test("Voice-Only Speak-Once Concept modal & Admin Console Concepts Spoken are properly wired", async () => {
@@ -198,10 +218,14 @@ test("Voice-Only Speak-Once Concept modal & Admin Console Concepts Spoken are pr
   assert.ok(hudUpdated >= 1);
 });
 
-test("all 101 GCP Concept Flashcards have non-empty trilingual summaries and clean zh-TW Mandarin", () => {
+test("all 101 GCP Concept Flashcards have non-empty trilingual summaries with strict Traditional vs Simplified purity", () => {
   assert.equal(ALL_GCP_CONCEPT_CATALOG.length, 101);
   assert.equal(Object.keys(CONCEPT_SUMMARIES_I18N).length, 101);
-  const cantoneseOnlyRe = /[嘅喺唔畀佢哋乜啲揀嚟]/;
+  const cantoneseOnlyRe = /[嘅喺唔畀佢哋乜啲揀嚟]/u;
+  const tradOnlyRe =
+    /[網設語體點進選離連雲資學習問題說話關閉開啟錄傳儲數據權認證計費監蹤負載術機檔檢欄標樣橫毀決沒況洩淨測減準滿濾瀏熱獨獲環現電盡確碼礎種稱穩竊競筆築篩簡簽範節類粵紀純級細組終結絕給統絲經維線緣編練縫縮織繼續綁絡義聯聲聽脅腳臨與舊萬葉蓋處虛號衝裝補裡製複視覺覽觀規觸訂訊訓託記許診詐評詢試該詳誌誤調請論諾講識譯護讀變讓財責貴貼賺賽軟軸較輕輪輸轉辯這遠週運過達遞適遲遷遺還邊郵鄰釋針銷錨錯鍵鎖鏈鏡鑑鑰長門閃問閒間閘閱隊階際隨險隱雜靜頁項順須預頭頸頻額顧顯風飆駐驗驟鬆麥麼龐]/u;
+  const simpOnlyRe =
+    /[网设语体点进选离连云资学习问题说话关闭开启录传输储数据权认证计费监踪负载术机档检栏标样横毁决没况泄净测减满滤浏热独获环现电确码础种称稳窃竞笔筑筛简签节类粤纪纯级细组终结绝给统丝经维线缘编练缝缩织继续绑络义联声听胁脚临与旧万叶盖处虚号冲装补视觉览观规触订讯训托记许诊诈评询试该详志误调请论诺讲识译护读变让财责贵贴赚赛软轴较轻轮输转辩这远运过达递适迟迁遗还边邮邻释针销锚错键锁链镜鉴钥长门闪问闲间闸阅队阶际随险隐杂静页项顺须预头颈频额顾显风飙驻验骤松麦么庞]/u;
   const cjkRe = /[\u3400-\u4dbf\u4e00-\u9fff]/;
 
   for (const concept of ALL_GCP_CONCEPT_CATALOG) {
@@ -216,26 +240,36 @@ test("all 101 GCP Concept Flashcards have non-empty trilingual summaries and cle
         cjkRe.test(concept.summaries["zh-HK"]),
       `Concept ${concept.id} must have non-empty CJK zh-HK summary`
     );
+    assert.doesNotMatch(
+      concept.summaries["zh-HK"],
+      simpOnlyRe,
+      `Concept ${concept.id} zh-HK must not contain Simplified-only characters`
+    );
     assert.ok(
-      typeof concept.summaries["zh-TW"] === "string" &&
-        concept.summaries["zh-TW"].trim().length > 10 &&
-        cjkRe.test(concept.summaries["zh-TW"]),
-      `Concept ${concept.id} must have non-empty CJK zh-TW summary`
+      typeof concept.summaries["zh-CN"] === "string" &&
+        concept.summaries["zh-CN"].trim().length > 10 &&
+        cjkRe.test(concept.summaries["zh-CN"]),
+      `Concept ${concept.id} must have non-empty CJK zh-CN summary`
     );
     assert.doesNotMatch(
-      concept.summaries["zh-TW"],
+      concept.summaries["zh-CN"],
       cantoneseOnlyRe,
-      `Concept ${concept.id} zh-TW must not contain Cantonese-only characters`
+      `Concept ${concept.id} zh-CN must not contain Cantonese-only characters`
     );
     assert.doesNotMatch(
-      concept.summaries["zh-TW"],
-      /點對點/,
-      `Concept ${concept.id} zh-TW must not mistranslate PITR as 點對點`
+      concept.summaries["zh-CN"],
+      tradOnlyRe,
+      `Concept ${concept.id} zh-CN must not contain Traditional-only characters`
+    );
+    assert.doesNotMatch(
+      concept.summaries["zh-CN"],
+      /點對點|点对点/,
+      `Concept ${concept.id} zh-CN must not mistranslate PITR`
     );
   }
 });
 
-test("createConceptSpeechController dynamically switches displayed concept summary and submits localized text", async () => {
+test("createConceptSpeechController decouples Display Language (UI) from Voice Input Language (Mic)", async () => {
   const sampleConcept = ALL_GCP_CONCEPT_CATALOG.find((c) => c.id === "cloudstarter-item-2");
   assert.ok(sampleConcept);
 
@@ -301,6 +335,15 @@ test("createConceptSpeechController dynamically switches displayed concept summa
     querySelectorAll: (sel) => (sel === "[data-concept-lang]" ? langPills : []),
   };
 
+  const store = new Map([
+    [UI_LANG_STORAGE_KEY, "en-US"],
+    [ORAL_LANG_STORAGE_KEY, "zh-HK"],
+  ]);
+  const storageRef = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+  const winListeners = new Map();
   let lastPayload = null;
   let fakeRecInstance = null;
   class FakeSpeechRecognition {
@@ -312,6 +355,23 @@ test("createConceptSpeechController dynamically switches displayed concept summa
       this.onend?.();
     }
   }
+  const fakeWindow = {
+    SpeechRecognition: FakeSpeechRecognition,
+    localStorage: storageRef,
+    CustomEvent: class FakeCustomEvent {
+      constructor(type, init) {
+        this.type = type;
+        this.detail = init?.detail;
+      }
+    },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of winListeners.get(ev.type) || []) fn(ev);
+    },
+  };
 
   const ctrl = createConceptSpeechController({
     apiFetch: async (url, opts) => {
@@ -333,31 +393,41 @@ test("createConceptSpeechController dynamically switches displayed concept summa
     state: { spokenConcepts: {}, collectedItems: {}, bonusXp: 0 },
     updateHud: () => {},
     documentRef: fakeDoc,
-    windowRef: { SpeechRecognition: FakeSpeechRecognition },
+    windowRef: fakeWindow,
   });
 
   ctrl.openConceptModal(sampleConcept);
-  // Default selectedLang is zh-HK
-  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-HK"]);
-
-  // Switch to en-US
-  langPills.find((p) => p.dataset.conceptLang === "en-US").click();
+  // Display Language is en-US, Voice Language is zh-HK: displayed text must follow Display Language!
   assert.equal(summaryEl.textContent, sampleConcept.summaries["en-US"]);
 
-  // Switch to zh-TW
-  langPills.find((p) => p.dataset.conceptLang === "zh-TW").click();
-  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-TW"]);
+  // Clicking a Voice Input Language pill (zh-CN) must NOT change displayed text or gcp_rpg_ui_lang!
+  langPills.find((p) => p.dataset.conceptLang === "zh-CN").click();
+  assert.equal(store.get(ORAL_LANG_STORAGE_KEY), "zh-CN");
+  assert.equal(store.get(UI_LANG_STORAGE_KEY), "en-US");
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["en-US"]);
 
-  // Simulate speaking the zh-TW summary and submitting
+  // Switching Display Language via Top HUD setUiLanguage("zh-HK") updates displayed text,
+  // and must NOT overwrite gcp_rpg_oral_lang ("zh-CN")!
+  setUiLanguage("zh-HK", { storageRef, windowRef: fakeWindow, documentRef: null });
+  assert.equal(store.get(UI_LANG_STORAGE_KEY), "zh-HK");
+  assert.equal(store.get(ORAL_LANG_STORAGE_KEY), "zh-CN");
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-HK"]);
+
+  // Switch Display Language to zh-CN
+  setUiLanguage("zh-CN", { storageRef, windowRef: fakeWindow, documentRef: null });
+  assert.equal(summaryEl.textContent, sampleConcept.summaries["zh-CN"]);
+
+  // Simulate speaking in Voice Input Language (zh-CN) and submitting
   elements.get("btn-concept-speak-mic").click();
+  assert.equal(fakeRecInstance.lang, "zh-CN");
   fakeRecInstance.onresult({
-    results: [[{ transcript: sampleConcept.summaries["zh-TW"] }]],
+    results: [[{ transcript: sampleConcept.summaries["zh-CN"] }]],
   });
   elements.get("btn-concept-speak-mic").click();
   submitBtn.click();
   await new Promise((r) => setTimeout(r, 10));
 
   assert.ok(lastPayload, "POST /api/concepts/speak should have been called");
-  assert.equal(lastPayload.language, "zh-TW");
-  assert.equal(lastPayload.concept_text, sampleConcept.summaries["zh-TW"]);
+  assert.equal(lastPayload.language, "zh-CN");
+  assert.equal(lastPayload.concept_text, sampleConcept.summaries["zh-CN"]);
 });

@@ -379,7 +379,37 @@ def test_all_35_gcp_services_covered_in_adk_oral_bank() -> None:
         pub = public_oral_quiz_view(quiz)
         assert "keywords" not in str(pub)
         assert "reference_answer" not in pub
-        assert set(pub.get("prompts", {}).keys()) >= {"en-US", "zh-HK", "zh-TW"}
+        assert set(pub.get("prompts", {}).keys()) >= {"en-US", "zh-HK", "zh-CN"}
+        zh_cn_prompt = pub["prompts"]["zh-CN"]
+        zh_hk_prompt = pub["prompts"]["zh-HK"]
+        assert zh_cn_prompt and zh_hk_prompt
+        # Strict Traditional vs Simplified purity on oral bank prompts
+        for ch in "網設語體點進選離連雲資學習問題說話關閉開啟錄儲數據權認證計費監蹤負載":
+            assert ch not in zh_cn_prompt, f"Traditional char {ch!r} in zh-CN prompt for {quiz['id']}"
+        for ch in "嘅喺唔畀佢哋乜啲揀嚟":
+            assert ch not in zh_cn_prompt, f"Cantonese char {ch!r} in zh-CN prompt for {quiz['id']}"
+        for ch in "网设语体点进选离连云资学习问题说话关闭开启录储数据权认证计费监踪负载":
+            assert ch not in zh_hk_prompt, f"Simplified char {ch!r} in zh-HK prompt for {quiz['id']}"
+
+    # Verify Simplified (zh-CN) vs Traditional (zh-HK) feedback purity
+    q_sample = get_oral_quiz_by_id("quiz-gf-1")
+    assert q_sample is not None
+    res_cn = grade_oral_explanation(
+        q_sample,
+        "We should attach a Cloud Armor security policy to the Global External Load Balancer to block SQLi and DDoS at the edge.",
+        language="zh-CN",
+    )
+    res_hk = grade_oral_explanation(
+        q_sample,
+        "We should attach a Cloud Armor security policy to the Global External Load Balancer to block SQLi and DDoS at the edge.",
+        language="zh-HK",
+    )
+    assert "满分通过" in res_cn["feedback"]
+    assert "滿分通過" in res_hk["feedback"]
+    for ch in "滿過體網設語":
+        assert ch not in res_cn["feedback"]
+    for ch in "满过体网设语":
+        assert ch not in res_hk["feedback"]
 
 
 def test_oral_bank_epoch_renewal_archives_prior_round_and_rotates_kiosks(
