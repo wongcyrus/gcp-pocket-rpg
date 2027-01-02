@@ -7,9 +7,11 @@ import pytest
 from src.oral_function.main import handle_oral_function_request
 from src.platform_api.app import create_app
 from src.platform_api.oral_bank import (
+    ADK_ORAL_QUIZ_BANK,
     ORAL_QUIZ_BANK,
     ORAL_RATE_LIMIT_PER_MIN,
     get_oral_quiz_by_id,
+    get_oral_quiz_for_service,
     grade_oral_explanation,
     public_oral_quiz_view,
 )
@@ -240,3 +242,27 @@ def test_cloud_function_handler_and_teacher_mark_report(
     cf_row = next(r for r in r_grades.json()["rows"] if r["user_id"] == "cf-student")
     assert cf_row["oral_passed_count"] == 1
     assert cf_row["oral_avg_score"] == 100.0
+
+
+def test_all_35_gcp_services_covered_in_adk_oral_bank() -> None:
+    expected_35_services = {
+        "apigee", "armor", "artifactregistry", "bigquery", "cdn",
+        "cloudbuild", "cloudshell", "composer", "compute", "dataflow",
+        "dataproc", "dns", "eventarc", "firestore", "functions",
+        "gemma", "gke", "iam", "kms", "loadbalancing",
+        "logging", "monitoring", "nat", "pubsub", "run",
+        "scheduler", "secretmanager", "spanner", "sql", "storage",
+        "terraform", "trace", "vertexai", "vpc", "workflows",
+    }
+    assert len(ADK_ORAL_QUIZ_BANK) >= 35
+    covered = {q["svc"] for q in ADK_ORAL_QUIZ_BANK}
+    assert expected_35_services.issubset(covered)
+    for svc in sorted(expected_35_services):
+        quiz = get_oral_quiz_for_service(svc)
+        assert quiz["svc"] == svc, f"Expected dedicated question for service={svc}, got {quiz['svc']}"
+        assert sum(int(c["weight"]) for c in quiz["concepts"]) == 100
+        pub = public_oral_quiz_view(quiz)
+        assert "keywords" not in str(pub)
+        assert "reference_answer" not in pub
+        assert set(pub.get("prompts", {}).keys()) >= {"en-US", "zh-HK", "zh-TW"}
+

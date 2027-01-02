@@ -1,6 +1,6 @@
 {
   "generator": "GcpOralQuestionWorkflowAgent (Google ADK 4-Agent Cyclic Pipeline)",
-  "version": 1,
+  "version": 2,
   "questions": [
     {
       "id": "adk-oral-run-concurrency-cpu",
@@ -219,6 +219,2988 @@
         "https://cloud.google.com/sql/docs/postgres/high-availability",
         "https://cloud.google.com/sql/docs/postgres/backup-recovery/pitr"
       ],
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-apigee-psc-networking",
+      "serviceId": "apigee",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Apigee X Private Service Connect Northbound & Southbound Architecture",
+      "prompts": {
+        "en-US": "Your networking team enforces a zero-VPC-peering policy due to overlapping RFC 1918 ranges, and you must deploy Apigee X to front microservices in a private Shared VPC. How do you architect both northbound client ingress and southbound backend connectivity using Private Service Connect?",
+        "zh-HK": "你哋嘅網絡團隊因為 IP 重疊而嚴格禁止 VPC Peering，但你又要部署 Apigee X 去連接 Shared VPC 入面嘅 microservices。你會點樣用 Private Service Connect 搞掂 northbound client ingress 同埋 southbound backend 連線？",
+        "zh-TW": "由於 IP 網段衝突，你們的網路團隊全面禁止 VPC Peering，但你必須部署 Apigee X 來作為私有 Shared VPC 內微服務的門面。你會怎麼利用 Private Service Connect 來規劃北向（northbound）客戶端進入與南向（southbound）後端連線架構？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Provision Apigee X as a non-peered instance without VPC Network Peering, customer /22 peered ranges, or Envoy bridge MIGs, authorizing consumer projects via consumerAcceptList.",
+          "weight": 30,
+          "keywords": [
+            "non-peered",
+            "zero VPC peering",
+            "serviceAttachment",
+            "consumerAcceptList",
+            "overlapping IP",
+            "免對等",
+            "非對等模式",
+            "無需VPC對等"
+          ],
+          "promptHint": "Confirm whether Apigee X still requires VPC peering or a /22 customer subnet."
+        },
+        {
+          "id": "c2",
+          "description": "Route northbound client traffic through an Application Load Balancer to a Private Service Connect (PSC) NEG targeting the Apigee instance service attachment.",
+          "weight": 35,
+          "keywords": [
+            "PSC NEG",
+            "Private Service Connect NEG",
+            "northbound",
+            "Application Load Balancer",
+            "EXTERNAL_MANAGED",
+            "北向流量",
+            "網路端點群組",
+            "負載平衡器"
+          ],
+          "promptHint": "Ask how the load balancer forwards northbound traffic into a non-peered Apigee runtime."
+        },
+        {
+          "id": "c3",
+          "description": "Route southbound traffic from Apigee via an Endpoint Attachment pointing to a PSC Service Attachment front-ending an internal load balancer in the Shared VPC.",
+          "weight": 35,
+          "keywords": [
+            "Endpoint Attachment",
+            "Service Attachment",
+            "southbound",
+            "Internal Load Balancer",
+            "Shared VPC",
+            "南向連線",
+            "端點附件",
+            "服務附件"
+          ],
+          "promptHint": "Ask how Apigee privately reaches microservices in the Shared VPC without peering or VPN."
+        }
+      ],
+      "misconceptions": [
+        "Claiming Apigee X strictly requires VPC Network Peering and a peered /22 subnet in the customer VPC.",
+        "Deploying Envoy proxy VMs or managed instance groups as a peered bridge instead of using a native PSC NEG.",
+        "Assuming Private Service Connect only works for northbound client ingress and cannot route southbound traffic to backend targets."
+      ],
+      "acceptableAnswers": [
+        "Provision a non-peered Apigee X instance, attach a PSC NEG on an Application Load Balancer pointing to Apigee's service attachment for northbound ingress, and create an Apigee Endpoint Attachment targeting a PSC Service Attachment in the Shared VPC for southbound traffic.",
+        "Use non-peered Apigee X with consumerAcceptList for PSC NEG northbound ingress behind Cloud Load Balancing, and expose backend microservices via an internal LB and PSC Service Attachment consumed by an Apigee Endpoint Attachment."
+      ],
+      "referenceAnswer": "Deploy a non-peered Apigee X instance, which removes the need for VPC Network Peering, a customer /22 peered range, and Envoy bridge VMs. For northbound ingress, configure an Application Load Balancer with a Private Service Connect (PSC) NEG targeting the Apigee instance's serviceAttachment (with the NEG project authorized in consumerAcceptList). For southbound connectivity to microservices in the Shared VPC, expose the backends via an internal load balancer and a PSC Service Attachment, then create a matching Endpoint Attachment in Apigee and route API proxy targets to that endpoint.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/apigee/docs/api-platform/get-started/install-cli-non-peered-paygo",
+        "https://cloud.google.com/apigee/docs/api-platform/architecture/southbound-networking-patterns-endpoints",
+        "https://cloud.google.com/apigee/docs/api-platform/get-started/networking-options"
+      ],
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      },
+      "svc": "apigee",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "xp_reward": 25,
+      "ball_reward": 2
+    },
+    {
+      "id": "adk-oral-artifactregistry-remote-repo-immutability",
+      "serviceId": "artifactregistry",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Secure Software Supply Chain with Artifact Registry Remote Repositories and Tag Immutability",
+      "prompts": {
+        "en-US": "How would you architect Artifact Registry to shield CI/CD builds from Docker Hub rate limits and upstream tampering, while ensuring release tags cannot be overwritten before GKE deployment?",
+        "zh-HK": "如果想防止 CI/CD build 嗰陣撞到 Docker Hub 嘅 rate limit 同埋 upstream 改動風險，仲要確保 release tag 喺 deploy 去 GKE 之前唔會畀人 overwrite，你喺 Artifact Registry 入面會點樣設計？",
+        "zh-TW": "為了保護 CI/CD 建置流程不受 Docker Hub 速率限制與上游竄改影響，同時確保發布標籤在部署至 GKE 前不會被覆寫，你會如何在 Artifact Registry 中進行架構設計？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Use an Artifact Registry remote repository proxying Docker Hub to cache base images regionally, bypassing public rate limits and enabling Artifact Analysis vulnerability scanning instead of direct public pulls or deprecated gcr.io.",
+          "weight": 35,
+          "keywords": [
+            "remote repository",
+            "Docker Hub cache",
+            "rate limit",
+            "Artifact Analysis",
+            "遠端存放庫",
+            "遠端倉庫",
+            "快取",
+            "速率限制",
+            "漏洞掃描"
+          ],
+          "promptHint": "How does Artifact Registry avoid Docker Hub rate limits and upstream tampering?"
+        },
+        {
+          "id": "c2",
+          "description": "Enable native immutable image tags (--immutable-tags) on the Standard Docker repository so release tags cannot be overwritten, removed, or deleted, and pin GKE deployments to immutable SHA-256 digests rather than relying on CI scripts.",
+          "weight": 35,
+          "keywords": [
+            "immutable tags",
+            "--immutable-tags",
+            "digest",
+            "sha256",
+            "tag immutability",
+            "不可變標籤",
+            "不可變標記",
+            "摘要",
+            "防止覆寫"
+          ],
+          "promptHint": "How do you enforce tag immutability natively in Artifact Registry?"
+        },
+        {
+          "id": "c3",
+          "description": "Apply least-privilege Artifact Registry IAM roles by granting roles/artifactregistry.writer to Cloud Build for pushing images and roles/artifactregistry.reader to GKE for pulling, rather than Storage roles or repoAdmin.",
+          "weight": 30,
+          "keywords": [
+            "artifactregistry.writer",
+            "artifactregistry.reader",
+            "least privilege",
+            "Cloud Build",
+            "GKE",
+            "最小權限",
+            "寫入權限",
+            "讀取權限",
+            "服務帳戶"
+          ],
+          "promptHint": "Which IAM roles should Cloud Build and GKE use?"
+        }
+      ],
+      "misconceptions": [
+        "Recommending legacy Container Registry (gcr.io) which is deprecated in favor of Artifact Registry.",
+        "Pulling directly from Docker Hub in Cloud Build or maintaining custom proxy caches instead of using an Artifact Registry remote repository.",
+        "Relying on custom CI validation scripts or team conventions to prevent tag overwrites instead of native --immutable-tags and digest pinning.",
+        "Granting legacy Cloud Storage roles (such as roles/storage.objectViewer) or overly broad roles/artifactregistry.repoAdmin instead of roles/artifactregistry.reader and roles/artifactregistry.writer."
+      ],
+      "acceptableAnswers": [
+        "Create an Artifact Registry remote repository pointing to Docker Hub so base images are cached in GCP and scanned by Artifact Analysis, push built images to a Standard Docker repository configured with --immutable-tags, deploy to GKE by SHA-256 digest, and assign roles/artifactregistry.writer to Cloud Build and roles/artifactregistry.reader to GKE.",
+        "Replace gcr.io and direct Docker Hub pulls with an Artifact Registry remote repository to avoid rate limits and inspect upstream images, enforce --immutable-tags on the target Standard repository so release tags stay locked to one digest, and separate push/pull permissions using artifactregistry.writer and artifactregistry.reader."
+      ],
+      "referenceAnswer": "Replace legacy gcr.io and direct Docker Hub pulls with an Artifact Registry Remote Repository that caches upstream Docker Hub images regionally, shielding Cloud Build from public rate limits and allowing Artifact Analysis vulnerability scanning and VPC Service Controls enforcement. Push release images to a Standard Docker repository configured with native immutable tags (--immutable-tags) so existing tags cannot be overwritten, untagged, or deleted, and reference images by SHA-256 digest in GKE manifests. Finally, enforce least-privilege IAM by granting roles/artifactregistry.writer to the Cloud Build service account and roles/artifactregistry.reader to the GKE node or Workload Identity service account instead of primitive Storage or repoAdmin roles.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/artifact-registry/docs/repositories/remote-repo",
+        "https://cloud.google.com/artifact-registry/docs/docker/manage-images",
+        "https://cloud.google.com/artifact-registry/docs/docker/names",
+        "https://cloud.google.com/artifact-registry/docs/access-control",
+        "https://cloud.google.com/artifact-registry/quotas"
+      ],
+      "svc": "artifactregistry",
+      "scene_id": "f2_c",
+      "domain": "Zone C VPC & Build Workshop",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-bigquery-storage-write-api",
+      "serviceId": "bigquery",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "BigQuery Storage Write API & Pub/Sub Streaming Ingestion",
+      "prompts": {
+        "en-US": "Your microservices stream millions of events per minute into Pub/Sub for sub-second BigQuery dashboards requiring strict exactly-once deduplication. How would you architect this pipeline to minimize cost and query degradation compared to legacy tabledata.insertAll streaming inserts?",
+        "zh-HK": "你嘅 microservices 每分鐘要 stream 幾百萬個 events 落 Pub/Sub，仲要支援 sub-second BigQuery dashboard 同埋 strict exactly-once deduplication。比起舊嘅 tabledata.insertAll，你會點樣設計呢個 pipeline 去壓低 cost 同避免 query degradation？",
+        "zh-TW": "您的微服務每分鐘向 Pub/Sub 串流數百萬個事件，且需要提供亞秒級延遲的 BigQuery 儀表板與嚴格的 exactly-once 去重保證。相較於舊版的 tabledata.insertAll，您會如何架構此管線以降低成本並避免查詢效能退化？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Replace legacy tabledata.insertAll (Storage Write API REST) with the BigQuery Storage Write API (gRPC) using committed streams and stream offsets for guaranteed exactly-once semantics and lower ingestion cost.",
+          "weight": 35,
+          "keywords": [
+            "Storage Write API",
+            "gRPC",
+            "committed stream",
+            "stream offset",
+            "exactly-once",
+            "tabledata.insertAll",
+            "精確一次",
+            "串流寫入",
+            "提交串流",
+            "串流偏移"
+          ],
+          "promptHint": "Ask why tabledata.insertAll with insertId is insufficient for strict deduplication and which Storage Write API (gRPC) stream type guarantees exactly-once delivery."
+        },
+        {
+          "id": "c2",
+          "description": "Evaluate Pub/Sub BigQuery subscriptions versus Dataflow: native BigQuery subscriptions avoid Dataflow compute cost via Storage Write API (gRPC) but only provide at-least-once delivery, requiring either Dataflow with Storage Write API exactly-once or downstream BigQuery deduplication.",
+          "weight": 35,
+          "keywords": [
+            "BigQuery subscription",
+            "Dataflow",
+            "at-least-once",
+            "deduplication",
+            "Storage Write API",
+            "Pub/Sub",
+            "直接訂閱",
+            "去重",
+            "至少一次",
+            "資料管道"
+          ],
+          "promptHint": "Probe whether a native Pub/Sub BigQuery subscription alone satisfies strict exactly-once guarantees or if Dataflow or downstream deduplication is needed."
+        },
+        {
+          "id": "c3",
+          "description": "Prevent query degradation and reduce scan costs by partitioning the destination table by time and clustering on high-cardinality filter or deduplication keys, avoiding expensive query-time deduplication scans.",
+          "weight": 30,
+          "keywords": [
+            "partitioning",
+            "clustering",
+            "query degradation",
+            "ingestion time",
+            "event timestamp",
+            "scan cost",
+            "分區",
+            "叢集",
+            "查詢退化",
+            "掃描成本"
+          ],
+          "promptHint": "Ask how table layout choices like partitioning and clustering protect real-time dashboard query performance at millions of events per minute."
+        }
+      ],
+      "misconceptions": [
+        "Claiming tabledata.insertAll with insertId guarantees strict exactly-once semantics; insertId only provides best-effort deduplication within a limited window and incurs higher cost and quota limits.",
+        "Assuming a native Pub/Sub BigQuery subscription provides exactly-once delivery out of the box; it uses the Storage Write API (gRPC) but only supports at-least-once delivery, so duplicates must be handled by Dataflow or downstream in BigQuery.",
+        "Using the Storage Write API default stream for exactly-once ingestion; the default stream is at-least-once, whereas committed or pending streams with explicit stream offsets are required for exactly-once writes."
+      ],
+      "acceptableAnswers": [
+        "Use the BigQuery Storage Write API (gRPC) with committed streams and stream offsets via Dataflow's Pub/Sub-to-BigQuery pipeline for guaranteed exactly-once writes, paired with a time-partitioned and clustered BigQuery table to keep dashboard queries fast and cheap.",
+        "Use a native Pub/Sub BigQuery subscription (backed by Storage Write API gRPC) to eliminate Dataflow compute overhead when at-least-once delivery with downstream BigQuery MERGE/CDC deduplication on a partitioned and clustered table meets latency and exactness goals."
+      ],
+      "referenceAnswer": "Avoid legacy tabledata.insertAll (now Storage Write API REST) because its insertId deduplication is only best-effort, costs more, and hits tighter streaming quota bottlenecks. Instead, use the BigQuery Storage Write API (gRPC), which lowers ingestion costs and supports committed streams with stream offsets for guaranteed exactly-once writes (unlike the at-least-once default stream). Note that while a native Pub/Sub BigQuery subscription uses Storage Write API (gRPC) to eliminate Dataflow compute overhead, it only provides at-least-once delivery; therefore, for strict pre-query exactly-once guarantees with sub-second freshness, stream through Dataflow using the Storage Write API exactly-once mode (or custom gRPC committed streams), or pair a BigQuery subscription with BigQuery CDC/downstream deduplication if slight processing trade-offs are acceptable. Finally, partition the target table by event or ingestion timestamp and cluster on key dashboard filter or ID columns to prevent query degradation and minimize bytes scanned.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/bigquery/docs/write-api",
+        "https://cloud.google.com/bigquery/docs/write-api-rest",
+        "https://cloud.google.com/pubsub/docs/bigquery"
+      ],
+      "svc": "bigquery",
+      "scene_id": "forest",
+      "domain": "Data, Analytics & Security",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-armor-adaptive-protection-ratelimit",
+      "serviceId": "armor",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Armor Layer 7 Rate Limiting, WAF Tuning, and Adaptive Protection",
+      "prompts": {
+        "en-US": "Your e-commerce site behind an External Application Load Balancer faces credential stuffing and Layer 7 query floods, but enterprise users share corporate NAT IPs. How do you design, safely test, and enforce Cloud Armor rate limiting, WAF rules, and Adaptive Protection without dropping legitimate traffic?",
+        "zh-HK": "你嘅電商網站喺 Global External Application Load Balancer 後面，正面對 credential stuffing 同埋 Layer 7 query flood，但好多企業客都 share 緊 corporate NAT IP。你點樣設計同安全測試 Cloud Armor 嘅 rate limiting、WAF rules 同 Adaptive Protection，確保唔會 drop 錯真正用戶嘅 traffic？",
+        "zh-TW": "您的電商網站部署在 Global External Application Load Balancer 後方，目前正面臨憑證填充攻擊與 Layer 7 查詢洪泛，同時有大量企業用戶共用 corporate NAT IP。您會如何設計、安全測試並套用 Cloud Armor 的速率限制、WAF 規則與 Adaptive Protection，以避免誤阻正常流量？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure multi-key rate limiting using HTTP_COOKIE, HTTP_HEADER, XFF_IP, or TLS_JA4_FINGERPRINT (up to 3 keys) with throttle or rate-based-ban actions and reCAPTCHA Enterprise rather than IP-only rules that block shared corporate NATs.",
+          "weight": 40,
+          "keywords": [
+            "enforceOnKey",
+            "HTTP_COOKIE",
+            "HTTP_HEADER",
+            "TLS_JA4_FINGERPRINT",
+            "throttle",
+            "rate-based-ban",
+            "reCAPTCHA",
+            "共用NAT",
+            "速率限制",
+            "多重鍵值"
+          ],
+          "promptHint": "Ask what rate-limiting keys and exceed actions avoid penalizing enterprise users behind shared corporate NAT IPs."
+        },
+        {
+          "id": "c2",
+          "description": "Deploy preconfigured OWASP WAF rules in preview mode first, inspect Cloud Logging for false positives, and tune rule sensitivity levels or exclusions before enforcing deny actions.",
+          "weight": 30,
+          "keywords": [
+            "preview mode",
+            "預覽模式",
+            "sensitivity level",
+            "靈敏度級別",
+            "Cloud Logging",
+            "false positive",
+            "誤報",
+            "WAF",
+            "exclusions",
+            "規則排除"
+          ],
+          "promptHint": "Ask how to test preconfigured WAF rules against production traffic without causing outages from false positives."
+        },
+        {
+          "id": "c3",
+          "description": "Enable Cloud Armor Enterprise (formerly Managed Protection Plus) for Adaptive Protection to detect anomalous Layer 7 traffic via ML and generate suggested mitigation rules.",
+          "weight": 30,
+          "keywords": [
+            "Adaptive Protection",
+            "自適應保護",
+            "Cloud Armor Enterprise",
+            "Managed Protection Plus",
+            "auto-deploy",
+            "ML",
+            "機器學習",
+            "L7 DDoS",
+            "異常檢測"
+          ],
+          "promptHint": "Ask which Cloud Armor tier is required for ML-driven Layer 7 attack detection and signature suggestions."
+        }
+      ],
+      "misconceptions": [
+        "Relying solely on IP-based rate limiting (src.ip / IP key), which throttles legitimate enterprise customers sharing corporate NAT or CGNAT egress IPs.",
+        "Enabling preconfigured OWASP WAF rules directly in enforce/deny mode without first validating in preview mode and tuning sensitivity levels or exclusions.",
+        "Assuming Cloud Armor Standard includes ML-based Adaptive Protection, when Layer 7 anomaly detection and suggested signatures require Cloud Armor Enterprise (formerly Managed Protection Plus).",
+        "Using immediate hard deny actions on login endpoints instead of throttle, rate-based-ban with reCAPTCHA redirect, or multi-key composite rate limits."
+      ],
+      "acceptableAnswers": [
+        "Combine up to three rate-limiting keys such as HTTP_COOKIE, HTTP_HEADER, or TLS_JA4_FINGERPRINT with throttle or rate-based-ban and reCAPTCHA Enterprise instead of IP-only limits, test WAF rules in preview mode with Cloud Logging before enforcing, and use Cloud Armor Enterprise Adaptive Protection for ML-based L7 anomaly signatures.",
+        "Avoid blocking shared corporate NATs by keying rate limits on session cookies, API headers, or JA4 fingerprints; roll out OWASP rules in preview mode to tune sensitivity levels and exclusions; and enable Adaptive Protection under Cloud Armor Enterprise to surface automated mitigation rules."
+      ],
+      "referenceAnswer": "To protect the Global External Application Load Balancer without disrupting enterprise users behind shared corporate NATs, avoid IP-only rate limiting. Instead, configure Cloud Armor rate-limiting rules with composite keys (up to three keys via enforceOnKey/enforceOnKeyConfigs, such as HTTP_COOKIE, HTTP_HEADER, XFF_IP, or TLS_JA4_FINGERPRINT) paired with throttle or rate-based-ban actions and reCAPTCHA Enterprise challenge/action tokens on login paths. Before enforcing preconfigured OWASP WAF rules, deploy them in preview mode, monitor Cloud Logging for false positives, and tune sensitivity levels or field exclusions. Finally, ensure the project or backend uses Cloud Armor Enterprise (or Global Front End Enterprise) to enable Adaptive Protection, which uses ML models to detect Layer 7 anomalies and generate tailored mitigation signatures that can be previewed or automatically deployed.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/armor/docs/rate-limiting-overview",
+        "https://cloud.google.com/armor/docs/adaptive-protection-overview",
+        "https://cloud.google.com/armor/docs/waf-rules",
+        "https://cloud.google.com/armor/docs/armor-enterprise-overview"
+      ],
+      "svc": "armor",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cdn-signed-urls-cache-keys",
+      "serviceId": "cdn",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud CDN Private Media Delivery with Signed Cookies and Cache Keys",
+      "prompts": {
+        "en-US": "You serve private video chunks from Cloud Storage through an External Application Load Balancer with Cloud CDN. How would you design subscriber authorization and cache keys to protect the content while keeping edge cache hit ratios high?",
+        "zh-HK": "如果我哋用 External Application Load Balancer 配 Cloud CDN 來發佈 Cloud Storage 入面嘅付費影片 chunk，你會點樣設計訂閱者授權同埋 cache key，既可以保護你嘅 content，又唔使犧牲 edge cache hit ratio 呢？",
+        "zh-TW": "如果你的架構是透過 External Application Load Balancer 搭配 Cloud CDN 提供 Cloud Storage 內的付費影片切片，你會如何設計訂閱者授權與 cache key，在保護內容安全的同時，還能維持高水準的 edge 快取命中率？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure Cloud CDN signing keys on the backend bucket (instead of Cloud Storage V4 signed URLs), remove public bucket access, and grant Storage Object Viewer to the Cloud CDN service agent.",
+          "weight": 35,
+          "keywords": [
+            "Cloud CDN signed keys",
+            "backend bucket",
+            "private bucket",
+            "cloud-cdn-fill",
+            "roles/storage.objectViewer",
+            "簽名金鑰",
+            "私人儲存空間",
+            "後端儲存桶",
+            "後端 bucket"
+          ],
+          "promptHint": "How should you authenticate Cloud CDN to a private Cloud Storage bucket instead of using Cloud Storage V4 signed URLs?"
+        },
+        {
+          "id": "c2",
+          "description": "Use Cloud CDN signed cookies with a URL prefix for HLS/DASH streaming so one token authorizes all manifests and chunks without per-segment signing overhead.",
+          "weight": 35,
+          "keywords": [
+            "signed cookies",
+            "Cloud-CDN-Cookie",
+            "URL prefix",
+            "per-segment",
+            "video streaming",
+            "簽名 Cookie",
+            "網址前綴",
+            "串流分片",
+            "影片串流"
+          ],
+          "promptHint": "Why are signed cookies with a URL prefix preferable to per-segment signed URLs for video streaming?"
+        },
+        {
+          "id": "c3",
+          "description": "Maintain high cache hit ratios by letting Cloud CDN share one base-URL cache entry across valid signed requests, isolating signed vs. unsigned caches, and excluding per-user parameters from cache keys.",
+          "weight": 30,
+          "keywords": [
+            "cache key",
+            "base URL",
+            "edge validation",
+            "cache hit ratio",
+            "query parameters",
+            "快取鍵",
+            "快取命中率",
+            "邊緣驗證",
+            "查詢參數"
+          ],
+          "promptHint": "How does Cloud CDN keep cache hit ratios high across different subscribers while keeping signed and unsigned responses isolated?"
+        }
+      ],
+      "misconceptions": [
+        "Using Cloud Storage V4 signed URLs instead of Cloud CDN signed URLs or signed cookies, which bypasses edge signature validation and forces unique per-user URLs.",
+        "Including signature, expiration, or user-specific query parameters in the Cloud CDN cache key, causing cache misses for identical video chunks.",
+        "Issuing individual signed URLs for every video segment rather than using Cloud CDN signed cookies with a URL path prefix.",
+        "Leaving the Cloud Storage bucket publicly accessible or forgetting that Cloud CDN forwards unsigned requests to the origin on cache miss."
+      ],
+      "acceptableAnswers": [
+        "Create Cloud CDN signing keys on the backend bucket, make the Cloud Storage bucket private and grant roles/storage.objectViewer to the Cloud CDN service agent, issue Cloud-CDN-Cookie signed cookies scoped to a URL prefix for streaming chunks, and let Cloud CDN share the base URL cache entry across valid signed requests.",
+        "Avoid Cloud Storage V4 signed URLs for CDN-cached media. Configure Cloud CDN signed cookies on the External Application Load Balancer backend bucket so edge POPs validate the cookie for the video path prefix while caching each segment once per base URL."
+      ],
+      "referenceAnswer": "Use Cloud CDN signed cookies rather than Cloud Storage V4 signed URLs. Configure up to three signing keys directly on the Cloud CDN-enabled backend bucket, remove public access from the Cloud Storage bucket, and grant roles/storage.objectViewer to the Cloud CDN service agent (service-PROJECT_NUMBER@cloud-cdn-fill.iam.gserviceaccount.com) so Cloud Storage rejects unsigned requests forwarded on cache misses. For streaming playlists and segments, issue a Cloud-CDN-Cookie scoped to a URL prefix so one cookie authorizes all chunks without per-segment signing overhead. Cloud CDN validates signatures at the edge, shares a single cache entry for the base URL across all valid signed requests (ignoring signature parameters), and caches signed and unsigned responses separately—keep per-user parameters out of backend bucket cache keys to preserve high edge cache hit ratios.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/cdn/docs/using-signed-urls",
+        "https://cloud.google.com/cdn/docs/using-signed-cookies",
+        "https://cloud.google.com/cdn/docs/configure-private-bucket-access",
+        "https://cloud.google.com/cdn/docs/using-cache-keys"
+      ],
+      "svc": "cdn",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cloudbuild-private-pools-vpc",
+      "serviceId": "cloudbuild",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Build Private Worker Pools for Isolated VPC Access and Least-Privilege IAM",
+      "prompts": {
+        "en-US": "Your enterprise needs Cloud Build to deploy to a private GKE cluster and query internal on-prem services without crossing the public internet. How do you design the worker pool networking, routing, and IAM service accounts to satisfy these security constraints?",
+        "zh-HK": "你嘅公司需要用 Cloud Build deploy 去 private GKE cluster 同埋 access 地面 on-prem 服務，全程唔可以經 public internet。你會點樣設計 worker pool 嘅 networking、routing 同 IAM service accounts 嚟滿足呢啲安全要求？",
+        "zh-TW": "貴公司需要使用 Cloud Build 部署至 private GKE 叢集並存取地端內部服務，且連線完全不能經過公開網際網路。您會如何規劃 worker pool 的網路、路由架構與 IAM service accounts 來達成這些安全性限制？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Provision a Cloud Build Private Worker Pool without external IPs, connected to the consumer VPC via a reserved VPC_PEERING range and Private Services Access (Service Networking) instead of Cloud NAT or whitelisting default shared pool IPs.",
+          "weight": 40,
+          "keywords": [
+            "private pool",
+            "Private Services Access",
+            "VPC peering",
+            "no public IP",
+            "servicenetworking",
+            "私人集區",
+            "私人服務存取",
+            "VPC 對等互連",
+            "私有連線",
+            "私人 worker pool"
+          ],
+          "promptHint": "Ask how the Cloud Build workers physically connect to the VPC without public internet exposure."
+        },
+        {
+          "id": "c2",
+          "description": "Address non-transitive VPC peering for private GKE and on-prem targets: add the private pool CIDR to GKE Master Authorized Networks, export custom routes or use PSC/proxy where needed, advertise the pool CIDR via Cloud Router for VPN/Interconnect, and enforce VPC Service Controls.",
+          "weight": 35,
+          "keywords": [
+            "master authorized networks",
+            "custom routes",
+            "Cloud Router",
+            "non-transitive",
+            "VPC Service Controls",
+            "非傳遞路由",
+            "授權網絡",
+            "授權網路",
+            "自訂路由",
+            "混合雲連線"
+          ],
+          "promptHint": "Probe how packets actually reach the private GKE control plane and on-prem networks across peering boundaries."
+        },
+        {
+          "id": "c3",
+          "description": "Replace the legacy default Cloud Build service account and broad primitive roles with per-trigger user-managed service accounts granted least-privilege roles (e.g., logging.logWriter, storage.objectViewer, container.developer), enforcing iam.serviceAccounts.actAs on trigger operators.",
+          "weight": 25,
+          "keywords": [
+            "user-managed service account",
+            "least privilege",
+            "actAs",
+            "logging.logWriter",
+            "container.developer",
+            "使用者管理服務帳戶",
+            "最小權限",
+            "觸發條件",
+            "服務帳號權限"
+          ],
+          "promptHint": "Ask which service account executes the build and what minimal IAM permissions are required."
+        }
+      ],
+      "misconceptions": [
+        "Using the default shared Cloud Build worker pool with Cloud NAT or IP allowlists to reach private GKE control planes or internal on-prem endpoints.",
+        "Assuming VPC peering between Cloud Build Private Pools and the consumer VPC automatically routes traffic to peered GKE control planes or on-prem Cloud VPN/Interconnect without custom route export and Cloud Router advertisement.",
+        "Using the legacy default Cloud Build service account (PROJECT_NUMBER@cloudbuild.gserviceaccount.com) with roles/editor or roles/container.admin across all triggers."
+      ],
+      "acceptableAnswers": [
+        "Deploy a Cloud Build Private Pool with no external IP peered via Service Networking to the VPC, configure GKE Master Authorized Networks and custom route exports/Cloud Router advertisements for non-transitive GKE and on-prem connectivity, and assign dedicated least-privilege user-managed service accounts per trigger.",
+        "Use Private Pools over Private Services Access inside a VPC Service Controls perimeter, handle transitive routing via custom route advertisement or an internal proxy for GKE/on-prem, and scope IAM to per-trigger user-managed service accounts with actAs restrictions."
+      ],
+      "referenceAnswer": "Provision a Cloud Build Private Worker Pool with external IPs disabled, reserving an internal CIDR and peering it to the consumer VPC via Private Services Access (Service Networking) rather than relying on the default shared pool, Cloud NAT, or IP allowlists. Because VPC peering is non-transitive, add the private pool CIDR to the private GKE cluster's Master Authorized Networks (and export custom routes on legacy peered GKE clusters or use Private Service Connect/a proxy), advertise the private pool CIDR through Cloud Router custom routes over Cloud VPN or Interconnect to reach on-prem services, and place the project inside a VPC Service Controls perimeter. For IAM, replace the legacy default Cloud Build service account and broad roles like roles/editor with dedicated user-managed service accounts per trigger granted only minimal permissions such as roles/logging.logWriter, roles/storage.objectViewer, and roles/container.developer, while requiring iam.serviceAccounts.actAs for users managing or running triggers.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/build/docs/private-pools/private-pools-overview",
+        "https://cloud.google.com/build/docs/private-pools/accessing-private-gke-clusters-with-cloud-build-private-pools",
+        "https://cloud.google.com/build/docs/securing-builds/configure-user-specified-service-accounts",
+        "https://cloud.google.com/build/docs/cloud-build-service-account"
+      ],
+      "svc": "cloudbuild",
+      "scene_id": "f2_c",
+      "domain": "Zone C VPC & Build Workshop",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-compute-mig-rolling-update-autohealing",
+      "serviceId": "compute",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Compute Engine Regional MIG Rolling Updates, Graceful Drain, and Autohealing Isolation",
+      "prompts": {
+        "en-US": "In a Regional MIG behind a Cloud Load Balancer, how do you configure rolling updates and connection draining to prevent dropped requests during deployments, and how do you isolate autohealing so high CPU spikes do not trigger cascade reboot loops?",
+        "zh-HK": "喺 Cloud Load Balancer 後面嘅 Regional MIG 做 deployment 嗰陣，你嘅 rolling update 同埋 connection draining 應該點樣設定先唔會 drop request？另外，點樣 isolate autohealing 先唔會因爲 high CPU spike 搞到出現連鎖 reboot loop？",
+        "zh-TW": "在掛載於 Cloud Load Balancer 後方的 Regional MIG 部署新版本時，你該怎麼設定滾動更新與連線清空（connection draining）以防請求中斷？此外，該怎麼獨立隔離自動修復（autohealing）以避免短暫 CPU 尖峰觸發連續重啟循環？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure Regional MIG proactive rolling updates with maxUnavailable=0 and maxSurge>0 so replacement VMs spin up and pass checks before old instances are terminated.",
+          "weight": 35,
+          "keywords": [
+            "maxSurge",
+            "maxUnavailable",
+            "proactive update",
+            "Regional MIG",
+            "滾動更新",
+            "零停機",
+            "區域級受管執行個體群組",
+            "主動更新"
+          ],
+          "promptHint": "How should maxSurge and maxUnavailable be set for zero-capacity-loss deployments?"
+        },
+        {
+          "id": "c2",
+          "description": "Use a separate, more conservative health check for MIG autohealing than for Cloud Load Balancing, and set initialDelaySec (0-3600s) to protect starting VMs and avoid cascade recreation loops under transient load.",
+          "weight": 35,
+          "keywords": [
+            "separate health check",
+            "initialDelaySec",
+            "autohealing",
+            "cascade loop",
+            "健康檢查分離",
+            "自動修復",
+            "初始延遲",
+            "連鎖重啟"
+          ],
+          "promptHint": "Why should autohealing use a different health check and initialDelaySec from the load balancer?"
+        },
+        {
+          "id": "c3",
+          "description": "Enable Cloud Load Balancing backend service connection draining (drainingTimeoutSec) alongside guest OS graceful shutdown handling so in-flight requests finish before VM deletion.",
+          "weight": 30,
+          "keywords": [
+            "connection draining",
+            "drainingTimeoutSec",
+            "backend service",
+            "graceful shutdown",
+            "連線汲取",
+            "優雅關機",
+            "連線清空",
+            "後端服務"
+          ],
+          "promptHint": "How do you ensure active client connections are not aborted when old VMs are removed?"
+        }
+      ],
+      "misconceptions": [
+        "Reusing the same aggressive Load Balancer health check for MIG autohealing, causing transient CPU load spikes to trigger destructive VM recreation loops.",
+        "Leaving autohealing initialDelaySec at the default 0 seconds, which kills newly spawned surge VMs before application startup finishes.",
+        "Omitting Cloud Load Balancer backend service connection draining or graceful OS shutdown handling, aborting active client requests during rolling replacement."
+      ],
+      "acceptableAnswers": [
+        "Set rolling update maxUnavailable to 0 with positive maxSurge, use a separate conservative autohealing health check with an adequate initialDelaySec, and enable backend service connection draining.",
+        "Separate load balancer readiness probes from conservative MIG autohealing health checks, configure initialDelaySec for warm-up, roll out proactively with maxSurge > 0 and maxUnavailable = 0, and configure connection draining timeout on the backend service."
+      ],
+      "referenceAnswer": "Use a proactive Regional MIG rolling update with maxUnavailable set to 0 and maxSurge greater than 0 so replacement VMs are created and verified before old VMs are removed. Enable connection draining on the Cloud Load Balancer backend service alongside graceful shutdown handling in the guest OS so in-flight requests complete before instance termination. Finally, isolate MIG autohealing from load balancing by using a separate, more conservative health check for autohealing and setting initialDelaySec (0-3600s) to cover application startup, preventing transient CPU spikes or warm-up delays from triggering cascade VM recreation loops.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/compute/docs/instance-groups/rolling-out-updates-to-migs",
+        "https://cloud.google.com/compute/docs/instance-groups/autohealing-instances-in-migs",
+        "https://cloud.google.com/load-balancing/docs/enabling-connection-draining"
+      ],
+      "svc": "compute",
+      "scene_id": "floor_mf_cd",
+      "domain": "Enterprise Compute Mezzanine (Zones C/D)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-composer-autoscaling-private-resilience",
+      "serviceId": "composer",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Composer Autoscaling, OOM Mitigation, and Private IP Architecture",
+      "prompts": {
+        "en-US": "Your Cloud Composer pipelines hit morning batch spikes causing queued DAG tasks and worker OOM crashes, yet waste resources off-peak. How would you architect autoscaling, isolate memory-heavy workloads, and enforce private, least-privilege connectivity?",
+        "zh-HK": "你嘅 Cloud Composer 喺朝早 batch spike 嗰陣成日爆 OOM 同埋塞死 DAG tasks，但平時又浪費 resources。你會點樣設定 autoscaling、隔離高 memory 工作，同埋砌返個 private 又行 least-privilege 嘅連線？",
+        "zh-TW": "你們的 Cloud Composer 在早晨批次高峰時常發生 DAG 任務排隊與 worker OOM 當機，離峰時又浪費資源。你會怎麼規劃自動調整規模機制、隔離高記憶體負載，並落實私有且最小權限的網路連線？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Use Cloud Composer 2 or 3 managed autoscaling (min/max workers) and tune [celery]worker_concurrency rather than manually resizing GKE node pools or setting high static worker counts.",
+          "weight": 35,
+          "keywords": [
+            "worker autoscaling",
+            "min-workers",
+            "max-workers",
+            "worker_concurrency",
+            "KEDA",
+            "Autopilot",
+            "自動擴縮",
+            "併發數",
+            "工作節點自動調整"
+          ],
+          "promptHint": "Explain how Composer 2/3 scales workers dynamically using min/max workers and Celery concurrency settings."
+        },
+        {
+          "id": "c2",
+          "description": "Right-size worker CPU and memory limits, lower worker_concurrency so workers do not over-consume memory, and offload or isolate heavy tasks using KubernetesPodOperator or external managed services.",
+          "weight": 35,
+          "keywords": [
+            "worker-memory",
+            "worker-cpu",
+            "OOM",
+            "KubernetesPodOperator",
+            "workload isolation",
+            "記憶體上限",
+            "任務隔離",
+            "記憶體不足",
+            "工作負載隔離"
+          ],
+          "promptHint": "Explain how to prevent worker OOM crashes via memory sizing, concurrency bounds, and task isolation."
+        },
+        {
+          "id": "c3",
+          "description": "Deploy a Private IP environment using Private Service Connect (PSC) instead of legacy VPC peering or public IPs, restrict Airflow web server access, and assign a dedicated service account with roles/composer.worker.",
+          "weight": 30,
+          "keywords": [
+            "Private IP",
+            "Private Service Connect",
+            "PSC",
+            "roles/composer.worker",
+            "least privilege",
+            "web server access",
+            "私人 IP",
+            "最小權限",
+            "服務帳戶"
+          ],
+          "promptHint": "Explain how to secure connectivity and identity using Private IP with PSC and a least-privilege service account."
+        }
+      ],
+      "misconceptions": [
+        "Manually resizing underlying GKE VM node pools (legacy Cloud Composer 1 pattern) instead of relying on Composer 2/3 managed autoscaling.",
+        "Setting a high static worker count or high [celery]worker_concurrency, which wastes off-peak resources, causes worker OOM crashes, or prevents the Celery queue from filling up to trigger autoscaling.",
+        "Using the default Compute Engine service account with primitive Project Editor permissions instead of a dedicated service account with roles/composer.worker.",
+        "Exposing public endpoints with firewall rules or assuming VPC Network Peering is required instead of using Private IP with Private Service Connect (PSC)."
+      ],
+      "acceptableAnswers": [
+        "Use Cloud Composer 2 or 3 managed autoscaling with min-workers and max-workers, tune worker-memory and lower worker_concurrency or isolate heavy tasks with KubernetesPodOperator, and run a Private IP environment with Private Service Connect and a dedicated roles/composer.worker service account.",
+        "Configure Composer 2/3 autoscaling bounds instead of manual GKE node resizing, offload memory-intensive tasks out of Celery workers, and enforce Private Service Connect plus web server IP restrictions and least-privilege IAM."
+      ],
+      "referenceAnswer": "In Cloud Composer 2 and 3, the underlying cluster is fully managed, so you should not manually resize GKE VM node pools or keep a high static worker count. Instead, configure dynamic worker autoscaling with min-workers (for baseline off-peak cost efficiency) and max-workers (for morning batch spikes), and tune [celery]worker_concurrency alongside worker-cpu and worker-memory so workers neither starve the queue nor exceed memory limits. To isolate heavy workloads and prevent worker OOM crashes, lower worker concurrency or offload intensive jobs to KubernetesPodOperator or external services like Dataflow or Cloud Run. Finally, deploy a Private IP environment using Private Service Connect (PSC) with restricted Airflow web server network access control, and attach a dedicated least-privilege service account granted roles/composer.worker and only required data permissions.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/composer/docs/composer-2/environment-architecture",
+        "https://cloud.google.com/composer/docs/composer-2/scale-environments",
+        "https://cloud.google.com/composer/docs/composer-2/optimize-environments",
+        "https://cloud.google.com/composer/docs/composer-3/optimize-environments",
+        "https://cloud.google.com/composer/docs/composer-2/configure-private-service-connect"
+      ],
+      "svc": "composer",
+      "scene_id": "lw6m",
+      "domain": "Precision Timing & Distributed State (IVE 6M/F)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cloudshell-vpc-private-access-persistence",
+      "serviceId": "cloudshell",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Enterprise Cloud Shell Private VPC Access and Environment Persistence",
+      "prompts": {
+        "en-US": "Your platform engineers need to administer private-only GKE control planes and internal VPC workloads without managing bastion hosts. Why can't standard Cloud Shell directly reach private VPC IPs, how do you handle environment persistence, and when should you migrate to Cloud Workstations?",
+        "zh-HK": "你嘅 platform engineers 想要管 private-only GKE control plane 同埋內部 VPC workload，但唔想維護 bastion host。點解 standard Cloud Shell 唔可以直接 reach 到 private IP？入面嘅環境要點樣做 persistence，同埋幾時先至應該轉用 Cloud Workstations 呢？",
+        "zh-TW": "貴團隊的平台工程師需要管理純私有的 GKE 控制平面與內部 VPC 工作負載，同時不想維護跳板機。為什麼標準 Cloud Shell 無法直接連線私有 VPC IP？您該如何設計環境持久化，又在什麼情況下應切換至 Cloud Workstations？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain that Cloud Shell runs on a Google-managed ephemeral VM outside your VPC with no direct private VPC peering path, so private GKE or VPC access requires IAP TCP tunneling/proxy, GKE Connect Gateway, or migrating to VPC-native Cloud Workstations.",
+          "weight": 35,
+          "keywords": [
+            "ephemeral VM outside VPC",
+            "no direct private IP",
+            "IAP TCP forwarding",
+            "Connect Gateway",
+            "Cloud Workstations",
+            "私網存取",
+            "VPC 隔離",
+            "跳板機替代",
+            "私有連線"
+          ],
+          "promptHint": "Clarify where the Cloud Shell VM runs relative to your VPC and how to reach private-only GKE control planes without a bastion."
+        },
+        {
+          "id": "c2",
+          "description": "Distinguish Cloud Shell's 5 GB persistent $HOME disk from its ephemeral root filesystem (discarded after 40 minutes of inactivity), and explain persisting tools in $HOME or via boot-time environment customization.",
+          "weight": 35,
+          "keywords": [
+            "5 GB $HOME",
+            "ephemeral root",
+            "40 minutes inactivity",
+            "customize environment",
+            "persistent storage",
+            "家目錄持久化",
+            "40分鐘逾時",
+            "開機自訂腳本",
+            "暫存根目錄"
+          ],
+          "promptHint": "Explain what persists across Cloud Shell sessions versus what is wiped when the container VM is discarded."
+        },
+        {
+          "id": "c3",
+          "description": "Recommend Cloud Workstations inside the enterprise VPC with VPC Service Controls and private ingress/egress controls instead of Cloud Shell when zero data exfiltration, larger persistent disks, or strict IAM/network governance is required.",
+          "weight": 30,
+          "keywords": [
+            "VPC Service Controls",
+            "zero data exfiltration",
+            "Cloud Workstations",
+            "private ingress",
+            "IAM governance",
+            "資料外洩防護",
+            "企業管治",
+            "VPC 內部署",
+            "安全周界"
+          ],
+          "promptHint": "Address how to enforce zero data exfiltration and enterprise governance beyond Cloud Shell's browser environment."
+        }
+      ],
+      "misconceptions": [
+        "Claiming Cloud Shell supports native VPC network peering to directly route to private RFC 1918 VPC IP addresses.",
+        "Assuming packages installed via sudo outside $HOME (such as in /usr/bin or /etc) persist across Cloud Shell restarts and 40-minute idle disconnects.",
+        "Assuming Cloud Shell provides VPC-native network isolation and VPC Service Controls perimeter enforcement without moving to Cloud Workstations or IAP/Connect Gateway."
+      ],
+      "acceptableAnswers": [
+        "Cloud Shell VMs are Google-managed outside customer VPCs and cannot reach private IPs directly; use GKE Connect Gateway, IAP, or Cloud Workstations inside the VPC with VPC Service Controls, and keep persistent scripts in the 5 GB $HOME directory.",
+        "Because Cloud Shell's root filesystem resets after 40 minutes of inactivity and lacks native VPC peering, install tools in $HOME or boot customization scripts, and adopt Cloud Workstations for private GKE access and strict zero-exfiltration governance."
+      ],
+      "referenceAnswer": "Standard Cloud Shell provisions a Google-managed, ephemeral Debian VM running a Docker container outside your VPC network, so there is no native VPC peering or direct connectivity path to private-only VPC IP addresses. To administer private GKE control planes without maintaining standalone bastion VMs, you can use GKE Connect Gateway or an IAP/proxy pathway, or better yet, adopt Cloud Workstations deployed directly inside your VPC. For persistence, only the 5 GB $HOME persistent disk survives across sessions—any packages or system changes outside $HOME are lost when the VM is discarded after 40 minutes of inactivity, so tools must be installed in $HOME or automated on boot. Finally, for strict zero data exfiltration and enterprise governance, Cloud Workstations inside a VPC Service Controls perimeter provides private ingress, disabled public egress, and configurable storage beyond Cloud Shell's 5 GB limit.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/shell/docs/how-cloud-shell-works",
+        "https://cloud.google.com/shell/docs/quotas-limits",
+        "https://cloud.google.com/shell/docs/configuring-cloud-shell",
+        "https://cloud.google.com/code/docs/shell/configure-private-cluster"
+      ],
+      "svc": "cloudshell",
+      "scene_id": "harbor",
+      "domain": "Compute, Containers & CI/CD",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-dataflow-hotkeys-streaming-engine",
+      "serviceId": "dataflow",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Dataflow Streaming Latency, Hot Keys & Streaming Engine",
+      "prompts": {
+        "en-US": "Your streaming Dataflow pipeline from Pub/Sub shows growing system lag, uneven worker CPU, and flat throughput despite autoscaling. Without simply adding more workers, how do you diagnose the hot-key bottleneck and redesign state management and key distribution using Streaming Engine?",
+        "zh-HK": "你嘅 Dataflow streaming pipeline 由 Pub/Sub 讀取資料嗰陣，發現 system lag 不斷飆升同埋 worker CPU 負載好唔平均。如果唔使靠就咁加 VM，你會點樣搵出 hot key bottleneck，並利用 Streaming Engine 重新設計 state management 同 key distribution？",
+        "zh-TW": "當你的 Dataflow 串流管線從 Pub/Sub 讀取資料時，即使自動擴縮，系統延遲仍持續攀升且 worker CPU 負載極不平均。在不單純增加 worker 的情況下，你會怎麼診斷熱鍵瓶頸，並搭配 Streaming Engine 重新設計狀態管理與 key 分布？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Identify streaming stragglers, watermark lag, and key skew via Execution details and hotKeyLoggingEnabled rather than scaling VMs.",
+          "weight": 30,
+          "keywords": [
+            "straggler",
+            "hot key",
+            "watermark",
+            "Execution details",
+            "hotKeyLoggingEnabled",
+            "system lag",
+            "資料傾斜",
+            "熱鍵",
+            "浮水印延遲",
+            "落後節點"
+          ],
+          "promptHint": "Ask how to confirm whether uneven CPU and stalled watermarks come from a hot key."
+        },
+        {
+          "id": "c2",
+          "description": "Redistribute skewed keys using Combine.PerKey.withHotKeyFanout (combiner lifting) or key salting/rekeying in ParDo before stateful aggregation.",
+          "weight": 35,
+          "keywords": [
+            "withHotKeyFanout",
+            "combiner lifting",
+            "key salting",
+            "rekey",
+            "ParDo",
+            "GroupByKey",
+            "加鹽",
+            "局部聚合",
+            "鍵值分散",
+            "組合器提升"
+          ],
+          "promptHint": "Ask how to break up a skewed key before GroupByKey or stateful transforms."
+        },
+        {
+          "id": "c3",
+          "description": "Enable Dataflow Streaming Engine to offload state and streaming shuffle from worker VMs to the Google Cloud backend for responsive autoscaling.",
+          "weight": 35,
+          "keywords": [
+            "Streaming Engine",
+            "state",
+            "streaming shuffle",
+            "Persistent Disk",
+            "autoscaling",
+            "offload",
+            "狀態管理",
+            "自動擴縮",
+            "卸載狀態",
+            "串流重組"
+          ],
+          "promptHint": "Ask how Streaming Engine changes where state and shuffle live and why it improves autoscaling."
+        }
+      ],
+      "misconceptions": [
+        "Simply increasing maxNumWorkers or choosing larger VM machine types resolves single-key skew or unparallelizable hot keys.",
+        "Keeping shuffle and state on worker VM memory and local Persistent Disks performs better than offloading to Dataflow Streaming Engine.",
+        "GroupByKey automatically splits a single hot key across multiple workers without key salting or hot-key fanout."
+      ],
+      "acceptableAnswers": [
+        "Inspect Execution details (Stage progress/workflow) and enable hotKeyLoggingEnabled to confirm hot-key stragglers holding back the watermark.",
+        "Apply Combine.PerKey.withHotKeyFanout or salt/rekey keys in ParDo before GroupByKey to parallelize aggregation across workers.",
+        "Enable Dataflow Streaming Engine so shuffle and state storage are offloaded from worker VMs to the Dataflow service backend, improving autoscaling."
+      ],
+      "referenceAnswer": "First, inspect the Execution details tab (Stage progress and workflow) in the Google Cloud console and enable hotKeyLoggingEnabled to verify whether a hot key is causing stragglers and holding back the watermark, because adding more or larger worker VMs cannot parallelize a single skewed key. Second, remediate the hot key by using Combine.PerKey.withHotKeyFanout (or combiner lifting) for associative aggregations, or by salting and rekeying elements in a ParDo transform before GroupByKey and stateful operations. Third, enable Dataflow Streaming Engine to move streaming shuffle and pipeline state off worker VM memory and Persistent Disks to the Dataflow service backend, reducing worker CPU/disk overhead and enabling faster horizontal autoscaling.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/dataflow/docs/guides/troubleshoot-streaming-stragglers",
+        "https://cloud.google.com/dataflow/docs/guides/troubleshoot-batch-stragglers",
+        "https://cloud.google.com/dataflow/docs/streaming-engine"
+      ],
+      "svc": "dataflow",
+      "scene_id": "lw6m",
+      "domain": "Precision Timing & Distributed State (IVE 6M/F)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-dataproc-ephemeral-autoscaling-spot",
+      "serviceId": "dataproc",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cost-Optimized Batch Spark with Ephemeral Clusters, Spot VMs, and EFM",
+      "prompts": {
+        "en-US": "Your nightly Spark ETL jobs run on an idle-heavy persistent Dataproc cluster, causing budget overruns. How would you redesign this batch architecture to eliminate idle compute costs and safely use Spot VMs without losing intermediate shuffle data during worker preemption or downscaling?",
+        "zh-HK": "你嘅 nightly Spark ETL jobs 喺長期開住嘅 Dataproc cluster 上面行，平時 idle 浪費咗好多 budget。你會點樣重新設計呢個 batch 架構去慳返 idle 運算費用，同埋安全噉用 Spot VMs，確保 worker 被 preemption 或者 downscale 嗰陣唔會冇咗 intermediate shuffle data？",
+        "zh-TW": "你們每晚執行的 Spark ETL 作業目前跑在全天候運行的 Dataproc 叢集上，白天閒置時間過長導致預算嚴重超支。你會如何重新架構這個批次處理流程以消除閒置運算成本，並安全地採用 Spot VM，避免在 worker 被先占搶占或縮容時遺失中繼 shuffle 資料？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Eliminate idle cluster costs by switching from a persistent 24/7 cluster to job-scoped ephemeral Dataproc clusters (via Workflow Templates or Cloud Composer) or Serverless for Apache Spark, decoupling storage to Cloud Storage via the Cloud Storage connector.",
+          "weight": 35,
+          "keywords": [
+            "ephemeral cluster",
+            "Cloud Storage",
+            "Workflow Templates",
+            "Dataproc Serverless",
+            "臨時叢集",
+            "無伺服器 Spark",
+            "雲端儲存",
+            "Cloud Storage connector",
+            "儲存運算分離"
+          ],
+          "promptHint": "Ask how they would avoid paying for daytime idle compute and where persistent data should live when the cluster terminates."
+        },
+        {
+          "id": "c2",
+          "description": "Use Compute Engine Spot VMs as secondary workers with Enhanced Flexibility Mode (EFM) so intermediate shuffle and HDFS data stay off Spot nodes (stored on primary workers or Cloud Storage) and preemption does not break jobs.",
+          "weight": 35,
+          "keywords": [
+            "Spot VMs",
+            "secondary workers",
+            "Enhanced Flexibility Mode",
+            "EFM",
+            "shuffle data",
+            "Spot 虛擬機",
+            "增強彈性模式",
+            "次要工作節點",
+            "先占節點"
+          ],
+          "promptHint": "Probe how they avoid legacy Preemptible VMs and prevent Spot VM preemption from wiping out HDFS or Spark shuffle partitions."
+        },
+        {
+          "id": "c3",
+          "description": "Configure Autoscaling Policies with YARN Graceful Decommissioning (graceful decommission timeout) so downscaled workers finish running containers and preserve progress before termination.",
+          "weight": 30,
+          "keywords": [
+            "graceful decommissioning",
+            "autoscaling policy",
+            "YARN",
+            "decommission timeout",
+            "優雅停用",
+            "自動擴縮",
+            "平滑解除委任",
+            "停用逾時"
+          ],
+          "promptHint": "Ask how autoscaling downscales workers safely without abruptly killing active Spark containers."
+        }
+      ],
+      "misconceptions": [
+        "Keeping a persistent 24/7 Dataproc cluster and relying solely on autoscaling, which still incurs master node and minimum primary worker costs during idle daytime hours.",
+        "Configuring legacy Preemptible VMs instead of Compute Engine Spot VMs.",
+        "Using Spot or secondary workers without Enhanced Flexibility Mode (EFM) or Graceful Decommissioning, causing lost shuffle partitions and failed Spark stages when nodes are preempted or scaled down.",
+        "Storing input, intermediate, or output data solely on cluster-local HDFS instead of Cloud Storage, causing data loss when ephemeral clusters are deleted."
+      ],
+      "acceptableAnswers": [
+        "Replace the 24/7 cluster with ephemeral job-scoped Dataproc clusters (orchestrated by Workflow Templates or Cloud Composer) or Dataproc Serverless for Spark, while reading and writing data in Cloud Storage via the built-in Cloud Storage connector.",
+        "Add Compute Engine Spot VMs as secondary workers with Enhanced Flexibility Mode (EFM) enabled so shuffle data is written to primary workers or Cloud Storage rather than volatile Spot nodes, and set a graceful decommissioning timeout in the autoscaling policy."
+      ],
+      "referenceAnswer": "To eliminate daytime idle costs, replace the persistent cluster with job-scoped ephemeral Dataproc clusters—automated via Workflow Templates or Cloud Composer—or migrate to Dataproc Serverless for Spark, and store all persistent datasets in Cloud Storage using the built-in Cloud Storage connector instead of cluster-local HDFS. To minimize compute costs without risking shuffle loss, attach Compute Engine Spot VMs (rather than legacy Preemptible VMs) as secondary workers and enable Enhanced Flexibility Mode (EFM) so Spark shuffle and HDFS data reside on primary workers or distributed storage instead of preemptible secondary workers. Finally, attach an Autoscaling Policy with a YARN graceful decommissioning timeout so scaled-down workers wait for active containers to finish and recover AppMaster state cleanly.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/dataproc/docs/concepts/compute/spot-vms",
+        "https://cloud.google.com/dataproc/docs/concepts/configuring-clusters/enhanced-flexibility-mode",
+        "https://cloud.google.com/dataproc/docs/concepts/configuring-clusters/autoscaling",
+        "https://cloud.google.com/dataproc/docs/concepts/configuring-clusters/scaling-clusters"
+      ],
+      "svc": "dataproc",
+      "scene_id": "lw6m",
+      "domain": "Precision Timing & Distributed State (IVE 6M/F)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-clouddns-hybrid-forwarding-inbound",
+      "serviceId": "dns",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Hybrid Cloud DNS: Inbound Server Policies and Outbound Forwarding Zones",
+      "prompts": {
+        "en-US": "Your VPC connects to an on-premises datacenter over Cloud Interconnect or Cloud VPN without self-managed BIND or Unbound proxies. How do you configure bidirectional Cloud DNS resolution, which IP ranges are used for inbound versus outbound DNS traffic, and what Cloud Router BGP and firewall rules are required?",
+        "zh-HK": "你嘅 VPC 經 Cloud Interconnect 連駁 on-premises 機房，唔使自己起 BIND 或 Unbound VM。你會點樣設定 Cloud DNS 做雙向解析？inbound 同埋 outbound 分別用邊個 IP range，Cloud Router BGP 同防火牆又要做乜嘢設定？",
+        "zh-TW": "當 VPC 透過 Cloud Interconnect 或 Cloud VPN 連線到地端機房，且不架設自管的 BIND 或 Unbound Proxy 時，您會如何設定 Cloud DNS 達成雙向解析？雙向流量分別使用哪些 IP 網段，以及 Cloud Router BGP 和防火牆需要哪些設定？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure a Cloud DNS inbound server policy on the hybrid-connected VPC so Cloud DNS allocates internal IPv4 entry point addresses from the primary IPv4 range of each eligible subnet for on-premises resolvers to query GCP private zones without BIND/Unbound VMs.",
+          "weight": 35,
+          "keywords": [
+            "inbound server policy",
+            "inbound entry point",
+            "subnet primary IPv4",
+            "入站伺服器政策",
+            "內網IP",
+            "子網路主IP",
+            "private zone",
+            "DNS peering",
+            "入站接入點"
+          ],
+          "promptHint": "Explain how on-premises resolvers query GCP private DNS zones and where the inbound IP addresses come from."
+        },
+        {
+          "id": "c2",
+          "description": "Create a Cloud DNS forwarding zone pointing to on-premises (Type 2) DNS server IPs so VPC workloads resolve on-premises domains; Cloud DNS originates outbound queries from 35.199.192.0/19 and requires direct replies from the target server.",
+          "weight": 35,
+          "keywords": [
+            "forwarding zone",
+            "35.199.192.0/19",
+            "Type 2",
+            "private routing",
+            "轉送區域",
+            "轉發區",
+            "來源網段",
+            "egress source",
+            "外發查詢"
+          ],
+          "promptHint": "Explain how GCP VMs resolve on-premises names and what source IP range Cloud DNS uses."
+        },
+        {
+          "id": "c3",
+          "description": "Advertise 35.199.192.0/19 via Cloud Router BGP custom route advertisement so return traffic reaches the same VPC network, advertise VPC subnet ranges for inbound entry points, and allow TCP/UDP port 53 from 35.199.192.0/19 on on-premises firewalls.",
+          "weight": 30,
+          "keywords": [
+            "Cloud Router",
+            "custom route advertisement",
+            "BGP",
+            "TCP UDP 53",
+            "自訂路由通告",
+            "防火牆",
+            "return route",
+            "回程路由",
+            "自定義路由公告"
+          ],
+          "promptHint": "Describe the Cloud Router BGP advertisements and firewall rules needed for both directions."
+        }
+      ],
+      "misconceptions": [
+        "Confusing the Cloud DNS egress source CIDR 35.199.192.0/19 with the VPC inbound server policy entry point IPs allocated from subnet primary IPv4 ranges.",
+        "Omitting a Cloud Router custom BGP route advertisement for 35.199.192.0/19, causing return DNS replies from on-premises to be dropped.",
+        "Recommending self-managed BIND or Unbound proxy VMs instead of native Cloud DNS inbound server policies and forwarding zones.",
+        "Assuming inbound server policy entry point IPs work across VPC Network Peering or NCC without a local inbound policy and DNS peering."
+      ],
+      "acceptableAnswers": [
+        "Enable a Cloud DNS inbound server policy on the VPC connected to Cloud VPN or Interconnect to expose one internal IPv4 entry point per subnet primary range for on-prem queries, and create a forwarding zone targeting on-prem DNS servers. Advertise both the VPC subnet CIDRs and the Cloud DNS egress range 35.199.192.0/19 via Cloud Router custom BGP advertisements, and permit TCP/UDP port 53 from 35.199.192.0/19 on on-prem firewalls.",
+        "Use managed Cloud DNS instead of BIND/Unbound VMs: apply an inbound server policy on the hybrid VPC (allocating subnet internal IPv4 entry points) for on-prem-to-GCP lookups, and configure a forwarding zone for GCP-to-on-prem lookups where Cloud DNS sends queries from 35.199.192.0/19. Configure Cloud Router BGP custom route advertisements for 35.199.192.0/19 and allow TCP/UDP 53 on-premises so replies return directly to the same VPC."
+      ],
+      "referenceAnswer": "To establish serverless bidirectional DNS between on-premises and a Google Cloud VPC over Cloud Interconnect or Cloud VPN without BIND or Unbound proxies, use two managed Cloud DNS features. First, for on-premises-to-GCP resolution, attach an inbound server policy to the VPC connected to the hybrid link; Cloud DNS automatically allocates internal IPv4 entry point addresses from the primary IPv4 range of every standard subnet in that VPC, which on-premises conditional forwarders can query directly (using a local inbound policy plus DNS peering zones if records reside in peered VPCs). Second, for GCP-to-on-premises resolution, create a Cloud DNS forwarding zone targeting the on-premises (Type 2) DNS server IPs; Cloud DNS sends these outbound queries from the reserved 35.199.192.0/19 range and expects direct replies to 35.199.192.0/19 from the target server IP. Finally, advertise VPC subnet CIDRs and configure a Cloud Router custom BGP route advertisement for 35.199.192.0/19 so return traffic enters the same VPC network, and allow TCP/UDP port 53 from 35.199.192.0/19 on on-premises firewalls.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/dns/docs/zones/forwarding-zones",
+        "https://cloud.google.com/dns/docs/server-policies-overview",
+        "https://cloud.google.com/dns/docs/policies"
+      ],
+      "svc": "dns",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-eventarc-gcs-to-private-run",
+      "serviceId": "eventarc",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Eventarc Direct Cloud Storage Event Routing to Private Cloud Run with Idempotency and Least-Privilege IAM",
+      "prompts": {
+        "en-US": "How would you design an Eventarc trigger to route Cloud Storage object upload events to a private Cloud Run service with least-privilege IAM, and how would you prevent duplicate processing from retries?",
+        "zh-HK": "如果想起個 Eventarc trigger 將 Cloud Storage 嘅 object upload event 射去 private Cloud Run，你會點樣用 least-privilege IAM 去 setup，同埋點樣防止 retry 嗰陣撞到重複處理？",
+        "zh-TW": "如果要設計一個 Eventarc trigger 將 Cloud Storage 的檔案上傳事件轉發給 private Cloud Run 服務，你會如何設定最小權限 IAM，並避免重試造成重複處理？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure native direct Cloud Storage events (google.cloud.storage.object.v1.finalized) instead of Cloud Audit Logs for lower latency and cost, ensuring the Cloud Storage service agent holds roles/pubsub.publisher.",
+          "weight": 35,
+          "keywords": [
+            "direct events",
+            "google.cloud.storage.object.v1.finalized",
+            "Cloud Audit Logs",
+            "pubsub.publisher",
+            "Cloud Storage service agent",
+            "直接事件",
+            "低延遲",
+            "日誌費用"
+          ],
+          "promptHint": "Which Eventarc event source and event type avoids Cloud Audit Logs overhead for Cloud Storage uploads?"
+        },
+        {
+          "id": "c2",
+          "description": "Keep the Cloud Run service private (authenticated) rather than allowing allUsers, and attach a dedicated trigger service account granted roles/run.invoker and roles/eventarc.eventReceiver.",
+          "weight": 35,
+          "keywords": [
+            "roles/run.invoker",
+            "eventarc.eventReceiver",
+            "service account",
+            "private Cloud Run",
+            "allUsers",
+            "least privilege",
+            "最小權限",
+            "服務帳戶",
+            "私有 Cloud Run"
+          ],
+          "promptHint": "How should authentication and IAM roles be configured between the Eventarc trigger and the Cloud Run target?"
+        },
+        {
+          "id": "c3",
+          "description": "Account for Eventarc Standard at-least-once delivery (backed by Pub/Sub retries) by building an idempotent Cloud Run handler that deduplicates using CloudEvents ce-id in durable storage, optionally paired with a dead-letter topic.",
+          "weight": 30,
+          "keywords": [
+            "at-least-once",
+            "idempotent",
+            "ce-id",
+            "CloudEvents",
+            "deduplication",
+            "dead-letter",
+            "冪等",
+            "至少一次",
+            "去重"
+          ],
+          "promptHint": "What delivery guarantee does Eventarc provide, and how do you handle duplicate deliveries safely?"
+        }
+      ],
+      "misconceptions": [
+        "Using Cloud Audit Logs instead of direct Cloud Storage events (google.cloud.storage.object.v1.finalized), which introduces extra log ingestion cost and latency.",
+        "Allowing unauthenticated (allUsers) invocations on Cloud Run instead of keeping it private and granting roles/run.invoker to a dedicated trigger service account.",
+        "Assuming Eventarc delivers events exactly once instead of designing an idempotent handler for at-least-once delivery."
+      ],
+      "acceptableAnswers": [
+        "Use a direct Cloud Storage Eventarc trigger (google.cloud.storage.object.v1.finalized) with roles/pubsub.publisher on the GCS service agent, keep Cloud Run authenticated with roles/run.invoker and roles/eventarc.eventReceiver on a dedicated trigger service account, and deduplicate retries using CloudEvents ce-id in durable storage.",
+        "Avoid Cloud Audit Logs by routing native storage.object.v1.finalized events to an authenticated private Cloud Run service via a least-privilege service account, and implement idempotent processing with ce-id tracking plus a dead-letter topic for persistent failures."
+      ],
+      "referenceAnswer": "Use native direct Cloud Storage events (google.cloud.storage.object.v1.finalized) instead of Cloud Audit Logs to avoid log ingestion costs and reduce latency, ensuring the Cloud Storage service agent has roles/pubsub.publisher. Keep the target Cloud Run service private (authenticated, never allUsers) and assign a dedicated user-managed service account to the Eventarc trigger with roles/eventarc.eventReceiver and roles/run.invoker on that service. Because Eventarc Standard uses Pub/Sub transport and guarantees at-least-once delivery with exponential backoff retries, make the Cloud Run handler idempotent by checking and recording the CloudEvents ce-id in durable storage such as Firestore, Cloud Spanner, or Redis, and configure a dead-letter topic for undeliverable messages.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/eventarc/docs/roles-permissions",
+        "https://cloud.google.com/eventarc/docs/retry-events",
+        "https://cloud.google.com/eventarc/docs/run/create-trigger-storage"
+      ],
+      "svc": "eventarc",
+      "scene_id": "route1",
+      "domain": "Serverless & Event-Driven Architecture",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-firestore-distributed-counters-hotspotting",
+      "serviceId": "firestore",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Firestore Document Write Limits, Hotspotting Mitigation, and Distributed Counter Architecture",
+      "prompts": {
+        "en-US": "Your tournament leaderboard receives thousands of score increments per second on a single document, causing ABORTED contention errors. Explain why transactions or Datastore mode won't fix this, and how you would redesign schema and indexing to scale writes while keeping reads fast.",
+        "zh-HK": "你嘅電競 tournament leaderboard 每秒收到幾千次評分更新，全部打落同一個 Firestore document 度搞到狂出 ABORTED contention error。點解用 transactions 或者轉去 Datastore mode 都搞唔掂？同埋你會點樣重新設計 schema 同 index 去頂住呢啲 writes，同時令 reads 依然夠快？",
+        "zh-TW": "您的電競錦標賽排行榜每秒有數千次分數更新寫入單一文件，導致頻繁出現 ABORTED 衝突錯誤。請說明為什麼使用 Transaction 或切換到 Datastore 模式無法解決這個問題，以及您會如何重新設計 Schema 與索引架構來擴展寫入吞吐量並兼顧讀取效能？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain why Firestore transactions and switching to Datastore mode fail to resolve single-document write contention: high-concurrency transactions exacerbate ABORTED errors and retry backoff loops, and both Native and Datastore modes enforce synchronous quorum replication with single-document/entity write contention limits.",
+          "weight": 35,
+          "keywords": [
+            "single-document contention",
+            "transactions retry loop",
+            "Datastore mode limit",
+            "ABORTED error",
+            "optimistic concurrency",
+            "單一文件寫入競爭",
+            "交易重試",
+            "寫入上限",
+            "樂觀鎖衝突"
+          ],
+          "promptHint": "Did the candidate explain why runTransaction retries and Datastore mode do not bypass single-document write contention?"
+        },
+        {
+          "id": "c2",
+          "description": "Design a distributed counter schema using a subcollection of N shards with randomized shard selection and atomic increments to scale write throughput linearly, paired with read-time summing, server-side aggregation, or periodic/scheduled rollup into a summary document for fast reads.",
+          "weight": 35,
+          "keywords": [
+            "distributed counter",
+            "shard subcollection",
+            "random shard",
+            "atomic increment",
+            "FieldValue.increment",
+            "read aggregation",
+            "rollup document",
+            "分散式計數器",
+            "分片子集合",
+            "隨機分片",
+            "原子累加",
+            "聚合讀取"
+          ],
+          "promptHint": "Did the candidate propose sharded subcollections with random shard writes and an aggregation strategy for fast leaderboard reads?"
+        },
+        {
+          "id": "c3",
+          "description": "Mitigate hotspotting across documents and indexes by using Firestore auto-generated (scattered) or hashed document IDs instead of sequential IDs, and adding single-field index exemptions on monotonically increasing fields such as timestamps written at high rates.",
+          "weight": 30,
+          "keywords": [
+            "hotspotting",
+            "auto-generated ID",
+            "monotonically increasing",
+            "single-field index exemption",
+            "scatter algorithm",
+            "熱點問題",
+            "單一欄位索引豁免",
+            "單調遞增欄位",
+            "自動產生隨機ID"
+          ],
+          "promptHint": "Did the candidate cover avoiding sequential document IDs and exempting monotonically increasing fields from single-field indexing?"
+        }
+      ],
+      "misconceptions": [
+        "Claiming Datastore mode removes single-entity write contention or allows thousands of sustained writes per second to one entity.",
+        "Assuming wrapping updates in runTransaction eliminates ABORTED errors under thousands of concurrent writes per second to one document.",
+        "Using sequential shard IDs or unexempted monotonically increasing timestamp fields on high-throughput writes, which causes index tablet hotspotting."
+      ],
+      "acceptableAnswers": [
+        "Replace the single leaderboard counter document with a distributed counter subcollection of N shards, pick a random shard per write using atomic FieldValue.increment, aggregate shard sums asynchronously or with COUNT/SUM queries for fast reads, use auto-generated IDs, and exempt high-rate timestamp fields from single-field indexes.",
+        "Avoid transactions on a single hot document and do not rely on Datastore mode for single-entity throughput; shard writes across randomized subcollection documents, maintain a cached/scheduled rollup document for reads, and disable single-field indexing on sequential fields to prevent hotspotting."
+      ],
+      "referenceAnswer": "Wrapping updates in runTransaction does not fix single-document contention—under thousands of writes per second, optimistic concurrency causes repeated ABORTED errors and backoff loops—and switching to Datastore mode still faces single-entity write contention and synchronous quorum limits. Instead, implement a distributed counter by storing a `shards` subcollection with N shard documents (scaling write throughput linearly with N), randomly selecting a shard and applying an atomic increment on each score update. To keep leaderboard reads fast, periodically roll up shard totals into a cached summary document (or query/aggregate across a bounded shard count). Finally, prevent hotspotting by using auto-generated scattered or hashed document IDs rather than sequential IDs, and add single-field index exemptions on high-rate monotonically increasing fields like timestamps.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/firestore/docs/solutions/counters",
+        "https://cloud.google.com/firestore/docs/best-practices"
+      ],
+      "svc": "firestore",
+      "scene_id": "forest",
+      "domain": "Data, Analytics & Security",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-gemma-vertex-vllm-serving-scaling",
+      "serviceId": "gemma",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Serving Fine-Tuned Gemma 2 on Vertex AI with vLLM and Inference-Aware Autoscaling",
+      "prompts": {
+        "en-US": "Your team needs to serve a fine-tuned Gemma 2 model on Vertex AI for a real-time conversational agent under fluctuating traffic and a strict budget. How would you architect the model deployment, select GPU hardware, and configure autoscaling?",
+        "zh-HK": "你嘅 team 要喺 Vertex AI 上面 host 一個 fine-tuned 嘅 Gemma 2 做 real-time chatbot。面對流量大起大跌同埋好緊嘅 budget，你會點樣設計成個 model deployment 架構、揀邊隻 GPU，同埋點樣 setup 啱用嘅 autoscaling？",
+        "zh-TW": "團隊需要在 Vertex AI 上部署微調後的 Gemma 2 模型來支援即時對話機器人，面對流量波動與嚴格預算，你會如何設計模型部署架構、挑選 GPU 硬體，並設定合適的自動擴縮機制？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Stage fine-tuned Gemma 2 weights in Cloud Storage registered in Vertex AI Model Registry rather than pulling from Hugging Face at startup, and serve using Vertex AI's vLLM container with PagedAttention and continuous batching instead of raw Hugging Face Transformers.",
+          "weight": 35,
+          "keywords": [
+            "vLLM",
+            "PagedAttention",
+            "Model Registry",
+            "Cloud Storage",
+            "continuous batching",
+            "模型倉庫",
+            "權重快取",
+            "連續批處理",
+            "連續批次處理"
+          ],
+          "promptHint": "How should the model weights be stored and loaded, and which inference server should handle concurrent requests?"
+        },
+        {
+          "id": "c2",
+          "description": "Right-size accelerator hardware by deploying 2B/9B Gemma 2 models on cost-effective NVIDIA L4 GPUs (G2 machine types) with bfloat16 or quantization instead of over-provisioning expensive A100 or H100 GPUs.",
+          "weight": 30,
+          "keywords": [
+            "NVIDIA L4",
+            "G2",
+            "bfloat16",
+            "quantization",
+            "price-performance",
+            "性價比",
+            "顯存",
+            "量化",
+            "算力成本"
+          ],
+          "promptHint": "Which GPU family gives the best price-performance for 2B or 9B Gemma 2 models without over-provisioning?"
+        },
+        {
+          "id": "c3",
+          "description": "Configure Vertex AI endpoint autoscaling with inference-specific metrics (such as vllm-gpu-cache-usage-perc, vllm-num-requests-waiting, gpu-duty-cycle, or request-counts-per-minute) instead of default CPU utilization, and bound minReplicaCount and maxReplicaCount to control latency and cost.",
+          "weight": 35,
+          "keywords": [
+            "autoscalingMetricSpecs",
+            "vllm-gpu-cache-usage-perc",
+            "vllm-num-requests-waiting",
+            "gpu-duty-cycle",
+            "KV cache",
+            "自動擴縮",
+            "排隊請求",
+            "預算上限",
+            "複本數量限制"
+          ],
+          "promptHint": "Why is CPU utilization insufficient for LLM autoscaling, and which Vertex AI metrics and replica bounds should you configure?"
+        }
+      ],
+      "misconceptions": [
+        "Pulling model weights directly from public Hugging Face Hub on container startup instead of caching artifacts in Cloud Storage and Vertex AI Model Registry, causing slow cold starts and scaling failures.",
+        "Relying on default 60% CPU utilization for autoscaling GPU-bound LLM inference rather than vLLM KV-cache, request-queue, or GPU duty-cycle metrics.",
+        "Serving raw Hugging Face Transformers pipelines in production instead of an optimized engine like vLLM with continuous batching and PagedAttention.",
+        "Over-provisioning expensive A100 or H100 GPUs for 2B/9B Gemma 2 models when NVIDIA L4 GPUs provide superior price-performance."
+      ],
+      "acceptableAnswers": [
+        "Store the fine-tuned Gemma 2 weights in Cloud Storage, register them in Vertex AI Model Registry, and deploy using the Vertex AI vLLM serving container on NVIDIA L4 (G2) GPUs. Configure endpoint autoscaling using vLLM metrics like KV-cache utilization or waiting request count—or GPU duty cycle—with min and max replica bounds rather than CPU utilization.",
+        "Use Vertex AI Endpoints with the pre-built vLLM container and PagedAttention, loading weights from a GCS bucket via Model Registry to speed up cold starts. Run on G2 instances with L4 GPUs instead of A100s, and set autoscalingMetricSpecs to scale on vllm-num-requests-waiting or vllm-gpu-cache-usage-perc with a capped maxReplicaCount."
+      ],
+      "referenceAnswer": "Upload the fine-tuned Gemma 2 weights to Cloud Storage and register them in Vertex AI Model Registry so new replicas load quickly from regional storage rather than downloading from Hugging Face Hub at startup. Deploy the model to a Vertex AI Endpoint using the pre-built vLLM container, which provides PagedAttention and continuous batching for high-throughput, low-latency serving. For 2B or 9B models, select cost-effective NVIDIA L4 GPUs (G2 machine types) with bfloat16 or quantization instead of over-provisioning A100 or H100 GPUs. Finally, override default CPU-based autoscaling by configuring autoscalingMetricSpecs with inference-aware metrics such as vllm-gpu-cache-usage-perc, vllm-num-requests-waiting, or gpu-duty-cycle, and set explicit minReplicaCount and maxReplicaCount bounds to prevent cold-start latency spikes while keeping costs within budget.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/vertex-ai/docs/generative-ai/open-models/use-gemma",
+        "https://cloud.google.com/vertex-ai/docs/predictions/configure-autoscaling"
+      ],
+      "svc": "gemma",
+      "scene_id": "sanctuary",
+      "domain": "AI & Multi-Region Summit",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-gke-zero-downtime-node-upgrades",
+      "serviceId": "gke",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Zero-Downtime GKE Node Pool Upgrades and Graceful NEG Draining",
+      "prompts": {
+        "en-US": "During GKE node pool auto-upgrades, your latency-sensitive services hit connection resets and HTTP 502 errors despite multi-zone replicas. How do you configure GKE node pool upgrade strategies, PodDisruptionBudgets, and container-native load balancing lifecycle settings to ensure zero-downtime upgrades?",
+        "zh-HK": "喺 GKE node pool auto-upgrade 嗰陣，你嘅 latency-sensitive 服務就算有 multi-zone replicas 都仲係遇到 connection reset 同埋 HTTP 502 error。你會點樣設定 node pool upgrade strategy、PodDisruptionBudget 同埋 container-native load balancing 嘅 lifecycle settings 嚟做到 zero downtime？",
+        "zh-TW": "在 GKE node pool 自動升級期間，即使服務已跨多個可用區部署，對延遲敏感的微服務仍然出現連線重設與 HTTP 502 錯誤。你會如何配置 GKE node pool 升級策略、PodDisruptionBudget 以及 container-native 負載平衡生命週期設定，以達成零停機升級？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Select Blue-Green node pool upgrades with controlled batch rollout, soaking periods, and fast rollback over default Surge upgrades when workloads are disruption-sensitive or need graceful termination beyond 60 minutes.",
+          "weight": 35,
+          "keywords": [
+            "blue-green upgrade",
+            "surge upgrade",
+            "soaking time",
+            "rollback",
+            "nodePoolSoakDuration",
+            "藍綠升級",
+            "浸泡時間",
+            "復原",
+            "surge升級"
+          ],
+          "promptHint": "Compare blue-green vs surge upgrades, batch sizing, soak duration, and rollback."
+        },
+        {
+          "id": "c2",
+          "description": "Configure PodDisruptionBudgets (PDB) with realistic minAvailable or maxUnavailable (>= 1) values so voluntary node drains maintain minimum capacity without deadlocking upgrades.",
+          "weight": 30,
+          "keywords": [
+            "PodDisruptionBudget",
+            "PDB",
+            "maxUnavailable",
+            "minAvailable",
+            "node drain",
+            "eviction",
+            "中斷預算",
+            "節點排空",
+            "驅逐"
+          ],
+          "promptHint": "Explain how to set PDB thresholds to avoid drain deadlocks while protecting availability."
+        },
+        {
+          "id": "c3",
+          "description": "Coordinate container-native load balancing (NEG) draining using Pod Readiness Gates, BackendService connection draining timeout, a preStop hook sleep (>= drain timeout + drain latency), and matching terminationGracePeriodSeconds to eliminate HTTP 502/503 errors.",
+          "weight": 35,
+          "keywords": [
+            "NEG",
+            "preStop hook",
+            "terminationGracePeriodSeconds",
+            "connection draining",
+            "Pod Readiness Gate",
+            "502",
+            "優雅終止",
+            "連線排空",
+            "健康檢查"
+          ],
+          "promptHint": "Cover NEG readiness gates, connection draining timeout, preStop sleep, and terminationGracePeriodSeconds."
+        }
+      ],
+      "misconceptions": [
+        "Relying solely on default Surge upgrades without batch validation or soaking periods, or expecting Surge upgrades to support graceful termination longer than 60 minutes.",
+        "Assuming SIGTERM immediately removes a Pod endpoint from a Google Cloud Load Balancer NEG without a preStop hook delay and connection draining timeout.",
+        "Omitting Pod Readiness Gates for container-native NEGs, allowing replacement Pods to receive traffic before load balancer health checks pass.",
+        "Setting PodDisruptionBudget maxUnavailable to 0 or minAvailable to 100%, which blocks voluntary evictions and stalls node pool drains."
+      ],
+      "acceptableAnswers": [
+        "Switch the node pool to blue-green upgrades with an appropriate batch size and soak duration so green nodes are provisioned and validated before blue nodes are cordoned and drained. Set a PodDisruptionBudget with maxUnavailable >= 1 (never 0) so drains do not deadlock. On the workload and Ingress/Gateway backend, enable container-native load balancing with NEG Pod Readiness Gates, configure a BackendConfig/GCPBackendPolicy connection draining timeout, add a preStop sleep longer than the drain timeout plus NEG propagation latency, and set terminationGracePeriodSeconds above the preStop duration plus app shutdown time.",
+        "Use GKE blue-green upgrades with soak timers for safe rollback, pair them with a non-blocking PDB (e.g., maxUnavailable: 1 or minAvailable < replica count across zones), and prevent 502 errors during pod eviction by keeping pods alive via a preStop sleep until the NEG finishes deregistration and connection draining within terminationGracePeriodSeconds."
+      ],
+      "referenceAnswer": "To achieve zero-downtime GKE node pool upgrades for latency-sensitive services, replace or tune default surge upgrades with Blue-Green node pool upgrades. Blue-green upgrades provision a full set of green nodes, cordon and drain blue nodes in configurable batches, and enforce batch and node-pool soaking durations so you can validate health and roll back before blue nodes are deleted—especially critical if workloads need more than surge's 60-minute graceful termination window. Second, configure a PodDisruptionBudget (PDB) that preserves quorum without blocking voluntary evictions—ensure maxUnavailable is at least 1 (or minAvailable is strictly less than total replicas across zones) so node drains never deadlock. Third, prevent HTTP 502/503 connection resets during asynchronous Google Cloud Load Balancer Network Endpoint Group (NEG) updates by using container-native load balancing with NEG Pod Readiness Gates so new Pods on green nodes are not marked ready until LB health checks succeed. On termination, configure a Backend Service connection draining timeout (1.5–2x request processing time via BackendConfig or GCPBackendPolicy), add a container preStop hook sleep greater than or equal to the drain timeout plus NEG drain latency (~60s), and set terminationGracePeriodSeconds greater than or equal to the preStop duration plus application shutdown time so Pods remain alive until in-flight requests drain and endpoints leave the NEG.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/kubernetes-engine/docs/concepts/node-pool-upgrade-strategies",
+        "https://cloud.google.com/kubernetes-engine/docs/how-to/container-native-load-balancing",
+        "https://cloud.google.com/kubernetes-engine/docs/troubleshooting/load-balancing"
+      ],
+      "svc": "gke",
+      "scene_id": "harbor",
+      "domain": "Compute, Containers & CI/CD",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-functions-eventarc-retry-idempotency",
+      "serviceId": "functions",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Functions (2nd gen) Eventarc Retries, Idempotency & Dead-Lettering",
+      "prompts": {
+        "en-US": "Your Cloud Function (2nd gen) processes payment events from Pub/Sub via Eventarc, but a downstream gateway outage triggered duplicate debits and a retry storm. How would you configure retries, dead-lettering, concurrency, and idempotency to protect the gateway and isolate poison pills?",
+        "zh-HK": "你嘅 Cloud Function (2nd gen) 經 Eventarc 處理 Pub/Sub payment event 嗰陣，下游 payment gateway 冧咗搞到有 duplicate debits 同埋 retry storm。你會點樣設定 retry policy、dead-letter topic、concurrency 同埋 idempotency，去保護個 gateway 兼隔離 poison pills？",
+        "zh-TW": "當您的 Cloud Function（第 2 代）透過 Eventarc 處理來自 Pub/Sub 的付款事件時，下游閘道故障導致重複扣款與重試風暴。您會如何配置重試機制、死信主題、並行度與冪等性，以保護該閘道並隔離無效毒丸事件？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure the Eventarc Pub/Sub subscription retry policy with exponential backoff (default 10s-600s, 24h retention) and a dead-letter topic with max-delivery-attempts to isolate poison-pill events instead of silencing errors with HTTP 200.",
+          "weight": 35,
+          "keywords": [
+            "exponential backoff",
+            "dead-letter topic",
+            "DLQ",
+            "max-delivery-attempts",
+            "Pub/Sub subscription",
+            "指數退避",
+            "死信主題",
+            "最大投遞次數",
+            "重試策略"
+          ],
+          "promptHint": "How would you tune the Eventarc Pub/Sub subscription retry policy and isolate unprocessable poison-pill events?"
+        },
+        {
+          "id": "c2",
+          "description": "Enforce idempotency across at-least-once deliveries and 2nd gen Cloud Run multi-concurrency using an external atomic store (e.g., Firestore transaction or Cloud SQL unique key on the payment/event ID) rather than in-memory state.",
+          "weight": 35,
+          "keywords": [
+            "idempotency",
+            "at-least-once delivery",
+            "Firestore transaction",
+            "idempotency key",
+            "multi-concurrency",
+            "冪等性",
+            "至少一次投遞",
+            "外部狀態存儲",
+            "重複扣款預防"
+          ],
+          "promptHint": "Why is in-memory deduplication unsafe on 2nd gen Cloud Functions, and where should you persist processed payment event IDs?"
+        },
+        {
+          "id": "c3",
+          "description": "Limit downstream blast radius during outages and recovery by bounding max-instances and concurrency on the 2nd gen function while returning non-2xx on transient errors so Pub/Sub applies push backoff and retry pacing.",
+          "weight": 30,
+          "keywords": [
+            "max-instances",
+            "concurrency",
+            "Cloud Run",
+            "push backoff",
+            "non-2xx",
+            "最大實例數",
+            "並發數",
+            "背壓控制",
+            "限制負載"
+          ],
+          "promptHint": "How do you prevent queued retries from overwhelming the recovering payment gateway?"
+        }
+      ],
+      "misconceptions": [
+        "Disabling retries completely or swallowing exceptions to return HTTP 200, which silently drops critical payment events instead of routing them to a dead-letter topic.",
+        "Relying on in-memory variables or local container caches for deduplication, which fails across horizontal scaling, cold starts, and 2nd gen multi-concurrency.",
+        "Assuming Cloud Functions (2nd gen) is strictly single-threaded (1 request per instance) like 1st gen, overlooking Cloud Run concurrency and max-instances tuning.",
+        "Assuming Eventarc retries uncontrollably for 7 days like 1st gen --retry without configuring Pub/Sub subscription exponential backoff and max-delivery-attempts."
+      ],
+      "acceptableAnswers": [
+        "Keep Eventarc retries enabled, configure exponential backoff and a Pub/Sub dead-letter topic with max-delivery-attempts on the Eventarc subscription, deduplicate via an atomic idempotency key in Firestore or Cloud SQL, and cap max-instances and concurrency to protect the gateway.",
+        "Return HTTP 5xx on transient gateway failures so Pub/Sub applies exponential backoff, route poison pills to a DLQ after max delivery attempts, and enforce payment idempotency in an external transactional store."
+      ],
+      "referenceAnswer": "Keep Eventarc retries enabled for production payment events and tune the underlying Eventarc Pub/Sub subscription (`eventarc-REGION-...`) with an exponential backoff retry policy (default 10s min to 600s max, 24h retention) plus a Pub/Sub dead-letter topic with `max-delivery-attempts` so poison pills are isolated rather than dropped by returning HTTP 200. Because Eventarc Standard guarantees at-least-once delivery and Cloud Functions (2nd gen) runs on Cloud Run with multi-concurrency per instance, never deduplicate in memory; instead, record an idempotency key (from the event or payment ID) atomically in an external store such as Firestore transactions or Cloud SQL before calling the payment gateway. Finally, return non-2xx HTTP responses on transient gateway failures so Pub/Sub triggers exponential and push backoff, and cap `--max-instances` and `--concurrency` on the function to throttle recovery traffic and prevent hammering the downstream gateway.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/eventarc/docs/retry-events",
+        "https://cloud.google.com/run/docs/tips/function-retries",
+        "https://cloud.google.com/pubsub/docs/handling-failures",
+        "https://cloud.google.com/functions/docs/bestpractices/retries"
+      ],
+      "svc": "functions",
+      "scene_id": "route1",
+      "domain": "Serverless & Event-Driven Architecture",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-kms-envelope-encryption-dek",
+      "serviceId": "kms",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud KMS Envelope Encryption, 64 KiB Limit, and KEK Rotation",
+      "prompts": {
+        "en-US": "When encrypting multi-gigabyte datasets with Cloud KMS, why must you use envelope encryption instead of direct Encrypt API calls, and how does automated KEK rotation affect existing ciphertexts? Also specify the least-privilege IAM role the application needs on the key.",
+        "zh-HK": "當你要用 Cloud KMS 加密幾 GB 咁大嘅 dataset 嗰陣，點解一定要用 envelope encryption 而唔可以直接 call Encrypt API？同埋 KEK 做 automated rotation 之後，舊有嘅 ciphertext 會點樣處理？最後 application 入面需要邊個 least-privilege IAM role 呢？",
+        "zh-TW": "當要使用 Cloud KMS 加密數 GB 的大型資料集時，為什麼必須採用信封加密（envelope encryption）而非直接呼叫 Encrypt API？此外，自動金鑰輪替對既有的密文有何影響？應用程式又需要哪一個最小權限的 IAM 角色？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain why envelope encryption is required (Cloud KMS Encrypt/Decrypt has a 64 KiB payload limit and API rate/quota constraints) and how it works: encrypt large data locally with a DEK (such as AES-256-GCM), wrap the DEK with the Cloud KMS KEK, and store the ciphertext with the wrapped DEK without storing a plaintext DEK.",
+          "weight": 40,
+          "keywords": [
+            "64 KiB",
+            "envelope encryption",
+            "DEK",
+            "KEK",
+            "AES-256-GCM",
+            "封套加密",
+            "信封加密",
+            "資料加密金鑰",
+            "密鑰加密金鑰"
+          ],
+          "promptHint": "Mention the 64 KiB Cloud KMS API limit, local DEK encryption, and wrapping the DEK with a KEK."
+        },
+        {
+          "id": "c2",
+          "description": "Explain automated KEK rotation semantics: rotation creates a new primary key version for subsequent encryption/wrapping operations, does not automatically re-encrypt existing ciphertexts or wrapped DEKs, and leaves previous key versions enabled so older wrapped DEKs can still be decrypted unless explicitly re-wrapped, disabled, or destroyed.",
+          "weight": 40,
+          "keywords": [
+            "primary key version",
+            "not automatically re-encrypted",
+            "previous versions enabled",
+            "re-wrap",
+            "金鑰輪替",
+            "不會自動重新加密",
+            "舊版本保持啟用",
+            "主要版本"
+          ],
+          "promptHint": "Clarify whether existing ciphertexts are re-encrypted on rotation and what happens to older KEK versions."
+        },
+        {
+          "id": "c3",
+          "description": "Apply least-privilege IAM by granting the application roles/cloudkms.cryptoKeyEncrypterDecrypter (or separate Encrypter/Decrypter roles) scoped to the CryptoKey rather than roles/cloudkms.admin or primitive roles/owner, since the KEK never leaves Cloud KMS.",
+          "weight": 20,
+          "keywords": [
+            "cryptoKeyEncrypterDecrypter",
+            "least privilege",
+            "CryptoKey",
+            "never leaves Cloud KMS",
+            "最小權限",
+            "預先定義角色",
+            "加密解密角色"
+          ],
+          "promptHint": "Identify the least-privilege predefined KMS role for encrypting and decrypting DEKs."
+        }
+      ],
+      "misconceptions": [
+        "Assuming Cloud KMS Encrypt and Decrypt APIs can process arbitrary multi-gigabyte files directly without hitting the 64 KiB input size limit.",
+        "Believing automated KEK rotation immediately re-encrypts all existing historical data or disables prior key versions so older ciphertexts break.",
+        "Storing a plaintext DEK alongside the ciphertext instead of only storing the KMS-wrapped DEK.",
+        "Granting applications roles/owner or roles/cloudkms.admin instead of roles/cloudkms.cryptoKeyEncrypterDecrypter on the CryptoKey."
+      ],
+      "acceptableAnswers": [
+        "Cloud KMS Encrypt and Decrypt have a 64 KiB input limit, so for multi-gigabyte data we generate a local DEK (e.g., AES-256-GCM) to encrypt the payload, wrap that DEK using the Cloud KMS KEK, and store the ciphertext plus wrapped DEK. Automated KEK rotation creates a new primary version for new encryptions without re-encrypting existing data; older KEK versions stay enabled for unwrapping existing DEKs. The app only needs roles/cloudkms.cryptoKeyEncrypterDecrypter on the CryptoKey.",
+        "因為 Cloud KMS Encrypt/Decrypt API 有 64 KiB 上限同請求配額限制，處理大型資料必須用封套加密：本地產生 DEK 用 AES-256-GCM 加密資料，再用 Cloud KMS 入面嘅 KEK 包裝 DEK，一齊儲存密文同 wrapped DEK（唔可以存明文 DEK）。自動輪替 KEK 只會新增主要版本俾之後嘅加密用，唔會自動重新加密舊資料，舊版 KEK 會繼續啟用嚟解密舊嘅 wrapped DEK。應用程式只需要喺 CryptoKey 獲授最小權限角色 roles/cloudkms.cryptoKeyEncrypterDecrypter。"
+      ],
+      "referenceAnswer": "Cloud KMS is designed to manage Key Encryption Keys (KEKs) rather than bulk data, enforcing a 64 KiB maximum input size on Encrypt and Decrypt API calls as well as API quota limits. To secure multi-gigabyte datasets, you use envelope encryption: generate a Data Encryption Key (DEK) locally, encrypt the payload locally using a symmetric cipher such as AES-256-GCM, wrap (encrypt) the DEK using the KEK stored in Cloud KMS (which never leaves KMS), and store the encrypted payload alongside the wrapped DEK (never storing a plaintext DEK). When automated KEK rotation occurs, Cloud KMS creates a new primary key version used for future encrypt/wrap calls, but it does not automatically re-encrypt existing ciphertexts or wrapped DEKs. Previous key versions remain enabled by default so Cloud KMS can continue decrypting/unwrapping older DEKs until you explicitly re-wrap them or disable/destroy old versions. Following least privilege, grant the application roles/cloudkms.cryptoKeyEncrypterDecrypter (or separate Encrypter/Decrypter roles) on the CryptoKey rather than roles/cloudkms.admin or roles/owner.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/kms/docs/envelope-encryption",
+        "https://cloud.google.com/kms/docs/key-rotation",
+        "https://cloud.google.com/kms/docs/rotate-key",
+        "https://cloud.google.com/kms/docs/reference/permissions-and-roles"
+      ],
+      "svc": "kms",
+      "scene_id": "f2_d",
+      "domain": "Zone D VPC & Secret Vault",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-loadbalancing-global-vs-regional-residency",
+      "serviceId": "loadbalancing",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Load Balancing: Global vs. Regional External Application Load Balancer for Data Residency",
+      "prompts": {
+        "en-US": "A financial client requires TLS termination, Layer 7 inspection, and WAF protection to stay strictly inside europe-west3 for EU data residency. Why does a Global External Application Load Balancer fail this requirement, and how would you architect a Google-managed regional L7 solution?",
+        "zh-HK": "如果一間金融客戶要求 TLS termination、Layer 7 inspection 同埋 WAF protection 必須完全留喺 europe-west3 入面以符合 data residency，點解 Global External Application Load Balancer 滿足唔到？你又會點樣設計一個全 managed 嘅 regional L7 架構？",
+        "zh-TW": "某金融客戶因應歐盟資料落地規範，要求 TLS 終止、Layer 7 檢查與 WAF 防護必須嚴格留在 europe-west3 區域內。請問為什麼 Global External Application Load Balancer 無法滿足此要求？你會如何設計一套 Google 代管的區域型 L7 架構？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain why Global External Application Load Balancer violates strict regional residency: it uses global Anycast IPs and Google Front Ends (GFEs) that terminate TLS and inspect HTTP traffic at edge locations closest to users outside europe-west3, even when backends are pinned to europe-west3.",
+          "weight": 35,
+          "keywords": [
+            "Global External ALB",
+            "Anycast",
+            "Google Front End",
+            "GFE",
+            "edge termination",
+            "邊緣終止",
+            "全球負載均衡器",
+            "資料駐留",
+            "邊緣節點"
+          ],
+          "promptHint": "Probe where TLS termination actually happens when a client connects to a Global External ALB."
+        },
+        {
+          "id": "c2",
+          "description": "Design the regional Layer 7 ingress using a Google-managed Regional External Application Load Balancer (Envoy-based) in europe-west3 paired with a regional proxy-only subnet (purpose REGIONAL_MANAGED_PROXY, minimum /26, recommended /23) so TLS termination and L7 routing remain strictly inside the region without self-managed NGINX VMs.",
+          "weight": 35,
+          "keywords": [
+            "Regional External ALB",
+            "Envoy",
+            "proxy-only subnet",
+            "REGIONAL_MANAGED_PROXY",
+            "europe-west3",
+            "區域外部 ALB",
+            "僅限 Proxy 子網路",
+            "區域內 TLS 終止",
+            "託管 Envoy 代理"
+          ],
+          "promptHint": "Ask which managed GCP load balancer keeps Envoy L7 proxies in-region and what VPC subnet prerequisite it requires."
+        },
+        {
+          "id": "c3",
+          "description": "Secure the regional workload by creating a regionally scoped Cloud Armor backend security policy (--type=CLOUD_ARMOR --region=europe-west3) and attaching it to the regional backend service for WAF filtering, managed rules, and rate limiting.",
+          "weight": 30,
+          "keywords": [
+            "Cloud Armor",
+            "regional security policy",
+            "backend service",
+            "WAF",
+            "rate limiting",
+            "區域安全政策",
+            "網頁應用程式防火牆",
+            "速率限制",
+            "後端服務"
+          ],
+          "promptHint": "Ask how WAF and rate-limiting policies are scoped and attached in a regional External ALB architecture."
+        }
+      ],
+      "misconceptions": [
+        "Believing Global External Application Load Balancer keeps TLS termination and inspection inside europe-west3 simply by pinning backend instances to that region.",
+        "Assuming Google-managed Layer 7 load balancers are strictly global, forcing a fallback to a Layer 4 passthrough Network Load Balancer with self-managed NGINX or HAProxy VMs.",
+        "Recommending the legacy Classic Application Load Balancer instead of the Envoy-based Regional External Application Load Balancer.",
+        "Assuming Cloud Armor WAF policies are exclusively global and cannot protect Regional External Application Load Balancers."
+      ],
+      "acceptableAnswers": [
+        "Global External ALB terminates TLS at global edge GFEs via Anycast even if backends are in europe-west3. Instead, deploy a Regional External Application Load Balancer in europe-west3 backed by a REGIONAL_MANAGED_PROXY proxy-only subnet (/26 minimum, /23 recommended) for managed Envoy L7 termination and routing, and attach a regionally scoped Cloud Armor backend security policy to the regional backend service.",
+        "Use a Regional External Application Load Balancer in europe-west3 rather than Global ALB or self-managed NGINX on an L4 NLB. Provision a regional proxy-only subnet for the Google-managed Envoy proxies so TLS termination and HTTP routing stay in-region, and attach a regional Cloud Armor security policy to the backend service for WAF and rate limiting."
+      ],
+      "referenceAnswer": "A Global External Application Load Balancer cannot meet strict in-region TLS termination requirements because its Anycast IP terminates client TLS connections at the nearest Google Front End (GFE) edge PoP globally, even when all backend VMs or NEGs reside in europe-west3. To keep TLS termination, L7 inspection, and advanced HTTP routing strictly inside europe-west3 without managing NGINX/HAProxy fleets, deploy a Google-managed Regional External Application Load Balancer. First, provision a proxy-only subnet in the VPC within europe-west3 with purpose set to REGIONAL_MANAGED_PROXY (minimum /26 prefix for 64 IPs, /23 recommended for 512 IPs) to host the managed Envoy proxies. Next, configure the regional forwarding rule, target HTTPS proxy, URL map for Envoy-based L7 routing, and regional backend service in europe-west3. Finally, create a regionally scoped Cloud Armor backend security policy (--type=CLOUD_ARMOR --region=europe-west3) and attach it to the regional backend service to enforce WAF rules, managed rules, HTTP/body filtering, and rate limiting entirely within the EU region.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/load-balancing/docs/https",
+        "https://cloud.google.com/load-balancing/docs/proxy-only-subnets",
+        "https://cloud.google.com/armor/docs/security-policy-overview",
+        "https://cloud.google.com/armor/docs/example-policies"
+      ],
+      "svc": "loadbalancing",
+      "scene_id": "cloudstarter",
+      "domain": "Ingress & Edge Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-monitoring-metrics-scope-cardinality",
+      "serviceId": "monitoring",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Multi-Project Cloud Monitoring Metrics Scopes and High-Cardinality Remediation",
+      "prompts": {
+        "en-US": "Your microservices span dozens of isolated Google Cloud projects, and ops needs unified dashboards and alerts without broad IAM access to production workloads while custom metrics are hitting quota limits from customer ID labels. How would you design the multi-project monitoring topology and fix the high-cardinality metric problem?",
+        "zh-HK": "你嘅 microservices 分散喺幾十個獨立嘅 Google Cloud projects 入面，ops 團隊需要睇統一嘅 dashboard 同 alert，但唔可以畀太闊嘅 IAM permissions 去掂 production。同埋自訂 metrics 因為加咗 customer ID 搞到爆晒 quota，你會點樣設計 multi-project monitoring 同解決 high cardinality 嘅問題？",
+        "zh-TW": "當微服務分散在數十個隔離的 Google Cloud 專案中，維運團隊需要集中監控儀表板與告警，同時避免授予過大的生產環境 IAM 權限；此外自訂指標也因放入客戶 ID 標籤而觸碰配額上限。請問你會如何規劃跨專案監控架構並解決高基數指標問題？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Create a dedicated central scoping project and add all workload projects as monitored projects in its Cloud Monitoring Metrics Scope for unified dashboards and alerting policies.",
+          "weight": 35,
+          "keywords": [
+            "metrics scope",
+            "scoping project",
+            "monitored projects",
+            "centralized monitoring",
+            "指標範圍",
+            "範圍專案",
+            "跨專案監控",
+            "集中監控"
+          ],
+          "promptHint": "Ask how they centralize dashboards and alerts across isolated workload projects without duplicating dashboards or exporting metrics."
+        },
+        {
+          "id": "c2",
+          "description": "Grant operations least-privilege IAM roles such as roles/monitoring.viewer or roles/monitoring.alertPolicyEditor on the central scoping project rather than broad roles on workload projects, using roles/monitoring.metricsScopesAdmin only to link projects.",
+          "weight": 30,
+          "keywords": [
+            "roles/monitoring.viewer",
+            "Monitoring Viewer",
+            "alertPolicyEditor",
+            "metricsScopesAdmin",
+            "least privilege",
+            "最小權限",
+            "監控檢視者",
+            "最小權限原則"
+          ],
+          "promptHint": "Ask which IAM roles are granted on which project so ops can view metrics and configure alerts without accessing production workloads."
+        },
+        {
+          "id": "c3",
+          "description": "Eliminate unbounded high-cardinality labels like customer IDs from custom metrics, retain only low-cardinality dimensions such as region or status code, audit time series in Metrics Management, and move detailed context to structured Cloud Logging or Trace exemplars.",
+          "weight": 35,
+          "keywords": [
+            "cardinality",
+            "time series",
+            "unbounded labels",
+            "Metrics Management",
+            "Cloud Logging",
+            "exemplars",
+            "高基數",
+            "時間序列",
+            "樣本記錄"
+          ],
+          "promptHint": "Ask how they reduce custom metric time-series explosion and where detailed per-customer debugging context should live instead."
+        }
+      ],
+      "misconceptions": [
+        "Using deprecated Stackdriver Account Workspaces instead of Cloud Monitoring Metrics Scopes.",
+        "Granting legacy Primitive Viewer (roles/viewer) on every individual workload project instead of Monitoring roles on the central scoping project.",
+        "Requesting higher custom metric quota limits instead of removing unbounded labels that cause exponential time-series growth.",
+        "Exporting all metrics to BigQuery via Log Router solely to build multi-project dashboards."
+      ],
+      "acceptableAnswers": [
+        "Set up a dedicated scoping project and add all workload projects as monitored projects in its Metrics Scope, grant ops roles/monitoring.viewer or roles/monitoring.alertPolicyEditor only on the scoping project, and remove customer ID labels from custom metrics while moving per-customer context to structured Cloud Logging or Trace exemplars.",
+        "Use Cloud Monitoring Metrics Management to identify metrics generating excessive time series, strip dynamic IDs down to low-cardinality dimensions like service and status code, and centralize multi-project alerting by linking workload projects into one central scoping project."
+      ],
+      "referenceAnswer": "I would create a dedicated central scoping project and add all microservice workload projects as monitored projects under its Cloud Monitoring Metrics Scope, enabling unified dashboards and alerting policies across the entire platform. To enforce least privilege, I would grant the operations team Monitoring Viewer (roles/monitoring.viewer) or Monitoring AlertPolicy Editor (roles/monitoring.alertPolicyEditor) on the central scoping project so they can view telemetry and manage alerts without having infrastructure permissions on the production workload projects, while using Monitoring Metrics Scopes Admin (roles/monitoring.metricsScopesAdmin) only during setup to link the projects. To resolve the quota exhaustion and cost spike, I would use the Cloud Monitoring Metrics Management page to pinpoint high-cardinality metrics and strip unbounded labels such as customer IDs or transaction IDs, retaining only low-cardinality operational dimensions like service, region, and status code. Any per-customer debugging details should instead be emitted into structured Cloud Logging entries or attached as OpenTelemetry and Cloud Trace exemplars linked to the metrics.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/monitoring/settings",
+        "https://cloud.google.com/monitoring/settings/multiple-projects",
+        "https://cloud.google.com/monitoring/access-control",
+        "https://cloud.google.com/monitoring/api/v3/metric-model",
+        "https://cloud.google.com/monitoring/docs/metrics-management"
+      ],
+      "svc": "monitoring",
+      "scene_id": "ridge",
+      "domain": "Observability, SRE & HKIIT Cloud Core",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-logging-aggregated-sinks-analytics",
+      "serviceId": "logging",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Organization-Level Aggregated Sinks, Cost Optimization & Log Analytics",
+      "prompts": {
+        "en-US": "Your enterprise runs hundreds of Google Cloud projects with high log volumes. How do you centralize long-term audit log retention with SQL analytics while cutting Cloud Logging ingestion costs by 40% without losing critical application errors?",
+        "zh-HK": "你哋公司有幾百個 Google Cloud project，log 流量好大。你會點樣將 audit log 集中做長期 retention 同埋用 SQL 做分析，同時 cut 走 40% 嘅 Cloud Logging ingestion 費用，又唔會冇咗關鍵嘅 application error 呢？",
+        "zh-TW": "貴公司擁有數百個 Google Cloud 專案且日誌量龐大。您會如何集中保存長期稽核日誌並使用 SQL 分析，同時在不遺失關鍵應用程式錯誤的前提下，降低 40% 的 Cloud Logging 擷取費用？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Use an organization-level aggregated sink (with include-children, optionally intercepting) to route logs centrally to a dedicated logging project and custom log bucket rather than managing per-project sinks.",
+          "weight": 35,
+          "keywords": [
+            "aggregated sink",
+            "intercepting sink",
+            "include-children",
+            "organization sink",
+            "組織級彙總接收器",
+            "組織層級匯總接收器",
+            "攔截接收器",
+            "中央日誌儲存桶",
+            "custom log bucket",
+            "自訂 log bucket"
+          ],
+          "promptHint": "Ask how they centralize log routing across hundreds of projects without configuring sinks in every project."
+        },
+        {
+          "id": "c2",
+          "description": "Enable Log Analytics (Observability Analytics) on the centralized log bucket with a read-only linked BigQuery dataset for SQL investigation without storage duplication, while recognizing Admin Activity and System Event audit logs in _Required are free and cannot be excluded.",
+          "weight": 35,
+          "keywords": [
+            "Log Analytics",
+            "Observability Analytics",
+            "linked BigQuery dataset",
+            "_Required",
+            "Admin Activity",
+            "日誌分析",
+            "連結 BigQuery 資料集",
+            "稽核日誌免費",
+            "Audit Log",
+            "審計日誌"
+          ],
+          "promptHint": "Ask how they support SQL investigation without BigQuery export duplication and how audit logs are handled for cost."
+        },
+        {
+          "id": "c3",
+          "description": "Configure Cloud Logging exclusion filters (and sample() functions) on _Default or custom sinks to discard or sample high-volume DEBUG/INFO logs before ingestion while retaining WARN and ERROR entries.",
+          "weight": 30,
+          "keywords": [
+            "exclusion filter",
+            "_Default",
+            "sample()",
+            "ingestion cost",
+            "排除篩選器",
+            "排除過濾條件",
+            "抽樣",
+            "DEBUG",
+            "ERROR",
+            "擷取成本"
+          ],
+          "promptHint": "Ask how they cut ingestion costs by 40% without losing WARN or ERROR application logs."
+        }
+      ],
+      "misconceptions": [
+        "Creating and maintaining manual BigQuery export sinks in every individual project instead of an organization-level aggregated sink.",
+        "Streaming logs to standard BigQuery datasets for SQL queries, which duplicates storage and requires separate schema/storage management compared to Log Analytics with a linked dataset.",
+        "Attempting to exclude Admin Activity or System Event audit logs to reduce bills, even though they are stored in _Required at no cost and cannot be disabled.",
+        "Reducing _Default bucket retention to 30 days to save ingestion costs (ingestion is billed by volume ingested, not the default 30-day retention) or disabling all debug code logging."
+      ],
+      "acceptableAnswers": [
+        "Create an organization-level intercepting aggregated sink to route logs into a central logging project, filter out or sample DEBUG/INFO logs in the central project sinks while keeping WARN/ERROR and audit logs, and enable Log Analytics with a linked BigQuery dataset on a custom log bucket with long-term retention.",
+        "Use an organization-level aggregated sink for audit and critical logs into a centralized Log Analytics-enabled custom bucket with a linked BigQuery dataset, and apply exclusion filters with severity<WARNING or sample(insertId, 0.9) on project _Default sinks to cut ingestion volume."
+      ],
+      "referenceAnswer": "Create an organization-level aggregated sink (with include-children, and optionally intercepting) to route logs across all projects into a centralized logging project and custom log bucket with extended retention—avoiding per-project sink sprawl. Enable Log Analytics (Observability Analytics) on that custom bucket (noting that upgrading a bucket to analytics cannot be downgraded) and create a read-only linked BigQuery dataset to run SQL queries without duplicating storage. Note that Admin Activity and System Event audit logs in _Required are free and cannot be excluded (and if routed centrally via an aggregated sink, must be captured by a custom sink in the destination project). To cut ingestion costs by 40%, add exclusion filters—such as dropping or using sample(insertId, ...) on high-volume DEBUG/INFO or load balancer logs—on _Default or routing sinks while preserving WARN and ERROR entries.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/logging/docs/export/aggregated_sinks_overview",
+        "https://cloud.google.com/logging/docs/export/configure_export_v2",
+        "https://cloud.google.com/logging/docs/routing/overview",
+        "https://cloud.google.com/logging/docs/log-analytics",
+        "https://cloud.google.com/logging/docs/audit"
+      ],
+      "svc": "logging",
+      "scene_id": "ridge",
+      "domain": "Observability, SRE & HKIIT Cloud Core",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cloud-nat-port-exhaustion-dynamic-allocation",
+      "serviceId": "nat",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud NAT Port Exhaustion, Dynamic Port Allocation & TCP Timeouts",
+      "prompts": {
+        "en-US": "Your private GKE nodes hit intermittent outbound SYN drops and timeouts during peak HTTP bursts to an external SaaS API via Cloud NAT. How do you verify port exhaustion and fix the egress bottleneck without wasting your external IPv4 pool?",
+        "zh-HK": "你嘅 private GKE nodes 喺高峰期經 Cloud NAT 叫 external SaaS API 嗰陣成日撞到 outbound SYN drops 同埋 timeouts。你點樣確認係咪 port exhaustion，同埋點樣唔使嘥晒啲 external IPv4 嚟搞掂個 egress bottleneck？",
+        "zh-TW": "當您的 private GKE 節點在流量高峰期經由 Cloud NAT 發送 HTTP 請求至外部 SaaS API 時，經常遇到 outbound SYN 封包丟失與連線逾時。您會如何確認這是 port exhaustion，並在不浪費外部 IPv4 位址的前提下解決這個 egress 瓶頸？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Diagnose port exhaustion using Cloud Monitoring metrics (dropped_sent_packets_count with reason OUT_OF_RESOURCES, port usage) and Cloud NAT logs, recognizing Cloud NAT is distributed Andromeda SDN translation rather than a proxy bottleneck.",
+          "weight": 30,
+          "keywords": [
+            "OUT_OF_RESOURCES",
+            "dropped_sent_packets_count",
+            "Cloud Monitoring",
+            "NAT logging",
+            "Andromeda SDN",
+            "port exhaustion",
+            "埠耗盡",
+            "通訊埠耗盡",
+            "丟包指標",
+            "NAT日誌"
+          ],
+          "promptHint": "Ask how they confirm the drops are caused by NAT port exhaustion rather than VM bandwidth or proxy limits."
+        },
+        {
+          "id": "c2",
+          "description": "Enable Dynamic Port Allocation (with Endpoint-Independent Mapping disabled) to scale ports per VM on demand between minimum and maximum thresholds instead of statically over-allocating ports across all GKE nodes.",
+          "weight": 40,
+          "keywords": [
+            "Dynamic Port Allocation",
+            "Endpoint-Independent Mapping",
+            "EIM",
+            "min_ports_per_vm",
+            "max_ports_per_vm",
+            "port reuse",
+            "動態埠分配",
+            "端點無關映射",
+            "動態通訊埠配置",
+            "通訊埠重用"
+          ],
+          "promptHint": "Ask how to scale per-VM ports efficiently across an autoscaling GKE cluster without consuming extra external IPv4 addresses."
+        },
+        {
+          "id": "c3",
+          "description": "Reduce 5-tuple retention and burst drops by lowering TCP TIME_WAIT timeout (e.g., from 120s), tuning TCP transitory/established idle timers or minimum burst ports, and using HTTP keep-alive connection pooling.",
+          "weight": 30,
+          "keywords": [
+            "TIME_WAIT",
+            "tcp_time_wait_timeout_sec",
+            "transitory idle",
+            "5-tuple",
+            "connection pooling",
+            "keep-alive",
+            "連線重用",
+            "超時調整",
+            "五元組",
+            "連線池"
+          ],
+          "promptHint": "Ask what TCP timer settings or application connection behaviors keep 5-tuples locked up during short-lived REST bursts."
+        }
+      ],
+      "misconceptions": [
+        "Statically raising min_ports_per_vm (e.g., to 1024 or 4096) across all nodes instead of using Dynamic Port Allocation, which wastes reserved ports and exhausts the external IPv4 pool during GKE autoscaling.",
+        "Assuming Cloud NAT is a single virtual appliance or proxy VM with throughput bottlenecks rather than distributed Andromeda SDN translation.",
+        "Leaving Endpoint-Independent Mapping (EIM) enabled when trying to maximize port reuse or configure Dynamic Port Allocation (EIM requires static port allocation).",
+        "Ignoring Cloud NAT TCP TIME_WAIT (120s default on existing gateways) and short-lived connection churn, or only adding external IPs without tuning timeouts or HTTP keep-alive."
+      ],
+      "acceptableAnswers": [
+        "Check dropped_sent_packets_count (OUT_OF_RESOURCES) and NAT logs to confirm port exhaustion, disable Endpoint-Independent Mapping, switch Cloud NAT to Dynamic Port Allocation with an appropriate min/max range, lower tcp_time_wait_timeout_sec from 120s, and use HTTP connection pooling.",
+        "Verify OUT_OF_RESOURCES packet drops in Cloud Monitoring, enable Dynamic Port Allocation so GKE nodes double ports dynamically up to max_ports_per_vm without wasting IPv4 addresses, ensure EIM is off for 5-tuple reuse across destinations, and shorten TCP TIME_WAIT or adjust min_ports_per_vm for burst ramp-up."
+      ],
+      "referenceAnswer": "First, verify NAT port exhaustion via Cloud Monitoring (`dropped_sent_packets_count` with `OUT_OF_RESOURCES`, `nat_allocation_failed`, and VM port usage) and Cloud NAT error logs—keeping in mind Cloud NAT is a distributed Andromeda SDN translation mechanism, not a proxy VM bottleneck. Second, keep Endpoint-Independent Mapping (EIM) disabled so 5-tuples can be reused across different destinations, and enable Dynamic Port Allocation with a modest minimum (tuned if sudden bursts outpace doubling) and a higher maximum ports per VM so GKE nodes scale ports on demand without exhausting the external IPv4 pool. Third, shorten the Cloud NAT TCP `TIME_WAIT` timeout (for example, down from the 120s default on older gateways) and review transitory/established idle timeouts while adopting HTTP keep-alive and connection pooling to reduce short-lived 5-tuple churn.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/nat/docs/ports-and-addresses",
+        "https://cloud.google.com/nat/docs/troubleshooting",
+        "https://cloud.google.com/nat/docs/tune-nat-configuration",
+        "https://cloud.google.com/nat/docs/monitoring"
+      ],
+      "svc": "nat",
+      "scene_id": "floor_2f",
+      "domain": "VPC & Hybrid Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-scheduler-oidc-auth-idempotency-retry",
+      "serviceId": "scheduler",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Scheduler OIDC Auth, Retries & Idempotency for Cloud Run",
+      "prompts": {
+        "en-US": "You need to trigger a private Cloud Run financial settlement microservice on a recurring schedule using Cloud Scheduler. How would you configure authentication, bounded retry settings, and delivery guarantees to handle failures safely without duplicate settlements?",
+        "zh-HK": "如果你要用 Cloud Scheduler 定時 trigger 一個 private 嘅 Cloud Run 結算 microservice，你會點樣 setup 佢嘅 authentication、retry policy 同埋 delivery guarantee，確保就算 job retry 嗰陣都唔會出 duplicate settlement 呀？",
+        "zh-TW": "如果您需要使用 Cloud Scheduler 定期觸發內部的 Cloud Run 財務結算微服務，您會如何設定身分驗證、有限重試機制與傳遞保證，以確保在發生失敗時能夠安全復原且不會產生重複結算？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure an OIDC identity token on the HTTP target with a dedicated service account holding only roles/run.invoker on the Cloud Run service.",
+          "weight": 35,
+          "keywords": [
+            "OIDC",
+            "identity token",
+            "roles/run.invoker",
+            "least privilege",
+            "audience",
+            "身分驗證權杖",
+            "最小權限",
+            "service account",
+            "服務帳戶"
+          ],
+          "promptHint": "Specify OIDC token vs OAuth access token and the least-privilege IAM role required for Cloud Run."
+        },
+        {
+          "id": "c2",
+          "description": "Account for at-least-once delivery by implementing idempotent settlement handling and request deduplication on the Cloud Run endpoint.",
+          "weight": 35,
+          "keywords": [
+            "at-least-once",
+            "idempotency",
+            "deduplication",
+            "duplicate",
+            "至少一次傳遞",
+            "冪等性",
+            "去重",
+            "防重複處理"
+          ],
+          "promptHint": "Address Cloud Scheduler's delivery guarantee and how the financial endpoint prevents duplicate processing."
+        },
+        {
+          "id": "c3",
+          "description": "Configure bounded exponential backoff retries (retryCount, maxRetryDuration, minBackoffDuration) and decouple long-running settlements via Pub/Sub or Workflows.",
+          "weight": 30,
+          "keywords": [
+            "retryCount",
+            "maxRetryDuration",
+            "minBackoffDuration",
+            "exponential backoff",
+            "Pub/Sub",
+            "重試設定",
+            "指數退避",
+            "Workflows",
+            "非同步解耦"
+          ],
+          "promptHint": "Describe specific Cloud Scheduler retry parameters and how to avoid synchronous HTTP timeout limits."
+        }
+      ],
+      "misconceptions": [
+        "Using an OAuth access token instead of an OIDC identity token to invoke a private Cloud Run HTTP target.",
+        "Granting broad roles/run.admin or roles/editor instead of binding least-privilege roles/run.invoker to the target service.",
+        "Assuming Cloud Scheduler guarantees exactly-once delivery or retries indefinitely without configuring retryCount or maxRetryDuration.",
+        "Relying solely on synchronous long-running HTTP requests instead of decoupling settlement workflows via Pub/Sub or Workflows."
+      ],
+      "acceptableAnswers": [
+        "Attach an OIDC token using a dedicated service account granted roles/run.invoker on the Cloud Run service, enforce idempotency keys for at-least-once delivery, and set bounded retryCount/maxRetryDuration or trigger Pub/Sub/Workflows asynchronously.",
+        "Configure Cloud Scheduler HTTP auth with an OIDC token and target audience matching the Cloud Run URL, handle duplicate retries idempotently in the settlement database, and configure exponential backoff with minBackoffDuration and maxRetryDuration."
+      ],
+      "referenceAnswer": "Configure the Cloud Scheduler HTTP target to generate an OIDC identity token (not an OAuth access token) with the Cloud Run service URL as the audience, using a dedicated service account granted only the least-privilege Cloud Run Invoker (roles/run.invoker) role on that service. Because Cloud Scheduler provides at-least-once delivery and can send duplicate requests during transient failures or retries, the Cloud Run settlement service must enforce idempotency and request deduplication (for example, tracking idempotency keys transactionally). Finally, explicitly configure bounded retry settings such as retryCount (up to 5), maxRetryDuration, minBackoffDuration, and maxBackoffDuration since defaults are 0 (no retries), and decouple long-running settlements asynchronously via Cloud Pub/Sub or Workflows to avoid HTTP attempt deadline timeouts.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/scheduler/docs/http-target-auth",
+        "https://cloud.google.com/scheduler/docs/configuring/retry-jobs",
+        "https://cloud.google.com/scheduler/docs/configuring/deduplicate-job-requests"
+      ],
+      "svc": "scheduler",
+      "scene_id": "floor_mf_b",
+      "domain": "Media & Identity Mezzanine (Zone B)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-pubsub-ordering-keys-deadletter-hol",
+      "serviceId": "pubsub",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Pub/Sub Per-Key Ordering, Dead-Letter Topics & HoL Blocking Mitigation",
+      "prompts": {
+        "en-US": "In a retail inventory pipeline on Cloud Pub/Sub, updates per SKU must stay strictly ordered, yet a poison-pill payload for one SKU must not stall other SKUs indefinitely. How would you configure publishing, subscription dead-lettering, and subscriber error handling to preserve per-SKU ordering while mitigating head-of-line blocking?",
+        "zh-HK": "喺零售庫存系統入面用 Cloud Pub/Sub 處理更新，每個 SKU 嘅 message 都要嚴格跟順序，但如果有個 poison-pill payload，又唔可以 kick 住其他 SKU。你會點樣設定 publishing、dead-letter topic 同埋 subscriber 嘅 error handling，嚟保證順序之餘又解決到 head-of-line blocking？",
+        "zh-TW": "在零售庫存系統中使用 Cloud Pub/Sub 處理更新時，每個 SKU 必須保持嚴格順序，但單一 SKU 的損毀訊息不能無限期卡住其他 SKU。你會怎麼設定發布端、訂閱的 dead-letter topic 以及 subscriber 的錯誤處理，來確保排序並避免 head-of-line blocking？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure per-SKU ordering_key with enable_message_ordering on the subscription so Pub/Sub enforces per-key FIFO across concurrent subscriber streams, while publishing to a single-region locational endpoint.",
+          "weight": 35,
+          "keywords": [
+            "ordering key",
+            "enable_message_ordering",
+            "locational endpoint",
+            "per-key FIFO",
+            "單一區域端點",
+            "排序鍵",
+            "分流處理",
+            "訊息排序"
+          ],
+          "promptHint": "Ask what publishing endpoint constraint and subscription setting are required so per-SKU ordering works across concurrent subscribers."
+        },
+        {
+          "id": "c2",
+          "description": "Attach a DeadLetterPolicy (maxDeliveryAttempts 5-100) with exponential retry backoff and a pull subscription on the dead-letter topic, granting the Pub/Sub service agent publisher on the DLT and subscriber on the main subscription to prevent indefinite HoL blocking or silent drops.",
+          "weight": 35,
+          "keywords": [
+            "dead-letter topic",
+            "maxDeliveryAttempts",
+            "service agent IAM",
+            "retry backoff",
+            "head-of-line blocking",
+            "死信主題",
+            "重試退避",
+            "隊頭阻塞",
+            "服務代理人"
+          ],
+          "promptHint": "Ask how to bound retries, prevent silent message loss on the dead-letter topic, and avoid cross-key head-of-line delays."
+        },
+        {
+          "id": "c3",
+          "description": "Implement idempotent database handling that acks duplicate redeliveries, quarantines and acks permanently malformed payloads instead of tight-loop nacking, and bounds client flow control to downstream capacity.",
+          "weight": 30,
+          "keywords": [
+            "idempotency",
+            "ack malformed payload",
+            "quarantine",
+            "flow control",
+            "at-least-once",
+            "冪等性",
+            "隔離",
+            "流量控制",
+            "死信處理"
+          ],
+          "promptHint": "Ask how the subscriber handles malformed payloads, duplicate redeliveries, and client flow control without starving healthy SKUs."
+        }
+      ],
+      "misconceptions": [
+        "Assuming message ordering enforces global FIFO across the whole topic or requires a single-threaded subscriber, rather than strict per-ordering-key FIFO distributed across concurrent streams.",
+        "Publishing ordered messages across multiple regions without a locational endpoint, which breaks ordering guarantees for that ordering key.",
+        "Enabling a dead-letter topic without creating a pull subscription on it or granting the Pub/Sub service agent publisher and subscriber IAM roles, causing messages to be lost or retried until retention expires.",
+        "Blindly nacking permanent schema or poison errors without a dead-letter policy or quarantine, causing indefinite head-of-line blocking on that key and potential cross-key delivery delays."
+      ],
+      "acceptableAnswers": [
+        "Set ordering_key to the SKU ID, publish to a single-region locational endpoint, enable message ordering on the subscription, attach a dead-letter topic with maxDeliveryAttempts (5-100), retry backoff, service-agent IAM, and a DLT pull subscription, and make consumers idempotent while acking or quarantining permanent poison payloads.",
+        "Use per-SKU ordering keys with single-region publishing, configure exponential retry backoff plus a dead-letter policy and DLT subscription to stop HoL blocking after bounded retries, and bound subscriber flow control with idempotent ack/nack handling."
+      ],
+      "referenceAnswer": "Set ordering_key to the SKU ID and enable message ordering on the subscription (immutable after creation), while configuring publishers to use a single-region locational endpoint so Pub/Sub enforces strict per-SKU FIFO while distributing distinct SKUs across concurrent subscriber streams. To prevent a poison pill from stalling that SKU indefinitely or delaying other keys during restarts, configure a DeadLetterPolicy (maxDeliveryAttempts between 5 and 100) with exponential retry backoff, create a pull subscription on the dead-letter topic so failed messages are not silently discarded, and grant the Pub/Sub service agent roles/pubsub.publisher on the DLT and roles/pubsub.subscriber on the main subscription (noting DLT forwarding is best-effort and may not preserve order). Finally, build idempotent consumers that ack duplicates, quarantine and ack permanently malformed payloads rather than tight-loop nacking, and cap client flow control (max outstanding messages/bytes) to match downstream database capacity.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/pubsub/docs/ordering",
+        "https://cloud.google.com/pubsub/docs/dead-letter-topics",
+        "https://cloud.google.com/pubsub/docs/pull"
+      ],
+      "svc": "pubsub",
+      "scene_id": "route1",
+      "domain": "Serverless & Event-Driven Architecture",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-secretmanager-automated-rotation-pubsub",
+      "serviceId": "secretmanager",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Zero-Downtime Secret Rotation with Pub/Sub and Version Lifecycle",
+      "prompts": {
+        "en-US": "Your organization requires automated 30-day rotation for database credentials in Secret Manager with zero downtime. How do you architect the rotation pipeline and manage version transitions without dropping in-flight traffic?",
+        "zh-HK": "你嘅系統要喺 Secret Manager 每 30 日自動輪換 database 密碼而且唔可以停機。你會點樣設計 Pub/Sub 觸發嘅 pipeline，同埋點樣處理新舊 version 寬限期，等 client 唔使 restart 都可以順利用到新 credential？",
+        "zh-TW": "如果公司的資料庫密碼存放在 Secret Manager，要求每 30 天自動輪換且完全不中斷服務，你會怎麼設計原生管線與版本生命週期？應用程式又該怎麼在不重啟的情況下取得新憑證？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Configure a 30-day rotation schedule (rotation_period and next_rotation_time) to publish SECRET_ROTATE events to Pub/Sub, triggering a reentrant Cloud Run service or function with a dedicated least-privilege service account (e.g., roles/secretmanager.secretVersionManager or secretVersionAdder) to provision new DB credentials and add a new secret version.",
+          "weight": 35,
+          "keywords": [
+            "SECRET_ROTATE",
+            "Pub/Sub",
+            "Cloud Run",
+            "secretVersionManager",
+            "rotation_period",
+            "least privilege",
+            "輪換排程",
+            "最小權限",
+            "自動輪換"
+          ],
+          "promptHint": "How does Secret Manager trigger the rotation job, and what IAM role should the worker use?"
+        },
+        {
+          "id": "c2",
+          "description": "Maintain a dual-active grace period where both the old and new database credentials and secret versions remain valid so in-flight requests and cached pools do not fail, then disable the old version first and destroy it only after the grace period.",
+          "weight": 35,
+          "keywords": [
+            "grace period",
+            "disable",
+            "destroy",
+            "connection pool",
+            "dual-active",
+            "in-flight",
+            "寬限期",
+            "停用舊版本",
+            "連線池",
+            "雙活憑證"
+          ],
+          "promptHint": "When is it safe to disable or destroy the previous secret version?"
+        },
+        {
+          "id": "c3",
+          "description": "Avoid static container environment variables that require disruptive restarts; instead fetch secrets dynamically at runtime with TTL caching and auth-failure refresh or use auto-refreshing volume mounts (e.g., Secret Manager add-on/CSI driver or Cloud Run volume mounts), ideally with gradual rollout rather than blind latest binding.",
+          "weight": 30,
+          "keywords": [
+            "environment variables",
+            "dynamic fetch",
+            "volume mount",
+            "TTL cache",
+            "CSI driver",
+            "latest",
+            "動態讀取",
+            "環境變數",
+            "快取過期"
+          ],
+          "promptHint": "How do client applications pick up new credentials without container restarts?"
+        }
+      ],
+      "misconceptions": [
+        "Immediately disabling or destroying the previous secret version or revoking the old DB user right after rotation causes connection failures for cached clients and active pools.",
+        "Binding secrets strictly as static container environment variables forces rolling container restarts or redeployments to pick up rotated credentials.",
+        "Granting the rotation Cloud Run service or function broad roles like Editor or roles/secretmanager.admin instead of granular roles like roles/secretmanager.secretVersionManager."
+      ],
+      "acceptableAnswers": [
+        "Set rotation_period to 30 days with next_rotation_time and attach a Pub/Sub topic to emit SECRET_ROTATE events to a Cloud Run worker running under a dedicated service account with roles/secretmanager.secretVersionManager. Create the new DB credential without invalidating the old one, add the new Secret Manager version, and keep the old version enabled during a propagation grace period before disabling and later destroying it. Have clients fetch secrets dynamically via SDK with TTL caching and retry-on-auth-error or via auto-refreshing mounted secret volumes instead of static environment variables."
+      ],
+      "referenceAnswer": "Configure a 30-day rotation_period and next_rotation_time on the secret alongside a Pub/Sub notification topic so Secret Manager emits SECRET_ROTATE events. Subscribe a reentrant Cloud Run service or Cloud Run function running as a dedicated least-privilege service account (using roles/secretmanager.secretVersionManager or secretVersionAdder, not secretmanager.admin or Editor) to generate a new database password or dual user, update the database without invalidating the active credential, and add a new secret version. Keep both credentials and secret versions enabled during a grace period while client connection pools drain and refresh, then disable the old version before eventually destroying it. On the client side, avoid static environment variables that require container restarts; instead use dynamic runtime API fetching with TTL caching and auth-failure refresh or auto-refreshing mounted secret volumes (such as Cloud Run volume mounts or the GKE Secret Store CSI driver) with gradual rollout safeguards.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/secret-manager/docs/secret-rotation",
+        "https://cloud.google.com/secret-manager/docs/rotation-recommendations",
+        "https://cloud.google.com/secret-manager/docs/event-notifications"
+      ],
+      "svc": "secretmanager",
+      "scene_id": "f2_d",
+      "domain": "Zone D VPC & Secret Vault",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-spanner-hotspotting-interleaved-tables",
+      "serviceId": "spanner",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Spanner Monotonic Key Hotspotting & Interleaved Table Architecture",
+      "prompts": {
+        "en-US": "During flash sales, your Cloud Spanner Orders table hits severe write-latency spikes and Orders-to-OrderItems joins consume excessive split resources. How would you redesign the primary keys and parent-child table layout to eliminate the write hotspot and keep joins fast?",
+        "zh-HK": "喺限時搶購嗰陣，你嘅 Cloud Spanner Orders table 出現好嚴重嘅 write-latency spikes，同埋 Orders join OrderItems 仲食咗好多 split 資源。你會點樣重新設計 primary key 同埋 parent-child table 架構，去搞掂呢個 write hotspot 並保持高速 join？",
+        "zh-TW": "在快閃促銷期間，你的 Cloud Spanner Orders 資料表出現嚴重的寫入延遲飆升，而且 Orders 與 OrderItems 進行 join 時耗費了過多 split 資源。你會如何重新設計主鍵與主從資料表配置，以消除寫入熱點並維持高效查詢？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Replace monotonic leading primary keys (timestamps or sequential integers) with non-monotonic keys such as UUIDv4, bit-reversed sequences, or a hash/shard prefix so writes distribute evenly across splits instead of saturating one server regardless of node count.",
+          "weight": 40,
+          "keywords": [
+            "monotonic key",
+            "hotspot",
+            "split",
+            "UUIDv4",
+            "bit-reversed",
+            "shard prefix",
+            "單調遞增鍵",
+            "熱點分片",
+            "位元反轉",
+            "哈希前綴"
+          ],
+          "promptHint": "How would you change the Orders primary key to distribute flash-sale writes across splits?"
+        },
+        {
+          "id": "c2",
+          "description": "Redesign OrderItems as an interleaved child table of Orders (INTERLEAVE IN PARENT Orders) with Orders' primary key as the leading prefix of OrderItems' composite primary key so Spanner physically colocates parent and child rows in the same split for low-latency joins.",
+          "weight": 40,
+          "keywords": [
+            "INTERLEAVE IN PARENT",
+            "interleaved table",
+            "colocated",
+            "composite primary key",
+            "split",
+            "交錯表",
+            "物理共置",
+            "複合主鍵",
+            "資料共置"
+          ],
+          "promptHint": "How can you physically colocate OrderItems rows with their parent Orders row in Spanner?"
+        },
+        {
+          "id": "c3",
+          "description": "Avoid non-interleaved secondary indexes on monotonically increasing columns (like order timestamp) because Spanner implements indexes as tables and a monotonic leading index key recreates the same single-split write hotspot; use an interleaved index or shard prefix instead.",
+          "weight": 20,
+          "keywords": [
+            "secondary index",
+            "interleaved index",
+            "index table",
+            "timestamp",
+            "二級索引",
+            "次要索引",
+            "交錯索引",
+            "時間戳記"
+          ],
+          "promptHint": "What pitfall happens if you add a global secondary index on a monotonic timestamp column?"
+        }
+      ],
+      "misconceptions": [
+        "Adding more Spanner nodes or processing units resolves a hotspot caused by monotonic primary keys (all inserts still hit a single split on one server).",
+        "Using auto-incrementing integers or sequential timestamps as the leading primary key column in high-ingest Spanner tables.",
+        "Using traditional foreign keys and global secondary indexes instead of INTERLEAVE IN PARENT for co-located parent-child joins.",
+        "Creating a non-interleaved secondary index on a high-write-rate monotonic timestamp column does not cause hotspotting."
+      ],
+      "acceptableAnswers": [
+        "Replace monotonic Orders primary keys with UUIDv4, bit-reversed sequences, or a hash/shard prefix to spread writes across splits, since adding nodes cannot fix a single-split bottleneck. Define OrderItems with INTERLEAVE IN PARENT Orders starting with Orders' primary key so parent-child rows colocate in the same split, and avoid non-interleaved indexes on monotonic columns.",
+        "Explain that scaling compute cannot relieve a tail-split hotspot from sequential keys, switch to non-monotonic root keys, colocate OrderItems inside Orders via table interleaving for fast local joins, and use interleaved indexes rather than global indexes on monotonic timestamps."
+      ],
+      "referenceAnswer": "Scaling Spanner nodes or processing units cannot resolve a monotonic key hotspot because Spanner routes all sequential inserts to the same tail split on a single server. First, replace the monotonic leading key on Orders with a non-monotonic key such as UUIDv4, a bit-reversed sequence, or a hash/shard prefix so writes spread evenly across splits. Second, define OrderItems with INTERLEAVE IN PARENT Orders and place Orders' primary key columns at the start of OrderItems' composite primary key; this physically colocates child rows with their parent row in the same split, enabling fast local joins without cross-split traffic (unlike foreign keys alone). Finally, avoid creating non-interleaved secondary indexes on monotonic columns like creation timestamps, because Spanner stores indexes as underlying tables and would recreate the same write hotspot—use an interleaved index or sharded index key instead.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/spanner/docs/schema-design",
+        "https://cloud.google.com/spanner/docs/schema-and-data-model"
+      ],
+      "svc": "spanner",
+      "scene_id": "sanctuary",
+      "domain": "AI & Multi-Region Summit",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-gcs-bucket-lock-soft-delete-retention",
+      "serviceId": "storage",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Storage Object Immutability, Bucket Lock, and Soft Delete Architecture",
+      "prompts": {
+        "en-US": "Your financial platform needs strict WORM compliance for audit logs in Cloud Storage while guarding against accidental deletions. How would you architect native immutability with Bucket Lock, and how do Retention Policies, Object Versioning, and Soft Delete interact?",
+        "zh-HK": "你嘅金融平台需要將 Cloud Storage 入面嘅 audit logs 做嚴格嘅 WORM 合規，同埋防範勒索軟件或者意外刪除。你會點樣利用 Bucket Lock 設計 immutability 架構，而 Retention Policy、Object Versioning 同埋 Soft Delete 之間又係點樣配合？",
+        "zh-TW": "您的金融平台需要將 Cloud Storage 中的稽核日誌達成嚴格的 WORM 合規，同時防範意外刪除與勒索軟體。您會如何使用 Bucket Lock 設計原生不可變性架構，而 Retention Policy、Object Versioning 與 Soft Delete 之間又是如何互相搭配？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Enforce strict WORM immutability using a bucket Retention Policy with Bucket Lock or per-object Object Lock, understanding that locking is permanent and irreversible—neither Project Owners nor Google Support can shorten or remove it until all objects satisfy retention, and a project lien prevents project deletion.",
+          "weight": 40,
+          "keywords": [
+            "Bucket Lock",
+            "Retention Policy",
+            "Object Lock",
+            "WORM",
+            "irreversible",
+            "不可逆轉",
+            "保留政策",
+            "合規鎖定",
+            "永久鎖定"
+          ],
+          "promptHint": "Ask how to enforce WORM compliance and whether a locked retention policy can ever be bypassed or shortened."
+        },
+        {
+          "id": "c2",
+          "description": "Explain that Object Versioning alone cannot stop compromised admins or service accounts with storage.objects.delete from permanently deleting object generations; Retention Policies and Object Holds block deletion until expiry, while overwritten objects under retention become protected noncurrent versions.",
+          "weight": 35,
+          "keywords": [
+            "Object Versioning",
+            "noncurrent",
+            "generation",
+            "Object Hold",
+            "storage.objects.delete",
+            "物件版本控制",
+            "非現行版本",
+            "物件保留",
+            "刪除保護"
+          ],
+          "promptHint": "Probe why Object Versioning alone fails against compromised admins and how it interacts with Retention Policies."
+        },
+        {
+          "id": "c3",
+          "description": "Explain that Soft Delete is enabled by default with a 7-day retention window to restore deleted live or noncurrent objects without requiring Object Versioning, complementing Uniform Bucket-Level Access (UBLA) and least-privilege IAM against accidental deletions or ransomware.",
+          "weight": 25,
+          "keywords": [
+            "Soft Delete",
+            "7 days",
+            "default",
+            "restore",
+            "UBLA",
+            "軟刪除",
+            "預設7天",
+            "還原",
+            "最低權限"
+          ],
+          "promptHint": "Ask how Cloud Storage supports recovering deleted objects even when Object Versioning was not enabled."
+        }
+      ],
+      "misconceptions": [
+        "Assuming Object Versioning alone prevents permanent deletion by compromised admins or service accounts with storage.objects.delete.",
+        "Believing a Project Owner or Google Cloud Support can unlock, shorten, or override a locked Bucket Lock retention policy in an emergency.",
+        "Thinking deleted object recovery requires prior Object Versioning activation, ignoring Soft Delete enabled by default with a 7-day retention window."
+      ],
+      "acceptableAnswers": [
+        "Configure a Retention Policy locked with Bucket Lock (or Object Lock for per-object retain-until times) for WORM compliance, recognizing the lock is permanent and places a project lien.",
+        "Combine WORM retention or Object Holds with UBLA, least-privilege IAM, and Object Versioning for overwrite history, noting retention protects both live and noncurrent generations from permanent deletion.",
+        "Leverage Soft Delete (enabled by default with a 7-day retention duration) to restore deleted objects and buckets even if Object Versioning is disabled."
+      ],
+      "referenceAnswer": "To enforce strict WORM compliance for financial audit logs, configure a Cloud Storage Retention Policy locked via Bucket Lock for uniform bucket-wide retention, or use Object Lock for per-object retain-until timestamps. Once a retention policy is locked, it is permanent and irreversible: neither Project Owners nor Google Support can shorten or remove it, the bucket cannot be deleted until every object meets its retention period, and Cloud Storage places a lien on the project to block project deletion. Do not rely solely on Object Versioning for deletion protection, because principals with storage.objects.delete can permanently delete specific object generations unless guarded by a Retention Policy or Object Hold; when both Object Versioning and a Retention Policy are enabled, overwriting a live object creates a noncurrent version that remains protected until its retention expires. Finally, enforce Uniform Bucket-Level Access (UBLA), Public Access Prevention, and least-privilege IAM, and keep Soft Delete enabled (on by default with a 7-day retention window) so accidentally deleted live or noncurrent objects and buckets can be restored without requiring Object Versioning overhead.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/storage/docs/bucket-lock",
+        "https://cloud.google.com/storage/docs/object-lock",
+        "https://cloud.google.com/storage/docs/soft-delete",
+        "https://cloud.google.com/storage/docs/object-versioning"
+      ],
+      "svc": "storage",
+      "scene_id": "floor_mf_b",
+      "domain": "Media & Identity Mezzanine (Zone B)",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-terraform-iam-authoritative-binding-drift",
+      "serviceId": "terraform",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Authoritative IAM Resource Overwrites and Least-Privilege Delegation in Terraform",
+      "prompts": {
+        "en-US": "Your Terraform pipeline applied google_project_iam_binding for Pub/Sub Publisher, and existing automation plus Google-managed service agents immediately lost publish access. Why did that happen, and how should you refactor the Terraform IAM design while maintaining least privilege?",
+        "zh-HK": "你嘅 Terraform pipeline apply 咗 google_project_iam_binding 畀 Pub/Sub Publisher role 之後，原本嘅 automation 同埋 Google-managed service agent 即刻冇咗 publish 權限。點解會搞成咁？你又會點樣重構 Terraform IAM 設計，同時 keep 住 least privilege 原則？",
+        "zh-TW": "當你的 Terraform 管線針對 Pub/Sub Publisher 角色套用 google_project_iam_binding 後，現有的自動化工具與 Google 代管的 service agent 立即失去發布權限。為什麼會發生這種情況？你會如何重構 Terraform IAM 設計，同時遵循最小權限原則？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain why google_project_iam_binding caused the outage: it is authoritative for that specific role across the entire project and overwrites all existing principals—including other automation and Google-managed service agents—not listed in the Terraform block.",
+          "weight": 40,
+          "keywords": [
+            "authoritative",
+            "google_project_iam_binding",
+            "overwrite",
+            "service agent",
+            "權限覆寫",
+            "覆蓋現有成員",
+            "權威性資源",
+            "洗走權限"
+          ],
+          "promptHint": "Ask what google_project_iam_binding does to existing principals holding that role outside Terraform."
+        },
+        {
+          "id": "c2",
+          "description": "Refactor to non-authoritative google_project_iam_member (or resource-scoped *_iam_member such as google_pubsub_topic_iam_member) so Terraform manages individual role-member pairs additively without stripping external or Google-managed bindings.",
+          "weight": 35,
+          "keywords": [
+            "google_project_iam_member",
+            "non-authoritative",
+            "additive",
+            "resource-level IAM",
+            "非權威性",
+            "逐一新增",
+            "增量綁定",
+            "累加權限"
+          ],
+          "promptHint": "Ask which Terraform IAM resource adds a single principal without overwriting existing role members."
+        },
+        {
+          "id": "c3",
+          "description": "Enforce least privilege by keeping targeted predefined roles (such as roles/pubsub.publisher) scoped to the narrowest resource rather than escalating to legacy basic roles like roles/editor or roles/owner.",
+          "weight": 25,
+          "keywords": [
+            "least privilege",
+            "predefined role",
+            "roles/editor",
+            "basic role",
+            "最小權限",
+            "預定義角色",
+            "基本角色"
+          ],
+          "promptHint": "Ask why granting roles/editor is unsafe and how to keep permissions least-privilege."
+        }
+      ],
+      "misconceptions": [
+        "Thinking google_project_iam_binding only appends members to a role rather than replacing all members for that role across the project.",
+        "Granting legacy basic roles like roles/editor or roles/owner to avoid IAM conflicts instead of using targeted predefined roles.",
+        "Using google_project_iam_policy at the project level, which is even more destructive because it overwrites every role on the project."
+      ],
+      "acceptableAnswers": [
+        "google_project_iam_binding is authoritative for the entire role at the project level, so Terraform removed every principal not declared in that block, including Google-managed service agents. Switching to google_project_iam_member—or ideally google_pubsub_topic_iam_member on the specific topic—adds only the microservice's service account with the predefined roles/pubsub.publisher role, preserving existing bindings and least privilege.",
+        "Because google_project_iam_binding treats Terraform as the sole source of truth for that role, it wiped out existing automated systems and service agents. Replacing it with google_project_iam_member (or the Google Cloud IAM Terraform module in additive mode) and keeping a least-privilege predefined role rather than roles/editor prevents permission stripping."
+      ],
+      "referenceAnswer": "google_project_iam_binding is authoritative for the specified role on the project: on apply, Terraform treats its members list as the complete source of truth and strips any principals added outside that resource—including other pipelines and Google-managed service agents. (google_project_iam_policy is even broader, overwriting all roles on the project.) To prevent permission stripping, replace google_project_iam_binding with the non-authoritative google_project_iam_member resource—or better, scope it to the target topic with google_pubsub_topic_iam_member—so each service account binding is managed additively. Finally, maintain least privilege by assigning the targeted predefined role (roles/pubsub.publisher) rather than escalating to legacy basic roles like roles/editor, which grant thousands of permissions across all GCP services.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/docs/terraform/best-practices/working-with-resources",
+        "https://cloud.google.com/iam/docs/choose-predefined-roles",
+        "https://cloud.google.com/iam/docs/roles-overview"
+      ],
+      "svc": "terraform",
+      "scene_id": "harbor",
+      "domain": "Compute, Containers & CI/CD",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-cloudtrace-context-propagation-sampling",
+      "serviceId": "trace",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Trace End-to-End Context Propagation & Adaptive Sampling with OpenTelemetry",
+      "prompts": {
+        "en-US": "Your microservices span Cloud Run, GKE, and asynchronous Pub/Sub, resulting in broken traces and high Cloud Trace ingestion bills. How would you establish end-to-end OpenTelemetry context propagation across HTTP and Pub/Sub, control ingestion costs via client or Collector sampling, and secure trace export with least-privilege IAM?",
+        "zh-HK": "你嘅 microservices 橫跨 Cloud Run、GKE 同埋非同步嘅 Pub/Sub 入面，搞到 trace 成日斷開仲使咗好多 Cloud Trace 費用。你會點樣用 OpenTelemetry 搞掂跨 HTTP 同 Pub/Sub 嘅 context propagation，用 sampling 壓低成本，同埋用最小權限做好 IAM 驗證？",
+        "zh-TW": "當你的微服務架構橫跨 Cloud Run、GKE 與非同步 Pub/Sub，導致追蹤鏈路中斷且 Cloud Trace 寫入費用高昂時，你會怎麼運用 OpenTelemetry 建立跨 HTTP 與 Pub/Sub 的端到端 context propagation、藉由取樣降低成本，並以最小權限配置 IAM 驗證？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Instrument services with OpenTelemetry (not legacy OpenCensus/Stackdriver SDKs) and propagate W3C TraceContext (traceparent) across HTTP headers and Pub/Sub message attributes (using OTel tracing or manual inject/extract with span links).",
+          "weight": 40,
+          "keywords": [
+            "OpenTelemetry",
+            "W3C TraceContext",
+            "traceparent",
+            "Pub/Sub message attributes",
+            "span link",
+            "context propagation",
+            "分散式追蹤上下文",
+            "訊息屬性傳遞",
+            "上下文傳播"
+          ],
+          "promptHint": "Ask how trace context flows across synchronous HTTP and asynchronous Pub/Sub boundaries, and which SDK standard to use."
+        },
+        {
+          "id": "c2",
+          "description": "Control Cloud Trace ingestion costs and overhead at the SDK or OpenTelemetry Collector layer using head-based probabilistic/rate-limiting or tail-based sampling (e.g., keeping errors and high-latency traces), rather than server-side drop policies or log-level reductions.",
+          "weight": 35,
+          "keywords": [
+            "head-based sampling",
+            "tail-based sampling",
+            "OpenTelemetry Collector",
+            "probabilistic sampler",
+            "ingestion cost",
+            "OTLP",
+            "取樣策略",
+            "採樣率",
+            "尾端取樣",
+            "頭端取樣"
+          ],
+          "promptHint": "Ask where and how to apply trace sampling to cut Cloud Trace ingestion bills without losing error visibility."
+        },
+        {
+          "id": "c3",
+          "description": "Authenticate trace export using Workload Identity on GKE and attached service accounts on Cloud Run with the least-privilege roles/cloudtrace.agent IAM role, avoiding static service account keys and roles/editor.",
+          "weight": 25,
+          "keywords": [
+            "roles/cloudtrace.agent",
+            "Workload Identity",
+            "service account",
+            "least privilege",
+            "no static keys",
+            "最小權限",
+            "工作負載身分",
+            "服務帳號"
+          ],
+          "promptHint": "Ask how GKE and Cloud Run workloads securely authenticate to Cloud Trace without long-lived keys."
+        }
+      ],
+      "misconceptions": [
+        "Assuming Cloud Trace or Cloud Load Balancing automatically propagates trace context across all microservices and asynchronous Pub/Sub queues without OpenTelemetry W3C TraceContext configuration.",
+        "Using legacy OpenCensus or Stackdriver Trace SDKs instead of OpenTelemetry (OTel) and OTLP.",
+        "Reducing application log levels or relying on server-side drop policies to lower Cloud Trace span ingestion costs instead of client-side or Collector-side sampling.",
+        "Granting roles/editor or mounting long-lived JSON service account keys instead of using Workload Identity with roles/cloudtrace.agent."
+      ],
+      "acceptableAnswers": [
+        "Instrument Cloud Run and GKE services with OpenTelemetry SDKs configured with W3C TraceContext propagation (traceparent) for HTTP, and either enable Pub/Sub client library OTel tracing or manually inject/extract traceparent into Pub/Sub message attributes linking producer and consumer spans.",
+        "Deploy an OpenTelemetry Collector or configure SDK TraceIdRatioBased/ParentBased head sampling and Collector tail-sampling policies for errors and slow requests, exporting via OTLP using Workload Identity and roles/cloudtrace.agent."
+      ],
+      "referenceAnswer": "To eliminate fragmented traces, replace legacy OpenCensus/Stackdriver SDKs with OpenTelemetry (OTel) across Cloud Run and GKE, configuring W3C TraceContext (traceparent) propagation on HTTP clients/servers. For asynchronous Pub/Sub boundaries, enable Pub/Sub client OpenTelemetry tracing (which injects googclient_ attributes) or explicitly inject and extract W3C traceparent headers in Pub/Sub message attributes to connect producer and consumer spans via parent-child or span links. To reduce Cloud Trace ingestion costs and performance overhead, do not rely on log-level changes or server-side drops; instead, apply ParentBased probabilistic or rate-limiting head sampling at the SDK, or route spans via OTLP to an OpenTelemetry Collector configured with tail-based sampling to retain error and high-latency traces while sampling down healthy traffic. Finally, secure trace export using GKE Workload Identity and Cloud Run runtime service accounts bound to the least-privilege roles/cloudtrace.agent role rather than static JSON keys or roles/editor.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/trace/docs/trace-context",
+        "https://cloud.google.com/pubsub/docs/open-telemetry-tracing",
+        "https://cloud.google.com/trace/docs/otlp",
+        "https://cloud.google.com/trace/docs/trace-sampling"
+      ],
+      "svc": "trace",
+      "scene_id": "ridge",
+      "domain": "Observability, SRE & HKIIT Cloud Core",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-vertexai-vector-search-psc-streaming",
+      "serviceId": "vertexai",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Vertex AI Vector Search Private Service Connect and Streaming Updates",
+      "prompts": {
+        "en-US": "How would you architect a Vertex AI Vector Search index for sub-10ms retrieval across multiple isolated consumer VPCs while supporting continuous real-time vector ingestion without batch rebuild downtime?",
+        "zh-HK": "如果想喺多個獨立嘅 consumer VPC 之間做到 sub-10ms 嘅 Vertex AI Vector Search 檢索，同埋要支援即時 vector ingestion 而唔使做 batch rebuild 停機，你嘅架構會點樣設計？",
+        "zh-TW": "如果要讓多個獨立的 consumer VPC 都能以低於 10 毫秒的延遲查詢 Vertex AI Vector Search，同時支援即時向量資料寫入且無須因批次重建而停機，你會如何設計整體架構？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Deploy the Vector Search IndexEndpoint with Private Service Connect (PSC) enabled and a projectAllowlist so isolated consumer VPCs connect via unidirectional forwarding rules to the service attachment, avoiding VPC peering limits and RFC 1918 IP overlap.",
+          "weight": 40,
+          "keywords": [
+            "Private Service Connect",
+            "PSC",
+            "projectAllowlist",
+            "service attachment",
+            "forwarding rule",
+            "VPC peering",
+            "私人服務連線",
+            "轉發規則",
+            "服務附件",
+            "IP 重疊"
+          ],
+          "promptHint": "Ask how isolated consumer VPCs connect privately without VPC peering limits or IP range conflicts."
+        },
+        {
+          "id": "c2",
+          "description": "Create the index with index_update_method set to STREAM_UPDATE (since BATCH_UPDATE indexes cannot be converted in-place) and use UpsertDatapoints and RemoveDatapoints to apply vector changes directly in memory within seconds.",
+          "weight": 40,
+          "keywords": [
+            "STREAM_UPDATE",
+            "UpsertDatapoints",
+            "RemoveDatapoints",
+            "streaming updates",
+            "in-memory",
+            "BATCH_UPDATE",
+            "串流更新",
+            "即時更新",
+            "記憶體更新",
+            "批次更新"
+          ],
+          "promptHint": "Ask how to ingest and delete vectors continuously in seconds without Cloud Storage batch rebuilds."
+        },
+        {
+          "id": "c3",
+          "description": "Use the Tree-AH (ScaNN) ANN algorithm on the stream-enabled index to preserve sub-10ms query latency at high scale while keeping newly upserted vectors searchable without falling back to brute-force search.",
+          "weight": 20,
+          "keywords": [
+            "Tree-AH",
+            "treeAhConfig",
+            "ANN",
+            "sub-10ms",
+            "approximate nearest neighbor",
+            "brute-force",
+            "近似最近鄰",
+            "低延遲",
+            "暴力搜尋"
+          ],
+          "promptHint": "Ask which index algorithm sustains sub-10ms latency at scale alongside streaming freshness."
+        }
+      ],
+      "misconceptions": [
+        "Recommending legacy VPC Network Peering with Service Networking across multiple consumer VPCs, which suffers from peering limits, non-transitivity, and RFC 1918 IP conflicts.",
+        "Believing Vector Search only updates via Cloud Storage batch rebuilds or claiming an existing BATCH_UPDATE index can be converted to STREAM_UPDATE without recreating it.",
+        "Assuming brute-force search is required to make newly inserted vectors searchable without latency degradation."
+      ],
+      "acceptableAnswers": [
+        "Create a STREAM_UPDATE Tree-AH index and deploy it to an IndexEndpoint configured with Private Service Connect and a projectAllowlist for each consumer VPC project. Consumer VPCs reserve an internal IP and create forwarding rules to the service attachment, while writers call UpsertDatapoints and RemoveDatapoints for second-level in-memory updates."
+      ],
+      "referenceAnswer": "Create a new Vector Search index configured with Tree-AH (treeAhConfig) for sub-10ms approximate nearest neighbor retrieval and index_update_method set to STREAM_UPDATE (existing BATCH_UPDATE indexes cannot be converted in-place). Deploy it to an IndexEndpoint with Private Service Connect enabled (enablePrivateServiceConnect: true) and specify authorized consumer projects in projectAllowlist. Each isolated consumer VPC creates a local internal IP and unidirectional forwarding rule targeting the endpoint's service attachment URI, eliminating VPC peering limits and RFC 1918 IP overlap. For continuous ingestion, call UpsertDatapoints and RemoveDatapoints to apply updates directly in memory on the deployed index within seconds without batch rebuild downtime.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/vertex-ai/docs/vector-search/overview",
+        "https://cloud.google.com/vertex-ai/docs/vector-search/setup/private-service-connect",
+        "https://cloud.google.com/vertex-ai/docs/vector-search/update-rebuild-index"
+      ],
+      "svc": "vertexai",
+      "scene_id": "sanctuary",
+      "domain": "AI & Multi-Region Summit",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-vpc-overlapping-subnets-psc",
+      "serviceId": "vpc",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Connecting Overlapping Subnet VPCs via Private Service Connect",
+      "prompts": {
+        "en-US": "VPC A and VPC B both use 10.0.0.0/16 and cannot be renumbered, but VPC B needs private access to a service in VPC A. Why does VPC Network Peering fail here, and how would you connect them securely using Private Service Connect?",
+        "zh-HK": "你嘅 VPC A 同埋 VPC B 都係用緊 10.0.0.0/16 又改唔到 IP，但 VPC B 需要 private access 到 VPC A 入面嘅 internal service。點解呢個情況用唔到 VPC Network Peering？你又會點樣用 Private Service Connect 安全咁駁埋佢哋？",
+        "zh-TW": "如果 VPC A 和 VPC B 都使用 10.0.0.0/16 且無法更改網段，但 VPC B 需要私密存取 VPC A 的內部服務，為什麼此時無法使用 VPC Network Peering？您會怎麼利用 Private Service Connect 安全地連線？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Explain that VPC Network Peering prohibits overlapping subnet IP ranges and fails validation, making Private Service Connect preferable to double-NAT VPN gateways.",
+          "weight": 30,
+          "keywords": [
+            "VPC Network Peering",
+            "overlapping CIDR",
+            "IP conflict",
+            "網段重疊",
+            "IP 衝突",
+            "對等互連",
+            "重複 CIDR"
+          ],
+          "promptHint": "Ask why VPC Network Peering cannot connect two VPCs that both share 10.0.0.0/16."
+        },
+        {
+          "id": "c2",
+          "description": "Publish the VPC A service behind an internal load balancer via a PSC service attachment with a dedicated NAT subnet for SNAT, and consume it from a PSC endpoint in VPC B.",
+          "weight": 45,
+          "keywords": [
+            "Private Service Connect",
+            "PSC",
+            "service attachment",
+            "NAT subnet",
+            "SNAT",
+            "endpoint",
+            "internal load balancer",
+            "私人服務連線",
+            "端點",
+            "服務連接"
+          ],
+          "promptHint": "Ask which producer and consumer PSC components translate overlapping IP addresses."
+        },
+        {
+          "id": "c3",
+          "description": "Enforce security with explicit connection approval policies, producer firewall rules allowing the PSC NAT subnet, and scoped roles/compute.networkAdmin instead of Owner or Editor.",
+          "weight": 25,
+          "keywords": [
+            "least privilege",
+            "compute.networkAdmin",
+            "accept list",
+            "firewall",
+            "connection preference",
+            "最小權限",
+            "防火牆規則",
+            "連線核准清單"
+          ],
+          "promptHint": "Ask how to restrict consumer connections and which least-privilege IAM role manages service attachments."
+        }
+      ],
+      "misconceptions": [
+        "VPC Network Peering can connect networks with overlapping or identical RFC 1918 subnet CIDRs",
+        "Overlapping VPC connectivity requires managing IPSec Cloud VPN tunnels with double-NAT appliances",
+        "Granting roles/owner or roles/editor instead of roles/compute.networkAdmin to manage PSC service attachments",
+        "Sharing a VM workload subnet as the Private Service Connect NAT subnet instead of a dedicated PSC NAT subnet"
+      ],
+      "acceptableAnswers": [
+        "VPC Peering rejects overlapping 10.0.0.0/16 ranges. Instead, place the VPC A service behind an internal load balancer, publish a PSC service attachment with a dedicated NAT subnet for SNAT, and create a PSC endpoint in VPC B with explicit connection approval and scoped networkAdmin IAM.",
+        "Because peered VPCs cannot have overlapping subnets, use Private Service Connect: expose VPC A's internal load balancer via a service attachment and PSC NAT subnet so consumer traffic from VPC B's endpoint is SNATed without IP conflicts."
+      ],
+      "referenceAnswer": "VPC Network Peering fails because Google Cloud strictly prohibits overlapping subnet IP ranges across peered VPC networks. Instead of managing complex double-NAT VPN appliances, publish the internal transaction service in VPC A behind an internal load balancer using a Private Service Connect (PSC) service attachment configured with a dedicated PSC NAT subnet. In VPC B, deploy a PSC endpoint (forwarding rule) with a local IP in VPC B; PSC automatically performs source NAT (SNAT) into VPC A's NAT subnet so overlapping 10.0.0.0/16 ranges never conflict. Finally, enforce explicit consumer project acceptance lists, allow ingress only from the PSC NAT subnet in VPC A's firewall, and grant scoped roles/compute.networkAdmin rather than roles/owner or roles/editor.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/vpc/docs/private-service-connect",
+        "https://cloud.google.com/vpc/docs/about-vpc-hosted-services",
+        "https://cloud.google.com/vpc/docs/vpc-peering"
+      ],
+      "svc": "vpc",
+      "scene_id": "floor_2f",
+      "domain": "VPC & Hybrid Networking",
+      "xp_reward": 25,
+      "ball_reward": 2,
+      "calibration": {
+        "goodEnScore": 100,
+        "goodZhHkScore": 100,
+        "wrongMisconceptionScore": 0
+      }
+    },
+    {
+      "id": "adk-oral-workflows-callbacks-payload-limits",
+      "serviceId": "workflows",
+      "version": 1,
+      "status": "approved",
+      "expectedRevision": null,
+      "title": "Cloud Workflows Asynchronous Callbacks and Execution Memory Limits",
+      "prompts": {
+        "en-US": "Your Cloud Workflows engine needs to pause for hours during third-party fraud checks or manual approvals without burning step quotas or hitting timeouts. How do you wait for external completion events, and how do you handle large order payloads safely?",
+        "zh-HK": "你嘅 Cloud Workflows 訂單系統需要暫停幾粒鐘等第三方欺詐審查或者人工批核，同時唔想浪費 step quotas 或者超時。你會點樣等外部 completion events，同埋點樣喺 steps 之間安全傳遞咁大嘅 order payloads 呢？",
+        "zh-TW": "您的 Cloud Workflows 訂單處理引擎需要暫停數小時等待第三方詐欺審查或人工核准，且不能消耗步數配額或發生逾時。您會如何等待外部完成事件，並在步驟之間安全傳遞大型訂單資料？",
+        "zh-CN": ""
+      },
+      "concepts": [
+        {
+          "id": "c1",
+          "description": "Replace sys.sleep polling loops with events.create_callback_endpoint and events.await_callback so the workflow suspends without consuming step executions while waiting hours or days within the 1-year execution duration limit.",
+          "weight": 40,
+          "keywords": [
+            "create_callback_endpoint",
+            "await_callback",
+            "callback",
+            "polling",
+            "sys.sleep",
+            "回調",
+            "輪詢",
+            "異步等待",
+            "異步回呼"
+          ],
+          "promptHint": "Ask how the candidate avoids burning step executions while pausing for multi-hour external fraud checks or human approvals."
+        },
+        {
+          "id": "c2",
+          "description": "Handle callback TimeoutError using try/except or retry predicates, recognize that standard HTTP calls cap at 1,800 seconds, and account for paused callback workflows still counting toward the concurrent executions quota.",
+          "weight": 35,
+          "keywords": [
+            "timeout",
+            "TimeoutError",
+            "step quota",
+            "concurrent executions",
+            "retry",
+            "超時",
+            "配額",
+            "並發執行",
+            "逾時處理",
+            "步數配額"
+          ],
+          "promptHint": "Ask how they handle callback timeouts and what quotas still apply while a workflow waits."
+        },
+        {
+          "id": "c3",
+          "description": "Respect the 512 KB cumulative execution variable memory limit (and 256 KB max string length) by storing large payloads in Cloud Storage, Firestore, or BigQuery and passing URIs or references between steps.",
+          "weight": 25,
+          "keywords": [
+            "512 KB",
+            "memory limit",
+            "Cloud Storage",
+            "GCS URI",
+            "pass by reference",
+            "記憶體上限",
+            "外部儲存",
+            "變數大小",
+            "傳址傳遞"
+          ],
+          "promptHint": "Ask how they avoid hitting Cloud Workflows variable memory limits when exchanging large order payloads."
+        }
+      ],
+      "misconceptions": [
+        "Using sys.sleep in a polling loop to check status APIs every few minutes for multi-hour approvals",
+        "Passing full raw JSON payloads directly in workflow step variables beyond the 512 KB cumulative data size limit",
+        "Assuming a single HTTP request step can wait for hours despite the 1,800-second maximum HTTP request timeout",
+        "Assuming executions paused on await_callback do not count toward the concurrent executions quota"
+      ],
+      "acceptableAnswers": [
+        "Use events.create_callback_endpoint and events.await_callback with try/except TimeoutError handling to pause for external HTTP callbacks without polling loops, and store large payloads in Cloud Storage while passing gs:// URIs in workflow variables.",
+        "Pause via Workflows callback endpoints (or Eventarc-triggered sub-workflows) to avoid step-rate exhaustion, manage concurrent execution quotas, and pass Firestore or BigQuery references instead of raw payloads to stay under the 512 KB memory limit."
+      ],
+      "referenceAnswer": "Instead of polling with sys.sleep—which burns billable steps and risks step-rate quota exhaustion—or blocking an HTTP step (capped at 1,800 seconds), generate a unique callback URL with events.create_callback_endpoint and suspend execution using events.await_callback. Workflows can remain paused up to the 1-year maximum execution duration while external fraud systems or human-approval UIs send an authenticated HTTP request back to resume execution; wrap await_callback in try/except or retry logic to handle TimeoutError, and monitor the regional concurrent executions quota since waiting workflows remain active. To stay within the 512 KB cumulative variable memory limit (and 256 KB string length limit), store large order payloads in Cloud Storage or a database like BigQuery or Firestore and pass only lightweight URIs or IDs between steps.",
+      "gcpDocCitations": [
+        "https://cloud.google.com/workflows/docs/creating-callback-endpoints",
+        "https://cloud.google.com/workflows/docs/reference/stdlib/events/create_callback_endpoint",
+        "https://cloud.google.com/workflows/quotas"
+      ],
+      "svc": "workflows",
+      "scene_id": "floor_mf_cd",
+      "domain": "Enterprise Compute Mezzanine (Zones C/D)",
+      "xp_reward": 25,
+      "ball_reward": 2,
       "calibration": {
         "goodEnScore": 100,
         "goodZhHkScore": 100,

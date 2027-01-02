@@ -1149,7 +1149,7 @@ def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str
                 "id": qid,
                 "scene_id": str(item.get("scene_id") or "cloudstarter"),
                 "domain": str(item.get("domain") or "GCP Architecture"),
-                "svc": str(item.get("svc") or item.get("service_id") or "gcp-cloud"),
+                "svc": str(item.get("svc") or item.get("serviceId") or item.get("service_id") or "gcp-cloud"),
                 "title": str(item.get("title") or qid),
                 "question": question_en,
                 "prompts": prompts or {"en-US": question_en},
@@ -1160,7 +1160,14 @@ def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str
                     {
                         "id": str(c.get("id") or f"c{idx}"),
                         "label": str(c.get("label") or c.get("description") or ""),
-                        "prompt": str(c.get("prompt") or c.get("description") or c.get("label") or ""),
+                        "prompt": str(
+                            c.get("prompt")
+                            or c.get("promptHint")
+                            or c.get("prompt_hint")
+                            or c.get("description")
+                            or c.get("label")
+                            or ""
+                        ),
                         "weight": int(c.get("weight") or 50),
                         "keywords": list(c.get("keywords") or []),
                     }
@@ -1169,7 +1176,9 @@ def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str
                 ],
                 "contradictions": list(item.get("contradictions") or item.get("misconceptions") or []),
                 "reference_answer": str(item.get("reference_answer") or item.get("referenceAnswer") or ""),
-                "gcp_doc_citations": list(item.get("gcp_doc_citations") or item.get("sources") or []),
+                "gcp_doc_citations": list(
+                    item.get("gcp_doc_citations") or item.get("gcpDocCitations") or item.get("sources") or []
+                ),
             }
             if sum(c["weight"] for c in normalized_item["concepts"]) == 100:
                 ORAL_QUIZ_BY_ID[qid] = normalized_item
@@ -1180,7 +1189,7 @@ def load_adk_generated_oral_bank(json_path: Path | None = None) -> list[dict[str
         return []
 
 
-load_adk_generated_oral_bank()
+ADK_ORAL_QUIZ_BANK: list[dict[str, Any]] = load_adk_generated_oral_bank()
 
 
 def get_oral_quiz_by_id(quiz_id: str) -> dict[str, Any] | None:
@@ -1207,7 +1216,7 @@ def get_oral_quiz_for_prop(scene_id: str, col: int = 0, row: int = 0) -> dict[st
 
 
 def get_oral_quiz_for_service(svc: str, scene_id: str = "cloudstarter") -> dict[str, Any]:
-    """Resolve an oral defense question by GCP service key (fallback to scene kiosk)."""
+    """Resolve an oral defense question across all 35 GCP services (ADK bank + campus kiosks)."""
     clean_svc = re.sub(r"[^a-z0-9-]", "", str(svc or "").lower())
     service_aliases = {
         "gcs": "storage",
@@ -1222,9 +1231,20 @@ def get_oral_quiz_for_service(svc: str, scene_id: str = "cloudstarter") -> dict[
         "cloudkms": "kms",
         "cloudtrace": "trace",
         "aiplatform": "vertexai",
-        "gemma": "vertexai",
+        "cloudfunctions": "functions",
+        "cloudbuild": "cloudbuild",
+        "cloudlogging": "logging",
+        "cloudmonitoring": "monitoring",
+        "cloudscheduler": "scheduler",
+        "cloudspanner": "spanner",
+        "cloudstorage": "storage",
+        "cloudtasks": "workflows",
+        "cloudworkflows": "workflows",
     }
     target_svc = service_aliases.get(clean_svc, clean_svc)
+    for q in ADK_ORAL_QUIZ_BANK:
+        if q["svc"] == target_svc:
+            return q
     for q in ORAL_QUIZ_BANK:
         if q["svc"] == target_svc:
             return q
