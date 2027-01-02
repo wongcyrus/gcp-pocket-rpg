@@ -1,12 +1,12 @@
 // ===========================================================================
 // Voice-Only GCP Architecture Oral Defense Controller (`web-game/oral-quiz.js`)
 //   - Question bank & rubrics live 100% server-side (`GET /api/oral-quiz`).
+//   - Zero rubric leakage before submission & zero browser marking.
 //   - Strictly VOICE-ONLY (`SpeechRecognition` / `webkitSpeechRecognition`):
 //     typing, pasting, and dropping text into the transcript box are disabled
 //     so students must speak the architecture explanation aloud!
-//   - Hybrid Grading: On-Device Gemma 4 E2B WebGPU first ($0 server cost),
-//     falling back to the scale-to-zero Server-Side Gemini Cloud Function
-//     endpoint (`POST /api/oral-quiz/submit`) with strong rate limiting.
+//   - 100% Server-Authoritative 2-Stage Grading (`POST /api/oral-quiz/submit`):
+//     Stage 1 Deterministic Fast-Pass + Stage 2 Scale-to-Zero Gemini CF.
 // ===========================================================================
 
 export const ORAL_LANGUAGES = Object.freeze([
@@ -110,11 +110,7 @@ export function createOralQuizController({
   }
 
   function getGraderModeBadgeText() {
-    const aiSt = localAi?.getStatus?.();
-    if (aiSt?.status === "ready") {
-      return "✨ Hybrid Mode: Gemma 4 E2B On-Device Ready ($0 Cloud Cost)";
-    }
-    return "☁️ Hybrid Mode: Server Gemini Cloud Function Fallback (Rate-Limited)";
+    return "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)";
   }
 
   function renderActiveQuestionText() {
@@ -249,15 +245,12 @@ export function createOralQuizController({
     startInstance();
   }
 
-  function renderConceptsChecklist(conceptPrompts = [], verdicts = null) {
+  function renderConceptsChecklist(verdicts = []) {
     const listEl = documentRef?.getElementById?.("gcp-quiz-concepts");
     if (!listEl) return;
-    const verdictById = new Map(
-      (Array.isArray(verdicts) ? verdicts : []).map((v) => [String(v.id), v])
-    );
-    listEl.innerHTML = (Array.isArray(conceptPrompts) ? conceptPrompts : [])
-      .map((c) => {
-        const v = verdictById.get(String(c.id));
+    const items = Array.isArray(verdicts) ? verdicts : [];
+    listEl.innerHTML = items
+      .map((v) => {
         const st = v?.verdict || "pending";
         const icon = st === "met" ? "✅" : st === "contradicted" ? "❌" : "🎯";
         const cls =
@@ -272,8 +265,8 @@ export function createOralQuizController({
             : "";
         return `<li class="${cls}">
           <div class="oral-concept-top">
-            <span>${icon} ${escapeHtml(c.prompt || c.label)}</span>
-            <span class="badge badge-cp">${Number(c.weight || 50)} pts</span>
+            <span>${icon} ${escapeHtml(v.prompt || v.label || v.id)}</span>
+            <span class="badge badge-cp">${Number(v.weight || 50)} pts</span>
           </div>
           ${quoteHtml}
         </li>`;
@@ -292,26 +285,10 @@ export function createOralQuizController({
     const expEl = documentRef?.getElementById?.("gcp-quiz-explanation");
     if (expEl) {
       expEl.classList.remove("hidden");
-      expEl.textContent =
-        localAi?.getStatus?.()?.status === "ready"
-          ? "✨ Grading spoken explanation on-device with Gemma 4 E2B WebGPU..."
-          : "☁️ Grading spoken explanation via Server Gemini Cloud Function...";
+      expEl.textContent = "🔒 Grading spoken explanation on server...";
     }
 
     try {
-      let gemmaAssessment = null;
-      if (localAi?.getStatus?.()?.status === "ready" && typeof localAi.gradeOralExplanation === "function") {
-        gemmaAssessment = await localAi.gradeOralExplanation({
-          title: activeQuizMeta.title,
-          domain: activeQuizMeta.domain,
-          question: activeQuizMeta.question,
-          hint: activeQuizMeta.hint,
-          conceptPrompts: activeQuizMeta.concept_prompts || [],
-          transcript: spokenTranscript,
-          language: selectedLang,
-        });
-      }
-
       const res = await apiFetch("/api/oral-quiz/submit", {
         method: "POST",
         body: JSON.stringify({
@@ -320,12 +297,10 @@ export function createOralQuizController({
           transcript: spokenTranscript,
           language: selectedLang,
           input_mode: "voice",
-          grader_mode: gemmaAssessment ? "gemma4-local" : "gemini-cloud-function",
-          gemma_assessment: gemmaAssessment,
         }),
       });
 
-      renderConceptsChecklist(activeQuizMeta.concept_prompts || [], res.concepts || []);
+      renderConceptsChecklist(res.concepts || []);
       const solvedPill = documentRef?.getElementById?.("gcp-quiz-solved-pill");
       const rewardBadge = documentRef?.getElementById?.("gcp-quiz-reward-badge");
 
@@ -363,7 +338,9 @@ export function createOralQuizController({
 
       if (expEl) {
         const graderLabel =
-          res.grader_mode === "gemma4-local" ? "✨ Gemma 4 On-Device" : "☁️ Server Gemini Grader";
+          res.grader_mode === "gemini-cloud-function"
+            ? "☁️ Server Gemini Grader"
+            : "⚡ Server Rubric Fast-Pass";
         const refBlock = res.reference_answer
           ? `\n📘 Reference Architecture: ${res.reference_answer}`
           : "";
@@ -510,7 +487,7 @@ export function createOralQuizController({
         solvedPill.textContent = data.best_score ? `✓ Passed (${data.best_score}/100)` : "✓ Solved";
         solvedPill.classList.toggle("hidden", !alreadySolved);
       }
-      renderConceptsChecklist(quiz.concept_prompts || []);
+      renderConceptsChecklist([]);
       if (alreadySolved && data.reference_answer && expEl) {
         expEl.textContent = `✓ Solved! Reference Architecture: ${data.reference_answer}`;
         expEl.classList.remove("hidden");

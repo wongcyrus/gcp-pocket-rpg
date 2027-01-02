@@ -1,15 +1,17 @@
-"""Server-side GCP Architecture Oral Defense Question Bank, Hybrid Grader, and Rate Limiter.
+"""Server-side GCP Architecture Oral Defense Question Bank, 2-Stage Server Grader, and Rate Limiter.
 
 Architecture:
-1. Question Bank, Expected Concepts, and Answer Keys live 100% server-side (never in client JS).
+1. Question Bank, Expected Concepts, and Answer Keys live 100% server-side (never in client JS,
+   and rubric weights/criteria are never leaked in `GET /api/oral-quiz` before submission).
 2. Voice-Only input enforcement (`input_mode == "voice"`, populated by browser `SpeechRecognition`).
-3. Hybrid Grading Pipeline:
-   - Tier 1 (Primary): On-Device Gemma 4 E2B WebGPU (`grader_mode == "gemma4-local"`) grades locally
-     at $0 cloud cost; the server verifies verbatim transcript evidence and anti-contradiction rules
-     before recording the mark.
-   - Tier 2 (Fallback): Serverless Cloud Function (2nd Gen, `min_instance_count = 0` scale-to-zero)
-     powered by Gemini (`gemini-2.5-flash`) with strict per-user & global rate limiting, plus a
-     deterministic trilingual rubric matcher fallback when offline.
+3. 100% Server-Side 2-Stage Grading Pipeline (Zero Browser Marking):
+   - Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic trilingual NFKC keyword + contradiction rubric
+     (`_grade_deterministic_rubric`). If `score == 100` and no unnegated contradiction, returns
+     immediately with `grader_mode == "server-rubric"` (skipping Gemini completely).
+   - Stage 2 (~$0.00018, Scale-to-Zero Cloud Function `gemini-2.5-flash`): Only when Stage 1
+     scores `< 100` (e.g., paraphrased Cantonese/English explanation), invokes Vertex AI / GenAI
+     Gemini verified via `validate_ai_concept_assessment` with verbatim NFKC substring evidence;
+     if Gemini is unavailable or fails validation, falls back to Stage 1 (`server-rubric`).
 """
 from __future__ import annotations
 
@@ -74,8 +76,8 @@ def check_and_consume_oral_rate_limit(
     if global_count >= ORAL_RATE_LIMIT_GLOBAL_PER_MIN:
         retry_sec = max(1, int(60 - (now % 60)))
         raise OralRateLimitExceededError(
-            f"Server Gemini oral grader is busy (classroom rate limit reached). "
-            f"Please wait {retry_sec}s or enable on-device Gemma 4 WebGPU.",
+            f"Server oral grader is busy (classroom rate limit reached). "
+            f"Please wait {retry_sec}s before trying again.",
             retry_after_seconds=retry_sec,
         )
 
@@ -105,8 +107,8 @@ def check_and_consume_oral_rate_limit(
         oldest_in_min = min(recent_minute)
         retry_sec = max(1, int(round(60.0 - (now - oldest_in_min))))
         raise OralRateLimitExceededError(
-            f"Server Gemini rate limit reached ({ORAL_RATE_LIMIT_PER_MIN}/min). "
-            f"Try again in {retry_sec}s or use on-device Gemma 4.",
+            f"Server oral grading rate limit reached ({ORAL_RATE_LIMIT_PER_MIN}/min). "
+            f"Try again in {retry_sec}s.",
             retry_after_seconds=retry_sec,
         )
 
@@ -114,8 +116,8 @@ def check_and_consume_oral_rate_limit(
         oldest_in_hr = min(oral_timestamps)
         retry_sec = max(1, int(round(3600.0 - (now - oldest_in_hr))))
         raise OralRateLimitExceededError(
-            f"Hourly server Gemini limit reached ({ORAL_RATE_LIMIT_PER_HOUR}/hr). "
-            f"Try again in {retry_sec}s or use on-device Gemma 4.",
+            f"Hourly server oral grading limit reached ({ORAL_RATE_LIMIT_PER_HOUR}/hr). "
+            f"Try again in {retry_sec}s.",
             retry_after_seconds=retry_sec,
         )
 
@@ -1298,7 +1300,7 @@ def get_oral_quiz_for_service(
 
 
 def public_oral_quiz_view(quiz: dict[str, Any], *, oral_bank_epoch: int = 1) -> dict[str, Any]:
-    """Return ONLY public prompt fields — NEVER leak keywords, options, correctIdx, or reference_answer."""
+    """Return ONLY public prompt fields — NEVER leak rubric weights, criteria, keywords, options, or reference_answer."""
     out: dict[str, Any] = {
         "id": quiz["id"],
         "slot_id": str(quiz.get("slot_id") or quiz["id"]),
@@ -1312,15 +1314,7 @@ def public_oral_quiz_view(quiz: dict[str, Any], *, oral_bank_epoch: int = 1) -> 
         "hint": quiz["hint"],
         "xp_reward": int(quiz.get("xp_reward", 25)),
         "ball_reward": int(quiz.get("ball_reward", 2)),
-        "concept_prompts": [
-            {
-                "id": c["id"],
-                "label": c["prompt"],
-                "prompt": c["prompt"],
-                "weight": int(c["weight"]),
-            }
-            for c in quiz.get("concepts", [])
-        ],
+        "concept_prompts": [],
     }
     if isinstance(quiz.get("prompts"), dict):
         out["prompts"] = dict(quiz["prompts"])
@@ -1360,15 +1354,14 @@ def validate_ai_concept_assessment(
     transcript: str,
     raw_assessment: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    """Two-Phase Anti-Hallucination Validator for Gemma 4 Local or Server Gemini assessments.
+    """Two-Phase Anti-Hallucination Validator for Server-Side Gemini assessments.
 
     Verifies:
     1. Every approved concept ID is accounted for.
     2. Every `met` or `contradicted` concept cites a verbatim `evidence` substring that literally
-       occurs in `normalize_transcript(transcript)`.
+       occurs in `normalize_transcript(transcript)` (NFKC normalized).
     3. Server-side contradiction check overrides any hallucinated pass.
-    4. Server-side keyword verification ensures a client cannot spoof `gemma_assessment` on a
-       nonsense transcript.
+    4. Feedback is sanitized against forbidden voice/pronunciation claims.
     """
     if not isinstance(raw_assessment, dict):
         return None
@@ -1385,7 +1378,7 @@ def validate_ai_concept_assessment(
     validated_concepts: list[dict[str, Any]] = []
     score = 0
 
-    for idx, approved in enumerate(quiz.get("concepts") or []):
+    for approved in quiz.get("concepts") or []:
         cid = approved["id"]
         cand = by_id.get(cid)
         if not cand:
@@ -1397,15 +1390,6 @@ def validate_ai_concept_assessment(
         if verdict in {"met", "contradicted"}:
             ev_norm = normalize_transcript(evidence)
             if not ev_norm or ev_norm not in norm_trans:
-                return None
-
-        # Cross-verify primary service concept (idx == 0) against server keywords so client
-        # cannot fabricate a passing gemma_assessment on unrelated speech.
-        if idx == 0 and verdict == "met":
-            has_primary_kw = any(
-                normalize_transcript(kw) in norm_trans for kw in (approved.get("keywords") or [])
-            )
-            if not has_primary_kw:
                 return None
 
         weight = int(approved["weight"])
@@ -1504,37 +1488,12 @@ def call_vertex_gemini_oral_grader(
         return None
 
 
-def grade_oral_explanation(
+def _grade_deterministic_rubric(
     quiz: dict[str, Any],
-    transcript: str,
+    raw: str,
     language: str = "en-US",
-    *,
-    gemma_assessment: dict[str, Any] | None = None,
-    gemini_grader: Callable[[dict[str, Any], str, str], dict[str, Any] | None] | None = None,
-) -> dict[str, Any]:
-    """Hybrid Two-Phase Anti-Hallucination Grader (Gemma 4 Local -> Server Gemini -> Rubric)."""
-    raw = str(transcript or "").strip()
-    if not is_meaningful_transcript(raw):
-        raise ValueError(
-            "Please speak a complete architectural explanation in your own words "
-            "(at least a full phrase or sentence)."
-        )
-
-    # 1. If On-Device Gemma 4 E2B assessment was supplied, validate its verbatim evidence & rubric
-    if gemma_assessment is not None:
-        validated_local = validate_ai_concept_assessment(quiz, raw, gemma_assessment)
-        if validated_local is not None:
-            return {**validated_local, "grader_mode": "gemma4-local"}
-
-    # 2. Server-Side Gemini (Cloud Function / Vertex AI) when Gemma 4 is unavailable
-    grader_fn = gemini_grader or call_vertex_gemini_oral_grader
-    gemini_res = grader_fn(quiz, raw, language)
-    if gemini_res is not None:
-        validated_gemini = validate_ai_concept_assessment(quiz, raw, gemini_res)
-        if validated_gemini is not None:
-            return {**validated_gemini, "grader_mode": "gemini-cloud-function"}
-
-    # 3. Deterministic Trilingual Keyword & Contradiction Rubric Evaluation
+) -> tuple[dict[str, Any], str | None]:
+    """Stage 1 ($0.00, 0 ms): Deterministic Trilingual NFKC Keyword & Contradiction Rubric."""
     norm = normalize_transcript(raw)
     contradicted_term = _has_unnegated_contradiction(norm, list(quiz.get("contradictions") or []))
 
@@ -1642,12 +1601,51 @@ def grade_oral_explanation(
 
     feedback = FORBIDDEN_VOICE_CLAIM_RE.sub("explanation", feedback)
 
-    return {
-        "quiz_id": quiz["id"],
-        "score": score,
-        "passed": passed,
-        "grader_mode": "gemini-cloud-function",
-        "concepts": concept_results,
-        "feedback": feedback,
-        "reference_answer": quiz["reference_answer"] if passed else None,
-    }
+    return (
+        {
+            "quiz_id": quiz["id"],
+            "score": score,
+            "passed": passed,
+            "grader_mode": "server-rubric",
+            "concepts": concept_results,
+            "feedback": feedback,
+            "reference_answer": quiz["reference_answer"] if passed else None,
+        },
+        contradicted_term,
+    )
+
+
+def grade_oral_explanation(
+    quiz: dict[str, Any],
+    transcript: str,
+    language: str = "en-US",
+    *,
+    gemini_grader: Callable[[dict[str, Any], str, str], dict[str, Any] | None] | None = None,
+) -> dict[str, Any]:
+    """2-Stage Server-Side Grader:
+    - Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic NFKC rubric; returns immediately if 100/100 with no contradiction.
+    - Stage 2 (~$0.00018): Scale-to-zero Gemini 2.5 Flash only when Stage 1 scores < 100, falling back to Stage 1.
+    """
+    raw = str(transcript or "").strip()
+    if not is_meaningful_transcript(raw):
+        raise ValueError(
+            "Please speak a complete architectural explanation in your own words "
+            "(at least a full phrase or sentence)."
+        )
+
+    # Stage 1 ($0.00, 0 ms Fast-Pass): Deterministic trilingual NFKC keyword + contradiction rubric
+    stage1_result, contradicted_term = _grade_deterministic_rubric(quiz, raw, language)
+    if stage1_result["score"] == 100 and contradicted_term is None:
+        return stage1_result
+
+    # Stage 2 (~$0.00018): Invoke Gemini only when Stage 1 < 100 and no unnegated contradiction
+    if contradicted_term is None:
+        grader_fn = gemini_grader or call_vertex_gemini_oral_grader
+        gemini_res = grader_fn(quiz, raw, language)
+        if gemini_res is not None:
+            validated_gemini = validate_ai_concept_assessment(quiz, raw, gemini_res)
+            if validated_gemini is not None:
+                return {**validated_gemini, "grader_mode": "gemini-cloud-function"}
+
+    # Fallback to Stage 1 deterministic rubric result
+    return stage1_result

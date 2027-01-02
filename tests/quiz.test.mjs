@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GCP_KIOSK_QUIZZES, getQuizForProp } from "../web-game/gcp-world-data.js";
@@ -6,6 +9,10 @@ import {
   blockManualTextEntry,
   isMeaningfulVoiceTranscript,
 } from "../web-game/oral-quiz.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const oralQuizJs = fs.readFileSync(path.join(__dirname, "../web-game/oral-quiz.js"), "utf8");
+const adminJs = fs.readFileSync(path.join(__dirname, "../web-game/admin.js"), "utf8");
 
 test("client JS kiosk stubs contain zero question prompts, options, or answer keys", () => {
   assert.equal(GCP_KIOSK_QUIZZES.length, 24);
@@ -77,4 +84,18 @@ test("blockManualTextEntry blocks typing, pasting, and dropping into the voice t
   });
   assert.equal(keyPrevented, true, "character keydown must be prevented");
   assert.ok(blockedCount >= 5);
+});
+
+test("oral-quiz.js enforces 100% server-authoritative grading with zero browser marking", () => {
+  assert.doesNotMatch(oralQuizJs, /gradeOralExplanation/);
+  assert.doesNotMatch(oralQuizJs, /gemma_assessment/);
+  assert.match(
+    oralQuizJs,
+    /🔒 Server-Authoritative Grading \(Deterministic Fast-Pass \+ Scale-to-Zero Gemini CF\)/
+  );
+  assert.match(oralQuizJs, /☁️ Server Gemini Grader/);
+  assert.match(oralQuizJs, /⚡ Server Rubric Fast-Pass/);
+  assert.match(adminJs, /⚡ Server Rubric/);
+  assert.match(adminJs, /☁️ Server Gemini CF/);
+  assert.match(adminJs, /✨ Gemma 4 Local/);
 });

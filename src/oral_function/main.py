@@ -131,31 +131,24 @@ def handle_oral_function_request(
         slot_id_in = str(payload.get("slot_id") or "").strip()
         transcript = str(payload.get("transcript") or "")
         language = str(payload.get("language") or "en-US").strip()
-        grader_mode = str(payload.get("grader_mode") or "auto").strip()
-        gemma_assessment = payload.get("gemma_assessment")
 
         quiz = get_oral_quiz_by_id(quiz_id)
         if quiz is None:
             return 404, {"detail": f"Unknown quiz_id: {quiz_id}"}, headers
         slot_id = slot_id_in or str(quiz.get("slot_id") or quiz["id"])
 
-        using_local_gemma = (
-            grader_mode == "gemma4-local" and isinstance(gemma_assessment, dict)
-        )
-        rate_limit_info = None
-        if not using_local_gemma:
-            try:
-                rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
-            except OralRateLimitExceededError as rl_exc:
-                headers["Retry-After"] = str(rl_exc.retry_after_seconds)
-                return 429, {"detail": rl_exc.message, "retry_after_seconds": rl_exc.retry_after_seconds}, headers
+        # Always grade 100% server-side and enforce rate limiting (ignore any client-supplied grader fields)
+        try:
+            rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
+        except OralRateLimitExceededError as rl_exc:
+            headers["Retry-After"] = str(rl_exc.retry_after_seconds)
+            return 429, {"detail": rl_exc.message, "retry_after_seconds": rl_exc.retry_after_seconds}, headers
 
         try:
             graded = grade_oral_explanation(
                 quiz,
                 transcript,
                 language=language,
-                gemma_assessment=gemma_assessment if using_local_gemma else None,
             )
         except ValueError as exc:
             return 400, {"detail": str(exc)}, headers
@@ -201,7 +194,7 @@ def handle_oral_function_request(
                 "transcript": transcript.strip()[:2000],
                 "language": language,
                 "input_mode": "voice",
-                "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                "grader_mode": str(graded.get("grader_mode") or "server-rubric"),
                 "feedback": str(graded.get("feedback") or ""),
                 "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
                 "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),

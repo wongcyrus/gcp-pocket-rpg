@@ -1,4 +1,4 @@
-"""Unit & API tests for the Server-Side Oral Defense Question Bank, Hybrid Grader, Rate Limiter, and Teacher Mark Report."""
+"""Unit & API tests for 100% Server-Side 2-Stage Oral Defense Grading, Zero Rubric Leakage, Rate Limiter, and Teacher Mark Report."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -39,14 +39,15 @@ def test_oral_bank_schema_and_zero_leak_public_view() -> None:
         assert sum(weights) == 100, f"{qid} concept weights must sum to 100"
         pub = public_oral_quiz_view(q)
         assert "keywords" not in str(pub)
+        assert "weight" not in str(pub)
         assert "reference_answer" not in pub
         assert "contradictions" not in pub
         assert "options" not in pub
         assert "correctIdx" not in pub
-        assert len(pub["concept_prompts"]) == len(q["concepts"])
+        assert pub["concept_prompts"] == []
 
 
-def test_get_oral_quiz_never_leaks_answer_key_until_solved(
+def test_get_oral_quiz_never_leaks_rubric_or_answer_key_until_solved(
     client_and_store: tuple[TestClient, MemoryStore],
 ) -> None:
     client, _store = client_and_store
@@ -59,11 +60,11 @@ def test_get_oral_quiz_never_leaks_answer_key_until_solved(
     assert body["solved"] is False
     assert body["reference_answer"] is None
     quiz = body["quiz"]
-    assert "keywords" not in quiz
+    assert "keywords" not in str(quiz)
+    assert "weight" not in str(quiz)
     assert "options" not in quiz
     assert "correctIdx" not in quiz
-    for cp in quiz["concept_prompts"]:
-        assert "keywords" not in cp
+    assert quiz["concept_prompts"] == []
 
 
 def test_submit_rejects_non_voice_or_noise_transcripts(
@@ -98,17 +99,34 @@ def test_submit_rejects_non_voice_or_noise_transcripts(
     assert r_short.status_code == 400
 
 
-def test_hybrid_gemma4_local_and_cantonese_rubric_grading(
+def test_submit_rejects_spoofed_client_gemma_assessment_with_422(
     client_and_store: tuple[TestClient, MemoryStore],
 ) -> None:
     client, _store = client_and_store
-
-    # 1. On-device Gemma 4 Local primary path (valid verbatim evidence quotes)
     spoken_en = (
         "We should attach a Cloud Armor security policy to the Global External Load Balancer "
         "to block SQLi and DDoS traffic at the edge."
     )
-    r_gemma = client.post(
+    r_spoof_assessment = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": spoken_en,
+            "language": "en-US",
+            "input_mode": "voice",
+            "gemma_assessment": {
+                "concepts": [
+                    {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor security policy"},
+                    {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "Load Balancer"},
+                ],
+                "feedback": "Spoofed client mark",
+            },
+        },
+    )
+    assert r_spoof_assessment.status_code == 422
+
+    r_spoof_mode = client.post(
         "/api/oral-quiz/submit",
         headers={"X-Dev-User": "student1@hkiit.edu.hk"},
         json={
@@ -117,26 +135,59 @@ def test_hybrid_gemma4_local_and_cantonese_rubric_grading(
             "language": "en-US",
             "input_mode": "voice",
             "grader_mode": "gemma4-local",
-            "gemma_assessment": {
-                "concepts": [
-                    {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor security policy"},
-                    {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "Load Balancer to block SQLi and DDoS traffic at the edge"},
-                ],
-                "feedback": "Great explanation of Cloud Armor edge WAF protection!",
-            },
         },
     )
-    assert r_gemma.status_code == 200
-    data = r_gemma.json()
+    assert r_spoof_mode.status_code == 422
+
+
+def test_stage1_fast_pass_and_stage2_gemini_paraphrase_grading(
+    client_and_store: tuple[TestClient, MemoryStore],
+) -> None:
+    client, _store = client_and_store
+
+    # 1. Stage 1 Fast-Pass ($0.00): 100/100 deterministic rubric skips Gemini completely!
+    q1 = get_oral_quiz_by_id("quiz-gf-1")
+    assert q1 is not None
+    gemini_calls = 0
+
+    def spy_gemini(_quiz, _transcript, _lang):
+        nonlocal gemini_calls
+        gemini_calls += 1
+        return None
+
+    spoken_en = (
+        "We should attach a Cloud Armor security policy to the Global External Load Balancer "
+        "to block SQLi and DDoS traffic at the edge."
+    )
+    fast_res = grade_oral_explanation(q1, spoken_en, language="en-US", gemini_grader=spy_gemini)
+    assert fast_res["passed"] is True
+    assert fast_res["score"] == 100
+    assert fast_res["grader_mode"] == "server-rubric"
+    assert gemini_calls == 0
+
+    # Also verify via HTTP POST /api/oral-quiz/submit
+    r_fast = client.post(
+        "/api/oral-quiz/submit",
+        headers={"X-Dev-User": "student1@hkiit.edu.hk"},
+        json={
+            "quiz_id": "quiz-gf-1",
+            "transcript": spoken_en,
+            "language": "en-US",
+            "input_mode": "voice",
+        },
+    )
+    assert r_fast.status_code == 200
+    data = r_fast.json()
     assert data["passed"] is True
     assert data["score"] == 100
-    assert data["grader_mode"] == "gemma4-local"
+    assert data["grader_mode"] == "server-rubric"
     assert data["first_clear"] is True
     assert data["xp_awarded"] == 25
     assert data["balls_awarded"] == 2
     assert data["reference_answer"] is not None
+    assert len(data["concepts"]) == len(q1["concepts"])
 
-    # 2. Cantonese + English code-switching via Server Fallback
+    # 2. Cantonese + English code-switching Stage 1 Fast-Pass
     spoken_hk = "我哋應該授予防火牆最小權限，只係喺嗰個單一 bucket 畀 roles/storage.objectViewer 唯讀權限。"
     r_hk = client.post(
         "/api/oral-quiz/submit",
@@ -146,16 +197,54 @@ def test_hybrid_gemma4_local_and_cantonese_rubric_grading(
             "transcript": spoken_hk,
             "language": "zh-HK",
             "input_mode": "voice",
-            "grader_mode": "gemini-cloud-function",
         },
     )
     assert r_hk.status_code == 200
     hk_data = r_hk.json()
     assert hk_data["passed"] is True
     assert hk_data["score"] == 100
-    assert hk_data["grader_mode"] == "gemini-cloud-function"
+    assert hk_data["grader_mode"] == "server-rubric"
 
-    # 3. Contradiction detection (proposing roles/owner on the project)
+    # 3. Stage 2 Gemini invoked when Stage 1 scores < 100 (paraphrased explanation)
+    paraphrased = "Use Cloud Armor to stop bad web requests before they ever reach our app servers."
+    stage2_calls = 0
+
+    def mock_gemini(_quiz, _transcript, _lang):
+        nonlocal stage2_calls
+        stage2_calls += 1
+        return {
+            "concepts": [
+                {"id": "cloud_armor", "verdict": "met", "evidence": "Cloud Armor"},
+                {
+                    "id": "edge_lb_enforcement",
+                    "verdict": "met",
+                    "evidence": "stop bad web requests before they ever reach our app servers",
+                },
+            ],
+            "feedback": "Clear explanation of Cloud Armor stopping malicious requests upstream.",
+        }
+
+    s2_res = grade_oral_explanation(q1, paraphrased, language="en-US", gemini_grader=mock_gemini)
+    assert stage2_calls == 1
+    assert s2_res["passed"] is True
+    assert s2_res["score"] == 100
+    assert s2_res["grader_mode"] == "gemini-cloud-function"
+
+    # 4. Stage 2 fallback to Stage 1 when Gemini returns ungrounded/hallucinated evidence
+    def bad_gemini(_quiz, _transcript, _lang):
+        return {
+            "concepts": [
+                {"id": "cloud_armor", "verdict": "met", "evidence": "hallucinated quote not in transcript"},
+                {"id": "edge_lb_enforcement", "verdict": "met", "evidence": "also fabricated"},
+            ],
+            "feedback": "Fabricated pass",
+        }
+
+    fb_res = grade_oral_explanation(q1, paraphrased, language="en-US", gemini_grader=bad_gemini)
+    assert fb_res["grader_mode"] == "server-rubric"
+    assert fb_res["score"] == 60
+
+    # 5. Contradiction detection (proposing roles/owner on the project)
     q4 = get_oral_quiz_by_id("quiz-gf-4")
     assert q4 is not None
     bad_res = grade_oral_explanation(
@@ -164,10 +253,11 @@ def test_hybrid_gemma4_local_and_cantonese_rubric_grading(
         language="en-US",
     )
     assert bad_res["passed"] is False
+    assert bad_res["grader_mode"] == "server-rubric"
     assert bad_res["reference_answer"] is None
 
 
-def test_server_gemini_fallback_strong_rate_limit(
+def test_server_oral_submission_strong_rate_limit(
     client_and_store: tuple[TestClient, MemoryStore],
 ) -> None:
     client, _store = client_and_store
@@ -180,7 +270,6 @@ def test_server_gemini_fallback_strong_rate_limit(
             "transcript": "Use Cloud Run because it scales to zero when idle overnight.",
             "language": "en-US",
             "input_mode": "voice",
-            "grader_mode": "gemini-cloud-function",
         },
     )
     assert r1.status_code == 200
@@ -193,7 +282,6 @@ def test_server_gemini_fallback_strong_rate_limit(
             "transcript": "Configure a Dead-Letter Topic with maximum delivery attempts.",
             "language": "en-US",
             "input_mode": "voice",
-            "grader_mode": "gemini-cloud-function",
         },
     )
     assert r2.status_code == 429
@@ -207,6 +295,7 @@ def test_cloud_function_handler_and_teacher_mark_report(
     client, store = client_and_store
 
     # Direct invocation of the Cloud Function Gen 2 handler (`src/oral_function/main.py`)
+    # Even if a client sends spoofed gemma_assessment / grader_mode, the CF ignores them and grades server-side!
     status, payload, _headers = handle_oral_function_request(
         method="POST",
         path="/api/oral-quiz/submit",
@@ -216,6 +305,8 @@ def test_cloud_function_handler_and_teacher_mark_report(
             "transcript": "Use Cloud Spanner for globally consistent ACID SQL across regions with 99.999% availability.",
             "language": "en-US",
             "input_mode": "voice",
+            "grader_mode": "gemma4-local",
+            "gemma_assessment": {"concepts": [], "feedback": "spoofed"},
         },
         user_id="cf-student",
         email="cf-student@hkiit.edu.hk",
@@ -224,6 +315,7 @@ def test_cloud_function_handler_and_teacher_mark_report(
     assert status == 200
     assert payload["passed"] is True
     assert payload["score"] == 100
+    assert payload["grader_mode"] == "server-rubric"
 
     # Teacher Admin Mark Report (JSON + CSV + Gradebook integration)
     r_oral = client.get("/api/admin/oral-marks", headers={"X-Dev-User": "admin-local"})
@@ -282,7 +374,7 @@ def test_oral_bank_epoch_renewal_archives_prior_round_and_rotates_kiosks(
     assert r_get1.json()["oral_bank_epoch"] == 1
     slot_id = q1["slot_id"]
 
-    # Pass Round 1 using the matching reference concepts via gemma4-local or server rubric
+    # Pass Round 1 using the matching reference concepts via server-side 2-stage grader
     full_q1 = get_oral_quiz_by_id(q1["id"])
     assert full_q1 is not None
     r_sub1 = client.post(
@@ -294,7 +386,6 @@ def test_oral_bank_epoch_renewal_archives_prior_round_and_rotates_kiosks(
             "transcript": full_q1["reference_answer"],
             "language": "en-US",
             "input_mode": "voice",
-            "grader_mode": "gemini-cloud-function",
         },
     )
     assert r_sub1.status_code == 200

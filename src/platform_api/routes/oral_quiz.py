@@ -1,4 +1,4 @@
-"""FastAPI router for Server-Side GCP Oral Defense Quizzes (Hybrid Gemma 4 First + Rate-Limited Gemini CF Fallback)."""
+"""FastAPI router for 100% Server-Side 2-Stage GCP Oral Defense Quizzes (Deterministic Fast-Pass + Rate-Limited Gemini CF)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -26,8 +26,6 @@ class OralQuizSubmitRequest(BaseModel):
     transcript: str = Field(min_length=1, max_length=6000)
     language: str = Field(default="en-US", max_length=32)
     input_mode: str = Field(default="voice", max_length=24)
-    grader_mode: str = Field(default="auto", max_length=32)
-    gemma_assessment: dict[str, Any] | None = None
 
 
 def _resolve_oral_bank_epoch(backing_store: Any, get_runtime_settings: Callable[..., dict[str, Any]] | None = None) -> int:
@@ -161,28 +159,22 @@ def build_oral_quiz_router(
             raise HTTPException(status_code=404, detail=f"Unknown quiz_id: {req.quiz_id}")
         slot_id = str(req.slot_id or quiz.get("slot_id") or quiz["id"]).strip()
 
-        # If Gemma 4 Local assessment is NOT provided, enforce strong server-side Gemini rate limit!
-        using_local_gemma = (
-            req.grader_mode == "gemma4-local" and isinstance(req.gemma_assessment, dict)
-        )
-        rate_limit_info: dict[str, Any] | None = None
-        if not using_local_gemma:
-            try:
-                rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
-            except OralRateLimitExceededError as rl_exc:
-                response.headers["Retry-After"] = str(rl_exc.retry_after_seconds)
-                raise HTTPException(
-                    status_code=429,
-                    detail=rl_exc.message,
-                    headers={"Retry-After": str(rl_exc.retry_after_seconds)},
-                ) from rl_exc
+        # Always enforce strong server-side rate limiting on every oral defense submission
+        try:
+            rate_limit_info = check_and_consume_oral_rate_limit(backing_store, user_id)
+        except OralRateLimitExceededError as rl_exc:
+            response.headers["Retry-After"] = str(rl_exc.retry_after_seconds)
+            raise HTTPException(
+                status_code=429,
+                detail=rl_exc.message,
+                headers={"Retry-After": str(rl_exc.retry_after_seconds)},
+            ) from rl_exc
 
         try:
             graded = grade_oral_explanation(
                 quiz,
                 req.transcript,
                 language=req.language,
-                gemma_assessment=req.gemma_assessment if using_local_gemma else None,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -223,7 +215,7 @@ def build_oral_quiz_router(
                 "transcript": str(req.transcript).strip()[:2000],
                 "language": req.language,
                 "input_mode": "voice",
-                "grader_mode": str(graded.get("grader_mode") or "gemini-cloud-function"),
+                "grader_mode": str(graded.get("grader_mode") or "server-rubric"),
                 "feedback": str(graded.get("feedback") or ""),
                 "xp_awarded": int((existing or {}).get("xp_awarded") or xp_awarded),
                 "balls_awarded": int((existing or {}).get("balls_awarded") or balls_awarded),

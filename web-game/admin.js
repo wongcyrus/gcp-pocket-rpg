@@ -561,9 +561,13 @@ import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
       ? rows
           .map((r) => {
             const graderBadge =
-              r.grader_mode === "gemma4-local"
-                ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
-                : '<span class="pill pill-amber">☁️ Server Gemini CF</span>';
+              r.grader_mode === "server-rubric"
+                ? '<span class="pill pill-green">⚡ Server Rubric</span>'
+                : r.grader_mode === "gemini-cloud-function"
+                  ? '<span class="pill pill-amber">☁️ Server Gemini CF</span>'
+                  : r.grader_mode === "gemma4-local"
+                    ? '<span class="pill pill-blue">✨ Gemma 4 Local</span>'
+                    : `<span class="pill pill-muted">${escapeHtml(r.grader_mode || "server-rubric")}</span>`;
             const roundBadge = `<span class="pill pill-muted">R${escapeHtml(r.oral_bank_epoch || 1)}</span>`;
             const promptHtml = r.question_prompt
               ? `<div class="muted-text" style="font-size:11px;margin-bottom:3px;"><strong>Q:</strong> ${escapeHtml(r.question_prompt)}</div>`
