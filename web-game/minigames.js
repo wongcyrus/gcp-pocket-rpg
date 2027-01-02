@@ -4,6 +4,7 @@
 import { INFRA_MINIGAMES_CATALOG, INFRA_MINIGAME_RUNNERS } from "./minigames-gcp-infra.js";
 import { AIOPS_MINIGAMES_CATALOG, AIOPS_MINIGAME_RUNNERS } from "./minigames-gcp-aiops.js";
 import { PUZZLE_MINIGAMES_CATALOG, PUZZLE_MINIGAME_RUNNERS } from "./minigames-gcp-puzzles.js";
+import { getUiLanguage, t, UI_LANG_EVENT } from "./ui-i18n.js";
 
 const MODULE_RUNNERS = { ...INFRA_MINIGAME_RUNNERS, ...AIOPS_MINIGAME_RUNNERS, ...PUZZLE_MINIGAME_RUNNERS };
 
@@ -630,8 +631,9 @@ export function createMiniGamesManager({
     const els = getModalElements();
     if (!els.modal || !els.hubView || !els.playView || !els.grid) return;
 
-    els.title.textContent = "🕹️ HKDI & IVE (Lee Wai Lee) Cloud Arcade";
-    els.subtitle.textContent = `${MINIGAMES_CATALOG.length} Playable GCP & Campus Mini-Games · Earn Bonus XP & Deploy Tokens!`;
+    const uiLang = getUiLanguage();
+    els.title.textContent = t("arcade.title", uiLang);
+    els.subtitle.textContent = t("arcade.subtitle_with_count", uiLang, { count: MINIGAMES_CATALOG.length });
     els.backBtn?.classList.add("hidden");
     els.hubView.classList.remove("hidden");
     els.playView.classList.add("hidden");
@@ -646,15 +648,15 @@ export function createMiniGamesManager({
       const ignoreChecked = Boolean(getIgnoreInterruptions?.());
       els.summary.innerHTML = `
         <div class="mg-hub-stats-row">
-          <span class="badge badge-xp">🏆 Cleared: ${clearedCount} / ${MINIGAMES_CATALOG.length}</span>
-          <span class="badge badge-realm">⭐ Arcade Score: ${totalBest}</span>
-          <label class="hunt-quiet-toggle"><input type="checkbox" class="hunt-quiet" ${ignoreChecked ? "checked" : ""} /> Ignore interruptions</label>
-          <span class="mg-hub-tip">Pick a mini-game below to auto-run to its glowing 🕹️ Arcade Cabinet on campus!</span>
+          <span class="badge badge-xp">${escapeHtml(t("arcade.cleared", uiLang, { cleared: clearedCount, total: MINIGAMES_CATALOG.length }))}</span>
+          <span class="badge badge-realm">${escapeHtml(t("arcade.score", uiLang, { score: totalBest }))}</span>
+          <label class="hunt-quiet-toggle"><input type="checkbox" class="hunt-quiet" ${ignoreChecked ? "checked" : ""} /> ${escapeHtml(t("dex.ignore_interruptions", uiLang))}</label>
+          <span class="mg-hub-tip">${escapeHtml(t("arcade.tip", uiLang))}</span>
         </div>
         <div class="mg-filter-bar" role="tablist" aria-label="Mini-Game Categories">
-          <button class="mg-filter-btn ${hubCategory === "all" ? "active" : ""}" data-mg-cat="all" type="button" role="tab" aria-selected="${hubCategory === "all"}">All (${MINIGAMES_CATALOG.length})</button>
-          <button class="mg-filter-btn ${hubCategory === "gcp" ? "active" : ""}" data-mg-cat="gcp" type="button" role="tab" aria-selected="${hubCategory === "gcp"}">☁️ GCP Drills (${gcpCount})</button>
-          <button class="mg-filter-btn ${hubCategory === "campus" ? "active" : ""}" data-mg-cat="campus" type="button" role="tab" aria-selected="${hubCategory === "campus"}">🏫 Campus Breaks (${campusCount})</button>
+          <button class="mg-filter-btn ${hubCategory === "all" ? "active" : ""}" data-mg-cat="all" type="button" role="tab" aria-selected="${hubCategory === "all"}">${escapeHtml(t("arcade.cat_all", uiLang, { count: MINIGAMES_CATALOG.length }))}</button>
+          <button class="mg-filter-btn ${hubCategory === "gcp" ? "active" : ""}" data-mg-cat="gcp" type="button" role="tab" aria-selected="${hubCategory === "gcp"}">${escapeHtml(t("arcade.cat_gcp", uiLang, { count: gcpCount }))}</button>
+          <button class="mg-filter-btn ${hubCategory === "campus" ? "active" : ""}" data-mg-cat="campus" type="button" role="tab" aria-selected="${hubCategory === "campus"}">${escapeHtml(t("arcade.cat_campus", uiLang, { count: campusCount }))}</button>
         </div>
       `;
       const quietCb = els.summary.querySelector(".hunt-quiet");
@@ -678,8 +680,8 @@ export function createMiniGamesManager({
     els.grid.innerHTML = visibleGames.map((g) => {
       const st = stats[g.id] || {};
       const rankBadge = st.bestRank
-        ? `<span class="mg-rank-pill rank-${st.bestRank}">Rank ${st.bestRank} · ${st.bestScore}</span>`
-        : `<span class="mg-rank-pill rank-new">NEW</span>`;
+        ? `<span class="mg-rank-pill rank-${st.bestRank}">${escapeHtml(t("arcade.rank_label", uiLang, { rank: st.bestRank, score: st.bestScore }))}</span>`
+        : `<span class="mg-rank-pill rank-new">${escapeHtml(t("arcade.rank_new", uiLang))}</span>`;
       const stationMatch = stations.find((s) => s.minigameId === g.id);
       const goLabel = stationMatch
         ? `${stationMatch.roomCode || g.defaultRoom}${stationMatch.sceneShort ? ` (${stationMatch.sceneShort})` : ""}`
@@ -703,7 +705,7 @@ export function createMiniGamesManager({
             <span class="mg-tag-loc">📍 ${escapeHtml(g.roomHint)}</span>
           </div>
           <div class="mg-hub-actions">
-            <button class="btn btn-sm btn-primary" data-mg-goto="${escapeHtml(g.id)}" type="button">🏃 Run to ${escapeHtml(goLabel)}</button>
+            <button class="btn btn-sm btn-primary" data-mg-goto="${escapeHtml(g.id)}" type="button">${escapeHtml(t("dex.run_to", uiLang, { target: goLabel }))}</button>
           </div>
         </div>
       `;
@@ -3014,6 +3016,15 @@ export function createMiniGamesManager({
       clearInterval(secId);
       window.removeEventListener("keydown", onKeyDown);
     };
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener(UI_LANG_EVENT, () => {
+      const els = getModalElements();
+      if (els.modal && !els.modal.classList.contains("hidden") && els.hubView && !els.hubView.classList.contains("hidden")) {
+        openArcadeHub();
+      }
+    });
   }
 
   return {

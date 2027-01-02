@@ -9,6 +9,8 @@
 //     Stage 1 Deterministic Fast-Pass + Stage 2 Scale-to-Zero Gemini CF.
 // ===========================================================================
 
+import { setUiLanguage, t, UI_LANG_EVENT } from "./ui-i18n.js";
+
 export const ORAL_LANGUAGES = Object.freeze([
   Object.freeze({ id: "zh-HK", label: "🎤 粵語 (Cantonese)", speechLang: "zh-HK" }),
   Object.freeze({ id: "en-US", label: "🎤 English", speechLang: "en-US" }),
@@ -110,7 +112,10 @@ export function createOralQuizController({
   }
 
   function getGraderModeBadgeText() {
-    return "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)";
+    return (
+      t("oral.grader_pill", selectedLang) ||
+      "🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)"
+    );
   }
 
   function renderActiveQuestionText() {
@@ -143,8 +148,8 @@ export function createOralQuizController({
       micBtn.disabled = submitting;
       micBtn.classList.toggle("is-listening", listening);
       micBtn.textContent = listening
-        ? "🔴 Stop Speaking (Listening...)"
-        : "🎤 Click to Speak Explanation Aloud";
+        ? t("oral.mic_stop", selectedLang)
+        : t("oral.mic_start", selectedLang);
     }
     const readyToSend = isMeaningfulVoiceTranscript(spokenTranscript);
     if (submitBtn) {
@@ -409,17 +414,23 @@ export function createOralQuizController({
         btn.addEventListener("click", () => {
           if (listening || submitting) return;
           selectedLang = btn.dataset.oralLang || "zh-HK";
-          try {
-            localStorage.setItem("gcp_rpg_oral_lang", selectedLang);
-          } catch {
-            // ignore
-          }
+          setUiLanguage(selectedLang, { windowRef, documentRef });
           stopVoiceCapture();
           setSpokenTranscript("");
           renderActiveQuestionText();
-          setVoiceStatus(`Switched voice language to ${selectedLang}. Click 🎤 to speak!`, "idle");
+          setVoiceStatus(t("oral.voice_status_idle", selectedLang), "idle");
           syncVoiceUi();
         });
+      });
+    }
+
+    if (typeof windowRef?.addEventListener === "function") {
+      windowRef.addEventListener(UI_LANG_EVENT, (ev) => {
+        const nextLang = ev?.detail?.lang;
+        if (!nextLang || nextLang === selectedLang || listening || submitting) return;
+        selectedLang = nextLang;
+        renderActiveQuestionText();
+        syncVoiceUi();
       });
     }
   }
@@ -634,8 +645,8 @@ export function createConceptSpeechController({
       micBtn.disabled = submitting;
       micBtn.classList.toggle("is-listening", listening);
       micBtn.textContent = listening
-        ? "🔴 Stop Speaking (Listening...)"
-        : "🎤 Read / Speak Aloud Once to Earn Mark";
+        ? t("concept.mic_stop", selectedLang)
+        : t("concept.mic_start", selectedLang);
     }
     const readyToSend = isMeaningfulVoiceTranscript(spokenTranscript);
     if (submitBtn) {
@@ -876,17 +887,23 @@ export function createConceptSpeechController({
         btn.addEventListener("click", () => {
           if (listening || submitting) return;
           selectedLang = btn.dataset.conceptLang || "zh-HK";
-          try {
-            localStorage.setItem("gcp_rpg_oral_lang", selectedLang);
-          } catch {
-            // ignore
-          }
+          setUiLanguage(selectedLang, { windowRef, documentRef });
           stopVoiceCapture();
           setSpokenTranscript("");
           renderActiveConceptText();
-          setVoiceStatus(`Switched voice language to ${selectedLang}. Click 🎤 to speak!`, "idle");
+          setVoiceStatus(t("concept.voice_status_idle", selectedLang), "idle");
           syncVoiceUi();
         });
+      });
+    }
+
+    if (typeof windowRef?.addEventListener === "function") {
+      windowRef.addEventListener(UI_LANG_EVENT, (ev) => {
+        const nextLang = ev?.detail?.lang;
+        if (!nextLang || nextLang === selectedLang || listening || submitting) return;
+        selectedLang = nextLang;
+        renderActiveConceptText();
+        syncVoiceUi();
       });
     }
   }
@@ -913,23 +930,23 @@ export function createConceptSpeechController({
     renderActiveConceptText();
     if (rewardBadge) {
       rewardBadge.textContent = alreadySpoken
-        ? "✓ Spoken & Marked · +1 Real Mark · +5 Bonus XP"
-        : "+1 Real Mark · +5 Bonus XP (Speak Aloud Once)";
+        ? t("concept.reward_badge_done", selectedLang)
+        : t("concept.reward_badge", selectedLang);
     }
     if (statusPill) {
-      statusPill.textContent = "✓ Spoken & Marked";
+      statusPill.textContent = t("concept.status_pill", selectedLang);
       statusPill.classList.toggle("hidden", !alreadySpoken);
     }
     if (fbEl) {
       fbEl.textContent = alreadySpoken
-        ? "✓ You have already spoken and earned the real mark for this GCP concept!"
+        ? t("concept.already_spoken_fb", selectedLang)
         : "";
       fbEl.classList.toggle("hidden", !alreadySpoken);
     }
     setVoiceStatus(
       alreadySpoken
-        ? "✓ Already Spoken & Marked! You can still practice reading it aloud anytime."
-        : "🔒 Voice-Only Mode (No typing or paste). Read this GCP concept aloud or explain it in 粵語 / English / 普通話!",
+        ? t("concept.voice_status_done", selectedLang)
+        : t("concept.voice_status_idle", selectedLang),
       alreadySpoken ? "ready" : "idle"
     );
     syncVoiceUi();

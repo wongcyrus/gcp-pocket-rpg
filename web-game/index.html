@@ -31,98 +31,121 @@
     <!-- Top RPG HUD -->
     <header class="hud-bar">
       <div class="gcp-top-stripe" aria-hidden="true"></div>
-      <div class="hud-brand">
-        <img src="./assets/gcp-icons/gcp-cloud.svg" class="hud-gcp-logo" alt="Google Cloud" />
-        <div>
-          <h1 class="hud-title">HKIIT CLOUD GUARDIANS</h1>
-          <div class="hud-subtitle" id="hud-zone-label">G/F Plaza · 地下廣場</div>
+      <div class="hud-row-top">
+        <div class="hud-brand">
+          <img src="./assets/gcp-icons/gcp-cloud.svg" class="hud-gcp-logo" alt="Google Cloud" />
+          <div>
+            <h1 class="hud-title">HKIIT CLOUD GUARDIANS</h1>
+            <div class="hud-subtitle" id="hud-zone-label">G/F Plaza · 地下廣場</div>
+          </div>
         </div>
-      </div>
 
-      <div class="hud-stats">
-        <div class="stat-pill stat-pill-game" title="Select Active Game Pack">
-          <span class="stat-label">GAME</span>
-          <select id="hud-game-select" class="hud-game-select" aria-label="Select Game">
-            <option value="game01">Game 01 · GCP 101</option>
-            <option value="game02">Game 02 · Cloud Builder</option>
-          </select>
+        <div class="hud-stats">
+          <div class="stat-pill stat-pill-game" title="Select Active Game Pack">
+            <span class="stat-label" data-i18n="hud.game">GAME</span>
+            <select id="hud-game-select" class="hud-game-select" aria-label="Select Game">
+              <option value="game01">Game 01 · GCP 101</option>
+              <option value="game02">Game 02 · Cloud Builder</option>
+            </select>
+          </div>
+          <div class="stat-pill" title="CloudMon Caught">
+            <span class="stat-label" data-i18n="hud.caught">CAUGHT</span>
+            <span class="stat-value" id="hud-caught">0 / 0</span>
+          </div>
+          <div class="stat-pill" title="Region Gym Badges (Catch 1+ CloudMon per region)">
+            <span class="stat-label" data-i18n="hud.badges">BADGES</span>
+            <span class="stat-value" id="hud-badges">0 / 6</span>
+          </div>
+          <div class="stat-pill" title="Deploy Tokens Inventory (Spin CloudStops for +3)">
+            <span class="stat-label" data-i18n="hud.tokens">TOKENS</span>
+            <span class="stat-value" id="hud-balls">10</span>
+          </div>
+          <div class="stat-pill stat-pill-xp" title="Total XP / Marks">
+            <span class="stat-label" data-i18n="hud.xp">XP</span>
+            <span class="stat-value" id="hud-xp">0</span>
+          </div>
+          <button class="stat-pill stat-pill-trainer" id="hud-trainer-pill" type="button" title="Create your trainer" aria-label="Create your trainer" aria-haspopup="dialog" aria-controls="trainer-dialog">
+            <span class="trainer-preview trainer-badge" aria-hidden="true"><img id="hud-trainer-sprite" alt="" /></span>
+            <span class="stat-label" data-i18n="hud.trainer">TRAINER</span>
+            <span class="stat-value" id="hud-trainer" data-i18n="hud.not_signed_in">Not signed in</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div id="ui-lang-switcher" class="hud-lang-switcher" role="group" data-i18n-title="hud.lang_title" data-i18n-aria="hud.lang_aria" title="Switch Game &amp; Voice Language (English / Cantonese / Mandarin)" aria-label="Interface Language">
+            <span class="hud-lang-globe" aria-hidden="true">🌐</span>
+            <button type="button" class="hud-lang-btn active" data-ui-lang="en-US" aria-pressed="true">EN</button>
+            <button type="button" class="hud-lang-btn" data-ui-lang="zh-HK" aria-pressed="false">粵</button>
+            <button type="button" class="hud-lang-btn" data-ui-lang="zh-TW" aria-pressed="false">國</button>
+          </div>
         </div>
-        <div class="stat-pill" title="CloudMon Caught">
-          <span class="stat-label">CAUGHT</span>
-          <span class="stat-value" id="hud-caught">0 / 0</span>
-        </div>
-        <div class="stat-pill" title="Region Gym Badges (Catch 1+ CloudMon per region)">
-          <span class="stat-label">BADGES</span>
-          <span class="stat-value" id="hud-badges">0 / 6</span>
-        </div>
-        <div class="stat-pill" title="Deploy Tokens Inventory (Spin CloudStops for +3)">
-          <span class="stat-label">TOKENS</span>
-          <span class="stat-value" id="hud-balls">10</span>
-        </div>
-        <div class="stat-pill stat-pill-xp" title="Total XP / Marks">
-          <span class="stat-label">XP</span>
-          <span class="stat-value" id="hud-xp">0</span>
-        </div>
-        <button class="stat-pill stat-pill-trainer" id="hud-trainer-pill" type="button" title="Create your trainer" aria-label="Create your trainer" aria-haspopup="dialog" aria-controls="trainer-dialog">
-          <span class="trainer-preview trainer-badge" aria-hidden="true"><img id="hud-trainer-sprite" alt="" /></span>
-          <span class="stat-label">TRAINER</span>
-          <span class="stat-value" id="hud-trainer">Not signed in</span>
-          <span aria-hidden="true">▾</span>
-        </button>
       </div>
 
       <div class="hud-actions">
-        <button id="hud-gemma-pill" class="hud-gemma-pill is-loading" type="button" title="On-Device Gemma 4 E2B LiteRT">
-          <img src="./assets/gcp-icons/gemma.svg" class="hud-gemma-icon" alt="" />
-          <span class="gemma-dot"></span>
-          <span id="hud-gemma-label" class="hud-gemma-label">Gemma 4…</span>
-        </button>
-        <button id="btn-story" class="btn btn-hud btn-secondary" type="button" title="Operation DriftLock Story">
-          📖 Story
-        </button>
-        <span id="hud-turbo-pill" class="hud-turbo-pill hidden" title="Pacific Coffee Espresso Overdrive (2.67x Speed!)">
-          ☕ Turbo 15s
-        </span>
-        <button id="btn-run-toggle" class="btn btn-hud btn-secondary btn-run-toggle" type="button" aria-pressed="false" title="Running Shoes: Hold Shift to run, or press R / click to toggle Auto-Run">
-          👟 Walk
-        </button>
-        <button id="btn-sound-toggle" class="btn btn-hud btn-secondary" type="button" title="Toggle Audio (All / SFX Only / Mute)">
-          🔊 All
-        </button>
-        <button id="btn-connect-gcp" class="btn btn-hud btn-gcp-disconnected" type="button">
-          <span class="status-dot"></span>
-          <span id="btn-connect-label">Connect GCP</span>
-        </button>
-        <button id="btn-open-arcade" class="btn btn-hud btn-hud-arcade" type="button" title="HKDI &amp; IVE (Lee Wai Lee) Cloud Arcade — 19 Playable Mini-Games">
-          🕹️ Arcade
-        </button>
-        <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" title="CloudDex &amp; Marks">
-          CloudDex
-        </button>
-        <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Shared campus">
-          <span id="campus-room-status" role="status">Waiting for campus</span>
-          <button id="btn-campus-mode" class="btn btn-hud btn-secondary hidden" type="button" title="Switch between Solo Mode and Shared Campus">Solo mode</button>
-          <button id="btn-campus-chat" class="btn btn-hud btn-secondary hidden" type="button" aria-haspopup="dialog" aria-controls="campus-chat-dialog" aria-expanded="false" aria-live="polite">Private chat</button>
+        <!-- Group 1: Primary Play -->
+        <div class="hud-group hud-group-play" role="group" aria-label="Primary Play">
+          <button id="btn-open-dex" class="btn btn-hud btn-primary" type="button" data-i18n="hud.clouddex" data-i18n-title="hud.clouddex_title" title="CloudDex &amp; Marks">
+            CloudDex
+          </button>
+          <button id="btn-open-arcade" class="btn btn-hud btn-hud-arcade" type="button" data-i18n="hud.arcade" data-i18n-title="hud.arcade_title" title="HKDI &amp; IVE (Lee Wai Lee) Cloud Arcade — 19 Playable Mini-Games">
+            🕹️ Arcade
+          </button>
+          <button id="btn-story" class="btn btn-hud btn-secondary" type="button" data-i18n="hud.story" data-i18n-title="hud.story_title" title="Operation DriftLock Story">
+            📖 Story
+          </button>
         </div>
-        <a id="btn-admin-console" class="btn btn-hud btn-secondary hidden" href="./admin.html" target="_blank" rel="noopener noreferrer" title="Instructor Admin Console">
-          🛠 Admin
-        </a>
-        <button id="btn-sign-out" class="btn btn-hud btn-secondary hidden" type="button">
-          Sign Out
-        </button>
+
+        <!-- Group 2: Shared Campus -->
+        <div class="hud-group hud-group-campus">
+          <div id="campus-room-hud" class="campus-room-hud hidden" role="group" aria-label="Shared campus">
+            <span id="campus-room-status" role="status" data-i18n="hud.campus_waiting">Waiting for campus</span>
+            <button id="btn-campus-mode" class="btn btn-hud btn-secondary hidden" type="button" data-i18n="hud.solo_mode" data-i18n-title="hud.campus_mode_title" title="Switch between Solo Mode and Shared Campus">Solo mode</button>
+            <button id="btn-campus-chat" class="btn btn-hud btn-secondary hidden" type="button" data-i18n="hud.private_chat" aria-haspopup="dialog" aria-controls="campus-chat-dialog" aria-expanded="false" aria-live="polite">Private chat</button>
+          </div>
+        </div>
+
+        <!-- Group 3: Controls & Cloud Status -->
+        <div class="hud-group hud-group-controls" role="group" aria-label="Controls and Cloud Status">
+          <span id="hud-turbo-pill" class="hud-turbo-pill hidden" title="Pacific Coffee Espresso Overdrive (2.67x Speed!)">
+            ☕ Turbo 15s
+          </span>
+          <button id="btn-run-toggle" class="btn btn-hud btn-secondary btn-run-toggle" type="button" aria-pressed="false" data-i18n="hud.walk" title="Running Shoes: Hold Shift to run, or press R / click to toggle Auto-Run">
+            👟 Walk
+          </button>
+          <button id="btn-sound-toggle" class="btn btn-hud btn-secondary" type="button" data-i18n="hud.audio_all" title="Toggle Audio (All / SFX Only / Mute)">
+            🔊 All
+          </button>
+          <button id="hud-gemma-pill" class="hud-gemma-pill is-loading" type="button" title="On-Device Gemma 4 E2B LiteRT">
+            <img src="./assets/gcp-icons/gemma.svg" class="hud-gemma-icon" alt="" />
+            <span class="gemma-dot"></span>
+            <span id="hud-gemma-label" class="hud-gemma-label">Gemma 4…</span>
+          </button>
+          <button id="btn-connect-gcp" class="btn btn-hud btn-gcp-disconnected" type="button">
+            <span class="status-dot"></span>
+            <span id="btn-connect-label" data-i18n="hud.connect_gcp">Connect GCP</span>
+          </button>
+        </div>
+
+        <!-- Group 4: Account -->
+        <div class="hud-group hud-group-account" role="group" aria-label="Account">
+          <a id="btn-admin-console" class="btn btn-hud btn-secondary hidden" href="./admin.html" target="_blank" rel="noopener noreferrer" data-i18n="hud.admin" title="Instructor Admin Console">
+            🛠 Admin
+          </a>
+          <button id="btn-sign-out" class="btn btn-hud btn-secondary hidden" type="button" data-i18n="hud.sign_out">
+            Sign Out
+          </button>
+        </div>
       </div>
     </header>
 
     <dialog id="trainer-dialog" class="trainer-picker" aria-labelledby="trainer-title">
-      <h2 id="trainer-title">Create your trainer</h2>
-      <p id="trainer-intro">Design your look before you lock it in. You can change your name anytime.</p>
+      <h2 id="trainer-title" data-i18n="trainer.title">Create your trainer</h2>
+      <p id="trainer-intro" data-i18n="trainer.intro">Design your look before you lock it in. You can change your name anytime.</p>
       <div id="trainer-card" class="trainer-card hidden">
         <span class="trainer-preview" aria-hidden="true"><img id="trainer-card-sprite" alt="" /></span>
         <div><strong id="trainer-card-name"></strong><small id="trainer-card-look"></small></div>
       </div>
       <div id="trainer-creation">
         <fieldset>
-          <legend>Trainer stylist</legend>
+          <legend data-i18n="trainer.stylist_legend">Trainer stylist</legend>
           <div class="trainer-workshop">
             <div class="trainer-mannequin">
               <span class="trainer-preview trainer-live-preview"><img id="trainer-live-sprite" alt="Your trainer design" /></span>
@@ -131,19 +154,19 @@
               </label>
             </div>
             <form id="trainer-stylist">
-              <label for="trainer-description">Chat with your stylist</label>
+              <label for="trainer-description" data-i18n="trainer.chat_label">Chat with your stylist</label>
               <small id="trainer-help">Start with a theme, then tell me what to change. Try “IT support trainer”, then “keep the headset but make the jacket mint”.</small>
               <div id="trainer-history" role="log" aria-label="Stylist conversation" tabindex="0"></div>
               <div class="trainer-prompt">
-                <input id="trainer-description" type="text" maxlength="160" autocomplete="off" aria-describedby="trainer-help" placeholder="Describe a trainer or your next change" />
-                <button id="btn-trainer-suggest" type="submit" class="btn btn-secondary" disabled>Send</button>
+                <input id="trainer-description" type="text" maxlength="160" autocomplete="off" aria-describedby="trainer-help" data-i18n-placeholder="trainer.chat_placeholder" placeholder="Describe a trainer or your next change" />
+                <button id="btn-trainer-suggest" type="submit" class="btn btn-secondary" disabled data-i18n="trainer.send_btn">Send</button>
               </div>
-              <small id="trainer-ai-status" role="status">Chat stays on this device.</small>
+              <small id="trainer-ai-status" role="status" data-i18n="trainer.local_status">Chat stays on this device.</small>
             </form>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Adjust by hand</legend>
+          <legend data-i18n="trainer.adjust_legend">Adjust by hand</legend>
           <div class="trainer-traits">
               <label>Role starter <select id="trainer-starter"><option value="">Try a campus role…</option></select></label>
               <label>Base outfit <select id="trainer-base"></select></label>
@@ -158,13 +181,13 @@
         <p id="trainer-reply" role="status"></p>
       </div>
       <fieldset id="trainer-nickname">
-        <legend><label for="trainer-name">Trainer name</label></legend>
+        <legend><label for="trainer-name" data-i18n="trainer.name_legend">Trainer name</label></legend>
         <form id="trainer-name-form">
           <div class="trainer-prompt">
-            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" readonly required autocomplete="off" placeholder="Pick a style-matched name below or click Regenerate" aria-describedby="trainer-name-help" />
+            <input id="trainer-name" list="trainer-name-suggestions" maxlength="20" readonly required autocomplete="off" data-i18n-placeholder="trainer.name_placeholder" placeholder="Pick a style-matched name below or click Regenerate" aria-describedby="trainer-name-help" />
             <datalist id="trainer-name-suggestions"></datalist>
-            <button id="btn-regen-names" type="button" class="btn btn-secondary" title="Generate fresh style-matched names">🎲 Regenerate</button>
-            <button id="btn-save-name" type="submit" class="btn btn-secondary hidden">Save name</button>
+            <button id="btn-regen-names" type="button" class="btn btn-secondary" data-i18n="trainer.regen_btn" title="Generate fresh style-matched names">🎲 Regenerate</button>
+            <button id="btn-save-name" type="submit" class="btn btn-secondary hidden" data-i18n="trainer.save_name_btn">Save name</button>
           </div>
         </form>
         <div id="trainer-name-chips" class="trainer-name-chips" role="group" aria-label="Style-matched name picks"></div>
@@ -174,8 +197,8 @@
       </fieldset>
       <p id="trainer-save-status" role="status"></p>
       <div class="trainer-actions">
-        <button id="btn-trainer-cancel" type="button" class="btn btn-secondary">Cancel</button>
-        <button id="btn-trainer-save" type="button" class="btn btn-primary">Review trainer</button>
+        <button id="btn-trainer-cancel" type="button" class="btn btn-secondary" data-i18n="trainer.cancel_btn">Cancel</button>
+        <button id="btn-trainer-save" type="button" class="btn btn-primary" data-i18n="trainer.review_btn">Review trainer</button>
       </div>
     </dialog>
 
@@ -183,9 +206,9 @@
     <main class="overworld-stage">
       <section id="campus-gate" class="campus-gate" aria-label="Shared campus entrance">
         <div>
-          <h2>Shared campus</h2>
-          <p id="campus-gate-note" role="status">Connecting to campus…</p>
-          <button id="campus-gate-action" type="button" class="btn btn-primary hidden">Create trainer</button>
+          <h2 data-i18n="campus_gate.title">Shared campus</h2>
+          <p id="campus-gate-note" role="status" data-i18n="campus_gate.connecting">Connecting to campus…</p>
+          <button id="campus-gate-action" type="button" class="btn btn-primary hidden" data-i18n="campus_gate.create_trainer">Create trainer</button>
         </div>
       </section>
       <dialog id="campus-chat-dialog" class="campus-chat" aria-labelledby="campus-chat-title">
@@ -278,10 +301,10 @@
       <!-- Right-Hand Overworld Stack: Nearby Radar + Corner Mini-Map -->
       <div class="overworld-right-stack">
         <aside id="nearby-radar" class="nearby-radar" aria-label="Nearby CloudMon Radar">
-          <div class="radar-header">📡 NEARBY RADAR</div>
+          <div class="radar-header" data-i18n="hud.nearby_radar">📡 NEARBY RADAR</div>
           <div class="hunt-controls">
-            <label class="hunt-toggle hidden"><input id="btn-auto-hunt" type="checkbox" /> Run to selected monster</label>
-            <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+            <label class="hunt-toggle hidden"><input id="btn-auto-hunt" type="checkbox" /> <span data-i18n="dex.run_selected_mon">Run to selected monster</span></label>
+            <label data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
           <small id="hunt-status" role="status"></small>
           <div id="radar-list" class="radar-list"></div>
@@ -290,7 +313,7 @@
         <div id="minimap-wrap" class="minimap-wrap" aria-label="Region Mini-Map">
           <div class="minimap-header">
             <img src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
-            <span>CAMPUS MAP · 校園平面圖</span>
+            <span data-i18n="hud.campus_map">CAMPUS MAP · 校園平面圖</span>
           </div>
           <canvas id="minimap-canvas" width="160" height="106"></canvas>
         </div>
@@ -361,7 +384,7 @@
         </div>
 
         <!-- Desktop Keyboard & Mouse Controls Hint -->
-        <div class="controls-hint" aria-label="Desktop Controls">
+        <div class="controls-hint" aria-label="Desktop Controls" data-i18n="hud.controls_hint">
           Desktop Chrome only &bull; WASD / Arrows: Move &bull; Shift / R: Run &bull; Click Map: Walk / Interact &bull; M: CloudDex &bull; Esc: Close
         </div>
       </div>
@@ -376,8 +399,8 @@
     <div class="modal-card modal-connect-card">
       <div class="modal-header">
         <div>
-          <h2 id="connect-title">Connect GCP Project</h2>
-          <p class="modal-sub">
+          <h2 id="connect-title" data-i18n="connect.title">Connect GCP Project</h2>
+          <p class="modal-sub" data-i18n="connect.subtitle">
             Use a disposable lab project. Never use a shared or production project.
           </p>
         </div>
@@ -385,15 +408,15 @@
       </div>
 
       <div class="modal-body">
-        <div id="gcp-status-banner" class="status-banner status-idle" role="status" tabindex="-1">
+        <div id="gcp-status-banner" class="status-banner status-idle" role="status" tabindex="-1" data-i18n="connect.status_idle">
           Start here: copy your setup script, then open Cloud Shell.
         </div>
 
         <details id="connect-setup" class="snippet-box" open>
-          <summary class="snippet-header">Set up your lab in Cloud Shell</summary>
+          <summary class="snippet-header" data-i18n="connect.setup_summary">Set up your lab in Cloud Shell</summary>
           <div class="snippet-actions">
-            <button id="btn-copy-tf" class="btn btn-sm btn-primary" type="button" disabled>Copy setup script</button>
-            <a id="btn-open-cloudshell" class="btn btn-sm btn-secondary" href="https://console.cloud.google.com/?cloudshell=true" target="_blank" rel="noopener noreferrer">Open Cloud Shell ↗</a>
+            <button id="btn-copy-tf" class="btn btn-sm btn-primary" type="button" disabled data-i18n="connect.copy_script">Copy setup script</button>
+            <a id="btn-open-cloudshell" class="btn btn-sm btn-secondary" href="https://console.cloud.google.com/?cloudshell=true" target="_blank" rel="noopener noreferrer" data-i18n="connect.open_cloudshell">Open Cloud Shell ↗</a>
           </div>
           <ol class="cloudshell-steps">
             <li>Copy your personal script and open Cloud Shell. Before running it, check that the active <strong>Project ID</strong> in Cloud Shell is your disposable lab project.</li>
@@ -402,7 +425,7 @@
           </ol>
           <p id="setup-message" role="status"></p>
           <details class="tf-alt-details">
-            <summary>View script and grader account</summary>
+            <summary data-i18n="connect.view_script">View script and grader account</summary>
             <small id="grader-identity"></small>
             <pre id="tf-snippet" class="code-block" tabindex="0"></pre>
           </details>
@@ -415,10 +438,10 @@
           </div>
 
           <div class="form-actions form-field-full">
-            <button type="submit" class="btn btn-primary" id="btn-save-gcp" disabled>Verify &amp; connect</button>
+            <button type="submit" class="btn btn-primary" id="btn-save-gcp" disabled data-i18n="connect.verify_btn">Verify &amp; connect</button>
           </div>
         </form>
-        <button id="btn-connect-next" type="button" class="btn btn-primary hidden">Find a lab</button>
+        <button id="btn-connect-next" type="button" class="btn btn-primary hidden" data-i18n="connect.find_lab_btn">Find a lab</button>
       </div>
     </div>
   </div>
@@ -503,24 +526,24 @@
 
           <!-- 4-Step Student Mission Progress Bar -->
           <div id="battle-gcp-pipeline" class="gcp-pipeline-bar" aria-label="Mission Progress">
-            <span class="pipe-step" data-step="1" title="Prepares your GCP sandbox environment for this mission"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span>1. Prepare Lab</span><span class="pipe-eta" id="pipe-eta-1"></span></span>
+            <span class="pipe-step" data-step="1" title="Prepares your GCP sandbox environment for this mission"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span data-i18n="battle.step1">1. Prepare Lab</span><span class="pipe-eta" id="pipe-eta-1"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="2" title="Your turn: create or configure the target resources in Google Cloud Console"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span>2. Solve in GCP</span><span class="pipe-eta" id="pipe-eta-2"></span></span>
+            <span class="pipe-step" data-step="2" title="Your turn: create or configure the target resources in Google Cloud Console"><img class="pipe-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" /><span data-i18n="battle.step2">2. Solve in GCP</span><span class="pipe-eta" id="pipe-eta-2"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="3" title="Attack to run live verification against your GCP project"><span>3. Verify &amp; Catch</span><span class="pipe-eta" id="pipe-eta-3"></span></span>
+            <span class="pipe-step" data-step="3" title="Attack to run live verification against your GCP project"><span data-i18n="battle.step3">3. Verify &amp; Catch</span><span class="pipe-eta" id="pipe-eta-3"></span></span>
             <span class="pipe-sep">&rarr;</span>
-            <span class="pipe-step" data-step="4" title="Automatically cleans up temporary lab resources when done"><span>4. Cleanup</span><span class="pipe-eta" id="pipe-eta-4"></span></span>
+            <span class="pipe-step" data-step="4" title="Automatically cleans up temporary lab resources when done"><span data-i18n="battle.step4">4. Cleanup</span><span class="pipe-eta" id="pipe-eta-4"></span></span>
           </div>
           <div id="battle-wait-notice" class="battle-wait-notice hidden" role="note"></div>
 
           <!-- Bottom Command Deck -->
           <div class="battle-command-deck">
             <div class="battle-dialogue-pane">
-              <div id="battle-status-banner" class="status-banner status-idle" role="status">
+              <div id="battle-status-banner" class="status-banner status-idle" role="status" data-i18n="battle.status_idle">
                 Prepare the lab, then follow the Challenge Brief in Google Cloud Console.
               </div>
               <small id="battle-partner-line"></small>
-              <div id="battle-report-hint" class="report-hint">Runs the live GCP grader against your project.</div>
+              <div id="battle-report-hint" class="report-hint" data-i18n="battle.report_hint">Runs the live GCP grader against your project.</div>
               <div id="battle-diagnostic" class="diagnostic-box hidden" aria-live="polite">
                 <div class="diag-row">
                   <strong id="diag-phase">Phase</strong>
@@ -532,16 +555,16 @@
             </div>
 
             <div id="capture-steps" class="battle-action-grid">
-              <button id="btn-start-setup" class="btn btn-primary" type="button">
+              <button id="btn-start-setup" class="btn btn-primary" type="button" data-i18n="battle.btn_prepare">
                 1. Prepare GCP Lab
               </button>
-              <button id="btn-throw-ball" class="btn btn-accent" type="button" disabled>
+              <button id="btn-throw-ball" class="btn btn-accent" type="button" disabled data-i18n="battle.btn_verify">
                 Verify lab · Surge Bolt
               </button>
-              <button id="btn-skip-mission" class="btn btn-secondary hidden" type="button" title="Stop this lab, clean up temporary GCP resources, and exit (60s cooldown)">
+              <button id="btn-skip-mission" class="btn btn-secondary hidden" type="button" data-i18n="battle.btn_give_up" title="Stop this lab, clean up temporary GCP resources, and exit (60s cooldown)">
                 Give Up &amp; Clean Up
               </button>
-              <button id="btn-lab-marks" class="btn btn-primary hidden" type="button">View lab marks</button>
+              <button id="btn-lab-marks" class="btn btn-primary hidden" type="button" data-i18n="battle.btn_view_marks">View lab marks</button>
             </div>
           </div>
         </section>
@@ -552,16 +575,16 @@
             <div id="battle-console-links" class="gcp-console-links"></div>
           </div>
           <div class="brief-tabs">
-            <button class="brief-tab active" data-tab="challenge" type="button">Challenge Brief</button>
+            <button class="brief-tab active" data-tab="challenge" type="button" data-i18n="battle.tab_challenge">Challenge Brief</button>
             <button class="brief-tab" data-tab="instruction" type="button">
-              Detailed Guide <span id="guide-lock-icon">🔒</span>
+              <span data-i18n="battle.tab_guide">Detailed Guide</span> <span id="guide-lock-icon">🔒</span>
             </button>
-            <button class="brief-tab" data-tab="coach" type="button">✨ AI Tutor (Free)</button>
+            <button class="brief-tab" data-tab="coach" type="button" data-i18n="battle.tab_tutor">✨ AI Tutor (Free)</button>
             <button class="brief-tab" data-tab="log" type="button">
-              📋 Log &amp; Flow <span id="test-log-dot" class="tab-alert-dot hidden" aria-hidden="true"></span>
+              <span data-i18n="battle.tab_log">📋 Log &amp; Flow</span> <span id="test-log-dot" class="tab-alert-dot hidden" aria-hidden="true"></span>
             </button>
           </div>
-          <div id="brief-content" class="brief-markdown">
+          <div id="brief-content" class="brief-markdown" data-i18n="battle.loading_brief">
             Loading mission brief...
           </div>
         </section>
@@ -598,33 +621,33 @@
     <div class="modal-card modal-dex-card">
       <div class="modal-header">
         <div>
-          <h2 id="dex-title">CloudDex &amp; Marks</h2>
-          <p class="modal-sub">Track all CloudMon across GCP regions, inspect grader reports, or jump into an encounter.</p>
+          <h2 id="dex-title" data-i18n="dex.title">CloudDex &amp; Marks</h2>
+          <p class="modal-sub" data-i18n="dex.subtitle">Track all CloudMon across GCP regions, inspect grader reports, or jump into an encounter.</p>
         </div>
         <button class="btn-close" data-close="modal-dex" type="button" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-body">
-        <div id="dex-exam-banner" class="dex-exam-banner hidden">
+        <div id="dex-exam-banner" class="dex-exam-banner hidden" data-i18n="dex.exam_banner">
           📝 EXAM MODE — Direct task launch enabled (overworld exploration skipped).
         </div>
         <div class="dex-mode-tabs" role="tablist" aria-label="CloudDex Views">
-          <button id="btn-dex-tab-mon" class="dex-mode-tab active" type="button" role="tab" aria-selected="true" data-dex-tab="mon">🐾 CloudMon Dex</button>
-          <button id="btn-dex-tab-concepts" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="concepts">📘 GCP Concepts (<span id="dex-concepts-count">0 / 101</span>)</button>
-          <button id="btn-dex-tab-oral" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="oral">🎤 Oral Defense (<span id="dex-oral-count">0 / 21</span>)</button>
+          <button id="btn-dex-tab-mon" class="dex-mode-tab active" type="button" role="tab" aria-selected="true" data-dex-tab="mon" data-i18n="dex.tab_mon">🐾 CloudMon Dex</button>
+          <button id="btn-dex-tab-concepts" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="concepts"><span data-i18n="dex.tab_concepts">📘 GCP Concepts</span> (<span id="dex-concepts-count">0 / 101</span>)</button>
+          <button id="btn-dex-tab-oral" class="dex-mode-tab" type="button" role="tab" aria-selected="false" data-dex-tab="oral"><span data-i18n="dex.tab_oral">🎤 Oral Defense</span> (<span id="dex-oral-count">0 / 21</span>)</button>
         </div>
 
         <div id="dex-mon-panel">
           <div class="hunt-controls">
-            <label class="hunt-toggle hidden"><input id="btn-dex-hunt" type="checkbox" /> Run to selected monster</label>
-            <label title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+            <label class="hunt-toggle hidden"><input id="btn-dex-hunt" type="checkbox" /> <span data-i18n="dex.run_selected_mon">Run to selected monster</span></label>
+            <label data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
         <div class="dex-summary-bar">
           <div class="dex-progress-wrap">
             <div class="dex-progress-label">
-              <span>Caught: <strong id="dex-caught-count">0 / 0</strong></span>
-              <span>Lab marks: <strong id="dex-total-marks">0</strong></span>
-              <button id="btn-open-champion" class="btn btn-sm btn-champion hidden" type="button">🏆 Champion Certificate</button>
+              <span><span data-i18n="dex.caught_label">Caught:</span> <strong id="dex-caught-count">0 / 0</strong></span>
+              <span><span data-i18n="dex.lab_marks_label">Lab marks:</span> <strong id="dex-total-marks">0</strong></span>
+              <button id="btn-open-champion" class="btn btn-sm btn-champion hidden" type="button" data-i18n="dex.champion_cert">🏆 Champion Certificate</button>
             </div>
             <div class="dex-progress-track">
               <div class="dex-progress-fill" id="dex-progress-fill" style="width: 0%"></div>
@@ -633,7 +656,7 @@
 
           <div class="dex-filters">
             <select id="dex-filter-realm" aria-label="Filter by Realm">
-              <option value="all">All Realms</option>
+              <option value="all" data-i18n="dex.filter_all_realms">All Realms</option>
               <option value="Pub/Sub Forest">Pub/Sub Forest</option>
               <option value="VPC Route">VPC Route</option>
               <option value="BigQuery Cavern">BigQuery Cavern</option>
@@ -642,14 +665,14 @@
               <option value="Cloudlands">Cloudlands</option>
             </select>
             <select id="dex-filter-service" aria-label="Filter by GCP Service">
-              <option value="all">All GCP Services</option>
+              <option value="all" data-i18n="dex.filter_all_services">All GCP Services</option>
             </select>
             <select id="dex-filter-status" aria-label="Filter by Status">
-              <option value="all">All Status</option>
-              <option value="caught">Caught Only</option>
-              <option value="uncaught">Uncaught Only</option>
+              <option value="all" data-i18n="dex.filter_all_status">All Status</option>
+              <option value="caught" data-i18n="dex.filter_caught_only">Caught Only</option>
+              <option value="uncaught" data-i18n="dex.filter_uncaught_only">Uncaught Only</option>
             </select>
-            <input id="dex-filter-search" type="search" class="dex-filter-search" placeholder="Search quest, CloudMon, ID..." aria-label="Search CloudDex" />
+            <input id="dex-filter-search" type="search" class="dex-filter-search" data-i18n-placeholder="dex.filter_search_placeholder" placeholder="Search quest, CloudMon, ID..." aria-label="Search CloudDex" />
           </div>
         </div>
 
@@ -659,8 +682,8 @@
 
         <div id="dex-concepts-panel" class="dex-concepts-panel hidden">
           <div class="hunt-controls">
-            <label class="hunt-concept-toggle"><input id="btn-concepts-hunt" type="checkbox" checked /> Run to selected concept</label>
-            <label class="hunt-quiet-toggle" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+            <label class="hunt-concept-toggle"><input id="btn-concepts-hunt" type="checkbox" checked /> <span data-i18n="dex.run_selected_concept">Run to selected concept</span></label>
+            <label class="hunt-quiet-toggle" data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
           <div id="dex-lore-strip" class="dex-lore-strip"></div>
           <div id="dex-concepts-filters" class="dex-concepts-filters" aria-label="Filter GCP Concepts by Service"></div>
@@ -669,8 +692,8 @@
 
         <div id="dex-oral-panel" class="dex-concepts-panel hidden">
           <div class="hunt-controls">
-            <button id="btn-run-oral" class="btn btn-sm btn-primary" type="button" disabled>🏃 Run to selected oral kiosk</button>
-            <label class="hunt-quiet-toggle" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> Ignore interruptions</label>
+            <button id="btn-run-oral" class="btn btn-sm btn-primary" type="button" disabled data-i18n="dex.run_selected_oral">🏃 Run to selected oral kiosk</button>
+            <label class="hunt-quiet-toggle" data-i18n-title="dex.ignore_interruptions_title" title="Walk through NPCs and mute private chat alerts. Other players never block movement."><input type="checkbox" class="hunt-quiet" /> <span data-i18n="dex.ignore_interruptions">Ignore interruptions</span></label>
           </div>
           <div id="dex-oral-filters" class="dex-concepts-filters" aria-label="Filter Oral Defense Kiosks by Service"></div>
           <div id="dex-oral-grid" class="dex-concepts-grid"></div>
@@ -678,12 +701,12 @@
 
         <div class="dex-reset-box">
           <div>
-            <strong>Danger Zone — Reset Progress</strong>
-            <p>Type <code>RESET</code> to clear all caught CloudMon marks for this game.</p>
+            <strong data-i18n="dex.danger_zone_title">Danger Zone — Reset Progress</strong>
+            <p data-i18n="dex.danger_zone_desc">Type <code>RESET</code> to clear all caught CloudMon marks for this game.</p>
           </div>
           <div class="reset-controls">
-            <input id="input-reset-confirm" type="text" placeholder="Type RESET" autocomplete="off" />
-            <button id="btn-reset-marks" class="btn btn-danger" type="button">Reset Marks</button>
+            <input id="input-reset-confirm" type="text" data-i18n-placeholder="dex.reset_placeholder" placeholder="Type RESET" autocomplete="off" />
+            <button id="btn-reset-marks" class="btn btn-danger" type="button" data-i18n="dex.reset_btn">Reset Marks</button>
           </div>
         </div>
       </div>
@@ -697,38 +720,38 @@
         <div class="signin-brand-row">
           <img src="./assets/logo.jpg" alt="HKIIT Cloud Guardians" class="signin-brand-logo" />
           <div>
-            <h2 id="signin-title">Trainer sign-in</h2>
-            <p class="modal-sub">Only Google Chrome on desktop is supported.</p>
+            <h2 id="signin-title" data-i18n="signin.title">Trainer sign-in</h2>
+            <p class="modal-sub" data-i18n="signin.subtitle">Only Google Chrome on desktop is supported.</p>
           </div>
         </div>
       </div>
       <div class="modal-body">
-        <div id="signin-closed-note" class="signin-closed-note">
+        <div id="signin-closed-note" class="signin-closed-note" data-i18n="signin.closed_note">
           Use the trainer login from your instructor. You'll use your Google account separately in Cloud Console.
         </div>
         <div id="signin-mode-tabs" class="signin-mode-tabs hidden" role="tablist" aria-label="Authentication Mode">
-          <button id="tab-auth-signin" class="signin-mode-tab active" type="button">Sign In</button>
-          <button id="tab-auth-signup" class="signin-mode-tab" type="button">Create Account</button>
+          <button id="tab-auth-signin" class="signin-mode-tab active" type="button" data-i18n="signin.tab_signin">Sign In</button>
+          <button id="tab-auth-signup" class="signin-mode-tab" type="button" data-i18n="signin.tab_signup">Create Account</button>
         </div>
         <div id="signin-status-banner" class="status-banner status-idle" role="status"></div>
         <form id="form-signin" class="form-grid">
           <div class="form-field form-field-full">
-            <label for="input-signin-email">Trainer Email *</label>
+            <label for="input-signin-email" data-i18n="signin.email_label">Trainer Email *</label>
             <input id="input-signin-email" name="email" type="email" required placeholder="trainer@example.com" autocomplete="username" />
           </div>
           <div class="form-field form-field-full">
-            <label for="input-signin-password">Password *</label>
-            <input id="input-signin-password" name="password" type="password" required placeholder="Enter your password" autocomplete="current-password" />
+            <label for="input-signin-password" data-i18n="signin.password_label">Password *</label>
+            <input id="input-signin-password" name="password" type="password" required data-i18n-placeholder="signin.password_placeholder" placeholder="Enter your password" autocomplete="current-password" />
           </div>
           <div id="field-signin-confirm" class="form-field form-field-full hidden">
-            <label for="input-signin-confirm">Confirm Password *</label>
-            <input id="input-signin-confirm" name="confirm_password" type="password" placeholder="Re-enter your password" autocomplete="new-password" />
+            <label for="input-signin-confirm" data-i18n="signin.confirm_label">Confirm Password *</label>
+            <input id="input-signin-confirm" name="confirm_password" type="password" data-i18n-placeholder="signin.confirm_placeholder" placeholder="Re-enter your password" autocomplete="new-password" />
             <small id="signin-password-hint" class="signin-password-hint">
               Password requires &ge; 12 chars with uppercase, lowercase, number, and symbol.
             </small>
           </div>
           <div class="form-actions form-field-full">
-            <button type="submit" class="btn btn-primary" id="btn-signin-submit">Sign In</button>
+            <button type="submit" class="btn btn-primary" id="btn-signin-submit" data-i18n="signin.submit_btn">Sign In</button>
           </div>
         </form>
         <div class="signin-partner-footer">
@@ -900,21 +923,21 @@
         <div class="gcp-quiz-head-left">
           <img id="gcp-quiz-icon" class="gcp-quiz-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
           <div>
-            <div class="gcp-quiz-kicker" id="gcp-quiz-domain">GCP ARCHITECTURE ORAL DEFENSE KIOSK</div>
-            <h2 id="gcp-quiz-title">GCP Oral Architecture Defense</h2>
+            <div class="gcp-quiz-kicker" id="gcp-quiz-domain" data-i18n="oral.kicker">GCP ARCHITECTURE ORAL DEFENSE KIOSK</div>
+            <h2 id="gcp-quiz-title" data-i18n="oral.title">GCP Oral Architecture Defense</h2>
           </div>
         </div>
         <button class="btn-close" data-close="modal-gcp-quiz" type="button" aria-label="Close Quiz">&times;</button>
       </div>
       <div class="modal-body gcp-quiz-body">
         <div class="gcp-quiz-reward-row">
-          <span id="gcp-quiz-reward-badge" class="badge badge-xp">+25 Bonus XP · +2 Deploy Tokens</span>
-          <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden">✓ Solved</span>
-          <span id="gcp-quiz-grader-pill" class="badge oral-grader-pill">🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)</span>
+          <span id="gcp-quiz-reward-badge" class="badge badge-xp" data-i18n="oral.reward_badge">+25 Bonus XP · +2 Deploy Tokens</span>
+          <span id="gcp-quiz-solved-pill" class="badge gcp-quiz-solved-pill hidden" data-i18n="oral.solved_pill">✓ Solved</span>
+          <span id="gcp-quiz-grader-pill" class="badge oral-grader-pill" data-i18n="oral.grader_pill">🔒 Server-Authoritative Grading (Deterministic Fast-Pass + Scale-to-Zero Gemini CF)</span>
         </div>
         <p id="gcp-quiz-question" class="gcp-quiz-question"></p>
         <div id="gcp-quiz-hint" class="oral-quiz-hint"></div>
-        <div class="oral-concepts-head">Server Grading Breakdown (Revealed After Submission &middot; Pass &ge; 60 / 100):</div>
+        <div class="oral-concepts-head" data-i18n="oral.breakdown_head">Server Grading Breakdown (Revealed After Submission &middot; Pass &ge; 60 / 100):</div>
         <ul id="gcp-quiz-concepts" class="oral-concepts-list"></ul>
 
         <div class="oral-voice-panel">
@@ -924,14 +947,14 @@
               <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="en-US" aria-pressed="false">🎤 English</button>
               <button type="button" class="btn btn-sm oral-lang-pill" data-oral-lang="zh-TW" aria-pressed="false">🎤 普通話 (Mandarin)</button>
             </div>
-            <button id="btn-gcp-quiz-mic" class="btn btn-primary oral-mic-btn" type="button">
+            <button id="btn-gcp-quiz-mic" class="btn btn-primary oral-mic-btn" type="button" data-i18n="oral.mic_start">
               🎤 Click to Speak Explanation Aloud
             </button>
           </div>
-          <div id="gcp-quiz-voice-status" class="oral-voice-status" role="status" aria-live="polite">
+          <div id="gcp-quiz-voice-status" class="oral-voice-status" role="status" aria-live="polite" data-i18n="oral.voice_status_idle">
             🔒 Voice-Only Mode (No typing or copy-paste). Choose 粵語 / English / 普通話 and click 🎤 to speak!
           </div>
-          <label for="gcp-quiz-transcript" class="oral-transcript-label">
+          <label for="gcp-quiz-transcript" class="oral-transcript-label" data-i18n="oral.transcript_label">
             🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)
           </label>
           <textarea
@@ -940,13 +963,14 @@
             rows="3"
             readonly
             aria-readonly="true"
+            data-i18n-placeholder="oral.transcript_placeholder"
             placeholder="Click '🎤 Click to Speak Explanation Aloud' above and explain the GCP architecture in your own words (Typing &amp; Copy-Paste are disabled)..."
           ></textarea>
           <div class="oral-action-row">
-            <button id="btn-gcp-quiz-submit" class="btn btn-accent" type="button" disabled>
+            <button id="btn-gcp-quiz-submit" class="btn btn-accent" type="button" disabled data-i18n="oral.submit_btn">
               ✨ Submit Spoken Explanation
             </button>
-            <button id="btn-gcp-quiz-clear" class="btn btn-secondary" type="button" disabled>
+            <button id="btn-gcp-quiz-clear" class="btn btn-secondary" type="button" disabled data-i18n="oral.clear_btn">
               Clear Speech
             </button>
           </div>
@@ -964,17 +988,17 @@
         <div class="gcp-quiz-head-left">
           <img id="concept-speak-icon" class="gcp-quiz-icon" src="./assets/gcp-icons/gcp-cloud.svg" alt="" />
           <div>
-            <div class="gcp-quiz-kicker" id="concept-speak-domain">GCP CONCEPT · 📘 SPEAK-ONCE FLASHCARD</div>
-            <h2 id="concept-speak-title">GCP Concept Flashcard</h2>
+            <div class="gcp-quiz-kicker" id="concept-speak-domain" data-i18n="concept.kicker">GCP CONCEPT · 📘 SPEAK-ONCE FLASHCARD</div>
+            <h2 id="concept-speak-title" data-i18n="concept.title">GCP Concept Flashcard</h2>
           </div>
         </div>
         <button class="btn-close" data-close="modal-concept-speak" type="button" aria-label="Close Concept Card">&times;</button>
       </div>
       <div class="modal-body gcp-quiz-body">
         <div class="gcp-quiz-reward-row">
-          <span id="concept-speak-reward-badge" class="badge badge-xp">+1 Real Mark · +5 Bonus XP (Speak Aloud Once)</span>
-          <span id="concept-speak-status-pill" class="badge gcp-quiz-solved-pill hidden">✓ Spoken &amp; Marked</span>
-          <span id="concept-speak-grader-pill" class="badge oral-grader-pill">🔒 Voice-Only · Read Aloud Fast-Pass ($0) + Gemini Decision 2</span>
+          <span id="concept-speak-reward-badge" class="badge badge-xp" data-i18n="concept.reward_badge">+1 Real Mark · +5 Bonus XP (Speak Aloud Once)</span>
+          <span id="concept-speak-status-pill" class="badge gcp-quiz-solved-pill hidden" data-i18n="concept.status_pill">✓ Spoken &amp; Marked</span>
+          <span id="concept-speak-grader-pill" class="badge oral-grader-pill" data-i18n="concept.grader_pill">🔒 Voice-Only · Read Aloud Fast-Pass ($0) + Gemini Decision 2</span>
         </div>
         <p id="concept-speak-summary" class="gcp-quiz-question"></p>
 
@@ -985,14 +1009,14 @@
               <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="en-US" aria-pressed="false">🎤 English</button>
               <button type="button" class="btn btn-sm oral-lang-pill" data-concept-lang="zh-TW" aria-pressed="false">🎤 普通話 (Mandarin)</button>
             </div>
-            <button id="btn-concept-speak-mic" class="btn btn-primary oral-mic-btn" type="button">
+            <button id="btn-concept-speak-mic" class="btn btn-primary oral-mic-btn" type="button" data-i18n="concept.mic_start">
               🎤 Read / Speak Aloud Once to Earn Mark
             </button>
           </div>
-          <div id="concept-speak-voice-status" class="oral-voice-status" role="status" aria-live="polite">
+          <div id="concept-speak-voice-status" class="oral-voice-status" role="status" aria-live="polite" data-i18n="concept.voice_status_idle">
             🔒 Voice-Only Mode (No typing or paste). Read this GCP concept aloud or explain it in 粵語 / English / 普通話!
           </div>
-          <label for="concept-speak-transcript" class="oral-transcript-label">
+          <label for="concept-speak-transcript" class="oral-transcript-label" data-i18n="oral.transcript_label">
             🎙️ Live Spoken Transcript (Strictly Read-Only — Populated Only by Microphone SpeechRecognition)
           </label>
           <textarea
@@ -1001,13 +1025,14 @@
             rows="3"
             readonly
             aria-readonly="true"
+            data-i18n-placeholder="concept.transcript_placeholder"
             placeholder="Click '🎤 Read / Speak Aloud Once to Earn Mark' above and read or explain this GCP concept (Typing &amp; Copy-Paste are disabled)..."
           ></textarea>
           <div class="oral-action-row">
-            <button id="btn-concept-speak-submit" class="btn btn-accent" type="button" disabled>
+            <button id="btn-concept-speak-submit" class="btn btn-accent" type="button" disabled data-i18n="concept.submit_btn">
               ✨ Submit Spoken Concept (+1 Real Mark)
             </button>
-            <button id="btn-concept-speak-clear" class="btn btn-secondary" type="button" disabled>
+            <button id="btn-concept-speak-clear" class="btn btn-secondary" type="button" disabled data-i18n="concept.clear_btn">
               Clear Speech
             </button>
           </div>
@@ -1023,10 +1048,10 @@
     <div class="modal-card arcade-modal-card">
       <div class="modal-header arcade-modal-header">
         <div class="arcade-head-left">
-          <button id="btn-arcade-back" class="btn btn-sm btn-secondary hidden" type="button">← All Games</button>
+          <button id="btn-arcade-back" class="btn btn-sm btn-secondary hidden" type="button" data-i18n="arcade.back_btn">← All Games</button>
           <div>
-            <h2 id="arcade-modal-title">🕹️ HKDI &amp; IVE (Lee Wai Lee) Cloud Arcade</h2>
-            <div id="arcade-modal-subtitle" class="arcade-subtitle" role="status">19 Playable GCP &amp; Campus Mini-Games</div>
+            <h2 id="arcade-modal-title" data-i18n="arcade.title">🕹️ HKDI &amp; IVE (Lee Wai Lee) Cloud Arcade</h2>
+            <div id="arcade-modal-subtitle" class="arcade-subtitle" role="status" data-i18n="arcade.subtitle">19 Playable GCP &amp; Campus Mini-Games</div>
           </div>
         </div>
         <button id="btn-close-arcade" class="btn-close" type="button" aria-label="Close Cloud Arcade">&times;</button>

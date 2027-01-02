@@ -1,4 +1,5 @@
 import { createLocalAiManager } from "./local-ai.js";
+import { getUiLanguage, setUiLanguage, applyUiLanguage, t as tUi, UI_LANG_EVENT } from "./ui-i18n.js";
 import { createAuthSession, refreshFirebaseToken } from "./auth-session.js";
 import { buildProjectSetup, projectFromReturnHash } from "./project-setup.js";
 import { CampusRoom, roomEndpoint } from "./campus-room.js";
@@ -437,12 +438,13 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const btn = document.getElementById("btn-run-toggle");
     if (!btn) return;
     const running = isPlayerRunning();
+    const uiLang = getUiLanguage();
     btn.classList.toggle("is-running", running);
     btn.setAttribute("aria-pressed", state.autoRun ? "true" : "false");
-    btn.textContent = running ? "⚡ Run" : "👟 Walk";
+    btn.textContent = running ? tUi("hud.run", uiLang) : tUi("hud.walk", uiLang);
     btn.title = state.autoRun
-      ? "Running Shoes: Auto-Run ON (press R / click to turn off, hold Shift to walk)"
-      : "Running Shoes: Walk mode (hold Shift to run, or press R / click for Auto-Run)";
+      ? tUi("hud.run_title_on", uiLang)
+      : tUi("hud.run_title_off", uiLang);
   }
 
   function toggleAutoRun(announce = true) {
@@ -2083,19 +2085,28 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       needsTrainer ? "Create your trainer to appear automatically alongside nearby classmates." :
       campusRoom.phase === "joining" ? "Connecting to campus…" : campusRoom.phase === "retrying" ? "Reconnecting to campus…" :
       campusRoom.note || "Waiting for campus connection…";
+    const uiLang = getUiLanguage();
     const hud = document.getElementById("campus-room-hud");
     hud.classList.toggle("hidden", !hasAccount || !campusRoom);
-    document.getElementById("campus-room-status").textContent = soloMode ? "Solo mode" : online ? note : (campusRoom?.note && /closed/i.test(campusRoom.note) ? "Solo mode · Campus closed" : "Waiting for campus");
+    document.getElementById("campus-room-status").textContent = soloMode
+      ? tUi("hud.solo_mode", uiLang)
+      : online
+        ? note
+        : (campusRoom?.note && /closed/i.test(campusRoom.note) ? tUi("hud.solo_closed", uiLang) : tUi("hud.campus_waiting", uiLang));
     const modeBtn = document.getElementById("btn-campus-mode");
     if (modeBtn) {
       modeBtn.classList.toggle("hidden", !hasAccount || !campusRoom || needsTrainer);
-      modeBtn.textContent = soloMode ? "Join campus" : "Solo mode";
+      modeBtn.textContent = soloMode ? tUi("hud.join_campus", uiLang) : tUi("hud.solo_mode", uiLang);
     }
     const gate = document.getElementById("campus-gate");
     document.getElementById("campus-gate-note").textContent = unblocked ? "" : note;
     const action = document.getElementById("campus-gate-action");
     action.classList.toggle("hidden", unblocked);
-    action.textContent = needsTrainer ? "Create trainer" : campusRoom?.replaced ? "Use this tab" : "Play solo";
+    action.textContent = needsTrainer
+      ? tUi("campus_gate.create_trainer", uiLang)
+      : campusRoom?.replaced
+        ? tUi("campus_gate.use_this_tab", uiLang)
+        : tUi("campus_gate.play_solo", uiLang);
     gate.classList.toggle("hidden", unblocked);
     for (const child of gate.parentElement.children) if (child !== gate) child.inert = !unblocked;
     if (!mapBlocked && !unblocked) {
@@ -5141,6 +5152,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function renderDexConceptsPanel() {
+    const uiLang = getUiLanguage();
     const countEl = document.getElementById("dex-concepts-count");
     const unlockedCount = ALL_GCP_CONCEPT_CATALOG.filter((c) => Boolean(state.spokenConcepts[c.id])).length;
     if (countEl) countEl.textContent = `${unlockedCount} / ${ALL_GCP_CONCEPT_CATALOG.length}`;
@@ -5150,8 +5162,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const eggsFound = CAMPUS_LORE_EGGS.filter((e) => Boolean(state.collectedLoreEggs[e.id])).length;
       loreStripEl.innerHTML = `
         <div class="dex-lore-strip-head">
-          <span>🥚 Campus Lore Easter Eggs (${eggsFound} / ${CAMPUS_LORE_EGGS.length})</span>
-          <span style="font-weight:600;color:#cbd5e1;font-size:11px;">HKDI &amp; IVE (LWL) Architecture &amp; Folklore</span>
+          <span>${escapeHtml(tUi("dex.lore_header", uiLang, { found: eggsFound, total: CAMPUS_LORE_EGGS.length }))}</span>
+          <span style="font-weight:600;color:#cbd5e1;font-size:11px;">${escapeHtml(tUi("dex.lore_sub", uiLang))}</span>
         </div>
         <div class="dex-lore-grid">
           ${CAMPUS_LORE_EGGS.map((egg) => {
@@ -5162,8 +5174,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
             const eggRm = sc ? getRoomAt(egg.col, egg.row, sc) : null;
             const eggLocLabel = eggRm && eggRm.code ? `${eggRm.code} (${floorShort})` : floorShort;
             const loreAction = conceptHuntEnabled
-              ? `<button type="button" class="btn btn-sm btn-primary" data-lore-run="${escapeHtml(egg.id)}">🏃 Run to ${escapeHtml(eggLocLabel)}</button>`
-              : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(egg.sceneId)}" data-travel-zone="${escapeHtml(floorName)}">Explore ${escapeHtml(floorShort)}</button>`;
+              ? `<button type="button" class="btn btn-sm btn-primary" data-lore-run="${escapeHtml(egg.id)}">${escapeHtml(tUi("dex.run_to", uiLang, { target: eggLocLabel }))}</button>`
+              : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(egg.sceneId)}" data-travel-zone="${escapeHtml(floorName)}">${escapeHtml(tUi("dex.explore", uiLang, { target: floorShort }))}</button>`;
             if (found) {
               return `<div class="lore-egg-card">
                 <div class="lore-egg-title">${escapeHtml(egg.icon || "📜")} ${escapeHtml(egg.titleZh || egg.title)}</div>
@@ -5173,8 +5185,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
               </div>`;
             }
             return `<div class="lore-egg-card is-locked">
-              <div class="lore-egg-title">🔒 Hidden Campus Lore</div>
-              <div class="lore-egg-body">Look for a golden ★ scroll on <strong>${escapeHtml(floorName)}</strong>!</div>
+              <div class="lore-egg-title">${escapeHtml(tUi("dex.lore_locked_title", uiLang))}</div>
+              <div class="lore-egg-body">${escapeHtml(tUi("dex.lore_locked_body", uiLang, { floor: floorName }))}</div>
               <div class="dex-card-actions"><span class="dex-card-meta">📍 ${escapeHtml(eggLocLabel)}</span>${loreAction}</div>
             </div>`;
           }).join("")}
@@ -5209,8 +5221,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     const svcs = Array.from(svcCounts.keys()).sort();
     filtersEl.innerHTML = [
-      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">All (${ALL_GCP_CONCEPT_CATALOG.length})</button>`,
-      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">Spoken &amp; Marked (${unlockedCount})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "all" ? " active" : ""}" data-concept-svc="all">${escapeHtml(tUi("dex.concepts_all", uiLang, { count: ALL_GCP_CONCEPT_CATALOG.length }))}</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexConceptFilter === "__unlocked__" ? " active" : ""}" data-concept-svc="__unlocked__">${escapeHtml(tUi("dex.concepts_spoken", uiLang, { count: unlockedCount }))}</button>`,
       ...svcs.map(
         (s) =>
           `<button type="button" class="concept-filter-pill${state.dexConceptFilter === s ? " active" : ""}" data-concept-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
@@ -5239,8 +5251,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         const targetInfo = getConceptCampusTarget(c, SCENES);
         const goLabel = (targetInfo && targetInfo.goLabel) || (sc && sc.floorCode) || c.sceneId;
         const conceptAction = conceptHuntEnabled
-          ? `<button type="button" class="btn btn-sm btn-primary" data-concept-run="${escapeHtml(c.id)}">🏃 Run to ${escapeHtml(goLabel)}</button>`
-          : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(c.sceneId)}" data-travel-zone="${escapeHtml(floorHint)}">Explore ${escapeHtml((targetInfo && targetInfo.floorCode) || goLabel)}</button>`;
+          ? `<button type="button" class="btn btn-sm btn-primary" data-concept-run="${escapeHtml(c.id)}">${escapeHtml(tUi("dex.run_to", uiLang, { target: goLabel }))}</button>`
+          : `<button type="button" class="btn btn-sm btn-secondary" data-travel-scene="${escapeHtml(c.sceneId)}" data-travel-zone="${escapeHtml(floorHint)}">${escapeHtml(tUi("dex.explore", uiLang, { target: (targetInfo && targetInfo.floorCode) || goLabel }))}</button>`;
+        const localizedConceptBody = (c.summaries && c.summaries[uiLang]) || c.concept;
         if (spoken) {
           return `<div class="concept-card is-solved">
             <div class="concept-card-head">
@@ -5250,9 +5263,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
                 <div class="concept-card-domain">${escapeHtml(c.domain)} · ${escapeHtml(floorHint)}</div>
               </div>
             </div>
-            <div class="concept-card-body">${escapeHtml(c.concept)}</div>
+            <div class="concept-card-body">${escapeHtml(localizedConceptBody)}</div>
             <div class="dex-card-actions">
-              <span class="dex-card-meta">✓ Spoken &amp; Marked · +1 Real Mark · 📍 ${escapeHtml(goLabel)}</span>
+              <span class="dex-card-meta">${escapeHtml(tUi("dex.concepts_spoken_badge", uiLang))} · 📍 ${escapeHtml(goLabel)}</span>
               ${conceptAction}
             </div>
           </div>`;
@@ -5265,7 +5278,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
               <div class="concept-card-domain">${escapeHtml(c.domain)}</div>
             </div>
           </div>
-          <div class="concept-card-body">Run to <strong>${escapeHtml(floorHint)}</strong> and speak this GCP concept aloud once to earn <strong>+1 Real Mark &amp; +5 XP</strong>!</div>
+          <div class="concept-card-body">${escapeHtml(tUi("dex.concepts_locked_body", uiLang, { floor: floorHint }))}</div>
           <div class="dex-card-actions">
             <span class="dex-card-meta">📍 ${escapeHtml(goLabel)}</span>
             ${conceptAction}
@@ -5293,6 +5306,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
   }
 
   function renderDexOralPanel() {
+    const uiLang = getUiLanguage();
     const oralTargets = getOralKioskTargets(SCENES);
     const passedCount = oralTargets.filter((t) => Boolean(state.solvedQuizzes[t.quizId])).length;
     const countEl = document.getElementById("dex-oral-count");
@@ -5309,9 +5323,9 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     }
     const svcs = Array.from(svcCounts.keys()).sort();
     filtersEl.innerHTML = [
-      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "all" ? " active" : ""}" data-oral-svc="all">All (${oralTargets.length})</button>`,
-      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__passed__" ? " active" : ""}" data-oral-svc="__passed__">✓ Passed (${passedCount})</button>`,
-      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__remaining__" ? " active" : ""}" data-oral-svc="__remaining__">Remaining (${oralTargets.length - passedCount})</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "all" ? " active" : ""}" data-oral-svc="all">${escapeHtml(tUi("dex.oral_all", uiLang, { count: oralTargets.length }))}</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__passed__" ? " active" : ""}" data-oral-svc="__passed__">${escapeHtml(tUi("dex.oral_passed", uiLang, { count: passedCount }))}</button>`,
+      `<button type="button" class="concept-filter-pill${state.dexOralFilter === "__remaining__" ? " active" : ""}" data-oral-svc="__remaining__">${escapeHtml(tUi("dex.oral_remaining", uiLang, { count: oralTargets.length - passedCount }))}</button>`,
       ...svcs.map(
         (s) =>
           `<button type="button" class="concept-filter-pill${state.dexOralFilter === s ? " active" : ""}" data-oral-svc="${escapeHtml(s)}">${escapeHtml(s.toUpperCase())} (${svcCounts.get(s)})</button>`
@@ -5342,8 +5356,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
       const sel = oralTargets.find((t) => t.quizId === state.selectedOralQuizId) || null;
       runSelectedBtn.disabled = !sel;
       runSelectedBtn.textContent = sel
-        ? `🏃 Run to ${sel.goLabel} · ${sel.title}`
-        : "🏃 Run to selected oral kiosk";
+        ? tUi("dex.run_to", uiLang, { target: `${sel.goLabel} · ${sel.title}` })
+        : tUi("dex.run_selected_oral", uiLang);
     };
     syncRunSelectedBtn();
 
@@ -5352,8 +5366,8 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
         const passed = Boolean(state.solvedQuizzes[t.quizId]);
         const selected = state.selectedOralQuizId === t.quizId;
         const statusPill = passed
-          ? `<span class="oral-status-pill is-passed">✓ Passed</span>`
-          : `<span class="oral-status-pill">🎤 Voice Defense · +${t.xpReward} XP</span>`;
+          ? `<span class="oral-status-pill is-passed">${escapeHtml(tUi("dex.oral_passed_pill", uiLang))}</span>`
+          : `<span class="oral-status-pill">${escapeHtml(tUi("dex.oral_defense_pill", uiLang, { xp: t.xpReward }))}</span>`;
         return `<div class="concept-card oral-kiosk-card${passed ? " is-solved" : ""}${selected ? " is-selected" : ""}" data-oral-card="${escapeHtml(t.quizId)}" tabindex="0" role="button" aria-pressed="${selected ? "true" : "false"}">
           <div class="concept-card-head">
             <img class="concept-card-icon" src="./assets/gcp-icons/${escapeHtml(t.svc || "gcp-cloud")}.svg" alt="" />
@@ -5365,7 +5379,7 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
           ${statusPill}
           <div class="dex-card-actions">
             <span class="dex-card-meta">📍 ${escapeHtml(t.goLabel)}</span>
-            <button type="button" class="btn btn-sm btn-primary" data-oral-run="${escapeHtml(t.quizId)}">🏃 Run to ${escapeHtml(t.goLabel)}</button>
+            <button type="button" class="btn btn-sm btn-primary" data-oral-run="${escapeHtml(t.quizId)}">${escapeHtml(tUi("dex.run_to", uiLang, { target: t.goLabel }))}</button>
           </div>
         </div>`;
       })
@@ -10294,17 +10308,41 @@ import { isSafeHttpUrl, formatEtaSeconds, buildBattleTelemetrySnapshot } from ".
     const soundBtn = document.getElementById("btn-sound-toggle");
     const renderSoundBtn = () => {
       if (!soundBtn) return;
+      const uiLang = getUiLanguage();
       if (state.soundMode === "all") {
-        soundBtn.textContent = "🔊 All";
-        soundBtn.title = "Audio: Music + SFX (click for SFX Only)";
+        soundBtn.textContent = tUi("hud.audio_all", uiLang);
+        soundBtn.title = tUi("hud.audio_title_all", uiLang);
       } else if (state.soundMode === "sfx") {
-        soundBtn.textContent = "🔔 SFX";
-        soundBtn.title = "Audio: SFX Only, no BGM (click to Mute)";
+        soundBtn.textContent = tUi("hud.audio_sfx", uiLang);
+        soundBtn.title = tUi("hud.audio_title_sfx", uiLang);
       } else {
-        soundBtn.textContent = "🔇 Mute";
-        soundBtn.title = "Audio: Muted (click for Music + SFX)";
+        soundBtn.textContent = tUi("hud.audio_mute", uiLang);
+        soundBtn.title = tUi("hud.audio_title_mute", uiLang);
       }
     };
+
+    // ── 3-Language Game UI Switcher (EN / 粵語 / 國語) ─────────────────────
+    applyUiLanguage(document, getUiLanguage());
+    const langSwitcher = document.getElementById("ui-lang-switcher");
+    if (langSwitcher) {
+      langSwitcher.querySelectorAll("[data-ui-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextLang = btn.dataset.uiLang || "en-US";
+          playSfx("click");
+          setUiLanguage(nextLang, { windowRef: window, documentRef: document });
+        });
+      });
+    }
+    window.addEventListener(UI_LANG_EVENT, () => {
+      updateRunToggleUi();
+      renderSoundBtn();
+      renderCampusGate();
+      const dexModal = document.getElementById("modal-dex");
+      if (dexModal && !dexModal.classList.contains("hidden")) {
+        renderDexConceptsPanel();
+        renderDexOralPanel();
+      }
+    });
     if (soundBtn) {
       renderSoundBtn();
       soundBtn.addEventListener("click", () => {
