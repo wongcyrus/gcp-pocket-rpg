@@ -229,6 +229,10 @@ Catching CloudMon across campus domains unlocks hexagonal **GCP Domain Badges** 
 ![4-Trial Partner Battle and Live GCP Grading Loop diagram](https://raw.githubusercontent.com/wongcyrus/hkiit-cloud-guardians/main/docs/images/diagram_part1_battle_loop_gcp.jpg)
 <figcaption>4-trial partner battle loop: pass to catch with a Deploy Token, or diagnose failures with Log & Flow + Gemma 4 at 0% XP penalty.</figcaption>
 
+> 🎬 **Core Live GCP Lab Demo — *[Fail, Fix in Cloud Shell & Catch a CloudMon (Quarkfin · Pub/Sub)](https://youtu.be/eVsfr72g2ts)*** — Watch the full real-GCP loop: prepare randomized Pub/Sub lab → do nothing (`Trial 1` real `pytest` 404 fail & `-25 HP` counter-attack) → fix live in Google Cloud Shell → re-verify (`Trial 2` passes in `4.8s`, auto-cleanup, CloudMon caught for real Firestore marks)!
+
+{% youtube eVsfr72g2ts %}
+
 > 🎬 **Guide 4 — *[Auto-Navigation, Live GCP CloudMon Labs & Gemma 4 AI Tutor (Score Path 1)](https://youtu.be/utooyzorFMg)***
 
 {% youtube utooyzorFMg %}
